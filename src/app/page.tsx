@@ -1,11 +1,27 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
-import { siteContent } from "@/content/siteContent";
+import { useCMS } from "@/context/CMSContext";
 import { ArrowRight, Trophy, Users, FileText, Shield } from "lucide-react";
 
 export default function HomePage() {
-  const signatureTournament = siteContent.tournaments.find((t) => t.isSignature) || siteContent.tournaments[0];
-  const recentNotices = siteContent.notices.slice(0, 2);
+  const { brand, tournaments, notices } = useCMS();
+
+  const signatureTournament = tournaments.find((t) => t.isSignature) || tournaments[0] || {
+    id: "default",
+    title: "BDS Invitationals 2026",
+    category: "Open",
+    format: "Asian Parliamentary (3v3)",
+    dates: "18–20 Dec 2026",
+    teamFee: "৳ ২,৫০০ (BDT)",
+    slotsFilled: 48,
+    totalSlots: 64,
+    status: "Pre-Registration Open",
+    description: "The premier inter-institutional debating championship of Bangladesh.",
+  };
+
+  const recentNotices = notices.slice(0, 2);
 
   return (
     <div className="space-y-16">
@@ -23,13 +39,13 @@ export default function HomePage() {
           </div>
 
           <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-xl font-sans">
-            {siteContent.brand.overview}
+            {brand.overview}
           </p>
 
           {/* Slogan Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[#B45309] dark:text-[#E8B84B]">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-xs sm:text-sm font-bold font-editorial-bn">{siteContent.brand.sloganBn}</span>
+            <span className="text-xs sm:text-sm font-bold font-editorial-bn">{brand.sloganBn}</span>
           </div>
 
           {/* Single Primary Action: Discover the Society */}
@@ -53,7 +69,7 @@ export default function HomePage() {
         {/* Right Column: Dignified Static BDS Crest */}
         <div className="hero-crest-container lg:col-span-5 hidden lg:flex flex-col items-center justify-center text-center select-none">
           <div className="text-2xl font-black text-[#0B2545] dark:text-amber-300 font-editorial-bn tracking-wider mb-3">
-            {siteContent.brand.sloganBn}
+            {brand.sloganBn}
           </div>
 
           <div className="relative w-64 h-76 rounded-2xl bg-gradient-to-b from-[#0F284E] via-[#0B2142] to-[#07162C] p-3 border-4 border-[#C59B27] shadow-2xl flex flex-col items-center justify-between">
@@ -72,10 +88,10 @@ export default function HomePage() {
 
             <div className="w-full text-center pb-2">
               <div className="text-[11px] font-bold text-amber-200 font-editorial-en tracking-wider">
-                BANGLADESH DEBATERS SOCIETY
+                {brand.name.toUpperCase()}
               </div>
               <div className="text-[9px] text-slate-300 font-sans tracking-widest mt-0.5 uppercase">
-                Est. {siteContent.brand.foundingYear}
+                Est. {brand.foundingYear}
               </div>
             </div>
           </div>
@@ -83,20 +99,22 @@ export default function HomePage() {
       </section>
 
       {/* COMPACT NOTICES TICKER */}
-      <section className="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <span className="px-2.5 py-1 rounded-lg bg-[#0B2545] text-amber-300 text-[10px] font-bold uppercase tracking-wider shrink-0">
-            Official Notices
-          </span>
-          <div className="text-xs text-slate-700 dark:text-slate-300 font-medium truncate max-w-xl">
-            {recentNotices[0]?.title}
+      {recentNotices.length > 0 && (
+        <section className="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="px-2.5 py-1 rounded-lg bg-[#0B2545] text-amber-300 text-[10px] font-bold uppercase tracking-wider shrink-0">
+              Official Notices
+            </span>
+            <div className="text-xs text-slate-700 dark:text-slate-300 font-medium truncate max-w-xl">
+              {recentNotices[0]?.title}
+            </div>
           </div>
-        </div>
-        <Link href="/notices" className="text-xs font-bold text-[#0B2545] dark:text-amber-400 hover:underline shrink-0 flex items-center gap-1">
-          <span>View All Notices</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      </section>
+          <Link href="/notices" className="text-xs font-bold text-[#0B2545] dark:text-amber-400 hover:underline shrink-0 flex items-center gap-1">
+            <span>View All Notices ({notices.length})</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </section>
+      )}
 
       {/* SIGNATURE SPOTLIGHT: BDS INVITATIONALS 2026 */}
       <section className="space-y-4">
@@ -113,7 +131,7 @@ export default function HomePage() {
             href="/events"
             className="text-xs font-bold text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1"
           >
-            <span>All BDS Tournaments</span>
+            <span>All BDS Tournaments ({tournaments.length})</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -124,9 +142,11 @@ export default function HomePage() {
               <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
                 {signatureTournament.category}
               </span>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 uppercase">
-                Signature Event
-              </span>
+              {signatureTournament.isSignature && (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 uppercase">
+                  Signature Event
+                </span>
+              )}
               <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                 {signatureTournament.status}
@@ -184,7 +204,7 @@ export default function HomePage() {
             Founding Charter & Constitutional Vision
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
-            Uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide since {siteContent.brand.foundingYear}.
+            Uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide since {brand.foundingYear}.
           </p>
         </div>
 
@@ -195,7 +215,7 @@ export default function HomePage() {
             </div>
             <h3 className="font-bold text-base font-editorial-en text-[#0B2545] dark:text-white">Vision & Slogan</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              &quot;{siteContent.brand.sloganBn}&quot; — dedicated to making parliamentary debate open, accessible, and inclusive to every student regardless of background.
+              &quot;{brand.sloganBn}&quot; — dedicated to making parliamentary debate open, accessible, and inclusive to every student regardless of background.
             </p>
           </div>
 

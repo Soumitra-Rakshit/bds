@@ -1,17 +1,22 @@
 "use client";
 
 import React, { useState } from "react";
-import { siteContent, TournamentItem } from "@/content/siteContent";
+import { useCMS } from "@/context/CMSContext";
+import { TournamentItem } from "@/content/siteContent";
 import { Trophy, ArrowRight, Filter } from "lucide-react";
+import PreRegisterModal from "@/components/PreRegisterModal";
 
 export default function EventsPage() {
+  const { tournaments } = useCMS();
   const [selectedCat, setSelectedCat] = useState<string>("all");
+  const [selectedTournamentForModal, setSelectedTournamentForModal] = useState<string | null>(null);
+
   const categories = ["all", "Open", "IC", "IS", "ISC", "ISC Open"];
 
   const filteredTournaments =
     selectedCat === "all"
-      ? siteContent.tournaments
-      : siteContent.tournaments.filter((t) => t.category === selectedCat);
+      ? tournaments
+      : tournaments.filter((t) => t.category === selectedCat);
 
   return (
     <div className="space-y-6">
@@ -80,10 +85,10 @@ export default function EventsPage() {
                 </span>
               </div>
 
-              <h3 className="text-base sm:text-lg font-bold font-editorial-en flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold font-editorial-en flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
                 <span>{tournament.title}</span>
-              </h3>
+              </h2>
 
               <p className="text-xs text-slate-600 dark:text-slate-400">{tournament.description}</p>
 
@@ -98,31 +103,36 @@ export default function EventsPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Team Fee:</span>
-                  <strong className="text-emerald-700 dark:text-emerald-400 font-editorial-bn">
-                    {tournament.teamFee}
-                  </strong>
+                  <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{tournament.teamFee}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-slate-400">Quota Cap:</span>
+                  <span>{tournament.slotsFilled} / {tournament.totalSlots} Slots Reserved</span>
                 </div>
               </div>
             </div>
 
-            <div className="pt-2.5 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
-              <span className="text-[11px] text-slate-500 font-medium">
-                Slots: {tournament.slotsFilled}/{tournament.totalSlots} filled
-              </span>
+            <div className="pt-2">
               <button
-                onClick={() => {
-                  const modal = document.querySelector("#register-modal-trigger") as HTMLElement;
-                  if (modal) modal.click();
-                }}
-                className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-white dark:hover:bg-slate-100 text-white dark:text-[#0B2545] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"
+                onClick={() => setSelectedTournamentForModal(tournament.title)}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95"
               >
-                <span>Pre-Register Team</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Pre-Register Team Delegation</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
         ))}
       </div>
+
+      {/* Pre-Registration Modal */}
+      {selectedTournamentForModal && (
+        <PreRegisterModal
+          isOpen={Boolean(selectedTournamentForModal)}
+          tournamentTitle={selectedTournamentForModal}
+          onClose={() => setSelectedTournamentForModal(null)}
+        />
+      )}
     </div>
   );
 }

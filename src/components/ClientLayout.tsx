@@ -6,6 +6,7 @@ import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
 import MobileDrawer from "./MobileDrawer";
 import PreRegisterModal from "./PreRegisterModal";
+import { CMSProvider } from "@/context/CMSContext";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -18,30 +19,32 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between">
-      <div>
-        <Header />
-        <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-16">{children}</main>
+    <CMSProvider>
+      <div className="relative min-h-screen flex flex-col justify-between">
+        <div>
+          <Header />
+          <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-16">{children}</main>
+        </div>
+
+        <Footer />
+
+        {/* Floating Liquid-Glass Mobile Bottom Dock (Hidden on PC/Desktop) */}
+        <MobileBottomDock onToggleDrawer={() => setDrawerOpen(true)} />
+
+        {/* Mobile Drawer (Non-Redundant Secondary Gateway) */}
+        <MobileDrawer
+          isOpen={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          onOpenRegisterModal={openRegisterModal}
+        />
+
+        {/* Phased Pre-Registration Modal */}
+        <PreRegisterModal
+          isOpen={registerModalOpen}
+          tournamentTitle={selectedTournament}
+          onClose={() => setRegisterModalOpen(false)}
+        />
       </div>
-
-      <Footer />
-
-      {/* Floating Liquid-Glass Mobile Bottom Dock (Hidden on PC/Desktop) */}
-      <MobileBottomDock onToggleDrawer={() => setDrawerOpen(true)} />
-
-      {/* Mobile Drawer (Non-Redundant Secondary Gateway) */}
-      <MobileDrawer
-        isOpen={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onOpenRegisterModal={openRegisterModal}
-      />
-
-      {/* Phased Pre-Registration Modal */}
-      <PreRegisterModal
-        isOpen={registerModalOpen}
-        tournamentTitle={selectedTournament}
-        onClose={() => setRegisterModalOpen(false)}
-      />
-    </div>
+    </CMSProvider>
   );
 }

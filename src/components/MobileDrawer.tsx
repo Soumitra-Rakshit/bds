@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { siteContent } from "@/content/siteContent";
+import { useCMS } from "@/context/CMSContext";
 import { X, Shield, BookOpen, PlusCircle, Headphones, ChevronRight, Sun, Moon } from "lucide-react";
 
 interface MobileDrawerProps {
@@ -12,6 +12,8 @@ interface MobileDrawerProps {
 }
 
 export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: MobileDrawerProps) {
+  const { brand, socials } = useCMS();
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -56,11 +58,11 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                 <div className="font-bold text-sm tracking-tight text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
                   <span>BDS Secretariat</span>
                   <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-sans font-semibold border border-amber-500/20">
-                    Est. {siteContent.brand.foundingYear}
+                    Est. {brand.foundingYear}
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 font-editorial-bn font-semibold">
-                  {siteContent.brand.sloganBn}
+                  {brand.sloganBn}
                 </div>
               </div>
             </div>
@@ -241,7 +243,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
         <div className="pt-3.5 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
           <div className="flex items-center justify-center gap-3">
             <a
-              href={siteContent.socials.facebook}
+              href={socials.facebook}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Official BDS Facebook"
@@ -253,7 +255,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
             </a>
           </div>
           <div className="text-[10px] text-center text-slate-600 dark:text-slate-400 font-sans">
-            Bangladesh Debaters Society • Est. {siteContent.brand.foundingYear}
+            Bangladesh Debaters Society • Est. {brand.foundingYear}
           </div>
         </div>
       </div>

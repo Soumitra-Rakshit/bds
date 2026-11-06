@@ -1,54 +1,80 @@
 "use client";
 
-import React from "react";
-import { BookOpen, FileText, Download, Scale } from "lucide-react";
+import React, { useState } from "react";
+import { useCMS } from "@/context/CMSContext";
+import { BookOpen, FileText, Download, Scale, Search, ExternalLink } from "lucide-react";
 
 export default function ResourcesPage() {
-  const documents = [
-    {
-      title: "BDS National Constitution & Bylaws",
-      category: "Governance",
-      format: "PDF (Official Seal)",
-      desc: "The supreme governing document of Bangladesh Debaters Society outlining executive council elections, affiliation rules, and council powers.",
-    },
-    {
-      title: "Asian Parliamentary (AP 3v3) Official Rulebook",
-      category: "Rulebook",
-      format: "PDF (Standard Edition)",
-      desc: "Complete guide on Asian Parliamentary debate structure, Prime Minister through Government Whip duties, POIs, and reply speech regulations.",
-    },
-    {
-      title: "National Speaker Scale & Adjudication Rubrics",
-      category: "Adjudication",
-      format: "PDF (TAB Scale 68-82)",
-      desc: "Standardized national judging criteria, matter/manner breakdown, consensus adjudication guidelines, and speaker score benchmarks.",
-    },
-    {
-      title: "Curated Motion Archive (2020–2026)",
-      category: "Motions Bank",
-      format: "Online Motion Database",
-      desc: "Collection of over 500 competitive debate motions across Economics, International Relations, Law, Social Justice, and Technology.",
-    },
-  ];
+  const { resources } = useCMS();
+  const [selectedCat, setSelectedCat] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const categories = ["ALL", "Handbook", "Rubric", "Motions", "Constitution"];
+
+  const filteredResources = resources.filter((res) => {
+    const matchesCat = selectedCat === "ALL" || res.category === selectedCat;
+    const matchesSearch =
+      res.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      res.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-slate-200 dark:border-white/10 pb-4">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-          Official Repository
+      {/* Header */}
+      <div className="border-b border-slate-200 dark:border-white/10 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            Official Knowledge Repository
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+            Debating Resources & Rulebooks
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+            National Constitution, Parliamentary Rulebooks, Speaker Scales & Motions Bank.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
-          Debating Resources & Rulebooks
-        </h1>
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          National Constitution, Parliamentary Rulebooks, Speaker Scales & Motions Bank
-        </p>
+
+        <div className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 w-fit">
+          Showing <strong>{filteredResources.length}</strong> resources
+        </div>
       </div>
 
+      {/* Filter and Search */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-auto pb-1">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCat(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                selectedCat === cat
+                  ? "bg-[#0B2545] text-white dark:bg-white dark:text-[#0B2545] shadow-sm"
+                  : "bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search handbooks, rubrics..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545]"
+          />
+        </div>
+      </div>
+
+      {/* Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {documents.map((doc, idx) => (
+        {filteredResources.map((doc) => (
           <div
-            key={idx}
+            key={doc.id}
             className="editorial-card rounded-3xl p-6 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between"
           >
             <div className="space-y-2">
@@ -56,25 +82,37 @@ export default function ResourcesPage() {
                 <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
                   {doc.category}
                 </span>
-                <span className="text-[11px] text-slate-500 font-mono">{doc.format}</span>
+                <span className="text-[11px] text-slate-500 font-mono">{doc.format} • {doc.updatedAt}</span>
               </div>
 
-              <h3 className="text-base font-bold font-editorial-en flex items-center gap-2">
+              <h2 className="text-base font-bold font-editorial-en flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-amber-500 shrink-0" />
                 <span>{doc.title}</span>
-              </h3>
+              </h2>
 
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{doc.desc}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{doc.description}</p>
             </div>
 
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-              <button
-                onClick={() => alert(`Accessing: ${doc.title}`)}
-                className="px-4 py-1.5 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>View Document</span>
-              </button>
+              {doc.fileUrl ? (
+                <a
+                  href={doc.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-1.5 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Document</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => alert(`Accessing: ${doc.title}`)}
+                  className="px-4 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>View Details</span>
+                </button>
+              )}
             </div>
           </div>
         ))}

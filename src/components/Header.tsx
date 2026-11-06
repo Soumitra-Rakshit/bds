@@ -3,16 +3,17 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCMS } from "@/context/CMSContext";
 import { siteContent } from "@/content/siteContent";
 import { Sun, Moon } from "lucide-react";
 
 export default function Header() {
   const pathname = usePathname();
+  const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
   useEffect(() => {
-    // Check initial dark mode from DOM or localStorage
     const isDarkMode = document.documentElement.classList.contains("dark");
     setIsDark(isDarkMode);
   }, []);
@@ -31,7 +32,6 @@ export default function Header() {
   };
 
   useEffect(() => {
-    // Synchronize Desktop Glider on route change
     const activeBtn = document.querySelector(`[data-nav-href="${pathname}"]`) as HTMLElement;
     if (activeBtn) {
       setGliderStyle({
@@ -62,14 +62,14 @@ export default function Header() {
           </div>
           <div>
             <div className="font-extrabold text-sm tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
-              <span>{siteContent.brand.shortName}</span>
+              <span>{brand.shortName}</span>
               <span className="hidden sm:inline text-slate-400 text-xs font-normal">|</span>
               <span className="hidden sm:inline text-xs font-bold text-[#0B2545] dark:text-slate-200 font-sans">
-                {siteContent.brand.name}
+                {brand.name}
               </span>
             </div>
             <div className="text-[12px] text-rose-700 dark:text-rose-400 font-bold tracking-wide font-editorial-bn leading-tight whitespace-nowrap">
-              {siteContent.brand.sloganBn}
+              {brand.sloganBn}
             </div>
           </div>
         </Link>
@@ -105,14 +105,14 @@ export default function Header() {
           })}
         </nav>
 
-        {/* Right: Theme Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right Actions: Theme Toggle + Admin Gateway */}
+        <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
             aria-label="Toggle Theme"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#0B2545] dark:text-amber-400 border border-slate-300 dark:border-slate-700 transition active:scale-95"
+            className="w-9 h-9 rounded-full flex items-center justify-center bg-white/60 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-sm border border-slate-200/60 dark:border-white/10 active:scale-95 transition"
           >
-            {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+            {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
           </button>
         </div>
       </div>

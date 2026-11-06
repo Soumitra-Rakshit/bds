@@ -1,9 +1,13 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
-import { siteContent } from "@/content/siteContent";
+import { useCMS } from "@/context/CMSContext";
 import { MapPin, Phone, Mail, Lock } from "lucide-react";
 
 export default function Footer() {
+  const { brand, contact, socials } = useCMS();
+
   return (
     <footer className="mt-20 border-t border-slate-200/80 dark:border-white/10 bg-slate-900 text-white pt-12 pb-24 md:pb-12 px-4 sm:px-8">
       <div className="max-w-7xl mx-auto space-y-10">
@@ -18,22 +22,22 @@ export default function Footer() {
               </div>
               <div>
                 <div className="text-lg font-black tracking-wider text-white font-editorial-en">
-                  {siteContent.brand.shortName}
+                  {brand.shortName}
                 </div>
                 <div className="text-xs font-bold text-amber-400 font-editorial-bn leading-tight">
-                  {siteContent.brand.sloganBn}
+                  {brand.sloganBn}
                 </div>
               </div>
             </div>
 
             <p className="text-slate-300 text-xs leading-relaxed max-w-sm font-sans">
-              {siteContent.brand.overview}
+              {brand.overview}
             </p>
 
             {/* Official Social Link */}
             <div className="flex items-center gap-2 pt-1">
               <a
-                href={siteContent.socials.facebook}
+                href={socials.facebook}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Official Facebook"
@@ -59,47 +63,39 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Col 3: Resources */}
-          <div className="md:col-span-2 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Governance</h4>
-            <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link href="/resources" className="hover:text-amber-300 transition">National Constitution</Link></li>
-              <li><Link href="/resources" className="hover:text-amber-300 transition">AP 3v3 Rulebook</Link></li>
-              <li><Link href="/resources" className="hover:text-amber-300 transition">Speaker Scale</Link></li>
-              <li><Link href="/resources" className="hover:text-amber-300 transition">Motions Bank</Link></li>
-              <li><Link href="/admin" className="hover:text-amber-300 transition flex items-center gap-1"><Lock className="w-3 h-3" /> Admin Portal</Link></li>
-            </ul>
-          </div>
-
-          {/* Col 4: Secretariat Contact */}
-          <div className="md:col-span-3 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Get In Touch</h4>
-            <ul className="space-y-2.5 text-slate-400 text-xs">
-              <li className="flex items-start gap-2.5">
+          {/* Col 3: Secretariat & Contact */}
+          <div className="md:col-span-5 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Secretariat Desk</h4>
+            <div className="space-y-2.5 text-xs text-slate-300">
+              <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>{siteContent.contact.office}</span>
-              </li>
-              <li className="flex items-center gap-2.5">
+                <span>{contact.office}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{siteContent.contact.phone}</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>{siteContent.contact.email}</span>
-              </li>
-            </ul>
+                <span>{contact.phone}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-blue-400 shrink-0" />
+                <a href={`mailto:${contact.email}`} className="hover:underline">{contact.email}</a>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px]">
+        <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
           <div>
-            &copy; 2026 Bangladesh Debaters Society. All rights reserved.{" "}
-            <span className="text-slate-400 font-editorial-bn font-bold">{siteContent.brand.sloganBn}</span>
+            © {new Date().getFullYear()} {brand.name}. All rights reserved. <span className="font-editorial-bn font-bold text-amber-400">{brand.sloganBn}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/admin" className="text-slate-400 hover:text-white transition flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Free Admin Desk
+
+          <div className="flex items-center gap-4">
+            <Link
+              href="/admin"
+              className="hover:text-white transition flex items-center gap-1.5 text-slate-400 hover:text-amber-400 font-semibold"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>BDS Secretariat CMS</span>
             </Link>
             <span>•</span>
             <span>BST UTC+6</span>

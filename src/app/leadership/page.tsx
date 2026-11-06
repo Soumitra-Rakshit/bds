@@ -1,26 +1,20 @@
 "use client";
 
 import React, { useState } from "react";
-import { siteContent, LeadershipMember } from "@/content/siteContent";
+import { useCMS } from "@/context/CMSContext";
+import { LeadershipMember } from "@/content/siteContent";
 import { Users, Award, Shield } from "lucide-react";
 
 export default function LeadershipPage() {
-  const [selectedTenure, setSelectedTenure] = useState("2025-2026");
+  const { leadership } = useCMS();
+  const [selectedTenure, setSelectedTenure] = useState("all");
+
+  const tenures = ["all", "2025–2026", "2025-2026", "1991"];
 
   const displayMembers: LeadershipMember[] =
-    selectedTenure === "1991"
-      ? [
-          {
-            id: "founding-chair",
-            name: "Founding Executive Council",
-            role: "Founding Council",
-            initials: "FC",
-            institution: "Dhaka, Bangladesh",
-            tenure: "1991",
-            bio: "Pioneering the national democratic parliamentary debating movement in 1991.",
-          },
-        ]
-      : siteContent.leadership;
+    selectedTenure === "all"
+      ? leadership
+      : leadership.filter((l) => l.tenure === selectedTenure || l.tenure.includes(selectedTenure));
 
   return (
     <div className="space-y-6">
@@ -45,7 +39,8 @@ export default function LeadershipPage() {
             onChange={(e) => setSelectedTenure(e.target.value)}
             className="px-3 py-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-[#0B2545] dark:text-white shadow-sm"
           >
-            <option value="2025-2026">2025–2026 (Current Council)</option>
+            <option value="all">All Executive Records</option>
+            <option value="2025–2026">2025–2026 (Current Council)</option>
             <option value="1991">1991 (Founding Council)</option>
           </select>
         </div>
@@ -66,8 +61,11 @@ export default function LeadershipPage() {
               <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
                 {member.role}
               </span>
-              <h3 className="text-base font-bold mt-1.5 font-editorial-en">{member.name}</h3>
+              <h2 className="text-base font-bold mt-1.5 font-editorial-en">{member.name}</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">{member.institution}</p>
+              <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">
+                Tenure: {member.tenure}
+              </div>
             </div>
 
             {member.bio && (
