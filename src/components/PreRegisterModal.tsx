@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Trophy } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { X, Trophy, Check, Copy, CheckCircle2 } from "lucide-react";
+import { submitRegistration, RegistrationRecord } from "@/lib/supabase";
 
 interface PreRegisterModalProps {
   isOpen: boolean;
@@ -12,7 +12,8 @@ interface PreRegisterModalProps {
 
 export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: PreRegisterModalProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const [submittedRecord, setSubmittedRecord] = useState<RegistrationRecord | null>(null);
+  const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
@@ -21,27 +22,34 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
     setSubmitting(true);
 
     const formData = new FormData(e.currentTarget);
-    const refCode = `BDS-PRE-${Math.floor(1000 + Math.random() * 9000)}`;
+    const refCode = `BDS-INV26-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    try {
-      await supabase.from("pre_registrations").insert({
-        reference_code: refCode,
-        team_name: formData.get("teamName"),
-        institution: formData.get("institution"),
-        division: formData.get("division"),
-        team_leader_name: formData.get("teamLeaderName"),
-        leader_email: formData.get("leaderEmail"),
-        leader_phone: formData.get("leaderPhone"),
-        speaker_2_name: formData.get("speaker2Name"),
-        speaker_3_name: formData.get("speaker3Name"),
-        adjudicator_name: formData.get("adjudicatorName"),
-      });
-    } catch {
-      // Graceful fallback if supabase is not yet connected
-    }
+    const newRecord: Omit<RegistrationRecord, "id" | "created_at"> = {
+      reference_code: refCode,
+      tournament_title: tournamentTitle,
+      team_name: String(formData.get("teamName") || ""),
+      institution: String(formData.get("institution") || ""),
+      division: (formData.get("division") as RegistrationRecord["division"]) || "Open",
+      team_leader_name: String(formData.get("teamLeaderName") || ""),
+      leader_email: String(formData.get("leaderEmail") || ""),
+      leader_phone: String(formData.get("leaderPhone") || ""),
+      speaker_2_name: String(formData.get("speaker2Name") || ""),
+      speaker_3_name: String(formData.get("speaker3Name") || ""),
+      adjudicator_name: String(formData.get("adjudicatorName") || ""),
+      status: "Pending Verification",
+    };
 
+    await submitRegistration(newRecord);
     setSubmitting(false);
-    setSubmittedCode(refCode);
+    setSubmittedRecord(newRecord);
+  };
+
+  const copyRefCode = () => {
+    if (submittedRecord?.reference_code) {
+      navigator.clipboard.writeText(submittedRecord.reference_code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
   };
 
   return (
@@ -51,11 +59,12 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
+        {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Phased Registration
+              Institutional Registration
             </div>
             <h2 className="text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
               <Trophy className="w-5 h-5 text-amber-500" />
@@ -65,68 +74,123 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
           <button
             onClick={onClose}
             aria-label="Close Pre-Registration"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {submittedCode ? (
-          <div className="text-center py-6 space-y-3">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-xl font-bold">
-              ✓
+        {submittedRecord ? (
+          <div className="py-4 space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto text-2xl font-bold">
+              <Check className="w-7 h-7" />
             </div>
-            <h3 className="font-bold text-base text-[#0B2545] dark:text-white">Pre-Registration Submitted!</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              Your Reference Code is: <strong className="text-emerald-600">{submittedCode}</strong>
+
+            <div className="text-center space-y-1">
+              <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
+                Pre-Registration Received!
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Your institutional delegation slot has been recorded for secretariat verification.
+              </p>
+            </div>
+
+            {/* Reference Code Box */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
+                Official Reference Code
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <span className="font-mono text-lg font-bold text-[#0B2545] dark:text-amber-400 tracking-wider">
+                  {submittedRecord.reference_code}
+                </span>
+                <button
+                  type="button"
+                  onClick={copyRefCode}
+                  className="p-1.5 rounded-lg bg-white dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition"
+                  title="Copy Reference Code"
+                >
+                  {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                </button>
+              </div>
+              {copied && <div className="text-[10px] text-emerald-600 font-semibold">Copied to clipboard!</div>}
+            </div>
+
+            {/* Delegation Summary */}
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5 border border-slate-200/80 dark:border-slate-700/50">
+              <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <span>Tournament:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{tournamentTitle}</span>
+              </div>
+              <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <span>Team:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{submittedRecord.team_name}</span>
+              </div>
+              <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <span>Institution:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{submittedRecord.institution}</span>
+              </div>
+              <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <span>Division:</span>
+                <span className="font-bold text-amber-600 dark:text-amber-400">{submittedRecord.division}</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed">
+              The BDS Secretariat will contact team leader <strong>{submittedRecord.team_leader_name}</strong> at <strong>{submittedRecord.leader_email}</strong> with slot confirmation and briefing documents.
             </p>
-            <p className="text-[11px] text-slate-500">
-              The BDS Secretariat will review your quota and contact your team leader.
-            </p>
+
             <button
               onClick={() => {
-                setSubmittedCode(null);
+                setSubmittedRecord(null);
                 onClose();
               }}
-              className="mt-4 px-6 py-2 rounded-full bg-[#0B2545] text-white text-xs font-bold"
+              className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white font-bold text-xs shadow-md transition active:scale-95"
             >
               Done
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[#0B2545] dark:text-amber-200">
-              Selected: <strong className="font-bold">{tournamentTitle}</strong>
+          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[#0B2545] dark:text-amber-200 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400 uppercase font-bold block">Tournament</span>
+                <strong className="font-bold">{tournamentTitle}</strong>
+              </div>
+              <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                Pre-Reg Open
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Name</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Name *</label>
                 <input
                   name="teamName"
                   required
-                  placeholder="e.g. Dhaka Red"
+                  placeholder="e.g. DUDS Alpha"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Institution / Club</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Institution / Club *</label>
                 <input
                   name="institution"
                   required
-                  placeholder="School / College / Club"
+                  placeholder="e.g. University of Dhaka"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Division</label>
+              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Circuit Division *</label>
               <select
                 name="division"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                defaultValue="Open"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
               >
-                <option value="Open">Open</option>
+                <option value="Open">Open (University & Open Circuit)</option>
                 <option value="IC">IC (Inter Club)</option>
                 <option value="IS">IS (Inter School)</option>
                 <option value="ISC">ISC (Inter School & College)</option>
@@ -134,18 +198,18 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Leader Name</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Leader Name *</label>
                 <input
                   name="teamLeaderName"
                   required
-                  placeholder="Primary Contact"
+                  placeholder="Primary Delegate"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Phone</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Phone *</label>
                 <input
                   name="leaderPhone"
                   type="tel"
@@ -157,19 +221,19 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Email</label>
+              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Email *</label>
               <input
                 name="leaderEmail"
                 type="email"
                 required
-                placeholder="leader@institution.edu"
+                placeholder="leader@institution.edu.bd"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 2</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 2 Name *</label>
                 <input
                   name="speaker2Name"
                   required
@@ -178,7 +242,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 3</label>
+                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 3 Name *</label>
                 <input
                   name="speaker3Name"
                   required
@@ -190,11 +254,11 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
 
             <div>
               <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                Accompanying Adjudicator (Optional)
+                Institutional Adjudicator (Optional)
               </label>
               <input
                 name="adjudicatorName"
-                placeholder="Institutional Adjudicator"
+                placeholder="Accompanying Adjudicator Name"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
