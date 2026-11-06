@@ -20,55 +20,83 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     { id: "notices", label: "Notices", href: "/notices", icon: FileText },
   ];
 
+  const checkIsActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    return pathname.startsWith(href);
+  };
+
   useEffect(() => {
-    const activeTab = document.querySelector(`[data-dock-href="${pathname}"]`) as HTMLElement;
-    if (activeTab) {
-      setGliderStyle({
-        left: activeTab.offsetLeft,
-        width: activeTab.offsetWidth,
-        opacity: 1,
-      });
-    } else {
-      setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
-    }
+    const updateGlider = () => {
+      let matchedTabEl: HTMLElement | null = null;
+      for (const tab of tabs) {
+        if (checkIsActive(tab.href)) {
+          matchedTabEl = document.querySelector(`[data-dock-id="${tab.id}"]`) as HTMLElement;
+          break;
+        }
+      }
+
+      if (matchedTabEl && matchedTabEl.offsetWidth > 0) {
+        const insetX = 4;
+        setGliderStyle({
+          left: matchedTabEl.offsetLeft + insetX,
+          width: Math.max(matchedTabEl.offsetWidth - insetX * 2, 36),
+          opacity: 1,
+        });
+      } else {
+        setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
+      }
+    };
+
+    // Ensure layout reflow before reading offsets
+    const raf = requestAnimationFrame(updateGlider);
+    window.addEventListener("resize", updateGlider);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateGlider);
+    };
   }, [pathname]);
 
   return (
     <nav
-      className="glass-tab-bar md:hidden fixed bottom-4 left-4 right-4 max-w-[370px] mx-auto rounded-full z-50 px-2 py-1.5 shadow-2xl"
+      className="glass-tab-bar md:hidden z-50 px-2 py-1 shadow-2xl"
       aria-label="Mobile Navigation Dock"
     >
-      <div id="mobile-dock-container" className="grid grid-cols-5 relative gap-1 h-12 text-[10px] font-semibold items-center text-center">
-        {/* Sliding Fluid Glider */}
+      <div
+        id="mobile-dock-container"
+        className="grid grid-cols-5 relative h-[44px] items-center text-center"
+      >
+        {/* Sliding Fluid Convex Glider */}
         <div
           id="mobile-dock-glider"
           style={{
             transform: `translateX(${gliderStyle.left}px)`,
             width: `${gliderStyle.width}px`,
             opacity: gliderStyle.opacity,
-            height: "40px",
+            height: "36px",
+            top: "4px",
           }}
         />
 
         {tabs.map((tab) => {
-          const isActive = pathname === tab.href;
+          const isActive = checkIsActive(tab.href);
           const Icon = tab.icon;
           return (
             <Link
               key={tab.id}
               href={tab.href}
-              data-dock-href={tab.href}
-              className={`mobile-tab-btn relative z-10 transition-colors duration-200 active:scale-95 ${
+              data-dock-id={tab.id}
+              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[44px] transition-colors duration-200 active:scale-95 ${
                 isActive
                   ? "text-[#0B2545] dark:text-white font-extrabold"
-                  : "text-slate-700 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
+                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
               }`}
             >
               {tab.pulse && (
-                <span className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="absolute top-1 right-2.5 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
               )}
-              <Icon className="w-5 h-5 mb-0.5" strokeWidth={isActive ? 2.2 : 1.8} />
-              <span>{tab.label}</span>
+              <Icon className="w-[18px] h-[18px] mb-0.5" strokeWidth={isActive ? 2.2 : 1.8} />
+              <span className="text-[10px] tracking-tight leading-none">{tab.label}</span>
             </Link>
           );
         })}
@@ -78,10 +106,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
           onClick={onToggleDrawer}
           id="m-tab-menu"
           aria-label="Open Institutional Menu"
-          className="mobile-tab-btn relative z-10 text-slate-700 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
+          className="mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[44px] text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
         >
-          <Menu className="w-5 h-5 mb-0.5" strokeWidth={1.8} />
-          <span>Menu</span>
+          <Menu className="w-[18px] h-[18px] mb-0.5" strokeWidth={1.8} />
+          <span className="text-[10px] tracking-tight leading-none">Menu</span>
         </button>
       </div>
     </nav>
