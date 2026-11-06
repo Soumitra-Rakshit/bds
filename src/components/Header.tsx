@@ -1,0 +1,121 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { siteContent } from "@/content/siteContent";
+import { Sun, Moon } from "lucide-react";
+
+export default function Header() {
+  const pathname = usePathname();
+  const [isDark, setIsDark] = useState(false);
+  const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
+
+  useEffect(() => {
+    // Check initial dark mode from DOM or localStorage
+    const isDarkMode = document.documentElement.classList.contains("dark");
+    setIsDark(isDarkMode);
+  }, []);
+
+  const toggleTheme = () => {
+    const html = document.documentElement;
+    if (html.classList.contains("dark")) {
+      html.classList.remove("dark");
+      html.classList.add("light");
+      setIsDark(false);
+    } else {
+      html.classList.remove("light");
+      html.classList.add("dark");
+      setIsDark(true);
+    }
+  };
+
+  useEffect(() => {
+    // Synchronize Desktop Glider on route change
+    const activeBtn = document.querySelector(`[data-nav-href="${pathname}"]`) as HTMLElement;
+    if (activeBtn) {
+      setGliderStyle({
+        left: activeBtn.offsetLeft,
+        width: activeBtn.offsetWidth,
+        opacity: 1,
+      });
+    } else {
+      setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
+    }
+  }, [pathname]);
+
+  return (
+    <header className="sticky top-2 z-40 max-w-7xl mx-auto px-4 sm:px-8 pt-2">
+      <div className="duds-pill-nav rounded-full px-3.5 sm:px-5 py-2 flex items-center justify-between shadow-lg">
+        {/* Brand Left */}
+        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
+            <svg
+              className="w-5 h-5 text-amber-300"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+            </svg>
+          </div>
+          <div>
+            <div className="font-extrabold text-sm tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
+              <span>{siteContent.brand.shortName}</span>
+              <span className="hidden sm:inline text-slate-400 text-xs font-normal">|</span>
+              <span className="hidden sm:inline text-xs font-bold text-[#0B2545] dark:text-slate-200 font-sans">
+                {siteContent.brand.name}
+              </span>
+            </div>
+            <div className="text-[12px] text-rose-700 dark:text-rose-400 font-bold tracking-wide font-editorial-bn leading-tight whitespace-nowrap">
+              {siteContent.brand.sloganBn}
+            </div>
+          </div>
+        </Link>
+
+        {/* Center: Desktop Navigation Links with Spring Physics Glider */}
+        <nav className="desktop-nav relative hidden lg:flex items-center gap-1 text-[13px] font-medium text-slate-700 dark:text-slate-200 p-0.5 rounded-full">
+          <div
+            id="desktop-pill-glider"
+            style={{
+              transform: `translateX(${gliderStyle.left}px)`,
+              width: `${gliderStyle.width}px`,
+              opacity: gliderStyle.opacity,
+              height: "36px",
+            }}
+          />
+
+          {siteContent.navigation.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                data-nav-href={item.href}
+                className={`relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
+                  isActive
+                    ? "text-[#0B2545] dark:text-white font-bold"
+                    : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Theme Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle Theme"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-[#0B2545] dark:text-amber-400 border border-slate-300 dark:border-slate-700 transition active:scale-95"
+          >
+            {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

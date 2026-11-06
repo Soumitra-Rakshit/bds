@@ -1,0 +1,100 @@
+"use client";
+
+import React, { useState } from "react";
+import { siteContent, LeadershipMember } from "@/content/siteContent";
+import { Users, Award, Shield } from "lucide-react";
+
+export default function LeadershipPage() {
+  const [selectedTenure, setSelectedTenure] = useState("2025-2026");
+
+  const displayMembers: LeadershipMember[] =
+    selectedTenure === "1991"
+      ? [
+          {
+            id: "founding-chair",
+            name: "Founding Executive Council",
+            role: "Founding Council",
+            initials: "FC",
+            institution: "Dhaka, Bangladesh",
+            tenure: "1991",
+            bio: "Pioneering the national democratic parliamentary debating movement in 1991.",
+          },
+        ]
+      : siteContent.leadership;
+
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-slate-200 dark:border-white/10 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            Society Governance
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+            Executive Tenures & Council
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Official leadership registry and constitutional governance across tenures
+          </p>
+        </div>
+
+        {/* Tenure Switcher */}
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-slate-500">Tenure:</span>
+          <select
+            value={selectedTenure}
+            onChange={(e) => setSelectedTenure(e.target.value)}
+            className="px-3 py-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-[#0B2545] dark:text-white shadow-sm"
+          >
+            <option value="2025-2026">2025–2026 (Current Council)</option>
+            <option value="1991">1991 (Founding Council)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Leadership Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        {displayMembers.map((member) => (
+          <div
+            key={member.id}
+            className="editorial-card rounded-3xl p-6 text-center space-y-3 text-[#0B2545] dark:text-white"
+          >
+            <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-tr from-[#0B2545] to-[#134074] text-amber-300 flex items-center justify-center font-extrabold text-sm shadow-md border-2 border-white dark:border-slate-700">
+              {member.initials}
+            </div>
+
+            <div>
+              <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
+                {member.role}
+              </span>
+              <h3 className="text-base font-bold mt-1.5 font-editorial-en">{member.name}</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">{member.institution}</p>
+            </div>
+
+            {member.bio && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1 border-t border-slate-200 dark:border-slate-800">
+                {member.bio}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Advisory & Constitution Banner */}
+      <div className="editorial-card rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3 text-left">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">
+              Constitutional Council Registry
+            </div>
+            <div className="text-xs text-slate-500">
+              All tenures and leadership appointments are archived under BDS Bylaws since 1991.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

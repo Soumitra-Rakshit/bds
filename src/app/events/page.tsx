@@ -1,0 +1,128 @@
+"use client";
+
+import React, { useState } from "react";
+import { siteContent, TournamentItem } from "@/content/siteContent";
+import { Trophy, ArrowRight, Filter } from "lucide-react";
+
+export default function EventsPage() {
+  const [selectedCat, setSelectedCat] = useState<string>("all");
+  const categories = ["all", "Open", "IC", "IS", "ISC", "ISC Open"];
+
+  const filteredTournaments =
+    selectedCat === "all"
+      ? siteContent.tournaments
+      : siteContent.tournaments.filter((t) => t.category === selectedCat);
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="border-b border-slate-200 dark:border-white/10 pb-4 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              Championship Circuit
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+              BDS Tournaments
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              National Invitationals & Sanctioned Inter-Institutional Debating Championships
+            </p>
+          </div>
+        </div>
+
+        {/* Real Debate Category Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-2">
+          <span className="text-[11px] font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1">
+            <Filter className="w-3 h-3" /> Division:
+          </span>
+          {categories.map((cat) => {
+            const isSelected = selectedCat === cat;
+            return (
+              <button
+                key={cat}
+                onClick={() => setSelectedCat(cat)}
+                className={`px-3.5 py-1 rounded-full text-xs font-bold transition whitespace-nowrap ${
+                  isSelected
+                    ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-sm"
+                    : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {cat === "all" ? "All Categories" : cat}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tournaments Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {filteredTournaments.map((tournament: TournamentItem) => (
+          <div
+            key={tournament.id}
+            className="editorial-card rounded-3xl p-5 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between"
+          >
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
+                    Category: {tournament.category}
+                  </span>
+                  {tournament.isSignature && (
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-900 border border-purple-200 uppercase">
+                      Signature
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  {tournament.status}
+                </span>
+              </div>
+
+              <h3 className="text-base sm:text-lg font-bold font-editorial-en flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>{tournament.title}</span>
+              </h3>
+
+              <p className="text-xs text-slate-600 dark:text-slate-400">{tournament.description}</p>
+
+              <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-slate-400">Format:</span>
+                  <strong>{tournament.format}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-slate-400">Dates:</span>
+                  <strong>{tournament.dates}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-slate-400">Team Fee:</span>
+                  <strong className="text-emerald-700 dark:text-emerald-400 font-editorial-bn">
+                    {tournament.teamFee}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2.5 flex items-center justify-between border-t border-slate-200 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 font-medium">
+                Slots: {tournament.slotsFilled}/{tournament.totalSlots} filled
+              </span>
+              <button
+                onClick={() => {
+                  const modal = document.querySelector("#register-modal-trigger") as HTMLElement;
+                  if (modal) modal.click();
+                }}
+                className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-white dark:hover:bg-slate-100 text-white dark:text-[#0B2545] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"
+              >
+                <span>Pre-Register Team</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
