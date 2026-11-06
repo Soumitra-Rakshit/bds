@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { X, Trophy, Check, Copy, CheckCircle2 } from "lucide-react";
+import { useCMS } from "@/context/CMSContext";
 import { submitRegistration, RegistrationRecord } from "@/lib/supabase";
 
 interface PreRegisterModalProps {
@@ -11,11 +12,16 @@ interface PreRegisterModalProps {
 }
 
 export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: PreRegisterModalProps) {
+  const { formFields } = useCMS();
   const [submitting, setSubmitting] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState<RegistrationRecord | null>(null);
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
+
+  const registrationFields = formFields
+    .filter((f) => f.formType === "pre_registration" && f.enabled)
+    .sort((a, b) => a.order - b.order);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -162,105 +168,49 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Name *</label>
-                <input
-                  name="teamName"
-                  required
-                  placeholder="e.g. DUDS Alpha"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Institution / Club *</label>
-                <input
-                  name="institution"
-                  required
-                  placeholder="e.g. University of Dhaka"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
+            {/* Dynamic Form Questions from CMS */}
+            <div className="space-y-3">
+              {registrationFields.map((field) => (
+                <div key={field.id}>
+                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                    {field.label} {field.required && <span className="text-rose-500">*</span>}
+                  </label>
 
-            <div>
-              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Circuit Division *</label>
-              <select
-                name="division"
-                defaultValue="Open"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-              >
-                <option value="Open">Open (University & Open Circuit)</option>
-                <option value="IC">IC (Inter Club)</option>
-                <option value="IS">IS (Inter School)</option>
-                <option value="ISC">ISC (Inter School & College)</option>
-                <option value="ISC Open">ISC Open</option>
-              </select>
-            </div>
+                  {field.type === "select" ? (
+                    <select
+                      name={field.name}
+                      required={field.required}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      {field.options?.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "textarea" ? (
+                    <textarea
+                      name={field.name}
+                      required={field.required}
+                      placeholder={field.placeholder}
+                      rows={2}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  ) : (
+                    <input
+                      name={field.name}
+                      type={field.type}
+                      required={field.required}
+                      placeholder={field.placeholder}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Team Leader Name *</label>
-                <input
-                  name="teamLeaderName"
-                  required
-                  placeholder="Primary Delegate"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Phone *</label>
-                <input
-                  name="leaderPhone"
-                  type="tel"
-                  required
-                  placeholder="+880 1..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Leader Email *</label>
-              <input
-                name="leaderEmail"
-                type="email"
-                required
-                placeholder="leader@institution.edu.bd"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 2 Name *</label>
-                <input
-                  name="speaker2Name"
-                  required
-                  placeholder="Full Name"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Speaker 3 Name *</label>
-                <input
-                  name="speaker3Name"
-                  required
-                  placeholder="Full Name"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                Institutional Adjudicator (Optional)
-              </label>
-              <input
-                name="adjudicatorName"
-                placeholder="Accompanying Adjudicator Name"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
+                  {field.helpText && (
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{field.helpText}</p>
+                  )}
+                </div>
+              ))}
             </div>
 
             <div className="pt-2">

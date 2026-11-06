@@ -28,6 +28,10 @@ export interface SiteBrand {
   foundingYear: number;
   tagline: string;
   overview: string;
+  logoUrl?: string;
+  logoType?: "svg" | "image";
+  crestMotto?: string;
+  faviconUrl?: string;
 }
 
 export interface SiteContact {
@@ -43,6 +47,34 @@ export interface SiteSocials {
   linkedin: string;
 }
 
+export type AdminRole = "Super Admin" | "Tournament Director" | "Notices Editor" | "Adjudication Core";
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminRole;
+  designation: string;
+  status: "Active" | "Inactive";
+  lastLogin: string;
+  createdAt: string;
+  password?: string;
+}
+
+export interface FormFieldConfig {
+  id: string;
+  name: string;
+  label: string;
+  type: "text" | "email" | "tel" | "select" | "textarea" | "checkbox";
+  required: boolean;
+  placeholder?: string;
+  options?: string[];
+  formType: "pre_registration" | "circuit_submission";
+  order: number;
+  enabled: boolean;
+  helpText?: string;
+}
+
 interface CMSContextType {
   // Data
   brand: SiteBrand;
@@ -54,6 +86,9 @@ interface CMSContextType {
   leadership: LeadershipMember[];
   resources: ResourceItem[];
   registrations: RegistrationRecord[];
+  users: AdminUser[];
+  currentUser: AdminUser;
+  formFields: FormFieldConfig[];
 
   // Mutators
   updateBrand: (b: Partial<SiteBrand>) => void;
@@ -91,11 +126,171 @@ interface CMSContextType {
   changeRegistrationStatus: (id: string, status: RegistrationRecord["status"]) => Promise<void>;
   deleteRegistration: (id: string) => void;
 
+  // Users & Access Control
+  addUser: (u: Omit<AdminUser, "id" | "createdAt">) => void;
+  updateUser: (id: string, u: Partial<AdminUser>) => void;
+  deleteUser: (id: string) => void;
+  updateCurrentUserProfile: (p: Partial<AdminUser>) => void;
+
+  // Form Customizer
+  addFormField: (f: Omit<FormFieldConfig, "id">) => void;
+  updateFormField: (id: string, f: Partial<FormFieldConfig>) => void;
+  deleteFormField: (id: string) => void;
+  toggleFormField: (id: string, enabled: boolean) => void;
+
   // Reset
   resetToDefaults: () => void;
 }
 
-const STORAGE_KEY = "bds_cms_master_data_v2";
+const STORAGE_KEY = "bds_cms_master_data_v3";
+
+const initialUsers: AdminUser[] = [
+  {
+    id: "usr-1",
+    name: "Zaman Apple",
+    email: "chairman@bds.org.bd",
+    role: "Super Admin",
+    designation: "Chairman, Bangladesh Debaters Society",
+    status: "Active",
+    lastLogin: "Today, 05:30 AM",
+    createdAt: "1991-10-15",
+  },
+  {
+    id: "usr-2",
+    name: "Soumitra Rakshit",
+    email: "deputy@bds.org.bd",
+    role: "Super Admin",
+    designation: "Deputy Chairman, Bangladesh Debaters Society",
+    status: "Active",
+    lastLogin: "Today, 05:15 AM",
+    createdAt: "2024-01-10",
+  },
+  {
+    id: "usr-3",
+    name: "BDS Tournament Secretariat",
+    email: "secretariat@bds.org.bd",
+    role: "Tournament Director",
+    designation: "National Events Coordinator",
+    status: "Active",
+    lastLogin: "Yesterday, 06:40 PM",
+    createdAt: "2025-06-01",
+  },
+];
+
+const initialFormFields: FormFieldConfig[] = [
+  {
+    id: "fld-1",
+    name: "teamName",
+    label: "Official Delegation / Team Name",
+    type: "text",
+    required: true,
+    placeholder: "e.g. DUDS Alpha, NDDC Prime",
+    formType: "pre_registration",
+    order: 1,
+    enabled: true,
+  },
+  {
+    id: "fld-2",
+    name: "institution",
+    label: "Affiliated Institution / Club",
+    type: "text",
+    required: true,
+    placeholder: "School, College, or University Name",
+    formType: "pre_registration",
+    order: 2,
+    enabled: true,
+  },
+  {
+    id: "fld-3",
+    name: "division",
+    label: "Circuit Division / Category",
+    type: "select",
+    required: true,
+    options: ["Open", "IC", "IS", "ISC", "ISC Open"],
+    formType: "pre_registration",
+    order: 3,
+    enabled: true,
+  },
+  {
+    id: "fld-4",
+    name: "teamLeaderName",
+    label: "Team Leader / Primary Delegate Name",
+    type: "text",
+    required: true,
+    placeholder: "Full Name of Contact Person",
+    formType: "pre_registration",
+    order: 4,
+    enabled: true,
+  },
+  {
+    id: "fld-5",
+    name: "leaderPhone",
+    label: "Team Leader WhatsApp / Phone",
+    type: "tel",
+    required: true,
+    placeholder: "+880 17... / +880 18...",
+    formType: "pre_registration",
+    order: 5,
+    enabled: true,
+  },
+  {
+    id: "fld-6",
+    name: "leaderEmail",
+    label: "Official Communication Email",
+    type: "email",
+    required: true,
+    placeholder: "leader@institution.edu.bd",
+    formType: "pre_registration",
+    order: 6,
+    enabled: true,
+  },
+  {
+    id: "fld-7",
+    name: "speaker2Name",
+    label: "Speaker 2 Full Name",
+    type: "text",
+    required: true,
+    placeholder: "Roster Member 2",
+    formType: "pre_registration",
+    order: 7,
+    enabled: true,
+  },
+  {
+    id: "fld-8",
+    name: "speaker3Name",
+    label: "Speaker 3 Full Name",
+    type: "text",
+    required: true,
+    placeholder: "Roster Member 3",
+    formType: "pre_registration",
+    order: 8,
+    enabled: true,
+  },
+  {
+    id: "fld-9",
+    name: "adjudicatorName",
+    label: "Accompanying Institutional Adjudicator",
+    type: "text",
+    required: false,
+    placeholder: "Name of certified adjudicator (if provided)",
+    formType: "pre_registration",
+    order: 9,
+    enabled: true,
+    helpText: "Optional: Teams bringing an adjudicator receive priority quota allocation.",
+  },
+  {
+    id: "fld-10",
+    name: "accommodationRequired",
+    label: "Do you require out-of-district accommodation?",
+    type: "select",
+    required: false,
+    options: ["No - Local Delegation", "Yes - Request Secretariat Dorms", "Self-Arranged"],
+    formType: "pre_registration",
+    order: 10,
+    enabled: true,
+    helpText: "Subsidized dorms available for verified district clubs outside Dhaka.",
+  },
+];
 
 const initialResources: ResourceItem[] = [
   {
@@ -139,7 +334,11 @@ const initialResources: ResourceItem[] = [
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
 export function CMSProvider({ children }: { children: React.ReactNode }) {
-  const [brand, setBrand] = useState<SiteBrand>(siteContent.brand);
+  const [brand, setBrand] = useState<SiteBrand>({
+    ...siteContent.brand,
+    crestMotto: "জ্ঞানই আলো • যুক্তিই শক্তি",
+    logoType: "svg",
+  });
   const [contact, setContact] = useState<SiteContact>(siteContent.contact);
   const [socials, setSocials] = useState<SiteSocials>(siteContent.socials);
   const [tournaments, setTournaments] = useState<TournamentItem[]>(siteContent.tournaments);
@@ -148,6 +347,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const [leadership, setLeadership] = useState<LeadershipMember[]>(siteContent.leadership);
   const [resources, setResources] = useState<ResourceItem[]>(initialResources);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>(initialUsers);
+  const [currentUser, setCurrentUser] = useState<AdminUser>(initialUsers[0]);
+  const [formFields, setFormFields] = useState<FormFieldConfig[]>(initialFormFields);
 
   // Initialize from LocalStorage
   useEffect(() => {
@@ -163,6 +365,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         if (parsed.notices) setNotices(parsed.notices);
         if (parsed.leadership) setLeadership(parsed.leadership);
         if (parsed.resources) setResources(parsed.resources);
+        if (parsed.users) setUsers(parsed.users);
+        if (parsed.currentUser) setCurrentUser(parsed.currentUser);
+        if (parsed.formFields) setFormFields(parsed.formFields);
       }
     } catch (e) {
       console.warn("Could not load stored CMS data:", e);
@@ -172,7 +377,6 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     getRegistrations().then(setRegistrations);
   }, []);
 
-  // Save to LocalStorage whenever content changes
   const saveAll = (data: {
     brand?: SiteBrand;
     contact?: SiteContact;
@@ -182,6 +386,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     notices?: NoticeItem[];
     leadership?: LeadershipMember[];
     resources?: ResourceItem[];
+    users?: AdminUser[];
+    currentUser?: AdminUser;
+    formFields?: FormFieldConfig[];
   }) => {
     try {
       const current = {
@@ -193,6 +400,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         notices: data.notices || notices,
         leadership: data.leadership || leadership,
         resources: data.resources || resources,
+        users: data.users || users,
+        currentUser: data.currentUser || currentUser,
+        formFields: data.formFields || formFields,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
     } catch (e) {
@@ -391,10 +601,81 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     setRegistrations((prev) => prev.filter((r) => r.id !== id));
   };
 
+  // Users & Access Control
+  const addUser = (u: Omit<AdminUser, "id" | "createdAt">) => {
+    const newUser: AdminUser = {
+      ...u,
+      id: `usr-${Date.now()}`,
+      createdAt: new Date().toISOString().split("T")[0],
+    };
+    setUsers((prev) => {
+      const updated = [...prev, newUser];
+      saveAll({ users: updated });
+      return updated;
+    });
+  };
+
+  const updateUser = (id: string, u: Partial<AdminUser>) => {
+    setUsers((prev) => {
+      const updated = prev.map((item) => (item.id === id ? { ...item, ...u } : item));
+      saveAll({ users: updated });
+      return updated;
+    });
+  };
+
+  const deleteUser = (id: string) => {
+    setUsers((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      saveAll({ users: updated });
+      return updated;
+    });
+  };
+
+  const updateCurrentUserProfile = (p: Partial<AdminUser>) => {
+    setCurrentUser((prev) => {
+      const updated = { ...prev, ...p };
+      saveAll({ currentUser: updated });
+      return updated;
+    });
+  };
+
+  // Form Fields
+  const addFormField = (f: Omit<FormFieldConfig, "id">) => {
+    const newField: FormFieldConfig = {
+      ...f,
+      id: `fld-${Date.now()}`,
+    };
+    setFormFields((prev) => {
+      const updated = [...prev, newField];
+      saveAll({ formFields: updated });
+      return updated;
+    });
+  };
+
+  const updateFormField = (id: string, f: Partial<FormFieldConfig>) => {
+    setFormFields((prev) => {
+      const updated = prev.map((item) => (item.id === id ? { ...item, ...f } : item));
+      saveAll({ formFields: updated });
+      return updated;
+    });
+  };
+
+  const deleteFormField = (id: string) => {
+    setFormFields((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      saveAll({ formFields: updated });
+      return updated;
+    });
+  };
+
+  const toggleFormField = (id: string, enabled: boolean) => {
+    updateFormField(id, { enabled });
+  };
+
   const resetToDefaults = () => {
-    if (confirm("Reset all CMS content to original BDS defaults? This will erase custom additions.")) {
+    if (confirm("Reset all CMS content to original BDS defaults? This will restore original settings.")) {
       localStorage.removeItem(STORAGE_KEY);
-      setBrand(siteContent.brand);
+      setBrand({ ...siteContent.brand, crestMotto: "জ্ঞানই আলো • যুক্তিই শক্তি", logoType: "svg" });
       setContact(siteContent.contact);
       setSocials(siteContent.socials);
       setTournaments(siteContent.tournaments);
@@ -402,6 +683,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       setNotices(siteContent.notices);
       setLeadership(siteContent.leadership);
       setResources(initialResources);
+      setUsers(initialUsers);
+      setCurrentUser(initialUsers[0]);
+      setFormFields(initialFormFields);
     }
   };
 
@@ -417,6 +701,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         leadership,
         resources,
         registrations,
+        users,
+        currentUser,
+        formFields,
 
         updateBrand,
         updateContact,
@@ -446,6 +733,16 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         refreshRegistrations,
         changeRegistrationStatus,
         deleteRegistration,
+
+        addUser,
+        updateUser,
+        deleteUser,
+        updateCurrentUserProfile,
+
+        addFormField,
+        updateFormField,
+        deleteFormField,
+        toggleFormField,
 
         resetToDefaults,
       }}

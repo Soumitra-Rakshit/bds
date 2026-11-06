@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
@@ -9,6 +10,9 @@ import PreRegisterModal from "./PreRegisterModal";
 import { CMSProvider } from "@/context/CMSContext";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isAdmin = pathname.startsWith("/admin");
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [selectedTournament, setSelectedTournament] = useState("BDS Invitationals 2026");
@@ -17,6 +21,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (title) setSelectedTournament(title);
     setRegisterModalOpen(true);
   };
+
+  if (isAdmin) {
+    return (
+      <CMSProvider>
+        <div className="min-h-screen bg-slate-950 text-slate-100 antialiased font-sans">
+          {children}
+        </div>
+      </CMSProvider>
+    );
+  }
 
   return (
     <CMSProvider>
