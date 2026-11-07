@@ -81,7 +81,7 @@ export default function TournamentsPage() {
               External Tournaments
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Sanctioned debating tournaments organized by affiliated institutional clubs across Bangladesh
+              Verified debating tournaments organized by affiliated institutional clubs across Bangladesh
             </p>
           </div>
 
@@ -142,12 +142,14 @@ export default function TournamentsPage() {
                 </div>
                 <span
                   className={`text-[10px] font-bold flex items-center gap-1 shrink-0 ${
-                    tournament.status === "Sanctioned"
+                    tournament.status === "Verified"
                       ? "text-emerald-600 dark:text-emerald-400"
+                      : tournament.status === "Event Not Launched"
+                      ? "text-purple-600 dark:text-purple-400"
                       : "text-amber-600 dark:text-amber-400"
                   }`}
                 >
-                  {tournament.status === "Sanctioned" ? (
+                  {tournament.status === "Verified" ? (
                     <CheckCircle className="w-3.5 h-3.5" />
                   ) : (
                     <Clock className="w-3.5 h-3.5" />
@@ -193,9 +195,13 @@ export default function TournamentsPage() {
                 href={tournament.facebookEventUrl || "https://www.facebook.com/BangladeshDebatersSociety"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-1.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0 ${
+                  tournament.status === "Event Not Launched"
+                    ? "bg-purple-100 text-purple-900 hover:bg-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border dark:border-purple-800"
+                    : "bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
+                }`}
               >
-                <span>See the Event</span>
+                <span>{tournament.status === "Event Not Launched" ? "Event Launching Soon" : "See the Event"}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

@@ -212,7 +212,7 @@ export default function AdminPage() {
     totalSlots: 32,
     facebookEventUrl: "",
     description: "",
-    status: "Sanctioned",
+    status: "Verified",
   });
 
   // Leadership Modal State
@@ -775,7 +775,7 @@ export default function AdminPage() {
         totalSlots: 32,
         facebookEventUrl: "",
         description: "",
-        status: "Sanctioned",
+        status: "Verified",
       });
     }
     setIsCircuitModalOpen(true);
@@ -2562,7 +2562,7 @@ export default function AdminPage() {
                     External Tournaments Directory
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Sanction and schedule external institutional club tournaments across Bangladesh.
+                    Verify and schedule external institutional club tournaments across Bangladesh.
                   </p>
                 </div>
                 <button
@@ -2584,9 +2584,11 @@ export default function AdminPage() {
                       <div className="flex items-center gap-2">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            c.status === "Sanctioned"
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-amber-500/20 text-amber-300"
+                            c.status === "Verified"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              : c.status === "Event Not Launched"
+                              ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                              : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                           }`}
                         >
                           {c.status}
@@ -2617,12 +2619,12 @@ export default function AdminPage() {
                         <button
                           onClick={() => {
                             cms.approveCircuitTournament(c.id);
-                            notify("Tournament sanctioned on circuit!");
+                            notify("Tournament verified for directory!");
                           }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center gap-1 transition"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Sanction</span>
+                          <span>Verify</span>
                         </button>
                       )}
                       <button
@@ -3962,7 +3964,7 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Circuit Sanction Status</label>
+                <label className="block font-bold mb-1 text-slate-300">Tournament Status</label>
                 <select
                   value={circuitFormData.status}
                   onChange={(e) =>
@@ -3973,7 +3975,8 @@ export default function AdminPage() {
                   }
                   className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                 >
-                  <option value="Sanctioned">Sanctioned</option>
+                  <option value="Verified">Verified</option>
+                  <option value="Event Not Launched">Event Not Launched</option>
                   <option value="Pending Review">Pending Review</option>
                 </select>
               </div>

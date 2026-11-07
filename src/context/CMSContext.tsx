@@ -609,7 +609,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   };
 
   const approveCircuitTournament = (id: string) => {
-    updateCircuitTournament(id, { status: "Sanctioned" });
+    updateCircuitTournament(id, { status: "Verified" });
   };
 
   // Notices

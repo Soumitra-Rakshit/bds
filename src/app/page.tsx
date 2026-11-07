@@ -298,7 +298,7 @@ export default function HomePage() {
             </div>
             <div>
               <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">External Tournaments</div>
-              <div className="text-[11px] text-slate-500">Sanctioned Club Events</div>
+              <div className="text-[11px] text-slate-500">Verified Institutional Directory</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />

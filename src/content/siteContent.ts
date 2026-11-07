@@ -169,7 +169,7 @@ export interface CircuitTournamentItem {
   totalSlots?: number;
   facebookEventUrl?: string;
   description?: string;
-  status: "Sanctioned" | "Pending Review";
+  status: "Verified" | "Event Not Launched" | "Pending Review";
 }
 
 export interface NoticeItem {
@@ -362,7 +362,7 @@ export const siteContent = {
       totalSlots: 48,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       description: "Premier inter-varsity debate championship hosted at University of Dhaka campus.",
-      status: "Sanctioned",
+      status: "Verified",
     },
     {
       id: "circuit-cu-championship",
@@ -379,7 +379,7 @@ export const siteContent = {
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       description: "Regional college parliamentary debate festival in British Parliamentary format.",
-      status: "Sanctioned",
+      status: "Verified",
     },
     {
       id: "circuit-sust-open",
@@ -396,7 +396,7 @@ export const siteContent = {
       totalSlots: 36,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       description: "Sylhet regional flagship open debating festival uniting debaters across all divisions.",
-      status: "Sanctioned",
+      status: "Event Not Launched",
     },
   ] as CircuitTournamentItem[],
 
