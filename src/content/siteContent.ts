@@ -132,11 +132,31 @@ export function getTournamentCategories(item: { categories?: TournamentCategory[
   return ["Open"];
 }
 
+export const BANGLADESH_DIVISIONS = [
+  "Dhaka",
+  "Chittagong",
+  "Rajshahi",
+  "Sylhet",
+  "Khulna",
+  "Barishal",
+  "Rangpur",
+  "Mymensingh",
+  "Cumilla",
+  "Gazipur",
+  "Other / Custom",
+] as const;
+
+export type LocationType = "Offline" | "Online" | "Hybrid" | "TBA";
+
 export interface TournamentItem {
   id: string;
   title: string;
   organizer?: string;
+  locationType?: "Offline" | "Online" | "Hybrid" | "TBA";
   city?: string;
+  venue?: string;
+  venueMapUrl?: string;
+  isLocationTba?: boolean;
   category?: string;
   categories: TournamentCategory[];
   format: string;
@@ -145,9 +165,14 @@ export interface TournamentItem {
   endDate?: string;
   dates: string;
   teamFee: string;
-  slotsFilled: number;
-  totalSlots: number;
+  isFeeTba?: boolean;
+  slotsFilled?: number;
+  totalSlots: number | string;
+  isSlotsTba?: boolean;
   facebookEventUrl?: string;
+  isFacebookUrlTba?: boolean;
+  preRegUrl?: string;
+  isPreRegTba?: boolean;
   imageUrl?: string;
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
   isSignature?: boolean;
@@ -158,7 +183,11 @@ export interface CircuitTournamentItem {
   id: string;
   title: string;
   organizer: string;
+  locationType?: "Offline" | "Online" | "Hybrid" | "TBA";
   city: string;
+  venue?: string;
+  venueMapUrl?: string;
+  isLocationTba?: boolean;
   category?: string;
   categories: TournamentCategory[];
   format: string;
@@ -167,8 +196,14 @@ export interface CircuitTournamentItem {
   endDate?: string;
   dates: string;
   teamFee?: string;
-  totalSlots?: number;
+  isFeeTba?: boolean;
+  slotsFilled?: number;
+  totalSlots?: number | string;
+  isSlotsTba?: boolean;
   facebookEventUrl?: string;
+  isFacebookUrlTba?: boolean;
+  preRegUrl?: string;
+  isPreRegTba?: boolean;
   imageUrl?: string;
   description?: string;
   status: "Verified" | "Event Not Launched" | "Pending Review";
@@ -269,7 +304,10 @@ export const siteContent = {
       id: "bds-invitationals-2026",
       title: "BDS Invitationals 2026",
       organizer: "Bangladesh Debaters Society",
+      locationType: "Offline",
       city: "Dhaka",
+      venue: "TSC Auditorium, University of Dhaka",
+      venueMapUrl: "https://maps.google.com/?q=TSC+University+of+Dhaka",
       category: "Open",
       categories: ["Open", "IC", "IV"],
       format: "AP",
@@ -290,7 +328,9 @@ export const siteContent = {
       id: "bds-national-school-college-2026",
       title: "BDS National School & College Parliamentary 2026",
       organizer: "Bangladesh Debaters Society",
+      locationType: "Offline",
       city: "Dhaka",
+      venue: "Mirpur Cantonment Campus",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)", "ISC (Open)"],
       format: "AP",
@@ -311,7 +351,9 @@ export const siteContent = {
       id: "bds-inter-school-2027",
       title: "BDS National Inter-School Championship 2027",
       organizer: "Bangladesh Debaters Society",
+      locationType: "Hybrid",
       city: "Dhaka",
+      venue: "BDS Secretariat & Online Circuit",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)"],
       format: "AP",
@@ -332,7 +374,9 @@ export const siteContent = {
       id: "bds-inter-club-2027",
       title: "BDS Inter-Club National Tournament 2027",
       organizer: "Bangladesh Debaters Society",
-      city: "Dhaka",
+      locationType: "Online",
+      city: "Online Virtual",
+      venue: "BDS Official Discord",
       category: "IC",
       categories: ["IC", "Open"],
       format: "BP",
@@ -357,15 +401,19 @@ export const siteContent = {
       id: "circuit-du-iv",
       title: "DUDS National Inter-Varsity 2026",
       organizer: "Dhaka University Debating Society (DUDS)",
+      locationType: "Offline",
+      city: "Dhaka",
+      venue: "Curzon Hall, University of Dhaka",
+      venueMapUrl: "https://maps.google.com/?q=Curzon+Hall+Dhaka",
       category: "IV",
       categories: ["IV", "Open"],
       format: "AP",
       startDate: "2026-12-05",
       endDate: "2026-12-07",
       dates: "5–7 Dec 2026",
-      city: "Dhaka",
       teamFee: "৳ ২,৫০০ (BDT)",
       totalSlots: 48,
+      preRegUrl: "https://forms.gle/duds-iv-2026",
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=1200&auto=format&fit=crop&q=80",
       description: "Premier inter-varsity debate championship hosted at University of Dhaka campus.",
@@ -375,13 +423,15 @@ export const siteContent = {
       id: "circuit-cu-championship",
       title: "Chittagong Inter-College Debate Festival",
       organizer: "Chittagong University Debating Society (CUDS)",
+      locationType: "Offline",
+      city: "Chittagong",
+      venue: "CUDS Debate Pavilion, CU Campus",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)", "ISC (Open)"],
       format: "BP",
       startDate: "2027-01-22",
       endDate: "2027-01-24",
       dates: "22–24 Jan 2027",
-      city: "Chittagong",
       teamFee: "৳ ১,৮০০ (BDT)",
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
@@ -393,13 +443,15 @@ export const siteContent = {
       id: "circuit-sust-open",
       title: "SUST National Debating Festival",
       organizer: "Shahjalal University Debating Society",
+      locationType: "Offline",
+      city: "Sylhet",
+      venue: "Central Auditorium, SUST",
       category: "Open",
       categories: ["Open"],
       format: "Australs",
       startDate: "2027-02-05",
       endDate: "2027-02-07",
       dates: "5–7 Feb 2027",
-      city: "Sylhet",
       teamFee: "৳ ২,২০০ (BDT)",
       totalSlots: 36,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",

@@ -27,6 +27,8 @@ import {
   TOURNAMENT_FORMAT_META,
   getTournamentCategories,
   formatDateRange,
+  BANGLADESH_DIVISIONS,
+  LocationType,
 } from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -79,6 +81,9 @@ import {
   AlertCircle,
   Server,
   Activity,
+  MapPin,
+  Globe,
+  Radio,
 } from "lucide-react";
 
 type CMSTab =
@@ -205,7 +210,11 @@ export default function AdminPage() {
   const [tournamentFormData, setTournamentFormData] = useState<Omit<TournamentItem, "id">>({
     title: "",
     organizer: "Bangladesh Debaters Society",
+    locationType: "Offline",
     city: "Dhaka",
+    venue: "Dhaka University Campus",
+    venueMapUrl: "",
+    isLocationTba: false,
     category: "Open",
     categories: ["Open"],
     format: "AP",
@@ -214,9 +223,14 @@ export default function AdminPage() {
     endDate: "",
     dates: "",
     teamFee: "৳ ২,৫০০ (BDT)",
+    isFeeTba: false,
     slotsFilled: 0,
     totalSlots: 64,
+    isSlotsTba: false,
     facebookEventUrl: "",
+    isFacebookUrlTba: false,
+    preRegUrl: "",
+    isPreRegTba: false,
     imageUrl: "",
     status: "Pre-Registration Open",
     isSignature: false,
@@ -229,7 +243,11 @@ export default function AdminPage() {
   const [circuitFormData, setCircuitFormData] = useState<Omit<CircuitTournamentItem, "id">>({
     title: "",
     organizer: "",
+    locationType: "Offline",
     city: "Dhaka",
+    venue: "",
+    venueMapUrl: "",
+    isLocationTba: false,
     category: "Open",
     categories: ["Open"],
     format: "AP",
@@ -238,8 +256,14 @@ export default function AdminPage() {
     endDate: "",
     dates: "",
     teamFee: "৳ ২,০০০ (BDT)",
+    isFeeTba: false,
+    slotsFilled: 0,
     totalSlots: 32,
+    isSlotsTba: false,
     facebookEventUrl: "",
+    isFacebookUrlTba: false,
+    preRegUrl: "",
+    isPreRegTba: false,
     imageUrl: "",
     description: "",
     status: "Verified",
@@ -702,10 +726,18 @@ export default function AdminPage() {
       setEditingTournamentId(item.id);
       const cats = getTournamentCategories(item);
       const isCustomFormat = !TOURNAMENT_FORMATS.includes(item.format as any);
+      const isFeeTba = item.teamFee?.trim().toUpperCase() === "TBA" || Boolean(item.isFeeTba);
+      const isSlotsTba = item.totalSlots === "TBA" || Boolean(item.isSlotsTba);
+      const isFbTba = item.facebookEventUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isFacebookUrlTba);
+      const isLocTba = item.locationType === "TBA" || item.city === "TBA" || Boolean(item.isLocationTba);
       setTournamentFormData({
         title: item.title,
         organizer: item.organizer || "Bangladesh Debaters Society",
+        locationType: item.locationType || (item.city?.toLowerCase().includes("online") ? "Online" : isLocTba ? "TBA" : "Offline"),
         city: item.city || "Dhaka",
+        venue: item.venue || "",
+        venueMapUrl: item.venueMapUrl || "",
+        isLocationTba: isLocTba,
         category: cats.join(", "),
         categories: cats,
         format: isCustomFormat ? "Custom" : (item.format || "AP"),
@@ -713,10 +745,15 @@ export default function AdminPage() {
         startDate: item.startDate || "",
         endDate: item.endDate || "",
         dates: item.dates || "",
-        teamFee: item.teamFee || "৳ ২,৫০০ (BDT)",
+        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ ২,৫০০ (BDT)"),
+        isFeeTba,
         slotsFilled: item.slotsFilled || 0,
-        totalSlots: item.totalSlots || 64,
-        facebookEventUrl: item.facebookEventUrl || "",
+        totalSlots: isSlotsTba ? "TBA" : (item.totalSlots || 64),
+        isSlotsTba,
+        facebookEventUrl: isFbTba ? "TBA" : (item.facebookEventUrl || ""),
+        isFacebookUrlTba: isFbTba,
+        preRegUrl: "",
+        isPreRegTba: false,
         imageUrl: item.imageUrl || "",
         status: item.status,
         isSignature: Boolean(item.isSignature),
@@ -727,7 +764,11 @@ export default function AdminPage() {
       setTournamentFormData({
         title: "",
         organizer: "Bangladesh Debaters Society",
+        locationType: "Offline",
         city: "Dhaka",
+        venue: "Dhaka University Campus",
+        venueMapUrl: "",
+        isLocationTba: false,
         category: "Open",
         categories: ["Open"],
         format: "AP",
@@ -736,9 +777,14 @@ export default function AdminPage() {
         endDate: "",
         dates: "",
         teamFee: "৳ ২,৫০০ (BDT)",
+        isFeeTba: false,
         slotsFilled: 0,
         totalSlots: 64,
+        isSlotsTba: false,
         facebookEventUrl: "",
+        isFacebookUrlTba: false,
+        preRegUrl: "",
+        isPreRegTba: false,
         imageUrl: "",
         status: "Pre-Registration Open",
         isSignature: false,
@@ -761,15 +807,26 @@ export default function AdminPage() {
         ? formatDateRange(tournamentFormData.startDate, tournamentFormData.endDate)
         : tournamentFormData.dates;
 
-    const payload = {
+    const finalCity =
+      tournamentFormData.locationType === "Online"
+        ? "Online"
+        : tournamentFormData.locationType === "TBA" || tournamentFormData.isLocationTba
+        ? "TBA"
+        : tournamentFormData.city || "Dhaka";
+
+    const payload: Omit<TournamentItem, "id"> = {
       ...tournamentFormData,
+      city: finalCity,
       format: finalFormat,
       dates: computedDates,
+      teamFee: tournamentFormData.isFeeTba ? "TBA" : (tournamentFormData.teamFee || "TBA"),
+      totalSlots: tournamentFormData.isSlotsTba ? "TBA" : (Number(tournamentFormData.totalSlots) || 0),
+      facebookEventUrl: tournamentFormData.isFacebookUrlTba ? "TBA" : tournamentFormData.facebookEventUrl,
     };
 
     if (editingTournamentId) {
       cms.updateTournament(editingTournamentId, payload);
-      notify("Tournament updated!");
+      notify("BDS tournament updated!");
     } else {
       cms.addTournament(payload);
       notify("BDS tournament created!");
@@ -785,10 +842,19 @@ export default function AdminPage() {
       setEditingCircuitId(item.id);
       const cats = getTournamentCategories(item);
       const isCustomFormat = !TOURNAMENT_FORMATS.includes(item.format as any);
+      const isFeeTba = item.teamFee?.trim().toUpperCase() === "TBA" || Boolean(item.isFeeTba);
+      const isSlotsTba = item.totalSlots === "TBA" || Boolean(item.isSlotsTba);
+      const isFbTba = item.facebookEventUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isFacebookUrlTba);
+      const isPreTba = item.preRegUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isPreRegTba);
+      const isLocTba = item.locationType === "TBA" || item.city === "TBA" || Boolean(item.isLocationTba);
       setCircuitFormData({
         title: item.title,
         organizer: item.organizer || "",
+        locationType: item.locationType || (item.city?.toLowerCase().includes("online") ? "Online" : isLocTba ? "TBA" : "Offline"),
         city: item.city || "Dhaka",
+        venue: item.venue || "",
+        venueMapUrl: item.venueMapUrl || "",
+        isLocationTba: isLocTba,
         category: cats.join(", "),
         categories: cats,
         format: isCustomFormat ? "Custom" : (item.format || "AP"),
@@ -796,9 +862,15 @@ export default function AdminPage() {
         startDate: item.startDate || "",
         endDate: item.endDate || "",
         dates: item.dates || "",
-        teamFee: item.teamFee || "৳ ২,০০০ (BDT)",
-        totalSlots: item.totalSlots || 32,
-        facebookEventUrl: item.facebookEventUrl || "",
+        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ ২,০০০ (BDT)"),
+        isFeeTba,
+        slotsFilled: item.slotsFilled || 0,
+        totalSlots: isSlotsTba ? "TBA" : (item.totalSlots || 32),
+        isSlotsTba,
+        facebookEventUrl: isFbTba ? "TBA" : (item.facebookEventUrl || ""),
+        isFacebookUrlTba: isFbTba,
+        preRegUrl: isPreTba ? "TBA" : (item.preRegUrl || ""),
+        isPreRegTba: isPreTba,
         imageUrl: item.imageUrl || "",
         description: item.description || "",
         status: item.status,
@@ -808,7 +880,11 @@ export default function AdminPage() {
       setCircuitFormData({
         title: "",
         organizer: "",
+        locationType: "Offline",
         city: "Dhaka",
+        venue: "",
+        venueMapUrl: "",
+        isLocationTba: false,
         category: "Open",
         categories: ["Open"],
         format: "AP",
@@ -817,8 +893,14 @@ export default function AdminPage() {
         endDate: "",
         dates: "",
         teamFee: "৳ ২,০০০ (BDT)",
+        isFeeTba: false,
+        slotsFilled: 0,
         totalSlots: 32,
+        isSlotsTba: false,
         facebookEventUrl: "",
+        isFacebookUrlTba: false,
+        preRegUrl: "",
+        isPreRegTba: false,
         imageUrl: "",
         description: "",
         status: "Verified",
@@ -840,18 +922,30 @@ export default function AdminPage() {
         ? formatDateRange(circuitFormData.startDate, circuitFormData.endDate)
         : circuitFormData.dates;
 
-    const payload = {
+    const finalCity =
+      circuitFormData.locationType === "Online"
+        ? "Online"
+        : circuitFormData.locationType === "TBA" || circuitFormData.isLocationTba
+        ? "TBA"
+        : circuitFormData.city || "Dhaka";
+
+    const payload: Omit<CircuitTournamentItem, "id"> = {
       ...circuitFormData,
+      city: finalCity,
       format: finalFormat,
       dates: computedDates,
+      teamFee: circuitFormData.isFeeTba ? "TBA" : (circuitFormData.teamFee || "TBA"),
+      totalSlots: circuitFormData.isSlotsTba ? "TBA" : (Number(circuitFormData.totalSlots) || 0),
+      facebookEventUrl: circuitFormData.isFacebookUrlTba ? "TBA" : circuitFormData.facebookEventUrl,
+      preRegUrl: circuitFormData.isPreRegTba ? "TBA" : circuitFormData.preRegUrl,
     };
 
     if (editingCircuitId) {
       cms.updateCircuitTournament(editingCircuitId, payload);
-      notify("Tournament updated!");
+      notify("External tournament updated!");
     } else {
       cms.addCircuitTournament(payload);
-      notify("Tournament published!");
+      notify("External tournament created!");
     }
     setIsCircuitModalOpen(false);
   };
@@ -3899,29 +3993,155 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host Organizer / Club *</label>
-                  <input
-                    type="text"
-                    required
-                    value={tournamentFormData.organizer || "Bangladesh Debaters Society"}
-                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, organizer: e.target.value })}
-                    placeholder="e.g. Bangladesh Debaters Society"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Host Organizer / Organization *</label>
+                <input
+                  type="text"
+                  required
+                  value={tournamentFormData.organizer || "Bangladesh Debaters Society"}
+                  onChange={(e) => setTournamentFormData({ ...tournamentFormData, organizer: e.target.value })}
+                  placeholder="e.g. Bangladesh Debaters Society"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
+              </div>
+
+              {/* Host City / Location & Mode Architecture */}
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-amber-400" />
+                    <span>Host Location & Event Mode *</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tournamentFormData.isLocationTba || tournamentFormData.locationType === "TBA"}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setTournamentFormData({ ...tournamentFormData, locationType: "TBA", isLocationTba: true });
+                        } else {
+                          setTournamentFormData({ ...tournamentFormData, locationType: "Offline", isLocationTba: false });
+                        }
+                      }}
+                      className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                    />
+                    <span>Location TBA</span>
+                  </label>
                 </div>
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host City *</label>
-                  <input
-                    type="text"
-                    required
-                    value={tournamentFormData.city || "Dhaka"}
-                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, city: e.target.value })}
-                    placeholder="e.g. Dhaka"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
+
+                {/* Mode Selector Pills */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Offline", isLocationTba: false })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      tournamentFormData.locationType === "Offline" && !tournamentFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Building className="w-3.5 h-3.5" />
+                    <span>In-Person</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Online", isLocationTba: false, city: "Online" })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      tournamentFormData.locationType === "Online" && !tournamentFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Online (Discord)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Hybrid", isLocationTba: false })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      tournamentFormData.locationType === "Hybrid" && !tournamentFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Radio className="w-3.5 h-3.5" />
+                    <span>Hybrid</span>
+                  </button>
                 </div>
+
+                {/* Dynamic Conditional Location Fields */}
+                {tournamentFormData.isLocationTba || tournamentFormData.locationType === "TBA" ? (
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
+                  </div>
+                ) : tournamentFormData.locationType === "Online" ? (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform *</label>
+                        <select
+                          value={tournamentFormData.venue || "Discord"}
+                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, venue: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        >
+                          <option value="Discord">Discord Server</option>
+                          <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
+                          <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
+                          <option value="Google Meet">Google Meet</option>
+                          <option value="Online Virtual Portal">Online Virtual Portal</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Server / Channel Link or Tag</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. discord.gg/bds or #announcements"
+                          value={tournamentFormData.venueMapUrl || ""}
+                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, venueMapUrl: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
+                        <select
+                          value={tournamentFormData.city || "Dhaka"}
+                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, city: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        >
+                          {BANGLADESH_DIVISIONS.map((div) => (
+                            <option key={div} value={div}>{div}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Dhaka University (TSC & Arts Building)"
+                          value={tournamentFormData.venue || ""}
+                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, venue: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
+                      <input
+                        type="url"
+                        placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
+                        value={tournamentFormData.venueMapUrl || ""}
+                        onChange={(e) => setTournamentFormData({ ...tournamentFormData, venueMapUrl: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px]"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tournament Categories (Multi-Select with Full Forms) */}
@@ -4047,11 +4267,11 @@ export default function AdminPage() {
                 )}
               </div>
 
-              {/* Real Date Picker: From Date & To Date */}
+              {/* Tournament Schedule */}
               <div className="p-3 rounded-2xl bg-slate-800/60 border border-white/10 space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-300">
-                    Tournament Schedule (Real Date Picker) *
+                    Tournament Schedule *
                   </label>
                   {(tournamentFormData.startDate || tournamentFormData.endDate) && (
                     <span className="text-[11px] font-bold text-amber-400">
@@ -4111,12 +4331,12 @@ export default function AdminPage() {
                     <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                        checked={tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setTournamentFormData({ ...tournamentFormData, teamFee: "TBA" });
+                            setTournamentFormData({ ...tournamentFormData, teamFee: "TBA", isFeeTba: true });
                           } else {
-                            setTournamentFormData({ ...tournamentFormData, teamFee: "৳ ২,৫০০ (BDT)" });
+                            setTournamentFormData({ ...tournamentFormData, teamFee: "৳ ২,৫০০ (BDT)", isFeeTba: false });
                           }
                         }}
                         className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
@@ -4127,71 +4347,60 @@ export default function AdminPage() {
                   <input
                     type="text"
                     value={tournamentFormData.teamFee}
-                    disabled={tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                    disabled={tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
                     onChange={(e) => setTournamentFormData({ ...tournamentFormData, teamFee: e.target.value })}
                     placeholder="৳ ২,৫০০ (BDT) or TBA"
                     className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
-                      tournamentFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
+                      tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
                     }`}
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Total Slots (Team Cap)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">Total Team Slots (Cap)</label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tournamentFormData.isSlotsTba || String(tournamentFormData.totalSlots).toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setTournamentFormData({ ...tournamentFormData, totalSlots: "TBA", isSlotsTba: true });
+                          } else {
+                            setTournamentFormData({ ...tournamentFormData, totalSlots: 64, isSlotsTba: false });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
                   <input
-                    type="number"
+                    type="text"
                     value={tournamentFormData.totalSlots}
+                    disabled={tournamentFormData.isSlotsTba || String(tournamentFormData.totalSlots).toUpperCase() === "TBA"}
                     onChange={(e) =>
-                      setTournamentFormData({ ...tournamentFormData, totalSlots: Number(e.target.value) })
+                      setTournamentFormData({ ...tournamentFormData, totalSlots: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                    placeholder="e.g. 64 or TBA"
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      tournamentFormData.isSlotsTba || String(tournamentFormData.totalSlots).toUpperCase() === "TBA"
+                        ? "opacity-60 cursor-not-allowed font-bold text-amber-400"
+                        : ""
+                    }`}
                   />
                 </div>
               </div>
 
-              {/* Facebook Event Link */}
-              <div>
-                <label className="block font-bold mb-1 text-slate-300">
-                  Facebook Event Link <span className="text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://www.facebook.com/events/1234567890..."
-                  value={tournamentFormData.facebookEventUrl || ""}
-                  onChange={(e) =>
-                    setTournamentFormData({ ...tournamentFormData, facebookEventUrl: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1 text-slate-300">Registration Status</label>
-                <select
-                  value={tournamentFormData.status}
-                  onChange={(e) =>
-                    setTournamentFormData({
-                      ...tournamentFormData,
-                      status: e.target.value as TournamentItem["status"],
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                >
-                  <option value="Pre-Registration Open">Pre-Registration Open</option>
-                  <option value="Pre-Registration Scheduled">Pre-Registration Scheduled</option>
-                  <option value="Registration Closed">Registration Closed</option>
-                </select>
-              </div>
-
-              {/* Tournament Picture / Poster Attachment */}
+              {/* Event Banner */}
               <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
                       <ImageIcon className="w-4 h-4 text-amber-400" />
-                      <span>Tournament Picture / Promotional Poster</span>
+                      <span>Event Banner</span>
                     </label>
                     <p className="text-[10px] text-slate-400">
-                      Upload an official poster artwork, stage photograph, or paste an image URL.
+                      Attach promotional banner or stage artwork (PNG, JPG, WebP).
                     </p>
                   </div>
                   {tournamentFormData.imageUrl && (
@@ -4200,7 +4409,7 @@ export default function AdminPage() {
                       onClick={() => setTournamentFormData({ ...tournamentFormData, imageUrl: "" })}
                       className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
                     >
-                      ✕ Remove Picture
+                      ✕ Remove Banner
                     </button>
                   )}
                 </div>
@@ -4209,12 +4418,12 @@ export default function AdminPage() {
                   <div className="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950/60 max-h-44 group">
                     <img
                       src={tournamentFormData.imageUrl}
-                      alt="Tournament Poster Preview"
+                      alt="Event Banner Preview"
                       className="w-full h-44 object-cover object-center"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
                       <span className="text-[10px] text-slate-200 font-mono truncate">
-                        {tournamentFormData.imageUrl.startsWith("data:") ? "Uploaded Image File Attached" : tournamentFormData.imageUrl}
+                        {tournamentFormData.imageUrl.startsWith("data:") ? "Uploaded Image Banner Attached" : tournamentFormData.imageUrl}
                       </span>
                     </div>
                   </div>
@@ -4222,7 +4431,7 @@ export default function AdminPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
                       <FileUp className="w-5 h-5 text-amber-400" />
-                      <span className="text-xs font-bold text-slate-200">Upload Poster File</span>
+                      <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
                       <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
                       <input
                         type="file"
@@ -4245,10 +4454,10 @@ export default function AdminPage() {
                     </label>
 
                     <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Or Image Web URL</label>
+                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Image URL</label>
                       <input
                         type="url"
-                        placeholder="https://.../poster.jpg"
+                        placeholder="https://.../banner.jpg"
                         value={tournamentFormData.imageUrl || ""}
                         onChange={(e) => setTournamentFormData({ ...tournamentFormData, imageUrl: e.target.value })}
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
@@ -4258,15 +4467,72 @@ export default function AdminPage() {
                 )}
               </div>
 
+              {/* Event Description */}
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Description / Guidelines</label>
+                <label className="block font-bold mb-1 text-slate-300">Event Description</label>
                 <textarea
                   rows={3}
-                  placeholder="Brief details about adjudication core, motions format, team builder drafting, or awards..."
+                  placeholder="Brief details about tournament format, adjudication core, motions format, team builder drafting, or awards..."
                   value={tournamentFormData.description}
                   onChange={(e) => setTournamentFormData({ ...tournamentFormData, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                 />
+              </div>
+
+              {/* Facebook Event Link */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-300">
+                    Facebook Event Link <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tournamentFormData.isFacebookUrlTba || tournamentFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setTournamentFormData({ ...tournamentFormData, facebookEventUrl: "TBA", isFacebookUrlTba: true });
+                        } else {
+                          setTournamentFormData({ ...tournamentFormData, facebookEventUrl: "", isFacebookUrlTba: false });
+                        }
+                      }}
+                      className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                    />
+                    <span>Mark as TBA</span>
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  disabled={tournamentFormData.isFacebookUrlTba || tournamentFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
+                  placeholder="https://www.facebook.com/events/1234567890... or TBA"
+                  value={tournamentFormData.facebookEventUrl || ""}
+                  onChange={(e) =>
+                    setTournamentFormData({ ...tournamentFormData, facebookEventUrl: e.target.value })
+                  }
+                  className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                    tournamentFormData.isFacebookUrlTba || tournamentFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"
+                      ? "opacity-60 cursor-not-allowed font-bold text-amber-400"
+                      : ""
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Registration Status</label>
+                <select
+                  value={tournamentFormData.status}
+                  onChange={(e) =>
+                    setTournamentFormData({
+                      ...tournamentFormData,
+                      status: e.target.value as TournamentItem["status"],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                >
+                  <option value="Pre-Registration Open">Pre-Registration Open</option>
+                  <option value="Pre-Registration Scheduled">Pre-Registration Scheduled</option>
+                  <option value="Registration Closed">Registration Closed</option>
+                </select>
               </div>
 
               <div className="flex items-center gap-2 pt-1">
@@ -4333,29 +4599,155 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host Club / Institution *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Dhaka University Debating Society"
-                    value={circuitFormData.organizer}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, organizer: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Host Club / Institution *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dhaka University Debating Society"
+                  value={circuitFormData.organizer}
+                  onChange={(e) => setCircuitFormData({ ...circuitFormData, organizer: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
+              </div>
+
+              {/* Host City / Location & Mode Architecture */}
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-amber-400" />
+                    <span>Host Location & Event Mode *</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={circuitFormData.isLocationTba || circuitFormData.locationType === "TBA"}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setCircuitFormData({ ...circuitFormData, locationType: "TBA", isLocationTba: true });
+                        } else {
+                          setCircuitFormData({ ...circuitFormData, locationType: "Offline", isLocationTba: false });
+                        }
+                      }}
+                      className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                    />
+                    <span>Location TBA</span>
+                  </label>
                 </div>
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host City *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Dhaka, Chittagong"
-                    value={circuitFormData.city}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, city: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
+
+                {/* Mode Selector Pills */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Offline", isLocationTba: false })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      circuitFormData.locationType === "Offline" && !circuitFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Building className="w-3.5 h-3.5" />
+                    <span>In-Person</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Online", isLocationTba: false, city: "Online" })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      circuitFormData.locationType === "Online" && !circuitFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Online (Discord)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Hybrid", isLocationTba: false })}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                      circuitFormData.locationType === "Hybrid" && !circuitFormData.isLocationTba
+                        ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                        : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Radio className="w-3.5 h-3.5" />
+                    <span>Hybrid</span>
+                  </button>
                 </div>
+
+                {/* Dynamic Conditional Location Fields */}
+                {circuitFormData.isLocationTba || circuitFormData.locationType === "TBA" ? (
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
+                  </div>
+                ) : circuitFormData.locationType === "Online" ? (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform *</label>
+                        <select
+                          value={circuitFormData.venue || "Discord"}
+                          onChange={(e) => setCircuitFormData({ ...circuitFormData, venue: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        >
+                          <option value="Discord">Discord Server</option>
+                          <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
+                          <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
+                          <option value="Google Meet">Google Meet</option>
+                          <option value="Online Virtual Portal">Online Virtual Portal</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Server / Channel Link or Tag</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. discord.gg/club or #announcements"
+                          value={circuitFormData.venueMapUrl || ""}
+                          onChange={(e) => setCircuitFormData({ ...circuitFormData, venueMapUrl: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
+                        <select
+                          value={circuitFormData.city || "Dhaka"}
+                          onChange={(e) => setCircuitFormData({ ...circuitFormData, city: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        >
+                          {BANGLADESH_DIVISIONS.map((div) => (
+                            <option key={div} value={div}>{div}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Host University Campus or Auditorium"
+                          value={circuitFormData.venue || ""}
+                          onChange={(e) => setCircuitFormData({ ...circuitFormData, venue: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
+                      <input
+                        type="url"
+                        placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
+                        value={circuitFormData.venueMapUrl || ""}
+                        onChange={(e) => setCircuitFormData({ ...circuitFormData, venueMapUrl: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px]"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tournament Categories (Multi-Select with Full Forms) */}
@@ -4481,11 +4873,11 @@ export default function AdminPage() {
                 )}
               </div>
 
-              {/* Real Date Picker: From Date & To Date */}
+              {/* Tournament Schedule */}
               <div className="p-3 rounded-2xl bg-slate-800/60 border border-white/10 space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-300">
-                    Tournament Schedule (Real Date Picker) *
+                    Tournament Schedule *
                   </label>
                   {(circuitFormData.startDate || circuitFormData.endDate) && (
                     <span className="text-[11px] font-bold text-amber-400">
@@ -4545,12 +4937,12 @@ export default function AdminPage() {
                     <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                        checked={circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setCircuitFormData({ ...circuitFormData, teamFee: "TBA" });
+                            setCircuitFormData({ ...circuitFormData, teamFee: "TBA", isFeeTba: true });
                           } else {
-                            setCircuitFormData({ ...circuitFormData, teamFee: "৳ ২,০০০ (BDT)" });
+                            setCircuitFormData({ ...circuitFormData, teamFee: "৳ ২,০০০ (BDT)", isFeeTba: false });
                           }
                         }}
                         className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
@@ -4561,71 +4953,60 @@ export default function AdminPage() {
                   <input
                     type="text"
                     value={circuitFormData.teamFee || ""}
-                    disabled={circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                    disabled={circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
                     onChange={(e) => setCircuitFormData({ ...circuitFormData, teamFee: e.target.value })}
                     placeholder="e.g. ৳ ২,০০০ (BDT) or TBA"
                     className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
-                      circuitFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
+                      circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
                     }`}
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Total Slots (Team Cap)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">Total Team Slots (Cap)</label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={circuitFormData.isSlotsTba || String(circuitFormData.totalSlots).toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCircuitFormData({ ...circuitFormData, totalSlots: "TBA", isSlotsTba: true });
+                          } else {
+                            setCircuitFormData({ ...circuitFormData, totalSlots: 32, isSlotsTba: false });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
                   <input
-                    type="number"
-                    value={circuitFormData.totalSlots || 32}
+                    type="text"
+                    value={circuitFormData.totalSlots || ""}
+                    disabled={circuitFormData.isSlotsTba || String(circuitFormData.totalSlots).toUpperCase() === "TBA"}
                     onChange={(e) =>
-                      setCircuitFormData({ ...circuitFormData, totalSlots: Number(e.target.value) })
+                      setCircuitFormData({ ...circuitFormData, totalSlots: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                    placeholder="e.g. 32 or TBA"
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      circuitFormData.isSlotsTba || String(circuitFormData.totalSlots).toUpperCase() === "TBA"
+                        ? "opacity-60 cursor-not-allowed font-bold text-amber-400"
+                        : ""
+                    }`}
                   />
                 </div>
               </div>
 
-              {/* Facebook Event Link */}
-              <div>
-                <label className="block font-bold mb-1 text-slate-300">
-                  Facebook Event Link <span className="text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://www.facebook.com/events/1234567890..."
-                  value={circuitFormData.facebookEventUrl || ""}
-                  onChange={(e) =>
-                    setCircuitFormData({ ...circuitFormData, facebookEventUrl: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1 text-slate-300">Tournament Status</label>
-                <select
-                  value={circuitFormData.status}
-                  onChange={(e) =>
-                    setCircuitFormData({
-                      ...circuitFormData,
-                      status: e.target.value as CircuitTournamentItem["status"],
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                >
-                  <option value="Verified">Verified</option>
-                  <option value="Event Not Launched">Event Not Launched</option>
-                  <option value="Pending Review">Pending Review</option>
-                </select>
-              </div>
-
-              {/* Tournament Picture / Poster Attachment */}
+              {/* Event Banner */}
               <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
                       <ImageIcon className="w-4 h-4 text-amber-400" />
-                      <span>Tournament Picture / Promotional Poster</span>
+                      <span>Event Banner</span>
                     </label>
                     <p className="text-[10px] text-slate-400">
-                      Upload an official poster artwork, stage photograph, or paste an image URL.
+                      Attach promotional banner or stage artwork (PNG, JPG, WebP).
                     </p>
                   </div>
                   {circuitFormData.imageUrl && (
@@ -4634,7 +5015,7 @@ export default function AdminPage() {
                       onClick={() => setCircuitFormData({ ...circuitFormData, imageUrl: "" })}
                       className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
                     >
-                      ✕ Remove Picture
+                      ✕ Remove Banner
                     </button>
                   )}
                 </div>
@@ -4643,12 +5024,12 @@ export default function AdminPage() {
                   <div className="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950/60 max-h-44 group">
                     <img
                       src={circuitFormData.imageUrl}
-                      alt="Tournament Poster Preview"
+                      alt="Event Banner Preview"
                       className="w-full h-44 object-cover object-center"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
                       <span className="text-[10px] text-slate-200 font-mono truncate">
-                        {circuitFormData.imageUrl.startsWith("data:") ? "Uploaded Image File Attached" : circuitFormData.imageUrl}
+                        {circuitFormData.imageUrl.startsWith("data:") ? "Uploaded Image Banner Attached" : circuitFormData.imageUrl}
                       </span>
                     </div>
                   </div>
@@ -4656,7 +5037,7 @@ export default function AdminPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
                       <FileUp className="w-5 h-5 text-amber-400" />
-                      <span className="text-xs font-bold text-slate-200">Upload Poster File</span>
+                      <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
                       <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
                       <input
                         type="file"
@@ -4679,10 +5060,10 @@ export default function AdminPage() {
                     </label>
 
                     <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Or Image Web URL</label>
+                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Image URL</label>
                       <input
                         type="url"
-                        placeholder="https://.../poster.jpg"
+                        placeholder="https://.../banner.jpg"
                         value={circuitFormData.imageUrl || ""}
                         onChange={(e) => setCircuitFormData({ ...circuitFormData, imageUrl: e.target.value })}
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
@@ -4692,15 +5073,113 @@ export default function AdminPage() {
                 )}
               </div>
 
+              {/* Event Description */}
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Description / Guidelines</label>
+                <label className="block font-bold mb-1 text-slate-300">Event Description</label>
                 <textarea
                   rows={3}
-                  placeholder="Brief summary of guidelines, tournament eligibility, motions nuances..."
+                  placeholder="Brief summary of guidelines, tournament eligibility, motions format, adjudication core..."
                   value={circuitFormData.description || ""}
                   onChange={(e) => setCircuitFormData({ ...circuitFormData, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                 />
+              </div>
+
+              {/* Facebook Event Link & Pre-Registration Form Link */}
+              <div className="space-y-3">
+                {/* Facebook Event Link */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">
+                      Facebook Event Link <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={circuitFormData.isFacebookUrlTba || circuitFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCircuitFormData({ ...circuitFormData, facebookEventUrl: "TBA", isFacebookUrlTba: true });
+                          } else {
+                            setCircuitFormData({ ...circuitFormData, facebookEventUrl: "", isFacebookUrlTba: false });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    disabled={circuitFormData.isFacebookUrlTba || circuitFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
+                    placeholder="https://www.facebook.com/events/1234567890... or TBA"
+                    value={circuitFormData.facebookEventUrl || ""}
+                    onChange={(e) =>
+                      setCircuitFormData({ ...circuitFormData, facebookEventUrl: e.target.value })
+                    }
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      circuitFormData.isFacebookUrlTba || circuitFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"
+                        ? "opacity-60 cursor-not-allowed font-bold text-amber-400"
+                        : ""
+                    }`}
+                  />
+                </div>
+
+                {/* Pre-Registration Link (For External Tournaments) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">
+                      Pre-Registration Link / Portal URL <span className="text-slate-400 font-normal">(Direct Form / Tabbycat)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={circuitFormData.isPreRegTba || circuitFormData.preRegUrl?.trim().toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCircuitFormData({ ...circuitFormData, preRegUrl: "TBA", isPreRegTba: true });
+                          } else {
+                            setCircuitFormData({ ...circuitFormData, preRegUrl: "", isPreRegTba: false });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    disabled={circuitFormData.isPreRegTba || circuitFormData.preRegUrl?.trim().toUpperCase() === "TBA"}
+                    placeholder="https://forms.gle/... or https://tabbycat.org/... or TBA"
+                    value={circuitFormData.preRegUrl || ""}
+                    onChange={(e) =>
+                      setCircuitFormData({ ...circuitFormData, preRegUrl: e.target.value })
+                    }
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      circuitFormData.isPreRegTba || circuitFormData.preRegUrl?.trim().toUpperCase() === "TBA"
+                        ? "opacity-60 cursor-not-allowed font-bold text-amber-400"
+                        : ""
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Tournament Status</label>
+                <select
+                  value={circuitFormData.status}
+                  onChange={(e) =>
+                    setCircuitFormData({
+                      ...circuitFormData,
+                      status: e.target.value as CircuitTournamentItem["status"],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                >
+                  <option value="Verified">Verified</option>
+                  <option value="Event Not Launched">Event Not Launched</option>
+                  <option value="Pending Review">Pending Review</option>
+                </select>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2 sticky bottom-0 bg-slate-900 py-2 border-t border-white/10">

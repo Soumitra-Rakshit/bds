@@ -37,7 +37,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <div className="relative min-h-screen flex flex-col justify-between">
         <div>
           <Header />
-          <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-16">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-16 pb-28 md:pb-24">
             {children}
           </main>
         </div>

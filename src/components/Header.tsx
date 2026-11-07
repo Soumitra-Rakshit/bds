@@ -15,6 +15,8 @@ export default function Header() {
   const [isDark, setIsDark] = useState(false);
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
+  const isManualNavRef = React.useRef(false);
+  const manualNavTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const isDarkMode = document.documentElement.classList.contains("dark");
@@ -42,32 +44,52 @@ export default function Header() {
     }
 
     const checkHashAndScroll = () => {
-      const hash = window.location.hash;
-      if (hash === "#about") {
-        setActiveHref("/#about");
-        return;
-      }
+      // If user explicitly clicked a navigation link, don't let scroll-spy override for a moment
+      if (isManualNavRef.current) return;
 
       const aboutSection = document.getElementById("about");
       if (aboutSection) {
         const rect = aboutSection.getBoundingClientRect();
-        // If about section is in viewport view
-        if (rect.top <= 250 && rect.bottom >= 150) {
+        // Section is in view if top is near top of viewport or bottom is still visible
+        if (rect.top <= 280 && rect.bottom >= 120) {
           setActiveHref("/#about");
           return;
         }
       }
 
-      setActiveHref("/");
+      // If near top of page, activate Home
+      if (window.scrollY < 200) {
+        setActiveHref("/");
+        return;
+      }
+
+      const hash = window.location.hash;
+      if (hash === "#about") {
+        setActiveHref("/#about");
+      } else if (window.scrollY < 500) {
+        setActiveHref("/");
+      }
     };
 
-    checkHashAndScroll();
+    if (window.location.hash === "#about") {
+      setActiveHref("/#about");
+      const aboutSection = document.getElementById("about");
+      if (aboutSection) {
+        setTimeout(() => {
+          aboutSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      }
+    } else {
+      checkHashAndScroll();
+    }
+
     window.addEventListener("scroll", checkHashAndScroll, { passive: true });
     window.addEventListener("hashchange", checkHashAndScroll);
 
     return () => {
       window.removeEventListener("scroll", checkHashAndScroll);
       window.removeEventListener("hashchange", checkHashAndScroll);
+      if (manualNavTimerRef.current) clearTimeout(manualNavTimerRef.current);
     };
   }, [pathname]);
 
@@ -86,13 +108,43 @@ export default function Header() {
     };
 
     updateGlider();
+    const rafId = requestAnimationFrame(updateGlider);
     window.addEventListener("resize", updateGlider);
-    return () => window.removeEventListener("resize", updateGlider);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updateGlider);
+    };
   }, [activeHref]);
 
+  const handleNavClick = (href: string, e: React.MouseEvent) => {
+    setActiveHref(href);
+    isManualNavRef.current = true;
+    if (manualNavTimerRef.current) clearTimeout(manualNavTimerRef.current);
+    manualNavTimerRef.current = setTimeout(() => {
+      isManualNavRef.current = false;
+    }, 1000);
+
+    if (href === "/#about") {
+      if (pathname === "/") {
+        e.preventDefault();
+        const aboutEl = document.getElementById("about");
+        if (aboutEl) {
+          aboutEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          window.history.pushState(null, "", "/#about");
+        }
+      }
+    } else if (href === "/") {
+      if (pathname === "/") {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.history.pushState(null, "", "/");
+      }
+    }
+  };
+
   return (
-    <header className="sticky top-2 z-40 max-w-7xl mx-auto px-4 sm:px-8 pt-2">
-      <div className="duds-pill-nav rounded-full px-3.5 sm:px-5 py-2 flex items-center justify-between shadow-lg">
+    <header className="sticky top-3 sm:top-5 lg:top-6 z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 transition-all duration-200">
+      <div className="duds-pill-nav rounded-full px-3.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between shadow-lg">
         {/* Brand Left */}
         <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
@@ -140,7 +192,7 @@ export default function Header() {
                 href={item.href}
                 prefetch={true}
                 data-nav-href={item.href}
-                onClick={() => setActiveHref(item.href)}
+                onClick={(e) => handleNavClick(item.href, e)}
                 className={`relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
                   isActive
                     ? "text-[#0B2545] dark:text-white font-bold"

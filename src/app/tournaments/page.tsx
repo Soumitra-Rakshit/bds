@@ -12,8 +12,10 @@ import {
   TournamentFormat,
   getTournamentCategories,
   formatDateRange,
+  BANGLADESH_DIVISIONS,
+  LocationType,
 } from "@/content/siteContent";
-import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon } from "lucide-react";
+import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight } from "lucide-react";
 
 export default function TournamentsPage() {
   const { circuitTournaments, addCircuitTournament } = useCMS();
@@ -27,10 +29,21 @@ export default function TournamentsPage() {
   const [customFormat, setCustomFormat] = useState<string>("");
   const [modalStartDate, setModalStartDate] = useState<string>("");
   const [modalEndDate, setModalEndDate] = useState<string>("");
-  const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
-  const [modalImageUrl, setModalImageUrl] = useState<string>("");
+  const [modalLocationType, setModalLocationType] = useState<LocationType>("Offline");
+  const [modalCity, setModalCity] = useState<string>("Dhaka");
+  const [modalVenue, setModalVenue] = useState<string>("");
+  const [modalVenueMapUrl, setModalVenueMapUrl] = useState<string>("");
+  const [isLocationTba, setIsLocationTba] = useState<boolean>(false);
   const [modalTeamFee, setModalTeamFee] = useState<string>("৳ ২,০০০ (BDT)");
   const [isFeeTBA, setIsFeeTBA] = useState<boolean>(false);
+  const [modalTotalSlots, setModalTotalSlots] = useState<string>("32");
+  const [isSlotsTba, setIsSlotsTba] = useState<boolean>(false);
+  const [modalImageUrl, setModalImageUrl] = useState<string>("");
+  const [modalDescription, setModalDescription] = useState<string>("");
+  const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
+  const [isFacebookUrlTba, setIsFacebookUrlTba] = useState<boolean>(false);
+  const [modalPreRegUrl, setModalPreRegUrl] = useState<string>("");
+  const [isPreRegTba, setIsPreRegTba] = useState<boolean>(false);
 
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
 
@@ -54,7 +67,11 @@ export default function TournamentsPage() {
     addCircuitTournament({
       title: String(formData.get("title") || ""),
       organizer: String(formData.get("organizer") || ""),
-      city: String(formData.get("city") || "Dhaka"),
+      city: modalLocationType === "Online" ? "Online Virtual" : modalCity,
+      locationType: modalLocationType,
+      venue: modalVenue,
+      venueMapUrl: modalVenueMapUrl,
+      isLocationTba,
       categories: modalCategories,
       category: modalCategories.join(", "),
       format: finalFormat,
@@ -62,10 +79,15 @@ export default function TournamentsPage() {
       endDate: modalEndDate,
       dates: computedDates,
       teamFee: isFeeTBA ? "TBA" : (modalTeamFee || String(formData.get("teamFee") || "৳ ২,০০০ (BDT)")),
-      totalSlots: Number(formData.get("totalSlots") || 32),
-      facebookEventUrl: modalFacebookEventUrl,
+      isFeeTba: isFeeTBA,
+      totalSlots: isSlotsTba ? "TBA" : (Number(modalTotalSlots) || 32),
+      isSlotsTba,
+      facebookEventUrl: isFacebookUrlTba ? "TBA" : modalFacebookEventUrl,
+      isFacebookUrlTba,
+      preRegUrl: isPreRegTba ? "TBA" : modalPreRegUrl,
+      isPreRegTba,
       imageUrl: modalImageUrl,
-      description: String(formData.get("description") || ""),
+      description: modalDescription || String(formData.get("description") || ""),
       status: "Pending Review",
     });
 
@@ -181,14 +203,56 @@ export default function TournamentsPage() {
                 Organized by: <strong>{tournament.organizer}</strong>
               </div>
 
-              <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 pt-1">
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{tournament.dates}</span>
+              <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 pt-1 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Location:</span>
+                  <div className="flex items-center gap-1 font-semibold text-right max-w-[65%]">
+                    {tournament.isLocationTba || tournament.locationType === "TBA" ? (
+                      <span className="text-amber-500 font-bold flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5" /> Location: TBA
+                      </span>
+                    ) : tournament.locationType === "Online" ? (
+                      <span className="text-blue-600 dark:text-cyan-400 font-bold flex items-center gap-1">
+                        <Globe className="w-3.5 h-3.5" /> Online (Discord / Virtual)
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-slate-800 dark:text-slate-200 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">
+                          {[tournament.venue, tournament.city].filter(Boolean).join(", ") || "Bangladesh"}
+                        </span>
+                        {tournament.venueMapUrl && (
+                          <a
+                            href={tournament.venueMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-500 hover:text-blue-600 shrink-0 ml-1"
+                            title="Open Google Maps Location"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{tournament.city}, Bangladesh</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Schedule:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{tournament.dates}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Registration Fee:</span>
+                  <strong className={tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 font-bold" : "text-slate-800 dark:text-slate-200 font-bold"}>
+                    {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : (tournament.teamFee || "TBA")}
+                  </strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Total Team Slots:</span>
+                  {tournament.isSlotsTba || String(tournament.totalSlots).toUpperCase() === "TBA" ? (
+                    <strong className="text-amber-500 font-bold">Slots: TBA</strong>
+                  ) : (
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{tournament.totalSlots} Teams Cap</span>
+                  )}
                 </div>
               </div>
 
@@ -199,28 +263,39 @@ export default function TournamentsPage() {
               )}
             </div>
 
-            {/* Direct Action Link: See the Event */}
-            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">
-                Registration:{" "}
-                <strong className={tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 font-bold" : "text-slate-800 dark:text-slate-200"}>
-                  {tournament.teamFee || "TBA"}
-                </strong>
-              </span>
+            {/* Direct Action Link: Pre-Register Team & See the Event */}
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2">
+              {tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA" ? (
+                <a
+                  href={tournament.preRegUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-2 px-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                >
+                  <span>Pre-Register Team</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {tournament.isPreRegTba ? "Pre-Reg: TBA" : "Circuit Sanctioned"}
+                </span>
+              )}
 
-              <a
-                href={tournament.facebookEventUrl || "https://www.facebook.com/BangladeshDebatersSociety"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0 ${
-                  tournament.status === "Event Not Launched"
-                    ? "bg-purple-100 text-purple-900 hover:bg-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border dark:border-purple-800"
-                    : "bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
-                }`}
-              >
-                <span>{tournament.status === "Event Not Launched" ? "Event Launching Soon" : "See the Event"}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {tournament.facebookEventUrl && !tournament.isFacebookUrlTba && tournament.facebookEventUrl.trim() !== "TBA" && (
+                <a
+                  href={tournament.facebookEventUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0 ${
+                    tournament.preRegUrl && !tournament.isPreRegTba
+                      ? "border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                      : "bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 flex-1 justify-center"
+                  }`}
+                >
+                  <span>See the Event</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
           </div>
         ))}
@@ -279,7 +354,7 @@ export default function TournamentsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host Club / Institution *</label>
                     <input
@@ -290,15 +365,104 @@ export default function TournamentsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host City / Location *</label>
-                    <input
-                      name="city"
-                      required
-                      placeholder="e.g. Dhaka, Chittagong"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                    />
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Mode / Format *</label>
+                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                      {(["Offline", "Online", "Hybrid", "TBA"] as LocationType[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            setModalLocationType(mode);
+                            if (mode === "TBA") setIsLocationTba(true);
+                            else setIsLocationTba(false);
+                          }}
+                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
+                            modalLocationType === mode
+                              ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm"
+                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                          }`}
+                        >
+                          {mode === "Offline" && <MapPin className="w-3 h-3" />}
+                          {mode === "Online" && <Globe className="w-3 h-3" />}
+                          {mode === "Hybrid" && <Radio className="w-3 h-3" />}
+                          <span>{mode}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
+
+                {/* Location Details Conditioned on Mode */}
+                {modalLocationType !== "Online" && modalLocationType !== "TBA" && (
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5 animate-fade-in">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-blue-500" /> In-Person Venue & City Details
+                      </span>
+                      <label className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isLocationTba}
+                          onChange={(e) => setIsLocationTba(e.target.checked)}
+                          className="rounded border-slate-300 text-amber-500 w-3.5 h-3.5"
+                        />
+                        <span>Location TBA</span>
+                      </label>
+                    </div>
+
+                    {!isLocationTba && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Host City / Division *</label>
+                          <select
+                            value={modalCity}
+                            onChange={(e) => setModalCity(e.target.value)}
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                          >
+                            {BANGLADESH_DIVISIONS.map((div) => (
+                              <option key={div} value={div}>{div}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Campus / Hall / Venue</label>
+                          <input
+                            type="text"
+                            value={modalVenue}
+                            onChange={(e) => setModalVenue(e.target.value)}
+                            placeholder="e.g. TSC Auditorium, DU"
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Google Maps Link (Optional)</label>
+                          <input
+                            type="url"
+                            value={modalVenueMapUrl}
+                            onChange={(e) => setModalVenueMapUrl(e.target.value)}
+                            placeholder="https://maps.app.goo.gl/..."
+                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {modalLocationType === "Online" && (
+                  <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 space-y-1.5 animate-fade-in">
+                    <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-blue-500" /> Virtual / Discord Tournament
+                    </span>
+                    <input
+                      type="text"
+                      value={modalVenue}
+                      onChange={(e) => setModalVenue(e.target.value)}
+                      placeholder="Discord Server Name / Discord Invite link"
+                      className="w-full px-2.5 py-2 rounded-xl border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                    />
+                  </div>
+                )}
 
                 {/* Multi-Select Tournament Categories with Full Forms */}
                 <div>
@@ -417,11 +581,11 @@ export default function TournamentsPage() {
                   )}
                 </div>
 
-                {/* Real Date Picker: From Date & To Date */}
+                {/* Tournament Schedule */}
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Tournament Schedule (Real Date Picker) *
+                      Tournament Schedule *
                     </label>
                     {(modalStartDate || modalEndDate) && (
                       <span className="text-[11px] font-bold text-blue-600 dark:text-amber-400">
@@ -488,35 +652,104 @@ export default function TournamentsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Total Team Slots (Cap)</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">Total Team Slots (Cap)</label>
+                      <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isSlotsTba}
+                          onChange={(e) => {
+                            setIsSlotsTba(e.target.checked);
+                            if (e.target.checked) setModalTotalSlots("TBA");
+                            else setModalTotalSlots("32");
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                        />
+                        <span>Mark as TBA</span>
+                      </label>
+                    </div>
                     <input
                       name="totalSlots"
-                      type="number"
-                      placeholder="e.g. 32"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      value={modalTotalSlots}
+                      disabled={isSlotsTba}
+                      onChange={(e) => setModalTotalSlots(e.target.value)}
+                      placeholder="e.g. 32 or TBA"
+                      className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                        isSlotsTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                      }`}
                     />
                   </div>
                 </div>
 
-                {/* Facebook Event Link */}
+                {/* Pre-Registration Link */}
                 <div>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                    Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-700 dark:text-slate-300">
+                      Pre-Registration Link / Portal URL
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isPreRegTba}
+                        onChange={(e) => {
+                          setIsPreRegTba(e.target.checked);
+                          if (e.target.checked) setModalPreRegUrl("TBA");
+                          else setModalPreRegUrl("");
+                        }}
+                        className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
                   <input
                     type="url"
-                    placeholder="https://www.facebook.com/events/1234567890..."
-                    value={modalFacebookEventUrl}
-                    onChange={(e) => setModalFacebookEventUrl(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    disabled={isPreRegTba}
+                    placeholder="https://forms.gle/... or https://tabbycat.org/..."
+                    value={modalPreRegUrl}
+                    onChange={(e) => setModalPreRegUrl(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                      isPreRegTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                    }`}
                   />
                 </div>
 
-                {/* Tournament Picture / Promotional Poster */}
+                {/* Facebook Event Link */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-700 dark:text-slate-300">
+                      Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isFacebookUrlTba}
+                        onChange={(e) => {
+                          setIsFacebookUrlTba(e.target.checked);
+                          if (e.target.checked) setModalFacebookEventUrl("TBA");
+                          else setModalFacebookEventUrl("");
+                        }}
+                        className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
+                  <input
+                    type="url"
+                    disabled={isFacebookUrlTba}
+                    placeholder="https://www.facebook.com/events/1234567890..."
+                    value={modalFacebookEventUrl}
+                    onChange={(e) => setModalFacebookEventUrl(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                      isFacebookUrlTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                    }`}
+                  />
+                </div>
+
+                {/* Event Banner */}
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Tournament Picture / Promotional Poster (Optional)
+                      Event Banner
                     </label>
                     {modalImageUrl && (
                       <button
@@ -524,14 +757,14 @@ export default function TournamentsPage() {
                         onClick={() => setModalImageUrl("")}
                         className="text-[10px] text-rose-500 hover:text-rose-600 font-bold"
                       >
-                        ✕ Remove Picture
+                        ✕ Remove Banner
                       </button>
                     )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <span className="block text-[10px] text-slate-500 mb-1">Upload File (PNG, JPG, WebP)</span>
+                      <span className="block text-[10px] text-slate-500 mb-1">Upload Banner (PNG, JPG, WebP)</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -553,7 +786,7 @@ export default function TournamentsPage() {
                       />
                     </div>
                     <div>
-                      <span className="block text-[10px] text-slate-500 mb-1">Or Direct Web Image URL</span>
+                      <span className="block text-[10px] text-slate-500 mb-1">Online Image URL</span>
                       <input
                         type="url"
                         placeholder="https://images.unsplash.com/..."
@@ -568,21 +801,23 @@ export default function TournamentsPage() {
                     <div className="relative w-full h-32 rounded-xl overflow-hidden border border-slate-300 dark:border-white/10 shadow-sm mt-1.5 bg-slate-900">
                       <img
                         src={modalImageUrl}
-                        alt="Tournament Poster Preview"
+                        alt="Event Banner Preview"
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-amber-300 text-[9px] font-bold">
-                        Attached Poster Preview
+                        Attached Banner Preview
                       </span>
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Description / Guidelines</label>
+                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Description</label>
                   <textarea
                     name="description"
                     rows={3}
+                    value={modalDescription}
+                    onChange={(e) => setModalDescription(e.target.value)}
                     placeholder="Brief summary of guidelines, tournament eligibility, adjudication structure..."
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />

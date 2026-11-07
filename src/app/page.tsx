@@ -31,18 +31,25 @@ export default function HomePage() {
       title: t.title,
       organizer: t.organizer || "Bangladesh Debaters Society",
       city: t.city || "Dhaka",
+      locationType: t.locationType || "Offline",
+      venue: t.venue || "",
+      venueMapUrl: t.venueMapUrl || "",
+      isLocationTba: Boolean(t.isLocationTba),
       categories: getTournamentCategories(t),
       format: t.format,
       dates: t.dates,
       startDate: t.startDate,
       teamFee: t.teamFee || "TBA",
+      isFeeTba: Boolean(t.isFeeTba),
       slotsFilled: t.slotsFilled,
       totalSlots: t.totalSlots,
+      isSlotsTba: Boolean(t.isSlotsTba),
       imageUrl: t.imageUrl,
       status: t.status,
       isSignature: Boolean(t.isSignature),
       description: t.description,
       facebookEventUrl: t.facebookEventUrl,
+      isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
       actionHref: "/events",
       actionLabel: "Pre-Register Team Delegation",
     }));
@@ -56,20 +63,29 @@ export default function HomePage() {
         title: c.title,
         organizer: c.organizer || "National Debate Forum",
         city: c.city || "Dhaka",
+        locationType: c.locationType || "Offline",
+        venue: c.venue || "",
+        venueMapUrl: c.venueMapUrl || "",
+        isLocationTba: Boolean(c.isLocationTba),
         categories: getTournamentCategories(c),
         format: c.format,
         dates: c.dates,
         startDate: c.startDate,
         teamFee: c.teamFee || "TBA",
+        isFeeTba: Boolean(c.isFeeTba),
         slotsFilled: undefined,
         totalSlots: c.totalSlots,
+        isSlotsTba: Boolean(c.isSlotsTba),
         imageUrl: c.imageUrl,
         status: c.status,
         isSignature: false,
         description: c.description || "Official debating championship on the Bangladesh national debating circuit.",
         facebookEventUrl: c.facebookEventUrl,
-        actionHref: c.facebookEventUrl || "/tournaments",
-        actionLabel: c.facebookEventUrl ? "See the Event" : "View Details",
+        isFacebookUrlTba: Boolean(c.isFacebookUrlTba),
+        preRegUrl: c.preRegUrl,
+        isPreRegTba: Boolean(c.isPreRegTba),
+        actionHref: c.preRegUrl && !c.isPreRegTba ? c.preRegUrl : (c.facebookEventUrl || "/tournaments"),
+        actionLabel: c.preRegUrl && !c.isPreRegTba ? "Pre-Register Team" : (c.facebookEventUrl ? "See the Event" : "View Details"),
       }));
 
     // Prioritize BDS signature event, then chronological/premier order
@@ -93,9 +109,9 @@ export default function HomePage() {
   const displayedNotices = notices.slice(0, 5);
 
   return (
-    <div className="space-y-16">
+    <div className="space-y-16 sm:space-y-24 lg:space-y-28">
       {/* HERO SECTION: DUDS SIDE-BY-SIDE ON PC, CLEAN ON MOBILE */}
-      <section className="pt-4 sm:pt-12 pb-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+      <section className="pt-2 sm:pt-4 pb-4 sm:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
         {/* Left Column */}
         <div className="lg:col-span-7 space-y-5 text-left">
           <div className="space-y-1.5">
@@ -393,7 +409,7 @@ export default function HomePage() {
 
                 <div className="absolute bottom-4 left-4 right-4 text-white">
                   <div className="text-[11px] font-medium text-amber-300 drop-shadow">
-                    {currentSpotlight.organizer} • {currentSpotlight.city}
+                    {currentSpotlight.organizer} • {currentSpotlight.isLocationTba || currentSpotlight.locationType === "TBA" ? "Location: TBA" : currentSpotlight.locationType === "Online" ? "🌐 Online (Discord)" : [currentSpotlight.venue, currentSpotlight.city].filter(Boolean).join(" • ") || "Bangladesh"}
                   </div>
                   <h3 className="text-xl sm:text-2xl md:text-3xl font-bold font-editorial-en drop-shadow-md">
                     {currentSpotlight.title}
@@ -429,20 +445,26 @@ export default function HomePage() {
                 </span>
               </div>
 
-              {currentSpotlight.totalSlots && (
-                <div className="text-xs text-slate-500 font-medium">
-                  {currentSpotlight.slotsFilled !== undefined
-                    ? `Slots: ${currentSpotlight.slotsFilled}/${currentSpotlight.totalSlots} filled`
-                    : `Team Slot Cap: ${currentSpotlight.totalSlots} teams`}
-                </div>
-              )}
+              <div>
+                {(currentSpotlight.isSlotsTba || String(currentSpotlight.totalSlots).toUpperCase() === "TBA") ? (
+                  <span className="text-xs font-bold text-amber-500 dark:text-amber-400">
+                    Team Slots: TBA
+                  </span>
+                ) : currentSpotlight.totalSlots ? (
+                  <div className="text-xs text-slate-500 font-medium">
+                    {currentSpotlight.slotsFilled !== undefined
+                      ? `Slots: ${currentSpotlight.slotsFilled}/${currentSpotlight.totalSlots} reserved`
+                      : `Team Slot Cap: ${currentSpotlight.totalSlots} teams`}
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             {/* Title & Host (if no image, fallback headline) */}
             {!currentSpotlight.imageUrl && (
               <div>
                 <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                  {currentSpotlight.organizer} • {currentSpotlight.city}
+                  {currentSpotlight.organizer} • {currentSpotlight.isLocationTba || currentSpotlight.locationType === "TBA" ? "Location: TBA" : currentSpotlight.locationType === "Online" ? "🌐 Online (Discord)" : [currentSpotlight.venue, currentSpotlight.city].filter(Boolean).join(" • ") || "Bangladesh"}
                 </div>
                 <h3 className="text-2xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
                   {currentSpotlight.title}
@@ -633,7 +655,7 @@ export default function HomePage() {
       </section>
 
       {/* ABOUT BDS & VISION */}
-      <section id="about" className="space-y-6 pt-6">
+      <section id="about" className="space-y-6 pt-6 scroll-mt-24">
         <div className="text-left space-y-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
             About The Society

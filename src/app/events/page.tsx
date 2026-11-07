@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
 import { TournamentItem, getTournamentCategories, TOURNAMENT_CATEGORIES } from "@/content/siteContent";
-import { Trophy, ArrowRight, Filter, ExternalLink } from "lucide-react";
+import { Trophy, ArrowRight, Filter, ExternalLink, MapPin, Globe } from "lucide-react";
 import PreRegisterModal from "@/components/PreRegisterModal";
 
 export default function EventsPage() {
@@ -116,6 +116,38 @@ export default function EventsPage() {
 
               <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1.5 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-slate-400">Venue / Location:</span>
+                  <div className="flex items-center gap-1.5 font-semibold text-right max-w-[65%]">
+                    {tournament.isLocationTba || tournament.locationType === "TBA" ? (
+                      <span className="text-amber-500 font-bold flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5" /> Location: TBA
+                      </span>
+                    ) : tournament.locationType === "Online" ? (
+                      <span className="text-blue-600 dark:text-cyan-400 font-bold flex items-center gap-1">
+                        <Globe className="w-3.5 h-3.5" /> Online (Discord / Virtual)
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 text-slate-800 dark:text-slate-200 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">
+                          {[tournament.venue, tournament.city].filter(Boolean).join(", ") || "Bangladesh"}
+                        </span>
+                        {tournament.venueMapUrl && (
+                          <a
+                            href={tournament.venueMapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-500 hover:text-blue-600 shrink-0 ml-1"
+                            title="Open Google Maps Location"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Format:</span>
                   <strong>{tournament.format}</strong>
                 </div>
@@ -125,13 +157,17 @@ export default function EventsPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Registration Fee:</span>
-                  <strong className={tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 dark:text-amber-400 font-bold" : "text-emerald-600 dark:text-emerald-400 font-bold"}>
-                    {tournament.teamFee || "TBA"}
+                  <strong className={tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 dark:text-amber-400 font-bold" : "text-emerald-600 dark:text-emerald-400 font-bold"}>
+                    {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : (tournament.teamFee || "TBA")}
                   </strong>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Quota Cap:</span>
-                  <span>{tournament.slotsFilled} / {tournament.totalSlots} Slots Reserved</span>
+                  {tournament.isSlotsTba || String(tournament.totalSlots).toUpperCase() === "TBA" ? (
+                    <strong className="text-amber-500 dark:text-amber-400 font-bold">Slots: TBA</strong>
+                  ) : (
+                    <span>{tournament.slotsFilled || 0} / {tournament.totalSlots} Slots Reserved</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -144,7 +180,7 @@ export default function EventsPage() {
                 <span>Pre-Register Team Delegation</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              {tournament.facebookEventUrl && (
+              {tournament.facebookEventUrl && !tournament.isFacebookUrlTba && tournament.facebookEventUrl.trim() !== "TBA" && (
                 <a
                   href={tournament.facebookEventUrl}
                   target="_blank"
