@@ -68,9 +68,20 @@ export default function EventsPage() {
         {filteredTournaments.map((tournament: TournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between"
+            className="editorial-card rounded-3xl p-5 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
           >
             <div className="space-y-2.5">
+              {tournament.imageUrl && (
+                <div className="relative w-full h-40 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
+                  <img
+                    src={tournament.imageUrl}
+                    alt={tournament.title}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {getTournamentCategories(tournament).map((cat) => (

@@ -148,6 +148,7 @@ export interface TournamentItem {
   slotsFilled: number;
   totalSlots: number;
   facebookEventUrl?: string;
+  imageUrl?: string;
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
   isSignature?: boolean;
   description: string;
@@ -168,6 +169,7 @@ export interface CircuitTournamentItem {
   teamFee?: string;
   totalSlots?: number;
   facebookEventUrl?: string;
+  imageUrl?: string;
   description?: string;
   status: "Verified" | "Event Not Launched" | "Pending Review";
 }
@@ -278,6 +280,7 @@ export const siteContent = {
       slotsFilled: 48,
       totalSlots: 64,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&auto=format&fit=crop&q=80",
       status: "Pre-Registration Open",
       isSignature: true,
       description:
@@ -298,6 +301,7 @@ export const siteContent = {
       slotsFilled: 28,
       totalSlots: 48,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200&auto=format&fit=crop&q=80",
       status: "Pre-Registration Open",
       isSignature: false,
       description:
@@ -318,6 +322,7 @@ export const siteContent = {
       slotsFilled: 16,
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?w=1200&auto=format&fit=crop&q=80",
       status: "Pre-Registration Open",
       isSignature: false,
       description:
@@ -338,6 +343,7 @@ export const siteContent = {
       slotsFilled: 0,
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1511578314322-379afb476865?w=1200&auto=format&fit=crop&q=80",
       status: "Pre-Registration Scheduled",
       isSignature: false,
       description:
@@ -361,6 +367,7 @@ export const siteContent = {
       teamFee: "৳ ২,৫০০ (BDT)",
       totalSlots: 48,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=1200&auto=format&fit=crop&q=80",
       description: "Premier inter-varsity debate championship hosted at University of Dhaka campus.",
       status: "Verified",
     },
@@ -378,6 +385,7 @@ export const siteContent = {
       teamFee: "৳ ১,৮০০ (BDT)",
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&auto=format&fit=crop&q=80",
       description: "Regional college parliamentary debate festival in British Parliamentary format.",
       status: "Verified",
     },
@@ -395,6 +403,7 @@ export const siteContent = {
       teamFee: "৳ ২,২০০ (BDT)",
       totalSlots: 36,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      imageUrl: "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=1200&auto=format&fit=crop&q=80",
       description: "Sylhet regional flagship open debating festival uniting debaters across all divisions.",
       status: "Event Not Launched",
     },

@@ -217,6 +217,7 @@ export default function AdminPage() {
     slotsFilled: 0,
     totalSlots: 64,
     facebookEventUrl: "",
+    imageUrl: "",
     status: "Pre-Registration Open",
     isSignature: false,
     description: "",
@@ -239,6 +240,7 @@ export default function AdminPage() {
     teamFee: "৳ ২,০০০ (BDT)",
     totalSlots: 32,
     facebookEventUrl: "",
+    imageUrl: "",
     description: "",
     status: "Verified",
   });
@@ -725,6 +727,7 @@ export default function AdminPage() {
         slotsFilled: item.slotsFilled || 0,
         totalSlots: item.totalSlots || 64,
         facebookEventUrl: item.facebookEventUrl || "",
+        imageUrl: item.imageUrl || "",
         status: item.status,
         isSignature: Boolean(item.isSignature),
         description: item.description || "",
@@ -746,6 +749,7 @@ export default function AdminPage() {
         slotsFilled: 0,
         totalSlots: 64,
         facebookEventUrl: "",
+        imageUrl: "",
         status: "Pre-Registration Open",
         isSignature: false,
         description: "",
@@ -805,6 +809,7 @@ export default function AdminPage() {
         teamFee: item.teamFee || "৳ ২,০০০ (BDT)",
         totalSlots: item.totalSlots || 32,
         facebookEventUrl: item.facebookEventUrl || "",
+        imageUrl: item.imageUrl || "",
         description: item.description || "",
         status: item.status,
       });
@@ -824,6 +829,7 @@ export default function AdminPage() {
         teamFee: "৳ ২,০০০ (BDT)",
         totalSlots: 32,
         facebookEventUrl: "",
+        imageUrl: "",
         description: "",
         status: "Verified",
       });
@@ -2001,9 +2007,8 @@ export default function AdminPage() {
 
                 <button
                   onClick={() => openFieldModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Add Question / Field</span>
                 </button>
               </div>
@@ -2559,9 +2564,8 @@ export default function AdminPage() {
                 </div>
                 <button
                   onClick={() => openNoticeModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Create Official Circular</span>
                 </button>
               </div>
@@ -2629,9 +2633,8 @@ export default function AdminPage() {
                 </div>
                 <button
                   onClick={() => openTournamentModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Create BDS Tournament</span>
                 </button>
               </div>
@@ -2642,26 +2645,37 @@ export default function AdminPage() {
                     key={t.id}
                     className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-white font-editorial-en">{t.title}</span>
-                        {t.isSignature && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">
-                            ★ Upcoming Event
-                          </span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        {t.imageUrl && (
+                          <img
+                            src={t.imageUrl}
+                            alt={t.title}
+                            className="w-16 h-16 rounded-xl object-cover shrink-0 border border-white/10 shadow-sm"
+                          />
                         )}
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {getTournamentCategories(t).map((cat) => (
-                            <span
-                              key={cat}
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                            >
-                              {cat}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-base text-white font-editorial-en">{t.title}</span>
+                            {t.isSignature && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">
+                                ★ Upcoming Event
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {getTournamentCategories(t).map((cat) => (
+                              <span
+                                key={cat}
+                                className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                              >
+                                {cat}
+                              </span>
+                            ))}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              {t.format}
                             </span>
-                          ))}
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            {t.format}
-                          </span>
+                          </div>
                         </div>
                       </div>
 
@@ -2864,9 +2878,8 @@ export default function AdminPage() {
                 </div>
                 <button
                   onClick={() => openCircuitModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Add External Tournament</span>
                 </button>
               </div>
@@ -2877,37 +2890,46 @@ export default function AdminPage() {
                     key={c.id}
                     className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            c.status === "Verified"
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                              : c.status === "Event Not Launched"
-                              ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                              : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          }`}
-                        >
-                          {c.status}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {getTournamentCategories(c).map((cat) => (
-                            <span
-                              key={cat}
-                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                            >
-                              {cat}
-                            </span>
-                          ))}
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            {c.format}
+                    <div className="flex items-center gap-3 min-w-0">
+                      {c.imageUrl && (
+                        <img
+                          src={c.imageUrl}
+                          alt={c.title}
+                          className="w-16 h-16 rounded-xl object-cover shrink-0 border border-white/10 shadow-sm"
+                        />
+                      )}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              c.status === "Verified"
+                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                : c.status === "Event Not Launched"
+                                ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                                : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                            }`}
+                          >
+                            {c.status}
                           </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {getTournamentCategories(c).map((cat) => (
+                              <span
+                                key={cat}
+                                className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                              >
+                                {cat}
+                              </span>
+                            ))}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              {c.format}
+                            </span>
+                          </div>
+                          <span className="text-slate-400">{c.city} • {c.dates}</span>
                         </div>
-                        <span className="text-slate-400">{c.city} • {c.dates}</span>
-                      </div>
-                      <div className="font-bold text-sm text-white font-editorial-en">{c.title}</div>
-                      <div className="text-slate-400">
-                        Organizer: <strong>{c.organizer}</strong> • Format: {c.format}
+                        <div className="font-bold text-sm text-white font-editorial-en truncate">{c.title}</div>
+                        <div className="text-slate-400 truncate">
+                          Organizer: <strong>{c.organizer}</strong> • Format: {c.format}
+                        </div>
                       </div>
                     </div>
 
@@ -2964,9 +2986,8 @@ export default function AdminPage() {
                 </div>
                 <button
                   onClick={() => openLeaderModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Add Leadership Record</span>
                 </button>
               </div>
@@ -3036,9 +3057,8 @@ export default function AdminPage() {
                 </div>
                 <button
                   onClick={() => openResourceModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
                   <span>Upload / Add Resource</span>
                 </button>
               </div>
@@ -4147,6 +4167,82 @@ export default function AdminPage() {
                 </select>
               </div>
 
+              {/* Tournament Picture / Poster Attachment */}
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-amber-400" />
+                      <span>Tournament Picture / Promotional Poster</span>
+                    </label>
+                    <p className="text-[10px] text-slate-400">
+                      Upload an official poster artwork, stage photograph, or paste an image URL.
+                    </p>
+                  </div>
+                  {tournamentFormData.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setTournamentFormData({ ...tournamentFormData, imageUrl: "" })}
+                      className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
+                    >
+                      ✕ Remove Picture
+                    </button>
+                  )}
+                </div>
+
+                {tournamentFormData.imageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950/60 max-h-44 group">
+                    <img
+                      src={tournamentFormData.imageUrl}
+                      alt="Tournament Poster Preview"
+                      className="w-full h-44 object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
+                      <span className="text-[10px] text-slate-200 font-mono truncate">
+                        {tournamentFormData.imageUrl.startsWith("data:") ? "Uploaded Image File Attached" : tournamentFormData.imageUrl}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
+                      <FileUp className="w-5 h-5 text-amber-400" />
+                      <span className="text-xs font-bold text-slate-200">Upload Poster File</span>
+                      <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (ev) => {
+                              setTournamentFormData({
+                                ...tournamentFormData,
+                                imageUrl: ev.target?.result as string,
+                              });
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                      />
+                    </label>
+
+                    <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
+                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Or Image Web URL</label>
+                      <input
+                        type="url"
+                        placeholder="https://.../poster.jpg"
+                        value={tournamentFormData.imageUrl || ""}
+                        onChange={(e) => setTournamentFormData({ ...tournamentFormData, imageUrl: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block font-bold mb-1 text-slate-300">Description / Guidelines</label>
                 <textarea
@@ -4483,6 +4579,82 @@ export default function AdminPage() {
                   <option value="Event Not Launched">Event Not Launched</option>
                   <option value="Pending Review">Pending Review</option>
                 </select>
+              </div>
+
+              {/* Tournament Picture / Poster Attachment */}
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block font-bold text-slate-200 text-xs flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-amber-400" />
+                      <span>Tournament Picture / Promotional Poster</span>
+                    </label>
+                    <p className="text-[10px] text-slate-400">
+                      Upload an official poster artwork, stage photograph, or paste an image URL.
+                    </p>
+                  </div>
+                  {circuitFormData.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setCircuitFormData({ ...circuitFormData, imageUrl: "" })}
+                      className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
+                    >
+                      ✕ Remove Picture
+                    </button>
+                  )}
+                </div>
+
+                {circuitFormData.imageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950/60 max-h-44 group">
+                    <img
+                      src={circuitFormData.imageUrl}
+                      alt="Tournament Poster Preview"
+                      className="w-full h-44 object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
+                      <span className="text-[10px] text-slate-200 font-mono truncate">
+                        {circuitFormData.imageUrl.startsWith("data:") ? "Uploaded Image File Attached" : circuitFormData.imageUrl}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
+                      <FileUp className="w-5 h-5 text-amber-400" />
+                      <span className="text-xs font-bold text-slate-200">Upload Poster File</span>
+                      <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (ev) => {
+                              setCircuitFormData({
+                                ...circuitFormData,
+                                imageUrl: ev.target?.result as string,
+                              });
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                      />
+                    </label>
+
+                    <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
+                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Or Image Web URL</label>
+                      <input
+                        type="url"
+                        placeholder="https://.../poster.jpg"
+                        value={circuitFormData.imageUrl || ""}
+                        onChange={(e) => setCircuitFormData({ ...circuitFormData, imageUrl: e.target.value })}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

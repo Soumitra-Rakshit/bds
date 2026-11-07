@@ -13,7 +13,7 @@ import {
   getTournamentCategories,
   formatDateRange,
 } from "@/content/siteContent";
-import { Users, Plus, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink } from "lucide-react";
+import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon } from "lucide-react";
 
 export default function TournamentsPage() {
   const { circuitTournaments, addCircuitTournament } = useCMS();
@@ -28,6 +28,7 @@ export default function TournamentsPage() {
   const [modalStartDate, setModalStartDate] = useState<string>("");
   const [modalEndDate, setModalEndDate] = useState<string>("");
   const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
+  const [modalImageUrl, setModalImageUrl] = useState<string>("");
 
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
 
@@ -61,6 +62,7 @@ export default function TournamentsPage() {
       teamFee: String(formData.get("teamFee") || "৳ ২,০০০ (BDT)"),
       totalSlots: Number(formData.get("totalSlots") || 32),
       facebookEventUrl: modalFacebookEventUrl,
+      imageUrl: modalImageUrl,
       description: String(formData.get("description") || ""),
       status: "Pending Review",
     });
@@ -87,9 +89,8 @@ export default function TournamentsPage() {
 
           <button
             onClick={() => setShowSubmitModal(true)}
-            className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+            className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition shadow-sm active:scale-95 shrink-0"
           >
-            <Plus className="w-4 h-4" />
             <span>Submit Tournament</span>
           </button>
         </div>
@@ -123,9 +124,20 @@ export default function TournamentsPage() {
         {filteredTournaments.map((tournament: CircuitTournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 space-y-3.5 text-[#0B2545] dark:text-white flex flex-col justify-between"
+            className="editorial-card rounded-3xl p-5 space-y-3.5 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
           >
             <div className="space-y-2.5">
+              {tournament.imageUrl && (
+                <div className="relative w-full h-36 sm:h-44 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
+                  <img
+                    src={tournament.imageUrl}
+                    alt={tournament.title}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {getTournamentCategories(tournament).map((cat) => (
@@ -473,6 +485,72 @@ export default function TournamentsPage() {
                     onChange={(e) => setModalFacebookEventUrl(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
+                </div>
+
+                {/* Tournament Picture / Promotional Poster */}
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-700 dark:text-slate-300">
+                      Tournament Picture / Promotional Poster (Optional)
+                    </label>
+                    {modalImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setModalImageUrl("")}
+                        className="text-[10px] text-rose-500 hover:text-rose-600 font-bold"
+                      >
+                        ✕ Remove Picture
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <span className="block text-[10px] text-slate-500 mb-1">Upload File (PNG, JPG, WebP)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            if (file.size > 3 * 1024 * 1024) {
+                              alert("Please select an image smaller than 3MB.");
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = (event) => {
+                              setModalImageUrl(event.target?.result as string);
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="w-full text-[11px] text-slate-600 dark:text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-[#0B2545] file:text-white dark:file:bg-amber-400 dark:file:text-slate-950 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-slate-500 mb-1">Or Direct Web Image URL</span>
+                      <input
+                        type="url"
+                        placeholder="https://images.unsplash.com/..."
+                        value={modalImageUrl.startsWith("data:") ? "" : modalImageUrl}
+                        onChange={(e) => setModalImageUrl(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {modalImageUrl && (
+                    <div className="relative w-full h-32 rounded-xl overflow-hidden border border-slate-300 dark:border-white/10 shadow-sm mt-1.5 bg-slate-900">
+                      <img
+                        src={modalImageUrl}
+                        alt="Tournament Poster Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-amber-300 text-[9px] font-bold">
+                        Attached Poster Preview
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div>

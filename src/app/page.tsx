@@ -137,7 +137,26 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-4">
+        <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-5 overflow-hidden">
+          {signatureTournament.imageUrl && (
+            <div className="relative w-full h-48 sm:h-72 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
+              <img
+                src={signatureTournament.imageUrl}
+                alt={signatureTournament.title}
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white text-xs">
+                <span className="font-editorial-en font-bold text-sm drop-shadow-md">
+                  {signatureTournament.title}
+                </span>
+                <span className="text-[10px] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20 font-bold uppercase tracking-wider text-amber-300">
+                  Official Poster
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {getTournamentCategories(signatureTournament).map((cat) => (
