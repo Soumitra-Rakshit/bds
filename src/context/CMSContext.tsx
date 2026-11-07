@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import {
   siteContent,
   TournamentItem,
@@ -981,70 +981,84 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const contextValue = useMemo(() => ({
+    brand,
+    contact,
+    socials,
+    tournaments,
+    circuitTournaments,
+    notices,
+    leadership,
+    resources,
+    registrations,
+    users,
+    currentUser,
+    formFields,
+    securityLogs,
+
+    updateBrand,
+    updateContact,
+    updateSocials,
+
+    addTournament,
+    updateTournament,
+    deleteTournament,
+
+    addCircuitTournament,
+    updateCircuitTournament,
+    deleteCircuitTournament,
+    approveCircuitTournament,
+
+    addNotice,
+    updateNotice,
+    deleteNotice,
+
+    addLeadership,
+    updateLeadership,
+    deleteLeadership,
+
+    addResource,
+    updateResource,
+    deleteResource,
+
+    refreshRegistrations,
+    changeRegistrationStatus,
+    deleteRegistration,
+
+    addUser,
+    updateUser,
+    deleteUser,
+    updateCurrentUserProfile,
+
+    addSecurityLog,
+    clearSecurityLogs,
+    verifyLogin,
+    resetPasswordByEmailOrUsername,
+
+    addFormField,
+    updateFormField,
+    deleteFormField,
+    toggleFormField,
+
+    resetToDefaults,
+  }), [
+    brand,
+    contact,
+    socials,
+    tournaments,
+    circuitTournaments,
+    notices,
+    leadership,
+    resources,
+    registrations,
+    users,
+    currentUser,
+    formFields,
+    securityLogs,
+  ]);
+
   return (
-    <CMSContext.Provider
-      value={{
-        brand,
-        contact,
-        socials,
-        tournaments,
-        circuitTournaments,
-        notices,
-        leadership,
-        resources,
-        registrations,
-        users,
-        currentUser,
-        formFields,
-        securityLogs,
-
-        updateBrand,
-        updateContact,
-        updateSocials,
-
-        addTournament,
-        updateTournament,
-        deleteTournament,
-
-        addCircuitTournament,
-        updateCircuitTournament,
-        deleteCircuitTournament,
-        approveCircuitTournament,
-
-        addNotice,
-        updateNotice,
-        deleteNotice,
-
-        addLeadership,
-        updateLeadership,
-        deleteLeadership,
-
-        addResource,
-        updateResource,
-        deleteResource,
-
-        refreshRegistrations,
-        changeRegistrationStatus,
-        deleteRegistration,
-
-        addUser,
-        updateUser,
-        deleteUser,
-        updateCurrentUserProfile,
-
-        addSecurityLog,
-        clearSecurityLogs,
-        verifyLogin,
-        resetPasswordByEmailOrUsername,
-
-        addFormField,
-        updateFormField,
-        deleteFormField,
-        toggleFormField,
-
-        resetToDefaults,
-      }}
-    >
+    <CMSContext.Provider value={contextValue}>
       {children}
     </CMSContext.Provider>
   );

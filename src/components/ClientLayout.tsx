@@ -37,7 +37,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <div className="relative min-h-screen flex flex-col justify-between">
         <div>
           <Header />
-          <main key={pathname} className="max-w-7xl mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-16 smooth-page-transition">
+          <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-16">
             {children}
           </main>
         </div>

@@ -7,6 +7,8 @@ import { useCMS } from "@/context/CMSContext";
 import { siteContent } from "@/content/siteContent";
 import { Sun, Moon } from "lucide-react";
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 export default function Header() {
   const pathname = usePathname();
   const { brand } = useCMS();
@@ -31,17 +33,23 @@ export default function Header() {
     }
   };
 
-  useEffect(() => {
-    const activeBtn = document.querySelector(`[data-nav-href="${pathname}"]`) as HTMLElement;
-    if (activeBtn) {
-      setGliderStyle({
-        left: activeBtn.offsetLeft,
-        width: activeBtn.offsetWidth,
-        opacity: 1,
-      });
-    } else {
-      setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
-    }
+  useIsomorphicLayoutEffect(() => {
+    const updateGlider = () => {
+      const activeBtn = document.querySelector(`[data-nav-href="${pathname}"]`) as HTMLElement;
+      if (activeBtn && activeBtn.offsetWidth > 0) {
+        setGliderStyle({
+          left: activeBtn.offsetLeft,
+          width: activeBtn.offsetWidth,
+          opacity: 1,
+        });
+      } else {
+        setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
+      }
+    };
+
+    updateGlider();
+    window.addEventListener("resize", updateGlider);
+    return () => window.removeEventListener("resize", updateGlider);
   }, [pathname]);
 
   return (

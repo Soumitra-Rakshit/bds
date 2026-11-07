@@ -9,6 +9,8 @@ interface MobileBottomDockProps {
   onToggleDrawer: () => void;
 }
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockProps) {
   const pathname = usePathname();
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
@@ -25,7 +27,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     return pathname.startsWith(href);
   };
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const updateGlider = () => {
       let matchedTabEl: HTMLElement | null = null;
       for (const tab of tabs) {
@@ -47,12 +49,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       }
     };
 
-    // Ensure layout reflow before reading offsets
-    const raf = requestAnimationFrame(updateGlider);
+    updateGlider();
     window.addEventListener("resize", updateGlider);
 
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener("resize", updateGlider);
     };
   }, [pathname]);
