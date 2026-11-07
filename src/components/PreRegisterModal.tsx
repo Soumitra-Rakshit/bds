@@ -106,7 +106,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 Pre-Registration Received!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                Your institutional delegation slot has been recorded for secretariat verification.
+                Your institutional delegation slot has been recorded for executive verification.
               </p>
             </div>
 
@@ -152,7 +152,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
             </div>
 
             <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed">
-              The BDS Secretariat will contact team leader <strong>{submittedRecord.team_leader_name}</strong> at <strong>{submittedRecord.leader_email}</strong> with slot confirmation and briefing documents.
+              The BDS Executive Panel will contact team leader <strong>{submittedRecord.team_leader_name}</strong> at <strong>{submittedRecord.leader_email}</strong> with slot confirmation and briefing documents.
             </p>
 
             <button

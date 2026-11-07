@@ -278,6 +278,17 @@ export interface NoticeItem {
   fileUrl?: string;
 }
 
+export interface ResourceItem {
+  id: string;
+  title: string;
+  category: "Constitution" | "Debate Guidelines" | "Official Documents" | "Educational Resources" | string;
+  format: "PDF" | "DOCX" | "Link";
+  fileUrl?: string;
+  fileName?: string;
+  description: string;
+  updatedAt: string;
+}
+
 export const siteContent = {
   // Brand & Identity
   brand: {
@@ -299,15 +310,14 @@ export const siteContent = {
     linkedin: "https://linkedin.com",
   },
 
-  // Executive Panel & Contact Desk
+  // Executive Panel & Contact Coordination
   contact: {
-    office: "Nationwide Digital & Virtual Circuit (No Physical Office)",
+    office: "Digital Channels Nationwide (No Physical Office)",
     phone: "+880 1407-402144 | +880 1534-685138",
     phones: ["01407402144", "01534685138"],
     email: "bddebaterssociety@gmail.com",
     facebook: "https://www.facebook.com/BangladeshDebatersSociety",
     instagram: "https://www.instagram.com/BangladeshDebatersSociety",
-    officeHours: "Virtual Operations • Inquiries handled digitally by Executive Panel",
   },
 
   // Navigation Links
@@ -576,4 +586,52 @@ export const siteContent = {
         "Official circular announcing procedural timelines and nomination guidelines for institutional council representatives.",
     },
   ] as NoticeItem[],
+
+  // Official & Educational Resources
+  resources: [
+    {
+      id: "res-1",
+      title: "Organization Constitution & Institutional Bylaws of BDS",
+      category: "Constitution",
+      format: "PDF",
+      fileName: "BDS_Constitution_Charter_v2.pdf",
+      fileUrl: "https://bds.org.bd/docs/bds-constitution.pdf",
+      description:
+        "The founding legal charter, democratic voting rules, district wing mandates, and member rights of the society.",
+      updatedAt: "Amended 2026",
+    },
+    {
+      id: "res-2",
+      title: "Official Asian Parliamentary (AP 3v3) Debate Guidelines & Rulebook",
+      category: "Debate Guidelines",
+      format: "PDF",
+      fileName: "Asian_Parliamentary_Debate_Guidelines_2026.pdf",
+      fileUrl: "https://bds.org.bd/docs/ap-rulebook-2026.pdf",
+      description:
+        "Standard 3v3 speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
+      updatedAt: "Jan 2026",
+    },
+    {
+      id: "res-3",
+      title: "National Debate Adjudication Directives & Scoring Rubric",
+      category: "Official Documents",
+      format: "PDF",
+      fileName: "National_Adjudication_Directives_2026.pdf",
+      fileUrl: "https://bds.org.bd/docs/adjudication-rubric.pdf",
+      description:
+        "Standard speaker score scale (68–82), matter-manner-method weights, and constructive feedback protocols.",
+      updatedAt: "Feb 2026",
+    },
+    {
+      id: "res-4",
+      title: "Educational Motion Archive & Preparation Handbook (2020–2026)",
+      category: "Educational Resources",
+      format: "PDF",
+      fileName: "Educational_Motions_Bank_Archive.pdf",
+      fileUrl: "https://bds.org.bd/docs/motion-archive.pdf",
+      description:
+        "Compendium of 400+ categorized motions spanning economics, geopolitics, constitution, technology, and philosophy.",
+      updatedAt: "2026",
+    },
+  ] as ResourceItem[],
 };

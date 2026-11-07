@@ -3366,17 +3366,17 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Secretariat Desk & Communication Channels */}
+              {/* Executive Panel Desk & Communication Channels */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
                 <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-4">
                   <h3 className="font-bold text-sm text-white flex items-center gap-2">
                     <Building className="w-4 h-4 text-emerald-400" />
-                    Office & Communication Desk
+                    Executive Operations & Contacts
                   </h3>
 
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                      Secretariat Physical Office Address
+                      Desk Operations Information
                     </label>
                     <input
                       type="text"
@@ -3400,7 +3400,7 @@ export default function AdminPage() {
 
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                      Official Secretariat Email
+                      Official Executive Email
                     </label>
                     <input
                       type="email"

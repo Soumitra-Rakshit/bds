@@ -41,12 +41,16 @@ export interface SiteBrand {
 export interface SiteContact {
   office: string;
   phone: string;
+  phones?: string[];
   email: string;
-  officeHours: string;
+  facebook?: string;
+  instagram?: string;
+  officeHours?: string;
 }
 
 export interface SiteSocials {
   facebook: string;
+  instagram?: string;
   youtube: string;
   linkedin: string;
 }

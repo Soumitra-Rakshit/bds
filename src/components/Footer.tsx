@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
-import { MapPin, Phone, Mail, Lock } from "lucide-react";
+import { MapPin, Phone, Mail, Lock, Globe } from "lucide-react";
 
 export default function Footer() {
   const { brand, contact, socials } = useCMS();
@@ -81,17 +81,21 @@ export default function Footer() {
           <div className="md:col-span-5 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Executive Panel</h4>
             <div className="space-y-2.5 text-xs text-slate-300">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>{contact.office}</span>
+              <div className="flex items-center gap-2.5 text-slate-300">
+                <Globe className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Digital Channels & Virtual Circuit (No Physical Office)</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{contact.phone}</span>
+                <div className="flex flex-wrap gap-x-2">
+                  <a href="tel:+8801407402144" className="hover:text-emerald-300 transition">01407402144</a>
+                  <span>•</span>
+                  <a href="tel:+8801534685138" className="hover:text-emerald-300 transition">01534685138</a>
+                </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-blue-400 shrink-0" />
-                <a href={`mailto:${contact.email}`} className="hover:underline">{contact.email}</a>
+                <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
+                <a href={`mailto:${contact.email}`} className="hover:underline break-all">{contact.email}</a>
               </div>
             </div>
           </div>
