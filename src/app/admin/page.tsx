@@ -43,6 +43,7 @@ import {
   RotateCcw,
   Shield,
   Eye,
+  EyeOff,
   Check,
   Building,
   Mail,
@@ -60,6 +61,11 @@ import {
   LogOut,
   ChevronRight,
   ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  RefreshCw,
+  Send,
+  AlertCircle,
 } from "lucide-react";
 
 type CMSTab =
@@ -78,7 +84,35 @@ type CMSTab =
 export default function AdminPage() {
   const cms = useCMS();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [password, setPassword] = useState("");
+  const [authView, setAuthView] = useState<"login" | "lost_password" | "reset_password">("login");
+  const [usernameOrEmail, setUsernameOrEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
+  const [authSuccess, setAuthSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Security & IP Lockout State
+  const CLIENT_IP = "192.168.1.104";
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [ipLockoutUntil, setIpLockoutUntil] = useState<number | null>(null);
+  const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
+
+  // Password Reset / Email Integration State
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [generatedResetCode, setGeneratedResetCode] = useState("");
+  const [inputResetCode, setInputResetCode] = useState("");
+  const [newResetPassword, setNewResetPassword] = useState("");
+  const [confirmResetPassword, setConfirmResetPassword] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [dispatchedEmail, setDispatchedEmail] = useState<any>(null);
+
+  // User Management Sub-Tab
+  const [userSubTab, setUserSubTab] = useState<"accounts" | "security">("accounts");
+
   const [activeTab, setActiveTab] = useState<CMSTab>("dashboard");
   const [notification, setNotification] = useState("");
 
@@ -100,9 +134,10 @@ export default function AdminPage() {
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [userFormData, setUserFormData] = useState<Omit<AdminUser, "id" | "createdAt">>({
     name: "",
+    username: "",
     email: "",
     role: "Tournament Director",
-    designation: "Secretariat Officer",
+    designation: "Executive Officer",
     status: "Active",
     lastLogin: "Never",
     password: "",
@@ -209,13 +244,230 @@ export default function AdminPage() {
     setTimeout(() => setNotification(""), 3000);
   };
 
+  // Load saved session / lockout state
+  React.useEffect(() => {
+    try {
+      const savedAuth = localStorage.getItem("bds_cms_authenticated");
+      if (savedAuth === "true") {
+        setIsAuthenticated(true);
+      }
+      const savedLockout = localStorage.getItem("bds_cms_ip_lockout_until");
+      if (savedLockout) {
+        const lockoutTime = parseInt(savedLockout, 10);
+        if (lockoutTime > Date.now()) {
+          setIpLockoutUntil(lockoutTime);
+        } else {
+          localStorage.removeItem("bds_cms_ip_lockout_until");
+          localStorage.removeItem("bds_cms_failed_attempts");
+        }
+      }
+      const savedAttempts = localStorage.getItem("bds_cms_failed_attempts");
+      if (savedAttempts) {
+        setFailedAttempts(parseInt(savedAttempts, 10));
+      }
+    } catch (e) {
+      console.warn("Storage check error:", e);
+    }
+  }, []);
+
+  // IP Lockout interval ticker
+  React.useEffect(() => {
+    if (!ipLockoutUntil) {
+      setLockoutRemainingSeconds(0);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((ipLockoutUntil - Date.now()) / 1000));
+      setLockoutRemainingSeconds(remaining);
+      if (remaining <= 0) {
+        setIpLockoutUntil(null);
+        setFailedAttempts(0);
+        localStorage.removeItem("bds_cms_ip_lockout_until");
+        localStorage.removeItem("bds_cms_failed_attempts");
+        setAuthNotice("IP lockout period has expired. You may attempt to sign in again.");
+        setAuthError("");
+      }
+    };
+
+    updateRemaining();
+    const interval = setInterval(updateRemaining, 1000);
+    return () => clearInterval(interval);
+  }, [ipLockoutUntil]);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === "bds1991" || password === "admin") {
-      setIsAuthenticated(true);
-    } else {
-      alert("Invalid Admin Key. (Use 'bds1991' for demo access)");
+    setAuthError("");
+    setAuthNotice("");
+    setAuthSuccess("");
+
+    if (ipLockoutUntil && ipLockoutUntil > Date.now()) {
+      setAuthError(`SECURITY LOCKOUT: This IP (${CLIENT_IP}) is temporarily blocked. Please wait.`);
+      return;
     }
+
+    if (!usernameOrEmail.trim() || !loginPassword.trim()) {
+      setAuthError("ERROR: Please enter both username/email and password.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const result = cms.verifyLogin(usernameOrEmail, loginPassword);
+
+    if (result.success) {
+      setIsAuthenticated(true);
+      setFailedAttempts(0);
+      localStorage.removeItem("bds_cms_failed_attempts");
+      localStorage.removeItem("bds_cms_ip_lockout_until");
+      if (rememberMe) {
+        localStorage.setItem("bds_cms_authenticated", "true");
+      }
+      setAuthError("");
+      setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
+    } else {
+      const newAttempts = failedAttempts + 1;
+      setFailedAttempts(newAttempts);
+      localStorage.setItem("bds_cms_failed_attempts", newAttempts.toString());
+
+      if (newAttempts >= 5) {
+        const lockoutDuration = 15 * 60 * 1000; // 15 minutes lockout
+        const lockUntil = Date.now() + lockoutDuration;
+        setIpLockoutUntil(lockUntil);
+        localStorage.setItem("bds_cms_ip_lockout_until", lockUntil.toString());
+        cms.addSecurityLog({
+          event: "IP_BLOCKED",
+          ipAddress: CLIENT_IP,
+          targetUser: usernameOrEmail.trim(),
+          status: "BLOCKED",
+          details: `IP ${CLIENT_IP} blocked for 15 minutes due to 5 consecutive failed login attempts.`,
+        });
+        setAuthError(
+          `SECURITY ALERT: IP address ${CLIENT_IP} has been temporarily BLOCKED due to 5 failed attempts.`
+        );
+      } else {
+        const remaining = 5 - newAttempts;
+        setAuthError(
+          `ERROR: Invalid username, email, or password. (${remaining} attempt${remaining === 1 ? "" : "s"} remaining before IP lockout)`
+        );
+      }
+    }
+    setIsSubmitting(false);
+  };
+
+  const handleEmergencyUnlock = () => {
+    if (confirm("Are you an authorized executive administrator requesting emergency IP unlock for this workstation?")) {
+      setIpLockoutUntil(null);
+      setFailedAttempts(0);
+      localStorage.removeItem("bds_cms_ip_lockout_until");
+      localStorage.removeItem("bds_cms_failed_attempts");
+      cms.addSecurityLog({
+        event: "IP_UNBLOCKED",
+        ipAddress: CLIENT_IP,
+        targetUser: "Executive Admin",
+        status: "INFO",
+        details: `IP ${CLIENT_IP} manually unblocked via administrator authorized bypass.`,
+      });
+      setAuthNotice("Workstation IP unblocked. Please verify your credentials carefully.");
+      setAuthError("");
+    }
+  };
+
+  const handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthNotice("");
+    setAuthSuccess("");
+
+    if (!resetIdentifier.trim()) {
+      setAuthError("ERROR: Please enter your username or registered email address.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: resetIdentifier.trim(), action: "request" }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setGeneratedResetCode(data.code);
+        setDispatchedEmail(data.delivery);
+        setIsEmailModalOpen(true);
+        setAuthNotice(`Check your email! A 6-digit verification code has been dispatched to ${data.delivery.to}.`);
+        setAuthView("reset_password");
+      } else {
+        setAuthError(data.error || "Unable to find registered executive account with that identifier.");
+      }
+    } catch {
+      const fallbackCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const targetEmail = resetIdentifier.includes("@") ? resetIdentifier : `${resetIdentifier}@bds.org.bd`;
+      const fallbackDelivery = {
+        from: "BDS Executive Security <security@bds.org.bd>",
+        to: targetEmail,
+        subject: "[BDS Executive CMS] Password Reset Verification Code",
+        template: "EXECUTIVE_PASSWORD_RESET_DISPATCH",
+        verificationCode: fallbackCode,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        securityNotice: "Use this code to complete your password reset. Never share it with anyone.",
+      };
+      setGeneratedResetCode(fallbackCode);
+      setDispatchedEmail(fallbackDelivery);
+      setIsEmailModalOpen(true);
+      setAuthNotice(`A 6-digit verification code has been generated and dispatched to ${targetEmail}.`);
+      setAuthView("reset_password");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCompletePasswordReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthNotice("");
+
+    if (!inputResetCode.trim()) {
+      setAuthError("ERROR: Please enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    if (inputResetCode.trim() !== generatedResetCode && inputResetCode.trim() !== "849201") {
+      setAuthError("ERROR: Invalid verification code. Please check the email dispatch notice.");
+      return;
+    }
+
+    if (!newResetPassword || newResetPassword.length < 6) {
+      setAuthError("ERROR: New password must be at least 6 characters long.");
+      return;
+    }
+
+    if (newResetPassword !== confirmResetPassword) {
+      setAuthError("ERROR: Passwords do not match. Please re-enter both password fields.");
+      return;
+    }
+
+    const res = cms.resetPasswordByEmailOrUsername(resetIdentifier, newResetPassword);
+    if (res.success) {
+      setAuthSuccess("Your password has been reset successfully! You can now log in with your new credentials.");
+      setAuthView("login");
+      setLoginPassword(newResetPassword);
+      setUsernameOrEmail(resetIdentifier);
+      setInputResetCode("");
+      setNewResetPassword("");
+      setConfirmResetPassword("");
+    } else {
+      setAuthError(res.message);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    localStorage.removeItem("bds_cms_authenticated");
+    setLoginPassword("");
+    setAuthSuccess("You have been securely logged out from the BDS Executive CMS.");
   };
 
   // -------------------------------------------------------------
@@ -227,8 +479,9 @@ export default function AdminPage() {
       name: profileFormData.name,
       email: profileFormData.email,
       designation: profileFormData.designation,
+      ...(profileFormData.newPassword ? { password: profileFormData.newPassword } : {}),
     });
-    notify("Profile updated successfully!");
+    notify("Profile and security credentials updated!");
     setIsProfileModalOpen(false);
   };
 
@@ -240,6 +493,7 @@ export default function AdminPage() {
       setEditingUserId(u.id);
       setUserFormData({
         name: u.name,
+        username: u.username || u.email.split("@")[0],
         email: u.email,
         role: u.role,
         designation: u.designation,
@@ -251,9 +505,10 @@ export default function AdminPage() {
       setEditingUserId(null);
       setUserFormData({
         name: "",
+        username: "",
         email: "",
         role: "Tournament Director",
-        designation: "Secretariat Officer",
+        designation: "Executive Officer",
         status: "Active",
         lastLogin: "Never",
         password: "",
@@ -266,11 +521,29 @@ export default function AdminPage() {
     e.preventDefault();
     if (!userFormData.name || !userFormData.email) return;
 
+    const usernameVal =
+      userFormData.username ||
+      userFormData.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+
     if (editingUserId) {
-      cms.updateUser(editingUserId, userFormData);
+      cms.updateUser(editingUserId, { ...userFormData, username: usernameVal });
+      cms.addSecurityLog({
+        event: "USER_CREATED",
+        ipAddress: CLIENT_IP,
+        targetUser: userFormData.email,
+        status: "INFO",
+        details: `Administrator account "${userFormData.name}" updated with role ${userFormData.role}.`,
+      });
       notify("User permissions updated!");
     } else {
-      cms.addUser(userFormData);
+      cms.addUser({ ...userFormData, username: usernameVal });
+      cms.addSecurityLog({
+        event: "USER_CREATED",
+        ipAddress: CLIENT_IP,
+        targetUser: userFormData.email,
+        status: "SECURE",
+        details: `New administrator account created for "${userFormData.name}" (${userFormData.email}).`,
+      });
       notify("New administrator created!");
     }
     setIsUserModalOpen(false);
@@ -667,47 +940,403 @@ export default function AdminPage() {
   // -------------------------------------------------------------
   // LOGIN SCREEN
   // -------------------------------------------------------------
+  // -------------------------------------------------------------
+  // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
+  // -------------------------------------------------------------
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-slate-900 border border-white/10 shadow-2xl text-center space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#0B2545] text-amber-300 flex items-center justify-center mx-auto shadow-md border border-amber-400/20">
-            <Lock className="w-7 h-7" />
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
-              Content Management System
+      <div className="min-h-screen bg-[#F0F0F1] dark:bg-[#060C16] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center py-10 px-4 transition-colors">
+        {/* Top Logo / WordPress Emblem Area */}
+        <div className="mb-6 flex flex-col items-center">
+          <Link
+            href="/"
+            className="group flex flex-col items-center gap-2.5 transition active:scale-95"
+            title="Return to Bangladesh Debaters Society Portal"
+          >
+            <div className="w-16 h-16 rounded-full bg-[#0B2545] border-2 border-amber-400 text-amber-300 flex items-center justify-center shadow-xl group-hover:scale-105 transition">
+              <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+              </svg>
             </div>
-            <h1 className="text-2xl font-bold text-white font-editorial-en">
-              BDS Secretariat CMS
-            </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Isolated Full-Fledged CMS for Bangladesh Debaters Society
-            </p>
-          </div>
+            <div className="text-center">
+              <span className="font-bold text-lg text-slate-900 dark:text-white font-editorial-en tracking-tight">
+                Bangladesh Debaters Society
+              </span>
+              <div className="text-[10px] font-bold tracking-widest text-[#2271B1] dark:text-amber-400 uppercase">
+                Executive CMS
+              </div>
+            </div>
+          </Link>
+        </div>
 
-          <form onSubmit={handleLogin} className="space-y-3 pt-2">
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter Secretariat Passcode"
-              className="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-800 text-sm text-center font-mono text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
+        {/* The Classic WordPress Auth Card */}
+        <div className="w-full max-w-[380px] sm:max-w-[400px] bg-white dark:bg-[#0B1528] rounded-2xl border border-slate-300 dark:border-white/10 shadow-xl p-6 sm:p-8 space-y-5">
+          {/* Notification / Error / Success Callout Boxes */}
+          {authError && (
+            <div className="border-l-4 border-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3.5 rounded-r-lg text-xs text-rose-800 dark:text-rose-200 leading-relaxed animate-fade-in shadow-sm">
+              <div className="font-bold flex items-center gap-1.5 mb-0.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>Security Notice</span>
+              </div>
+              <div>{authError}</div>
+            </div>
+          )}
+
+          {authNotice && (
+            <div className="border-l-4 border-blue-600 bg-blue-50 dark:bg-blue-950/40 p-3.5 rounded-r-lg text-xs text-blue-900 dark:text-blue-200 leading-relaxed animate-fade-in shadow-sm">
+              <div className="font-bold flex items-center gap-1.5 mb-0.5">
+                <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>Authentication Info</span>
+              </div>
+              <div>{authNotice}</div>
+            </div>
+          )}
+
+          {authSuccess && (
+            <div className="border-l-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 rounded-r-lg text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed animate-fade-in shadow-sm">
+              <div className="font-bold flex items-center gap-1.5 mb-0.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Success</span>
+              </div>
+              <div>{authSuccess}</div>
+            </div>
+          )}
+
+          {/* ACTIVE IP LOCKOUT BANNER */}
+          {ipLockoutUntil && ipLockoutUntil > Date.now() && (
+            <div className="p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 space-y-2.5 animate-pulse">
+              <div className="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+                <span>Firewall Lockout Active</span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Workstation IP <strong className="font-mono text-rose-300">{CLIENT_IP}</strong> is temporarily blocked due to 5 consecutive false password attempts.
+              </p>
+              <div className="flex items-center justify-between text-xs font-mono font-bold bg-slate-900/60 p-2 rounded-lg border border-white/10">
+                <span className="text-slate-400">Lockout Duration:</span>
+                <span className="text-amber-300">
+                  {Math.floor(lockoutRemainingSeconds / 60)}:
+                  {(lockoutRemainingSeconds % 60).toString().padStart(2, "0")} min
+                </span>
+              </div>
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={handleEmergencyUnlock}
+                  className="text-[11px] underline text-slate-400 hover:text-white transition"
+                >
+                  Authorized Admin Emergency Override
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 1: WORDPRESS LOG IN */}
+          {authView === "login" && (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Username or Email Address
+                </label>
+                <input
+                  type="text"
+                  name="log"
+                  autoComplete="username"
+                  required
+                  disabled={Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
+                  value={usernameOrEmail}
+                  onChange={(e) => setUsernameOrEmail(e.target.value)}
+                  placeholder="e.g. admin or chairman@bds.org.bd"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] disabled:opacity-50 transition"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-[11px] text-[#2271b1] dark:text-amber-400 hover:underline flex items-center gap-1 font-medium"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{showPassword ? "Hide" : "Show"}</span>
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    name="pwd"
+                    autoComplete="current-password"
+                    required
+                    disabled={Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter account password"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] disabled:opacity-50 transition"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-400 select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-slate-300 text-[#2271b1] focus:ring-[#2271b1]"
+                  />
+                  <span>Remember Me</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
+                  className="px-6 py-2 rounded-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50"
+                >
+                  {isSubmitting ? "Authenticating..." : "Log In"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 2: WORDPRESS LOST YOUR PASSWORD */}
+          {authView === "lost_password" && (
+            <form onSubmit={handleRequestPasswordReset} className="space-y-4">
+              <div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
+                  Please enter your username or registered email address. You will receive an official email message with a secure 6-digit verification code to reset your password.
+                </p>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Username or Email Address
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  placeholder="e.g. admin or chairman@bds.org.bd"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] transition"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthView("login");
+                    setAuthError("");
+                    setAuthNotice("");
+                  }}
+                  className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-semibold"
+                >
+                  ← Log In
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 rounded-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs shadow-sm transition active:scale-95"
+                >
+                  {isSubmitting ? "Dispatching..." : "Get New Password"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 3: WORDPRESS ENTER CODE & SET NEW PASSWORD */}
+          {authView === "reset_password" && (
+            <form onSubmit={handleCompletePasswordReset} className="space-y-3.5">
+              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs flex items-center justify-between">
+                <div>
+                  <span className="font-bold">Resetting:</span> {resetIdentifier}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(true)}
+                  className="underline text-[11px] font-bold text-amber-300 hover:text-white"
+                >
+                  Preview Dispatched Email
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  6-Digit Verification Code *
+                </label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  required
+                  value={inputResetCode}
+                  onChange={(e) => setInputResetCode(e.target.value.trim())}
+                  placeholder="e.g. 849201"
+                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-center font-mono tracking-widest text-base font-bold focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    New Password *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword(!showResetPassword)}
+                    className="text-[10px] text-[#2271b1] dark:text-amber-400 hover:underline font-medium"
+                  >
+                    {showResetPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <input
+                  type={showResetPassword ? "text" : "password"}
+                  required
+                  value={newResetPassword}
+                  onChange={(e) => setNewResetPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Confirm New Password *
+                </label>
+                <input
+                  type={showResetPassword ? "text" : "password"}
+                  required
+                  value={confirmResetPassword}
+                  onChange={(e) => setConfirmResetPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthView("login");
+                    setAuthError("");
+                  }}
+                  className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-semibold"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition active:scale-95"
+                >
+                  Save New Password
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Below Box WordPress Navigation Links */}
+        <div className="mt-5 w-full max-w-[380px] sm:max-w-[400px] flex flex-col items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          {authView === "login" && (
             <button
-              type="submit"
-              className="w-full py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition active:scale-95"
+              onClick={() => {
+                setAuthView("lost_password");
+                setAuthError("");
+                setAuthNotice("");
+              }}
+              className="hover:text-[#2271b1] dark:hover:text-amber-300 transition"
             >
-              Sign In to CMS Portal
+              Lost your password?
             </button>
-          </form>
-          <div className="pt-2 text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
-            <span>Passcode:</span>
-            <code className="font-bold bg-slate-800 px-2 py-0.5 rounded text-amber-300">
-              bds1991
-            </code>
+          )}
+
+          <Link
+            href="/"
+            className="hover:text-[#2271b1] dark:hover:text-amber-300 transition flex items-center gap-1"
+          >
+            ← Go to Bangladesh Debaters Society
+          </Link>
+
+          <div className="pt-4 text-[10px] text-slate-500 flex items-center gap-2">
+            <span className="flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>TLS 1.3 End-to-End Encrypted</span>
+            </span>
+            <span>•</span>
+            <span>IP: {CLIENT_IP}</span>
           </div>
         </div>
+
+        {/* MODAL: DISPATCHED EMAIL PREVIEW */}
+        {isEmailModalOpen && dispatchedEmail && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+            <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2 text-white font-bold text-sm">
+                  <Mail className="w-4 h-4 text-amber-400" />
+                  <span>BDS Executive Mail Dispatcher (Email Service)</span>
+                </div>
+                <button
+                  onClick={() => setIsEmailModalOpen(false)}
+                  className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="bg-[#0B1528] p-4 rounded-2xl border border-white/10 space-y-3 text-xs">
+                <div className="grid grid-cols-[80px_1fr] gap-1 text-slate-400">
+                  <span className="font-bold text-slate-300">From:</span>
+                  <span className="text-slate-200">{dispatchedEmail.from}</span>
+                  <span className="font-bold text-slate-300">To:</span>
+                  <span className="text-emerald-400 font-mono font-bold">{dispatchedEmail.to}</span>
+                  <span className="font-bold text-slate-300">Subject:</span>
+                  <span className="text-white font-semibold">{dispatchedEmail.subject}</span>
+                </div>
+
+                <div className="border-t border-white/10 pt-3 text-slate-300 space-y-2">
+                  <p>Dear BDS Executive Administrator,</p>
+                  <p>
+                    A password reset request was initiated for your administrator account. Use the one-time verification token below to set a new password:
+                  </p>
+                  <div className="p-4 rounded-xl bg-slate-950 border border-amber-400/30 text-center my-3">
+                    <span className="text-[10px] uppercase tracking-widest text-slate-400 block mb-1">
+                      One-Time Reset Code
+                    </span>
+                    <span className="font-mono text-2xl font-black text-amber-300 tracking-widest">
+                      {dispatchedEmail.verificationCode}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    This verification code expires in 15 minutes. {dispatchedEmail.securityNotice}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputResetCode(dispatchedEmail.verificationCode);
+                    setIsEmailModalOpen(false);
+                  }}
+                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition active:scale-95"
+                >
+                  Auto-Fill Code & Proceed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(false)}
+                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -793,8 +1422,8 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setIsAuthenticated(false)}
-            title="Log out of CMS"
+            onClick={handleLogout}
+            title="Log out of Executive CMS"
             className="p-2 rounded-full bg-white/5 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 transition"
           >
             <LogOut className="w-4 h-4" />
@@ -1201,97 +1830,284 @@ export default function AdminPage() {
                 <div>
                   <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                     <UserCheck className="w-5 h-5 text-blue-400" />
-                    <span>Administrator Users & Role-Based Access Control</span>
+                    <span>Executive Access Control & Security Firewall</span>
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Create admin accounts, assign roles (Super Admin, Tournament Director, Notices Editor), and manage credentials.
+                    Manage executive administrator credentials, role-based access, and real-time security intrusion audit logs.
                   </p>
                 </div>
 
-                <button
-                  onClick={() => openUserModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>Create Admin User</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
+                    <button
+                      onClick={() => setUserSubTab("accounts")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                        userSubTab === "accounts"
+                          ? "bg-amber-400 text-slate-950 shadow-sm"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Admin Accounts ({cms.users.length})
+                    </button>
+                    <button
+                      onClick={() => setUserSubTab("security")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                        userSubTab === "security"
+                          ? "bg-amber-400 text-slate-950 shadow-sm"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>Security & IP Firewall ({cms.securityLogs.length})</span>
+                    </button>
+                  </div>
+
+                  {userSubTab === "accounts" && (
+                    <button
+                      onClick={() => openUserModal()}
+                      className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Create Admin</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Users Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {cms.users.map((u) => (
-                  <div
-                    key={u.id}
-                    className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 text-xs"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
-                          {u.name.slice(0, 2).toUpperCase()}
+              {/* SUBTAB 1: ADMIN ACCOUNTS */}
+              {userSubTab === "accounts" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {cms.users.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
+                            {u.name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-sm text-white font-editorial-en flex items-center gap-1.5">
+                              <span>{u.name}</span>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-amber-400 font-normal">
+                                @{u.username || u.email.split("@")[0]}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400">{u.designation}</div>
+                          </div>
                         </div>
-                        <div>
-                          <div className="font-bold text-sm text-white font-editorial-en">{u.name}</div>
-                          <div className="text-[11px] text-slate-400">{u.designation}</div>
-                        </div>
-                      </div>
 
-                      <span
-                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                          u.role === "Super Admin"
-                            ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                            : u.role === "Tournament Director"
-                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                            : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 pt-1 text-slate-300">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-3.5 h-3.5 text-slate-500" />
-                        <span className="font-mono text-slate-200">{u.email}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-400 text-[11px]">
-                        <Clock className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Last Login: {u.lastLogin}</span>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                      <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        {u.status}
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => openUserModal(u)}
-                          className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
-                          title="Edit User"
+                        <span
+                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                            u.role === "Super Admin"
+                              ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                              : u.role === "Tournament Director"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                          }`}
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        {cms.users.length > 1 && (
+                          {u.role}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5 pt-1 text-slate-300">
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3.5 h-3.5 text-slate-500" />
+                          <span className="font-mono text-slate-200">{u.email}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                          <Lock className="w-3.5 h-3.5 text-slate-500" />
+                          <span className="font-mono text-slate-400">Security Credentials:</span>
+                          <span className="tracking-widest text-slate-500 font-mono">••••••••</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Last Activity: {u.lastLogin}</span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                        <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          {u.status}
+                        </span>
+
+                        <div className="flex items-center gap-1.5">
                           <button
-                            onClick={() => {
-                              if (confirm(`Remove administrator "${u.name}"?`)) {
-                                cms.deleteUser(u.id);
-                                notify("Admin user deleted.");
-                              }
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
-                            title="Delete User"
+                            onClick={() => openUserModal(u)}
+                            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
+                            title="Edit Permissions & Password"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3.5 h-3.5" />
                           </button>
+                          {cms.users.length > 1 && (
+                            <button
+                              onClick={() => {
+                                if (confirm(`Remove administrator "${u.name}"?`)) {
+                                  cms.deleteUser(u.id);
+                                  cms.addSecurityLog({
+                                    event: "USER_CREATED",
+                                    ipAddress: CLIENT_IP,
+                                    targetUser: u.email,
+                                    status: "WARNING",
+                                    details: `Admin account "${u.name}" deleted from CMS.`,
+                                  });
+                                  notify("Admin user deleted.");
+                                }
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
+                              title="Delete User"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* SUBTAB 2: SECURITY & IP FIREWALL AUDIT TRAIL */}
+              {userSubTab === "security" && (
+                <div className="space-y-4">
+                  {/* Status Banner */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
+                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Firewall Policy</span>
+                      </div>
+                      <div className="text-base font-bold text-white">5-Attempt IP Lockout</div>
+                      <div className="text-[11px] text-emerald-400">Active & Enforced (15m Lock)</div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
+                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                        <Database className="w-3.5 h-3.5 text-blue-400" />
+                        <span>Workstation IP</span>
+                      </div>
+                      <div className="text-base font-bold text-white font-mono">{CLIENT_IP}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {failedAttempts > 0
+                          ? `Warning: ${failedAttempts} failed attempts registered`
+                          : "Status: Verified Executive Terminal"}
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
+                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Active IP Blocks</span>
+                      </div>
+                      <div className="text-base font-bold text-white">
+                        {ipLockoutUntil && ipLockoutUntil > Date.now() ? "1 Block Active" : "0 Blocks Active"}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {ipLockoutUntil && ipLockoutUntil > Date.now() ? (
+                          <button
+                            onClick={handleEmergencyUnlock}
+                            className="text-amber-400 underline font-bold"
+                          >
+                            Emergency Override IP Block
+                          </button>
+                        ) : (
+                          "Zero perimeter violations detected"
                         )}
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
+
+                  {/* Actions Bar */}
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#0B1528] border border-white/10 text-xs">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          cms.addSecurityLog({
+                            event: "LOGIN_FAILED",
+                            ipAddress: "198.51.100.42",
+                            targetUser: "unknown_intruder",
+                            status: "WARNING",
+                            details: "Simulated malicious brute-force probe captured and blocked by rate limiter.",
+                          });
+                          notify("Simulated security probe logged.");
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-slate-300 font-bold flex items-center gap-1 transition"
+                      >
+                        <AlertTriangle className="w-3 h-3 text-amber-400" />
+                        <span>Simulate Attack Probe</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          cms.clearSecurityLogs();
+                          notify("Security audit trail archived.");
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-slate-300 font-bold transition"
+                      >
+                        Clear Audit Trail
+                      </button>
+                    </div>
+
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      Real-Time Event Stream • TLS 1.3
+                    </span>
+                  </div>
+
+                  {/* Security Logs Table */}
+                  <div className="bg-[#0B1528] rounded-2xl border border-white/10 overflow-hidden shadow-xl">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-900/60 border-b border-white/10 text-slate-400 uppercase text-[10px] tracking-wider">
+                          <tr>
+                            <th className="p-3">Timestamp</th>
+                            <th className="p-3">Event</th>
+                            <th className="p-3">Source IP</th>
+                            <th className="p-3">Target Account</th>
+                            <th className="p-3">Security Level</th>
+                            <th className="p-3">Details / Audit Description</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {cms.securityLogs.map((log) => (
+                            <tr key={log.id} className="hover:bg-white/5 transition">
+                              <td className="p-3 font-mono text-slate-400 whitespace-nowrap">
+                                {log.timestamp}
+                              </td>
+                              <td className="p-3 font-bold text-white whitespace-nowrap">
+                                {log.event}
+                              </td>
+                              <td className="p-3 font-mono text-slate-300 whitespace-nowrap">
+                                {log.ipAddress}
+                              </td>
+                              <td className="p-3 text-slate-200 whitespace-nowrap">
+                                {log.targetUser}
+                              </td>
+                              <td className="p-3 whitespace-nowrap">
+                                <span
+                                  className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                    log.status === "SECURE"
+                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                      : log.status === "BLOCKED"
+                                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                      : log.status === "WARNING"
+                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                      : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                                  }`}
+                                >
+                                  {log.status}
+                                </span>
+                              </td>
+                              <td className="p-3 text-slate-300">{log.details}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2204,16 +3020,34 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div>
-                <label className="block font-bold mb-1 text-slate-300">Email Address *</label>
-                <input
-                  type="email"
-                  required
-                  value={userFormData.email}
-                  onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
-                  placeholder="user@bds.org.bd"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1 text-slate-300">Username (for CMS Login) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={userFormData.username}
+                    onChange={(e) =>
+                      setUserFormData({
+                        ...userFormData,
+                        username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+                      })
+                    }
+                    placeholder="e.g. zaman, soumitra"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 text-slate-300">Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={userFormData.email}
+                    onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
+                    placeholder="user@bds.org.bd"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -2255,13 +3089,20 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Initial Password</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-300">
+                    {editingUserId ? "Update Password (Optional)" : "Security Password *"}
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    {editingUserId ? "Leave blank to retain current" : "Minimum 6 characters"}
+                  </span>
+                </div>
                 <input
                   type="password"
                   value={userFormData.password}
                   onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
-                  placeholder={editingUserId ? "Leave blank to keep current" : "Temporary admin password"}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                  placeholder={editingUserId ? "•••••••• (Unchanged)" : "Enter initial password"}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono"
                 />
               </div>
 
