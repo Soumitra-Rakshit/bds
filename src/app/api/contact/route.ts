@@ -3,8 +3,8 @@ import nodemailer from "nodemailer";
 import fs from "fs";
 import path from "path";
 import {
-  generateChallenge,
-  verifyChallenge,
+  generateSilentToken,
+  verifyTurnstileToken,
   isDisposableEmail,
   checkRateLimit,
   isSpamContent,
@@ -40,12 +40,12 @@ const EMAIL_REGEX =
 // International E.164 and localized telephone regex (7 to 15 digits)
 const PHONE_REGEX = /^\+?[0-9]{1,4}?[-.\s]?\(?[0-9]{1,4}?\)?[-.\s]?[0-9]{1,4}[-.\s]?[0-9]{1,9}$/;
 
-// GET handler to provide fresh human verification challenge
+// GET handler to provide fresh silent security token for client
 export async function GET() {
-  const challenge = generateChallenge();
+  const silentToken = generateSilentToken();
   return NextResponse.json({
     success: true,
-    challenge,
+    silentToken,
   });
 }
 
@@ -106,24 +106,23 @@ export async function POST(req: NextRequest) {
       // Anti-Spam Security Fields
       bds_hp_address,
       hp_website,
-      challengeToken,
-      challengeAnswer,
+      turnstileToken,
     } = body;
 
     // 1. Honeypot Bot Trap: Reject if invisible fields were filled
     if (bds_hp_address || hp_website) {
       console.warn("Honeypot triggered from IP:", clientIp);
       return NextResponse.json(
-        { success: false, error: "Automated submission rejected by bot defense." },
+        { success: false, error: "Automated submission rejected." },
         { status: 400 }
       );
     }
 
-    // 2. Human Verification Math Challenge
-    const challengeResult = verifyChallenge(challengeToken, challengeAnswer);
-    if (!challengeResult.valid) {
+    // 2. Turnstile / Enterprise Security Token Verification
+    const verificationResult = await verifyTurnstileToken(turnstileToken, clientIp);
+    if (!verificationResult.valid) {
       return NextResponse.json(
-        { success: false, error: challengeResult.error || "Human verification failed." },
+        { success: false, error: verificationResult.error || "Security verification failed." },
         { status: 400 }
       );
     }

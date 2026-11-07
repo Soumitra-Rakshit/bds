@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { siteContent } from "@/content/siteContent";
+import TurnstileWidget from "@/components/TurnstileWidget";
 import {
   Phone,
   Mail,
@@ -9,7 +10,6 @@ import {
   CheckCircle2,
   AlertCircle,
   ExternalLink,
-  ShieldCheck,
   RotateCw,
 } from "lucide-react";
 
@@ -55,14 +55,12 @@ export default function ContactPage() {
     inquiryType: "Executive Query",
     specifyYourQuery: "",
     message: "",
-    // Anti-Spam & Bot Protection Fields
+    // Anti-Spam Honeypots
     bds_hp_address: "",
     hp_website: "",
-    challengeAnswer: "",
   });
 
-  const [challenge, setChallenge] = useState<{ question: string; token: string } | null>(null);
-  const [isLoadingChallenge, setIsLoadingChallenge] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
 
   const [fieldErrors, setFieldErrors] = useState<{
     fullName?: string;
@@ -71,7 +69,7 @@ export default function ContactPage() {
     inquiryType?: string;
     specifyYourQuery?: string;
     message?: string;
-    challengeAnswer?: string;
+    turnstile?: string;
     form?: string;
   }>({});
 
@@ -81,27 +79,6 @@ export default function ContactPage() {
     targetEmail: string;
     mailtoUrl: string;
   } | null>(null);
-
-  // Fetch human verification challenge on mount
-  const fetchChallenge = async () => {
-    setIsLoadingChallenge(true);
-    try {
-      const res = await fetch("/api/contact", { cache: "no-store" });
-      const data = await res.json();
-      if (data.success && data.challenge) {
-        setChallenge(data.challenge);
-        setFormData((prev) => ({ ...prev, challengeAnswer: "" }));
-      }
-    } catch (err) {
-      console.warn("Could not load challenge dynamically:", err);
-    } finally {
-      setIsLoadingChallenge(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchChallenge();
-  }, []);
 
   // Email validation regex (RFC 5322 compliant)
   const emailRegex =
@@ -153,11 +130,9 @@ export default function ContactPage() {
       errors.message = "Message must be at least 10 characters long.";
     }
 
-    // 7. Human Verification Challenge
-    if (!formData.challengeAnswer.trim()) {
-      errors.challengeAnswer = "Please answer the security math question.";
-    } else if (isNaN(parseInt(formData.challengeAnswer.trim(), 10))) {
-      errors.challengeAnswer = "Please enter a valid number.";
+    // 7. Security Check (Cloudflare Turnstile)
+    if (!turnstileToken) {
+      errors.turnstile = "Please complete the security check to continue.";
     }
 
     setFieldErrors(errors);
@@ -183,8 +158,7 @@ export default function ContactPage() {
         // Anti-Spam Parameters
         bds_hp_address: formData.bds_hp_address,
         hp_website: formData.hp_website,
-        challengeToken: challenge?.token || "",
-        challengeAnswer: formData.challengeAnswer,
+        turnstileToken,
       };
 
       const res = await fetch("/api/contact", {
@@ -196,8 +170,6 @@ export default function ContactPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        // If challenge was rejected, refresh the challenge
-        fetchChallenge();
         throw new Error(data.error || "Failed to submit inquiry. Please try again.");
       }
 
@@ -387,10 +359,9 @@ export default function ContactPage() {
                       message: "",
                       bds_hp_address: "",
                       hp_website: "",
-                      challengeAnswer: "",
                     });
+                    setTurnstileToken("");
                     setFieldErrors({});
-                    fetchChallenge();
                   }}
                   className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-sm"
                 >
@@ -597,60 +568,24 @@ export default function ContactPage() {
                 )}
               </div>
 
-              {/* 7. Human Verification / Anti-Bot Security Card */}
-              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Human Verification
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/20">
-                      Bot Defense
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={fetchChallenge}
-                    disabled={isLoadingChallenge}
-                    title="Reload challenge"
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
-                  >
-                    <RotateCw className={`w-3.5 h-3.5 ${isLoadingChallenge ? "animate-spin" : ""}`} />
-                  </button>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                  <label className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                    Please solve:{" "}
-                    <span className="font-mono font-bold text-slate-900 dark:text-amber-400 text-sm px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 inline-block">
-                      {challenge?.question ? `${challenge.question} = ?` : "Loading..."}
-                    </span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={formData.challengeAnswer}
-                    onChange={(e) => {
-                      setFormData({ ...formData, challengeAnswer: e.target.value });
-                      if (fieldErrors.challengeAnswer) setFieldErrors({ ...fieldErrors, challengeAnswer: undefined });
-                    }}
-                    placeholder="Enter answer"
-                    className={`w-28 min-h-[38px] px-3 py-1.5 rounded-xl border ${
-                      fieldErrors.challengeAnswer
-                        ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/40"
-                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                    } text-slate-900 dark:text-white font-mono text-center font-bold text-xs focus:outline-none focus:ring-2 focus:ring-amber-400`}
-                  />
-                </div>
-                {fieldErrors.challengeAnswer && (
-                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium">
-                    {fieldErrors.challengeAnswer}
+              {/* 7. Enterprise Security Verification (Cloudflare Turnstile) */}
+              <div className="pt-1">
+                <TurnstileWidget
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    if (fieldErrors.turnstile) {
+                      setFieldErrors((prev) => ({ ...prev, turnstile: undefined }));
+                    }
+                  }}
+                  onExpire={() => {
+                    setTurnstileToken("");
+                  }}
+                />
+                {fieldErrors.turnstile && (
+                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium mt-1">
+                    {fieldErrors.turnstile}
                   </p>
                 )}
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                  Protects official BDS executive channels against automated bot attacks and fake email submissions.
-                </p>
               </div>
 
               {/* Form Submission Button */}
