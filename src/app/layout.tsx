@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Lora } from "next/font/google";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
+import SecurityGuard from "@/components/SecurityGuard";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -37,6 +38,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="light" suppressHydrationWarning>
       <body className={`${inter.variable} ${lora.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200`}>
+        <SecurityGuard />
         <ClientLayout>{children}</ClientLayout>
       </body>
     </html>
