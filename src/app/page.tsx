@@ -1,26 +1,94 @@
 "use client";
 
-import React from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories } from "@/content/siteContent";
-import { ArrowRight, Trophy, Users, FileText, Shield } from "lucide-react";
+import {
+  ArrowRight,
+  Trophy,
+  Users,
+  FileText,
+  Shield,
+  Sparkles,
+  Calendar,
+  MapPin,
+  ExternalLink,
+  CheckCircle,
+  Clock,
+} from "lucide-react";
 
 export default function HomePage() {
-  const { brand, tournaments, notices } = useCMS();
+  const { brand, tournaments, notices, circuitTournaments } = useCMS();
+  const [activeSpotlightIndex, setActiveSpotlightIndex] = useState(0);
 
-  const signatureTournament = tournaments.find((t) => t.isSignature) || tournaments[0] || {
-    id: "default",
-    title: "BDS Invitationals 2026",
-    category: "Open",
-    format: "Asian Parliamentary (3v3)",
-    dates: "18–20 Dec 2026",
-    teamFee: "৳ ২,৫০০ (BDT)",
-    slotsFilled: 48,
-    totalSlots: 64,
-    status: "Pre-Registration Open",
-    description: "The premier inter-institutional debating championship of Bangladesh.",
-  };
+  // Unified Upcoming Tournaments (Top 5 across BDS and National External Circuit)
+  const unifiedUpcomingTournaments = useMemo(() => {
+    const bdsItems = (tournaments || []).map((t) => ({
+      id: t.id,
+      source: "bds" as const,
+      sourceLabel: "BDS Official",
+      title: t.title,
+      organizer: t.organizer || "Bangladesh Debaters Society",
+      city: t.city || "Dhaka",
+      categories: getTournamentCategories(t),
+      format: t.format,
+      dates: t.dates,
+      startDate: t.startDate,
+      teamFee: t.teamFee,
+      slotsFilled: t.slotsFilled,
+      totalSlots: t.totalSlots,
+      imageUrl: t.imageUrl,
+      status: t.status,
+      isSignature: Boolean(t.isSignature),
+      description: t.description,
+      facebookEventUrl: t.facebookEventUrl,
+      actionHref: "/events",
+      actionLabel: "Pre-Register Team Delegation",
+    }));
+
+    const circuitItems = (circuitTournaments || [])
+      .filter((c) => c.status !== "Pending Review")
+      .map((c) => ({
+        id: c.id,
+        source: "external" as const,
+        sourceLabel: "External Verified",
+        title: c.title,
+        organizer: c.organizer || "National Debate Forum",
+        city: c.city || "Dhaka",
+        categories: getTournamentCategories(c),
+        format: c.format,
+        dates: c.dates,
+        startDate: c.startDate,
+        teamFee: c.teamFee || "Circuit Registration",
+        slotsFilled: undefined,
+        totalSlots: c.totalSlots,
+        imageUrl: c.imageUrl,
+        status: c.status,
+        isSignature: false,
+        description: c.description || "Official debating championship on the Bangladesh national debating circuit.",
+        facebookEventUrl: c.facebookEventUrl,
+        actionHref: c.facebookEventUrl || "/tournaments",
+        actionLabel: c.facebookEventUrl ? "See the Event" : "View Details",
+      }));
+
+    // Prioritize BDS signature event, then chronological/premier order
+    const list = [...bdsItems, ...circuitItems];
+    list.sort((a, b) => {
+      if (a.isSignature) return -1;
+      if (b.isSignature) return 1;
+      if (a.startDate && b.startDate) {
+        return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+      }
+      return 0;
+    });
+
+    return list.slice(0, 5);
+  }, [tournaments, circuitTournaments]);
+
+  const currentSpotlight =
+    unifiedUpcomingTournaments[activeSpotlightIndex] ||
+    unifiedUpcomingTournaments[0];
 
   const recentNotices = notices.slice(0, 2);
 
@@ -117,107 +185,355 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* UPCOMING EVENT SPOTLIGHT: BDS INVITATIONALS 2026 */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+      {/* UPCOMING 5 TOURNAMENTS SPOTLIGHT: BDS & NATIONAL CIRCUIT */}
+      <section className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-slate-200 dark:border-white/10 pb-4 gap-3">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Upcoming Event Spotlight
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              <span>Tournament Spotlight</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
-              BDS Tournaments
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+              Upcoming Tournaments
             </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Featuring 5 upcoming championships across BDS & the national circuit
+            </p>
           </div>
-          <Link
-            href="/events"
-            className="text-xs font-bold text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1"
-          >
-            <span>All BDS Tournaments ({tournaments.length})</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-5 overflow-hidden">
-          {signatureTournament.imageUrl && (
-            <div className="relative w-full h-48 sm:h-72 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
-              <img
-                src={signatureTournament.imageUrl}
-                alt={signatureTournament.title}
-                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white text-xs">
-                <span className="font-editorial-en font-bold text-sm drop-shadow-md">
-                  {signatureTournament.title}
-                </span>
-                <span className="text-[10px] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20 font-bold uppercase tracking-wider text-amber-300">
-                  Official Poster
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {getTournamentCategories(signatureTournament).map((cat) => (
-                <span
-                  key={cat}
-                  className="px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase"
-                >
-                  {cat}
-                </span>
-              ))}
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800 uppercase">
-                {signatureTournament.format}
-              </span>
-              {signatureTournament.isSignature && (
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30 uppercase">
-                  ★ Upcoming Event
-                </span>
-              )}
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                {signatureTournament.status}
-              </span>
-            </div>
-            <div className="text-xs text-slate-500 font-medium">
-              Slots: {signatureTournament.slotsFilled}/{signatureTournament.totalSlots} filled
-            </div>
-          </div>
-
-          <h3 className="text-xl sm:text-2xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
-            {signatureTournament.title}
-          </h3>
-
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
-            {signatureTournament.description}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Format</span>
-              <strong className="text-slate-900 dark:text-white">{signatureTournament.format}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Dates</span>
-              <strong className="text-slate-900 dark:text-white">{signatureTournament.dates}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">Delegation Fee</span>
-              <strong className="text-emerald-700 dark:text-emerald-400 font-editorial-bn text-sm">
-                {signatureTournament.teamFee}
-              </strong>
-            </div>
-          </div>
-
-          <div className="pt-3 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3 text-xs font-bold shrink-0">
             <Link
               href="/events"
-              className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition"
+              className="text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1"
             >
-              <span>Pre-Register Team Delegation</span>
+              <span>BDS Tournaments ({tournaments.length})</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
+            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <Link
+              href="/tournaments"
+              className="text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:underline flex items-center gap-1"
+            >
+              <span>External Tournaments ({circuitTournaments.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* 5-Tournament Quick Switcher Strip */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {unifiedUpcomingTournaments.map((t, idx) => {
+            const isActive = idx === activeSpotlightIndex;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setActiveSpotlightIndex(idx)}
+                className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+                  isActive
+                    ? "bg-[#0B2545] dark:bg-amber-400 text-white dark:text-slate-950 shadow-md ring-2 ring-amber-400/50 scale-[1.02]"
+                    : "bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10"
+                }`}
+              >
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                    isActive
+                      ? "bg-white/20 dark:bg-slate-900/20 text-white dark:text-slate-950 font-bold"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400"
+                  }`}
+                >
+                  0{idx + 1}
+                </span>
+                <span className="truncate max-w-[130px] sm:max-w-[190px]">{t.title}</span>
+                <span
+                  className={`text-[9px] px-1.5 py-0.2 rounded font-semibold uppercase tracking-wider ${
+                    t.source === "bds"
+                      ? isActive
+                        ? "bg-amber-400 text-slate-950 dark:bg-slate-950 dark:text-amber-300"
+                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      : isActive
+                      ? "bg-cyan-400 text-slate-950 dark:bg-slate-950 dark:text-cyan-300"
+                      : "bg-blue-500/15 text-blue-700 dark:text-cyan-300"
+                  }`}
+                >
+                  {t.source === "bds" ? "BDS" : "External"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Featured Hero Card for Current Spotlight */}
+        {currentSpotlight && (
+          <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-6 overflow-hidden transition-all duration-300">
+            {/* Visual Banner Poster */}
+            {currentSpotlight.imageUrl && (
+              <div className="relative w-full h-52 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
+                <img
+                  src={currentSpotlight.imageUrl}
+                  alt={currentSpotlight.title}
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+
+                {/* Overlaid Badges */}
+                <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm border ${
+                        currentSpotlight.source === "bds"
+                          ? "bg-amber-500/90 text-slate-950 border-amber-300"
+                          : "bg-cyan-600/90 text-white border-cyan-400"
+                      }`}
+                    >
+                      {currentSpotlight.sourceLabel}
+                    </span>
+                    {currentSpotlight.isSignature && (
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 border border-amber-300 uppercase shadow-sm">
+                        ★ Signature
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="px-3 py-1 rounded-full text-[10px] font-bold backdrop-blur-md bg-black/60 text-white border border-white/20 flex items-center gap-1.5">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        currentSpotlight.status === "Pre-Registration Open" || currentSpotlight.status === "Verified"
+                          ? "bg-emerald-400 animate-pulse"
+                          : "bg-amber-400"
+                      }`}
+                    />
+                    <span>{currentSpotlight.status}</span>
+                  </span>
+                </div>
+
+                <div className="absolute bottom-4 left-4 right-4 text-white">
+                  <div className="text-[11px] font-medium text-amber-300 drop-shadow">
+                    {currentSpotlight.organizer} • {currentSpotlight.city}
+                  </div>
+                  <h3 className="text-xl sm:text-2xl md:text-3xl font-bold font-editorial-en drop-shadow-md">
+                    {currentSpotlight.title}
+                  </h3>
+                </div>
+              </div>
+            )}
+
+            {/* Badges and Quota Line */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${
+                    currentSpotlight.source === "bds"
+                      ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/50 dark:text-amber-300"
+                      : "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/50 dark:text-blue-300"
+                  }`}
+                >
+                  {currentSpotlight.sourceLabel}
+                </span>
+
+                {currentSpotlight.categories.map((cat) => (
+                  <span
+                    key={cat}
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 uppercase"
+                  >
+                    {cat}
+                  </span>
+                ))}
+
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800 uppercase">
+                  {currentSpotlight.format}
+                </span>
+              </div>
+
+              {currentSpotlight.totalSlots && (
+                <div className="text-xs text-slate-500 font-medium">
+                  {currentSpotlight.slotsFilled !== undefined
+                    ? `Slots: ${currentSpotlight.slotsFilled}/${currentSpotlight.totalSlots} filled`
+                    : `Team Slot Cap: ${currentSpotlight.totalSlots} teams`}
+                </div>
+              )}
+            </div>
+
+            {/* Title & Host (if no image, fallback headline) */}
+            {!currentSpotlight.imageUrl && (
+              <div>
+                <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  {currentSpotlight.organizer} • {currentSpotlight.city}
+                </div>
+                <h3 className="text-2xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+                  {currentSpotlight.title}
+                </h3>
+              </div>
+            )}
+
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+              {currentSpotlight.description}
+            </p>
+
+            {/* 3-Column Info Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">
+                  Debate Format
+                </span>
+                <strong className="text-slate-900 dark:text-white text-sm font-editorial-en">
+                  {currentSpotlight.format}
+                </strong>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">
+                  Scheduled Dates
+                </span>
+                <strong className="text-slate-900 dark:text-white text-sm font-editorial-en">
+                  {currentSpotlight.dates}
+                </strong>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">
+                  Delegation / Entry Fee
+                </span>
+                <strong className="text-emerald-700 dark:text-emerald-400 font-editorial-bn text-sm font-bold">
+                  {currentSpotlight.teamFee || "Circuit Reg"}
+                </strong>
+              </div>
+            </div>
+
+            {/* Action Bar */}
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              {currentSpotlight.source === "bds" ? (
+                <Link
+                  href="/events"
+                  className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
+                >
+                  <span>Pre-Register Team Delegation</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              ) : currentSpotlight.facebookEventUrl ? (
+                <a
+                  href={currentSpotlight.facebookEventUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-10 px-6 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
+                >
+                  <span>See the Event (Facebook)</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <Link
+                  href="/tournaments"
+                  className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
+                >
+                  <span>View in External Directory</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+
+              <Link
+                href={currentSpotlight.source === "bds" ? "/events" : "/tournaments"}
+                className="h-10 px-5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition border border-slate-200 dark:border-white/10"
+              >
+                <span>
+                  {currentSpotlight.source === "bds" ? "Browse BDS Catalog" : "Browse All External Tournaments"}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* 4 Additional Upcoming Tournaments Preview Grid */}
+        <div className="pt-2 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">
+              Upcoming Spotlight Roster (5 Tournaments)
+            </span>
+            <span className="text-slate-500 text-[11px]">
+              Click any tournament to switch spotlight view
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {unifiedUpcomingTournaments.map((t, idx) => {
+              const isSelected = idx === activeSpotlightIndex;
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => setActiveSpotlightIndex(idx)}
+                  className={`editorial-card rounded-2xl p-3.5 cursor-pointer transition-all duration-200 flex flex-col justify-between space-y-3 text-left ${
+                    isSelected
+                      ? "ring-2 ring-amber-400 dark:ring-amber-400 shadow-md bg-amber-50/40 dark:bg-amber-950/20"
+                      : "hover:-translate-y-0.5 hover:shadow-md"
+                  }`}
+                >
+                  <div className="space-y-2">
+                    {/* Thumbnail picture */}
+                    {t.imageUrl && (
+                      <div className="relative w-full h-24 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900">
+                        <img
+                          src={t.imageUrl}
+                          alt={t.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <span
+                          className={`absolute top-1.5 left-1.5 px-2 py-0.2 rounded-md text-[9px] font-bold uppercase tracking-wider ${
+                            t.source === "bds"
+                              ? "bg-amber-400 text-slate-950 font-black"
+                              : "bg-cyan-500 text-white"
+                          }`}
+                        >
+                          {t.source === "bds" ? "BDS" : "External"}
+                        </span>
+                      </div>
+                    )}
+
+                    {!t.imageUrl && (
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`px-2 py-0.2 rounded-md text-[9px] font-bold uppercase tracking-wider ${
+                            t.source === "bds"
+                              ? "bg-amber-400 text-slate-950 font-black"
+                              : "bg-cyan-500 text-white"
+                          }`}
+                        >
+                          {t.source === "bds" ? "BDS" : "External"}
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400">0{idx + 1}</span>
+                      </div>
+                    )}
+
+                    <div className="font-bold text-xs text-slate-900 dark:text-white line-clamp-2 font-editorial-en">
+                      {t.title}
+                    </div>
+
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                      {t.organizer}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-1 text-[10px]">
+                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                      <span>{t.dates}</span>
+                      <strong className="text-slate-900 dark:text-slate-200 font-semibold">{t.format}</strong>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold truncate max-w-[90px]">
+                        {t.teamFee || "Circuit Reg"}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold ${
+                          isSelected
+                            ? "text-amber-600 dark:text-amber-400 underline"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {isSelected ? "Active View" : "Spotlight →"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
