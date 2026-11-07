@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useCMS } from "@/context/CMSContext";
 import {
   CircuitTournamentItem,
@@ -423,7 +424,7 @@ export default function TournamentsPage() {
       </div>
 
       {/* Submission Modal */}
-      {showSubmitModal && (
+      {showSubmitModal && mounted && createPortal(
         <div
           className="fixed inset-0 z-[9999] bg-black/60 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 smooth-backdrop"
           onClick={(e) => {
@@ -1148,7 +1149,8 @@ export default function TournamentsPage() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

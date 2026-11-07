@@ -50,7 +50,7 @@ export default function Header() {
     const checkHashAndScroll = () => {
       if (isManualNavRef.current) return;
 
-      if (window.scrollY < 250) {
+      if (window.scrollY < 200) {
         setActiveHref("/");
         return;
       }
@@ -58,7 +58,7 @@ export default function Header() {
       if (aboutSection) {
         const rect = aboutSection.getBoundingClientRect();
         // Section is in viewing area if top is near header or section occupies viewport
-        if (rect.top <= 380 && rect.bottom >= 140) {
+        if (rect.top <= window.innerHeight * 0.65 && rect.bottom >= 120) {
           setActiveHref("/#about");
           return;
         }
