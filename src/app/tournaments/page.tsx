@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useCMS } from "@/context/CMSContext";
 import {
   CircuitTournamentItem,
@@ -22,9 +23,14 @@ import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompress
 
 export default function TournamentsPage() {
   const { circuitTournaments, addCircuitTournament } = useCMS();
+  const [mounted, setMounted] = useState(false);
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Modal form states
   const [modalTitle, setModalTitle] = useState<string>("");
@@ -176,7 +182,7 @@ export default function TournamentsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-blue-500/20 w-fit mb-2">
-              National Circuit Directory
+              Bangladeshi Debate Calander
             </div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
               External Tournaments
@@ -197,7 +203,7 @@ export default function TournamentsPage() {
         {/* Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-2">
           <span className="text-xs font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1.5 mr-1">
-            <Filter className="w-3.5 h-3.5" /> Division:
+            <Filter className="w-3.5 h-3.5 text-blue-500" /> Filter:
           </span>
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
@@ -269,8 +275,7 @@ export default function TournamentsPage() {
                 </span>
               </div>
 
-              <h2 className="text-base font-bold font-editorial-en flex items-start gap-1.5">
-                <Trophy className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+              <h2 className="text-base font-bold font-editorial-en tracking-tight">
                 <span>{tournament.title}</span>
               </h2>
 
@@ -332,46 +337,45 @@ export default function TournamentsPage() {
               </div>
 
               {tournament.description && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 pt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-1 whitespace-pre-line font-sans">
                   {tournament.description}
                 </p>
               )}
             </div>
 
-            {/* Direct Action Link: Pre-Register Team & See the Event */}
-            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2">
-              {tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA" ? (
-                <a
-                  href={tournament.preRegUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-2 px-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
-                >
-                  <span>Pre-Register Team</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </a>
-              ) : (
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {tournament.isPreRegTba ? "Pre-Reg: TBA" : "Circuit Sanctioned"}
-                </span>
-              )}
+            {/* Direct Action Links: Pre-Register Team & See the Event */}
+            {(tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA" ||
+              tournament.facebookEventUrl && !tournament.isFacebookUrlTba && tournament.facebookEventUrl.trim() !== "TBA") && (
+              <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2">
+                {tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA" && (
+                  <a
+                    href={tournament.preRegUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-2 px-3.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                  >
+                    <span>Pre-Register Team</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                )}
 
-              {tournament.facebookEventUrl && !tournament.isFacebookUrlTba && tournament.facebookEventUrl.trim() !== "TBA" && (
-                <a
-                  href={tournament.facebookEventUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`px-3.5 py-2 rounded-full text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0 ${
-                    tournament.preRegUrl && !tournament.isPreRegTba
-                      ? "border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                      : "bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 flex-1 justify-center"
-                  }`}
-                >
-                  <span>See the Event</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </div>
+                {tournament.facebookEventUrl && !tournament.isFacebookUrlTba && tournament.facebookEventUrl.trim() !== "TBA" && (
+                  <a
+                    href={tournament.facebookEventUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`py-2 px-4 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
+                      tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA"
+                        ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                        : "flex-1 bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
+                    }`}
+                  >
+                    <span>See the Event</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -379,12 +383,12 @@ export default function TournamentsPage() {
       {/* Submission Modal */}
       {showSubmitModal && (
         <div
-          className="fixed inset-0 z-[95] bg-black/50 dark:bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 smooth-backdrop"
+          className="fixed inset-0 z-[9999] bg-black/60 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 smooth-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowSubmitModal(false);
           }}
         >
-          <div className="water-drop-glass rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col smooth-modal-entrance border border-white/60 dark:border-white/10">
+          <div className="water-drop-glass rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[90vh] my-auto flex flex-col smooth-modal-entrance border border-white/60 dark:border-white/10">
             {/* Fluid Water-Drop Glossy Matte Header */}
             <div className="water-drop-header px-6 py-4 flex items-center justify-between sticky top-0 z-20">
               <div className="flex items-center gap-2.5">
@@ -1102,7 +1106,8 @@ export default function TournamentsPage() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

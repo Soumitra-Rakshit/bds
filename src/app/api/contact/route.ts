@@ -69,15 +69,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Subject (Required)
-    if (!subject || typeof subject !== "string" || !subject.trim()) {
-      return NextResponse.json(
-        { success: false, error: "Subject is required. Please provide a brief subject." },
-        { status: 400 }
-      );
-    }
-
-    // 5. Message (Required)
+    // 4. Message (Required)
     if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { success: false, error: "Your Message is required. Please describe your inquiry." },
@@ -85,7 +77,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 6. Email Address (Optional, but if filled MUST validate proper formatting)
+    // 5. Email Address (Optional, but if filled MUST validate proper formatting)
     const trimmedEmail = typeof email === "string" ? email.trim() : "";
     if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
       return NextResponse.json(
@@ -97,7 +89,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 7. Phone Number (Optional, with international country-code support and validation)
+    // 6. Phone Number (Optional, with international country-code support and validation)
     const trimmedPhone = typeof phone === "string" ? phone.trim() : "";
     let fullPhone = "";
     if (trimmedPhone) {
@@ -115,9 +107,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Resolved Subject Line for Email & Notification
-    const resolvedSubject = `[BDS Executive Panel] ${inquiryType}${
-      inquiryType === "Other / Custom Query" ? ` (${specifyYourQuery.trim()})` : ""
-    }: ${subject.trim()}`;
+    const resolvedSubject =
+      subject && typeof subject === "string" && subject.trim()
+        ? `[BDS Executive Panel] ${inquiryType}: ${subject.trim()}`
+        : inquiryType === "Other / Custom Query" && specifyYourQuery?.trim()
+        ? `[BDS Query] ${specifyYourQuery.trim()} — ${fullName.trim()}`
+        : `[BDS Query] ${inquiryType} — ${fullName.trim()}`;
 
     // Plaintext Body
     const textContent = `
@@ -129,7 +124,7 @@ Sender Name:        ${fullName.trim()}
 Email Address:      ${trimmedEmail || "Not provided (Contact via phone/digital)"}
 Phone Number:       ${fullPhone || "Not provided"}
 Inquiry Type:       ${inquiryType}
-${inquiryType === "Other / Custom Query" ? `Custom Query Topic:  ${specifyYourQuery.trim()}\n` : ""}Subject:            ${subject.trim()}
+${inquiryType === "Other / Custom Query" ? `Custom Query Topic:  ${specifyYourQuery.trim()}\n` : ""}Subject:            ${resolvedSubject}
 Timestamp:          ${new Date().toISOString()}
 ------------------------------------------------------
 MESSAGE:

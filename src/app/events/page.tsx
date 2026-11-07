@@ -107,8 +107,7 @@ export default function EventsPage() {
                 </span>
               </div>
 
-              <h2 className="text-base sm:text-lg font-bold font-editorial-en flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+              <h2 className="text-base sm:text-lg font-bold font-editorial-en">
                 <span>{tournament.title}</span>
               </h2>
 
