@@ -13,16 +13,9 @@ import {
   formatDateRange,
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
+import { ResourceItem } from "@/content/siteContent";
 
-export interface ResourceItem {
-  id: string;
-  title: string;
-  category: "Handbook" | "Rubric" | "Motions" | "Constitution";
-  format: "PDF" | "DOCX" | "Link";
-  fileUrl?: string;
-  description: string;
-  updatedAt: string;
-}
+export type { ResourceItem };
 
 export interface SiteBrand {
   name: string;
@@ -429,42 +422,46 @@ const initialFormFields: FormFieldConfig[] = [
   },
 ];
 
-const initialResources: ResourceItem[] = [
+const initialResources: ResourceItem[] = siteContent.resources || [
   {
     id: "res-1",
-    title: "Official Asian Parliamentary (AP 3v3) Rulebook & Guidelines",
-    category: "Handbook",
+    title: "Organization Constitution & Institutional Bylaws of BDS",
+    category: "Constitution",
     format: "PDF",
-    fileUrl: "https://bds.org.bd/docs/ap-rulebook-2026.pdf",
-    description: "Standard 3v3 speaker roles, points of information (POI), reply speech rules, and adjudicator guidelines.",
-    updatedAt: "Jan 2026",
+    fileName: "BDS_Constitution_Charter_v2.pdf",
+    fileUrl: "https://bds.org.bd/docs/bds-constitution.pdf",
+    description: "The founding legal charter, democratic voting rules, district wing mandates, and member rights of the society.",
+    updatedAt: "Amended 2026",
   },
   {
     id: "res-2",
-    title: "National Debate Adjudication & Scoring Rubric",
-    category: "Rubric",
+    title: "Official Asian Parliamentary (AP 3v3) Debate Guidelines & Rulebook",
+    category: "Debate Guidelines",
     format: "PDF",
-    fileUrl: "https://bds.org.bd/docs/adjudication-rubric.pdf",
-    description: "Standard speaker score scale (68–82), matter-manner-method weights, and constructive feedback guidelines.",
-    updatedAt: "Feb 2026",
+    fileName: "Asian_Parliamentary_Debate_Guidelines_2026.pdf",
+    fileUrl: "https://bds.org.bd/docs/ap-rulebook-2026.pdf",
+    description: "Standard 3v3 speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
+    updatedAt: "Jan 2026",
   },
   {
     id: "res-3",
-    title: "BDS National Motion Archive (2020–2026)",
-    category: "Motions",
+    title: "National Debate Adjudication Directives & Scoring Rubric",
+    category: "Official Documents",
     format: "PDF",
-    fileUrl: "https://bds.org.bd/docs/motion-archive.pdf",
-    description: "Compendium of 400+ categorized motions spanning economics, geopolitics, constitution, technology, and philosophy.",
-    updatedAt: "2026",
+    fileName: "National_Adjudication_Directives_2026.pdf",
+    fileUrl: "https://bds.org.bd/docs/adjudication-rubric.pdf",
+    description: "Standard speaker score scale (68–82), matter-manner-method weights, and constructive feedback protocols.",
+    updatedAt: "Feb 2026",
   },
   {
     id: "res-4",
-    title: "Constitution & Institutional Bylaws of BDS",
-    category: "Constitution",
+    title: "Educational Motion Archive & Preparation Handbook (2020–2026)",
+    category: "Educational Resources",
     format: "PDF",
-    fileUrl: "https://bds.org.bd/docs/bds-constitution.pdf",
-    description: "The founding legal charter, democratic voting rules, district wing mandates, and member rights.",
-    updatedAt: "Amended 2024",
+    fileName: "Educational_Motions_Bank_Archive.pdf",
+    fileUrl: "https://bds.org.bd/docs/motion-archive.pdf",
+    description: "Compendium of 400+ categorized motions spanning economics, geopolitics, constitution, technology, and philosophy.",
+    updatedAt: "2026",
   },
 ];
 
