@@ -7,6 +7,9 @@ import {
   CircuitTournamentItem,
   NoticeItem,
   LeadershipMember,
+  TournamentCategory,
+  TournamentFormat,
+  getTournamentCategories,
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
 
@@ -206,7 +209,7 @@ const initialFormFields: FormFieldConfig[] = [
     label: "Circuit Division / Category",
     type: "select",
     required: true,
-    options: ["Open", "IC", "IS", "ISC", "ISC Open"],
+    options: ["Open", "IC", "ISC (Open)", "ISC (Institutional)", "IV"],
     formType: "pre_registration",
     order: 3,
     enabled: true,
@@ -360,8 +363,24 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         if (parsed.brand) setBrand(parsed.brand);
         if (parsed.contact) setContact(parsed.contact);
         if (parsed.socials) setSocials(parsed.socials);
-        if (parsed.tournaments) setTournaments(parsed.tournaments);
-        if (parsed.circuitTournaments) setCircuitTournaments(parsed.circuitTournaments);
+        if (parsed.tournaments) {
+          setTournaments(
+            parsed.tournaments.map((t: TournamentItem) => ({
+              ...t,
+              categories: getTournamentCategories(t),
+              format: t.format || "AP",
+            }))
+          );
+        }
+        if (parsed.circuitTournaments) {
+          setCircuitTournaments(
+            parsed.circuitTournaments.map((c: CircuitTournamentItem) => ({
+              ...c,
+              categories: getTournamentCategories(c),
+              format: c.format || "AP",
+            }))
+          );
+        }
         if (parsed.notices) setNotices(parsed.notices);
         if (parsed.leadership) setLeadership(parsed.leadership);
         if (parsed.resources) setResources(parsed.resources);
@@ -437,9 +456,13 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   // Tournaments
   const addTournament = (t: Omit<TournamentItem, "id">) => {
+    const cats = t.categories && t.categories.length > 0 ? t.categories : getTournamentCategories(t);
     const newTournament: TournamentItem = {
       ...t,
       id: `tourn-${Date.now()}`,
+      categories: cats,
+      category: cats.join(", "),
+      format: t.format || "AP",
     };
     setTournaments((prev) => {
       const updated = [newTournament, ...prev];
@@ -450,7 +473,16 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   const updateTournament = (id: string, t: Partial<TournamentItem>) => {
     setTournaments((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...t } : item));
+      const updated = prev.map((item) => {
+        if (item.id !== id) return item;
+        const merged = { ...item, ...t };
+        const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+        return {
+          ...merged,
+          categories: cats,
+          category: cats.join(", "),
+        };
+      });
       saveAll({ tournaments: updated });
       return updated;
     });
@@ -466,9 +498,13 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   // Circuit Tournaments
   const addCircuitTournament = (c: Omit<CircuitTournamentItem, "id">) => {
+    const cats = c.categories && c.categories.length > 0 ? c.categories : getTournamentCategories(c);
     const newCircuit: CircuitTournamentItem = {
       ...c,
       id: `circuit-${Date.now()}`,
+      categories: cats,
+      category: cats.join(", "),
+      format: c.format || "AP",
     };
     setCircuitTournaments((prev) => {
       const updated = [newCircuit, ...prev];
@@ -479,7 +515,16 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   const updateCircuitTournament = (id: string, c: Partial<CircuitTournamentItem>) => {
     setCircuitTournaments((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...c } : item));
+      const updated = prev.map((item) => {
+        if (item.id !== id) return item;
+        const merged = { ...item, ...c };
+        const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+        return {
+          ...merged,
+          categories: cats,
+          category: cats.join(", "),
+        };
+      });
       saveAll({ circuitTournaments: updated });
       return updated;
     });

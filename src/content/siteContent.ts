@@ -23,11 +23,45 @@ export interface LeadershipMember {
   bio?: string;
 }
 
+export type TournamentCategory = "Open" | "IC" | "ISC (Open)" | "ISC (Institutional)" | "IV";
+export const TOURNAMENT_CATEGORIES: TournamentCategory[] = [
+  "Open",
+  "IC",
+  "ISC (Open)",
+  "ISC (Institutional)",
+  "IV",
+];
+
+export type TournamentFormat = "AP" | "BP" | "Traditionals" | "Australs";
+export const TOURNAMENT_FORMATS: TournamentFormat[] = [
+  "AP",
+  "BP",
+  "Traditionals",
+  "Australs",
+];
+
+export function getTournamentCategories(item: { categories?: TournamentCategory[]; category?: string }): TournamentCategory[] {
+  if (item.categories && Array.isArray(item.categories) && item.categories.length > 0) {
+    return item.categories;
+  }
+  if (item.category) {
+    const cat = item.category.trim();
+    if (cat === "ISC Open") return ["ISC (Open)"];
+    if (cat === "ISC" || cat === "IS") return ["ISC (Institutional)"];
+    if (cat.includes(",")) {
+      return cat.split(",").map((s) => s.trim() as TournamentCategory).filter(Boolean);
+    }
+    return [cat as TournamentCategory];
+  }
+  return ["Open"];
+}
+
 export interface TournamentItem {
   id: string;
   title: string;
-  category: "Open" | "IC" | "IS" | "ISC" | "ISC Open";
-  format: string;
+  category?: string;
+  categories: TournamentCategory[];
+  format: TournamentFormat | string;
   dates: string;
   teamFee: string;
   slotsFilled: number;
@@ -41,8 +75,9 @@ export interface CircuitTournamentItem {
   id: string;
   title: string;
   organizer: string;
-  category: "Open" | "IC" | "IS" | "ISC" | "ISC Open";
-  format: string;
+  category?: string;
+  categories: TournamentCategory[];
+  format: TournamentFormat | string;
   dates: string;
   city: string;
   status: "Sanctioned" | "Pending Review";
@@ -143,7 +178,8 @@ export const siteContent = {
       id: "bds-invitationals-2026",
       title: "BDS Invitationals 2026",
       category: "Open",
-      format: "Asian Parliamentary (3v3 Pool Drafting)",
+      categories: ["Open", "IC", "IV"],
+      format: "AP",
       dates: "18–20 Dec 2026",
       teamFee: "৳ ২,৫০০ (BDT) / Team",
       slotsFilled: 48,
@@ -156,8 +192,9 @@ export const siteContent = {
     {
       id: "bds-national-school-college-2026",
       title: "BDS National School & College Parliamentary 2026",
-      category: "ISC",
-      format: "Asian Parliamentary (3v3)",
+      category: "ISC (Institutional)",
+      categories: ["ISC (Institutional)", "ISC (Open)"],
+      format: "AP",
       dates: "15–17 Jan 2027",
       teamFee: "৳ ১,৮০০ (BDT) / Team",
       slotsFilled: 28,
@@ -170,8 +207,9 @@ export const siteContent = {
     {
       id: "bds-inter-school-2027",
       title: "BDS National Inter-School Championship 2027",
-      category: "IS",
-      format: "Asian Parliamentary (3v3)",
+      category: "ISC (Institutional)",
+      categories: ["ISC (Institutional)"],
+      format: "AP",
       dates: "20–22 Feb 2027",
       teamFee: "৳ ১,২০০ (BDT) / Team",
       slotsFilled: 16,
@@ -185,7 +223,8 @@ export const siteContent = {
       id: "bds-inter-club-2027",
       title: "BDS Inter-Club National Tournament 2027",
       category: "IC",
-      format: "British Parliamentary (2v2)",
+      categories: ["IC", "Open"],
+      format: "BP",
       dates: "12–14 Mar 2027",
       teamFee: "৳ ২,০০০ (BDT) / Team",
       slotsFilled: 0,
@@ -203,8 +242,9 @@ export const siteContent = {
       id: "circuit-du-iv",
       title: "DUDS National Inter-Varsity 2026",
       organizer: "Dhaka University Debating Society (DUDS)",
-      category: "Open",
-      format: "Asian Parliamentary (3v3)",
+      category: "IV",
+      categories: ["IV", "Open"],
+      format: "AP",
       dates: "5–7 Dec 2026",
       city: "Dhaka",
       status: "Sanctioned",
@@ -213,8 +253,9 @@ export const siteContent = {
       id: "circuit-cu-championship",
       title: "Chittagong Inter-College Debate Festival",
       organizer: "Chittagong University Debating Society (CUDS)",
-      category: "ISC",
-      format: "British Parliamentary (2v2)",
+      category: "ISC (Institutional)",
+      categories: ["ISC (Institutional)", "ISC (Open)"],
+      format: "BP",
       dates: "22–24 Jan 2027",
       city: "Chittagong",
       status: "Sanctioned",
@@ -224,7 +265,8 @@ export const siteContent = {
       title: "SUST National Debating Festival",
       organizer: "Shahjalal University Debating Society",
       category: "Open",
-      format: "Asian Parliamentary (3v3)",
+      categories: ["Open"],
+      format: "Australs",
       dates: "5–7 Feb 2027",
       city: "Sylhet",
       status: "Sanctioned",

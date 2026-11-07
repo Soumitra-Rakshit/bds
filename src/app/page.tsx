@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
+import { getTournamentCategories } from "@/content/siteContent";
 import { ArrowRight, Trophy, Users, FileText, Shield } from "lucide-react";
 
 export default function HomePage() {
@@ -138,13 +139,21 @@ export default function HomePage() {
 
         <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
-                {signatureTournament.category}
+            <div className="flex flex-wrap items-center gap-2">
+              {getTournamentCategories(signatureTournament).map((cat) => (
+                <span
+                  key={cat}
+                  className="px-3 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase"
+                >
+                  {cat}
+                </span>
+              ))}
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800 uppercase">
+                {signatureTournament.format}
               </span>
               {signatureTournament.isSignature && (
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 border border-purple-200 uppercase">
-                  Signature Event
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30 uppercase">
+                  ★ Signature Event
                 </span>
               )}
               <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">

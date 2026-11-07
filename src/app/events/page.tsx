@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
-import { TournamentItem } from "@/content/siteContent";
+import { TournamentItem, getTournamentCategories, TOURNAMENT_CATEGORIES } from "@/content/siteContent";
 import { Trophy, ArrowRight, Filter } from "lucide-react";
 import PreRegisterModal from "@/components/PreRegisterModal";
 
@@ -11,12 +11,15 @@ export default function EventsPage() {
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [selectedTournamentForModal, setSelectedTournamentForModal] = useState<string | null>(null);
 
-  const categories = ["all", "Open", "IC", "IS", "ISC", "ISC Open"];
+  const categories = ["all", ...TOURNAMENT_CATEGORIES];
 
   const filteredTournaments =
     selectedCat === "all"
       ? tournaments
-      : tournaments.filter((t) => t.category === selectedCat);
+      : tournaments.filter((t) => {
+          const cats = getTournamentCategories(t);
+          return cats.includes(selectedCat as any) || t.category?.includes(selectedCat);
+        });
 
   return (
     <div className="space-y-6">
@@ -69,13 +72,21 @@ export default function EventsPage() {
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
-                    Category: {tournament.category}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {getTournamentCategories(tournament).map((cat) => (
+                    <span
+                      key={cat}
+                      className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase"
+                    >
+                      {cat}
+                    </span>
+                  ))}
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-900 border border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800 uppercase">
+                    {tournament.format}
                   </span>
                   {tournament.isSignature && (
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-900 border border-purple-200 uppercase">
-                      Signature
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30 uppercase">
+                      ★ Signature
                     </span>
                   )}
                 </div>

@@ -3,7 +3,17 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useCMS, ResourceItem, AdminUser, AdminRole, FormFieldConfig } from "@/context/CMSContext";
-import { TournamentItem, CircuitTournamentItem, NoticeItem, LeadershipMember } from "@/content/siteContent";
+import {
+  TournamentItem,
+  CircuitTournamentItem,
+  NoticeItem,
+  LeadershipMember,
+  TournamentCategory,
+  TournamentFormat,
+  TOURNAMENT_CATEGORIES,
+  TOURNAMENT_FORMATS,
+  getTournamentCategories,
+} from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import {
   Lock,
@@ -129,7 +139,8 @@ export default function AdminPage() {
   const [tournamentFormData, setTournamentFormData] = useState<Omit<TournamentItem, "id">>({
     title: "",
     category: "Open",
-    format: "Asian Parliamentary (3v3)",
+    categories: ["Open"],
+    format: "AP",
     dates: "",
     teamFee: "৳ ২,৫০০ (BDT)",
     slotsFilled: 0,
@@ -146,7 +157,8 @@ export default function AdminPage() {
     title: "",
     organizer: "",
     category: "Open",
-    format: "Asian Parliamentary",
+    categories: ["Open"],
+    format: "AP",
     dates: "",
     city: "Dhaka",
     status: "Sanctioned",
@@ -357,10 +369,12 @@ export default function AdminPage() {
   const openTournamentModal = (item?: TournamentItem) => {
     if (item) {
       setEditingTournamentId(item.id);
+      const cats = getTournamentCategories(item);
       setTournamentFormData({
         title: item.title,
-        category: item.category,
-        format: item.format,
+        category: cats.join(", "),
+        categories: cats,
+        format: item.format || "AP",
         dates: item.dates,
         teamFee: item.teamFee,
         slotsFilled: item.slotsFilled,
@@ -374,7 +388,8 @@ export default function AdminPage() {
       setTournamentFormData({
         title: "",
         category: "Open",
-        format: "Asian Parliamentary (3v3)",
+        categories: ["Open"],
+        format: "AP",
         dates: "",
         teamFee: "৳ ২,৫০০ (BDT)",
         slotsFilled: 0,
@@ -407,11 +422,13 @@ export default function AdminPage() {
   const openCircuitModal = (item?: CircuitTournamentItem) => {
     if (item) {
       setEditingCircuitId(item.id);
+      const cats = getTournamentCategories(item);
       setCircuitFormData({
         title: item.title,
         organizer: item.organizer,
-        category: item.category,
-        format: item.format,
+        category: cats.join(", "),
+        categories: cats,
+        format: item.format || "AP",
         dates: item.dates,
         city: item.city,
         status: item.status,
@@ -422,7 +439,8 @@ export default function AdminPage() {
         title: "",
         organizer: "",
         category: "Open",
-        format: "Asian Parliamentary",
+        categories: ["Open"],
+        format: "AP",
         dates: "",
         city: "Dhaka",
         status: "Sanctioned",
@@ -1444,9 +1462,19 @@ export default function AdminPage() {
                             ★ Signature BDS
                           </span>
                         )}
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
-                          {t.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getTournamentCategories(t).map((cat) => (
+                            <span
+                              key={cat}
+                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                            >
+                              {cat}
+                            </span>
+                          ))}
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                            {t.format}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -1672,9 +1700,19 @@ export default function AdminPage() {
                         >
                           {c.status}
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
-                          {c.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getTournamentCategories(c).map((cat) => (
+                            <span
+                              key={cat}
+                              className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                            >
+                              {cat}
+                            </span>
+                          ))}
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                            {c.format}
+                          </span>
+                        </div>
                         <span className="text-slate-400">{c.city} • {c.dates}</span>
                       </div>
                       <div className="font-bold text-sm text-white font-editorial-en">{c.title}</div>
@@ -2424,26 +2462,77 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Category</label>
-                  <select
-                    value={tournamentFormData.category}
-                    onChange={(e) =>
-                      setTournamentFormData({
-                        ...tournamentFormData,
-                        category: e.target.value as TournamentItem["category"],
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="IC">IC (Inter Club)</option>
-                    <option value="IS">IS (Inter School)</option>
-                    <option value="ISC">ISC (Inter School & College)</option>
-                    <option value="ISC Open">ISC Open</option>
-                  </select>
+              {/* Tournament Categories (Multi-Select) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block font-bold text-slate-300">
+                    Tournament Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {tournamentFormData.categories?.length || 0} selected
+                  </span>
                 </div>
+                <div className="flex flex-wrap gap-2 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
+                  {TOURNAMENT_CATEGORIES.map((cat) => {
+                    const isSelected = tournamentFormData.categories?.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          const current = tournamentFormData.categories || [];
+                          const next = current.includes(cat)
+                            ? current.length > 1
+                              ? current.filter((c) => c !== cat)
+                              : current
+                            : [...current, cat];
+                          setTournamentFormData({
+                            ...tournamentFormData,
+                            categories: next,
+                            category: next.join(", "),
+                          });
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                          isSelected
+                            ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                            : "bg-slate-900 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5" />}
+                        <span>{cat}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Tournament Type / Format */}
+              <div>
+                <label className="block font-bold mb-1.5 text-slate-300">
+                  Tournament Type (Format) *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {TOURNAMENT_FORMATS.map((fmt) => {
+                    const isSelected = tournamentFormData.format === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setTournamentFormData({ ...tournamentFormData, format: fmt })}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold transition text-center border ${
+                          isSelected
+                            ? "bg-blue-500 text-white border-blue-400 shadow-sm"
+                            : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Dates</label>
                   <input
@@ -2454,9 +2543,6 @@ export default function AdminPage() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Total Slots</label>
                   <input
@@ -2593,32 +2679,73 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Division</label>
-                  <select
-                    value={circuitFormData.category}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, category: e.target.value as CircuitTournamentItem["category"] })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="IC">IC (Inter Club)</option>
-                    <option value="IS">IS (Inter School)</option>
-                    <option value="ISC">ISC (Inter School & College)</option>
-                    <option value="ISC Open">ISC Open</option>
-                  </select>
+              {/* Tournament Categories (Multi-Select) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block font-bold text-slate-300">
+                    Circuit Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {circuitFormData.categories?.length || 0} selected
+                  </span>
                 </div>
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Format</label>
-                  <select
-                    value={circuitFormData.format}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, format: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Asian Parliamentary">Asian Parliamentary (3v3)</option>
-                    <option value="British Parliamentary">British Parliamentary (2v2)</option>
-                    <option value="Bangla Traditional">Bangla Traditional</option>
-                  </select>
+                <div className="flex flex-wrap gap-2 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
+                  {TOURNAMENT_CATEGORIES.map((cat) => {
+                    const isSelected = circuitFormData.categories?.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          const current = circuitFormData.categories || [];
+                          const next = current.includes(cat)
+                            ? current.length > 1
+                              ? current.filter((c) => c !== cat)
+                              : current
+                            : [...current, cat];
+                          setCircuitFormData({
+                            ...circuitFormData,
+                            categories: next,
+                            category: next.join(", "),
+                          });
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                          isSelected
+                            ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
+                            : "bg-slate-900 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5" />}
+                        <span>{cat}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Tournament Type / Format */}
+              <div>
+                <label className="block font-bold mb-1.5 text-slate-300">
+                  Tournament Type (Format) *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {TOURNAMENT_FORMATS.map((fmt) => {
+                    const isSelected = circuitFormData.format === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setCircuitFormData({ ...circuitFormData, format: fmt })}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold transition text-center border ${
+                          isSelected
+                            ? "bg-blue-500 text-white border-blue-400 shadow-sm"
+                            : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
