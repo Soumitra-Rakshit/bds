@@ -117,12 +117,12 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* SIGNATURE SPOTLIGHT: BDS INVITATIONALS 2026 */}
+      {/* UPCOMING EVENT SPOTLIGHT: BDS INVITATIONALS 2026 */}
       <section className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Tournament Spotlight
+              Upcoming Event Spotlight
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
               BDS Tournaments
@@ -153,7 +153,7 @@ export default function HomePage() {
               </span>
               {signatureTournament.isSignature && (
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30 uppercase">
-                  ★ Signature Event
+                  ★ Upcoming Event
                 </span>
               )}
               <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">

@@ -2647,7 +2647,7 @@ export default function AdminPage() {
                         <span className="font-bold text-base text-white font-editorial-en">{t.title}</span>
                         {t.isSignature && (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">
-                            ★ Signature BDS
+                            ★ Upcoming Event
                           </span>
                         )}
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -4167,7 +4167,7 @@ export default function AdminPage() {
                   className="w-4 h-4 rounded text-amber-400"
                 />
                 <label htmlFor="isSigModal" className="text-xs font-bold text-slate-300">
-                  Feature as Signature BDS Tournament on Homepage
+                  Feature as Spotlight Upcoming Event on Homepage
                 </label>
               </div>
 

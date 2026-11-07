@@ -281,7 +281,7 @@ export const siteContent = {
       status: "Pre-Registration Open",
       isSignature: true,
       description:
-        "Official Signature Event • Asian Parliamentary (3v3) • Unique auction-based team builder drafting • Uniting school, college, and open circuit debaters nationwide.",
+        "Official Upcoming Event • Asian Parliamentary (3v3) • Unique auction-based team builder drafting • Uniting school, college, and open circuit debaters nationwide.",
     },
     {
       id: "bds-national-school-college-2026",
