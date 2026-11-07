@@ -75,26 +75,20 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
             </button>
           </div>
 
-          {/* Quick Action Card: BDS Pre-Registration CTA */}
+          {/* Quick Action Card: National Debate Calendar */}
           <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 to-[#0B2545] text-white shadow-md border border-white/10 relative overflow-hidden">
-            <div className="absolute -right-4 -bottom-4 w-20 h-20 bg-emerald-500/20 rounded-full blur-xl pointer-events-none" />
-            <div className="flex items-center justify-between text-[10px] text-emerald-400 font-bold uppercase tracking-wider mb-1">
-              <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                Pre-Registration Open
-              </span>
-              <span className="text-slate-400 font-normal">BDS Tournaments</span>
+            <div className="flex items-center justify-between text-[10px] text-amber-400 font-bold uppercase tracking-wider mb-1">
+              <span>National Debate Calendar</span>
+              <span className="text-slate-400 font-normal">All Circuits</span>
             </div>
-            <div className="font-bold text-sm text-white mb-2 font-editorial-en">BDS Invitationals 2026</div>
-            <button
-              onClick={() => {
-                onClose();
-                onOpenRegisterModal("BDS Invitationals 2026");
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
+            <div className="font-bold text-sm text-white mb-2 font-editorial-en">Upcoming Tournaments</div>
+            <Link
+              href="/tournaments"
+              onClick={onClose}
+              className="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
             >
-              <span>Pre-Register Team Delegation</span>
-            </button>
+              <span>Browse Debate Calander</span>
+            </Link>
           </div>
 
           {/* Section 1: Institutional Governance (Non-redundant) */}

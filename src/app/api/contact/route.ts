@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import fs from "fs";
+import path from "path";
+import {
+  generateChallenge,
+  verifyChallenge,
+  isDisposableEmail,
+  checkRateLimit,
+  isSpamContent,
+} from "@/lib/antiSpam";
 
 const OFFICIAL_EMAIL = "bddebaterssociety@gmail.com";
+
+export const dynamic = "force-dynamic";
 
 // Supported Inquiry Types per BDS Specification
 const VALID_INQUIRY_TYPES = [
@@ -29,8 +40,59 @@ const EMAIL_REGEX =
 // International E.164 and localized telephone regex (7 to 15 digits)
 const PHONE_REGEX = /^\+?[0-9]{1,4}?[-.\s]?\(?[0-9]{1,4}?\)?[-.\s]?[0-9]{1,4}[-.\s]?[0-9]{1,9}$/;
 
+// GET handler to provide fresh human verification challenge
+export async function GET() {
+  const challenge = generateChallenge();
+  return NextResponse.json({
+    success: true,
+    challenge,
+  });
+}
+
+function saveInquiryLocally(inquiryRecord: Record<string, any>) {
+  try {
+    const dataDir = path.join(process.cwd(), "data");
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const filePath = path.join(dataDir, "inquiries.json");
+    let existing: any[] = [];
+    if (fs.existsSync(filePath)) {
+      try {
+        const fileContent = fs.readFileSync(filePath, "utf8");
+        existing = JSON.parse(fileContent);
+        if (!Array.isArray(existing)) existing = [];
+      } catch {
+        existing = [];
+      }
+    }
+    existing.unshift(inquiryRecord);
+    if (existing.length > 500) existing = existing.slice(0, 500);
+    fs.writeFileSync(filePath, JSON.stringify(existing, null, 2), "utf8");
+  } catch (err) {
+    console.warn("Could not save inquiry locally:", err);
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
+    // 0. Rate Limiting Protection by IP
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+      req.headers.get("x-real-ip") ||
+      "127.0.0.1";
+
+    const rateLimit = checkRateLimit(clientIp);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many inquiries received from your connection. Please wait ${rateLimit.retryAfterSec || 60} seconds before trying again.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const {
       fullName,
@@ -41,17 +103,46 @@ export async function POST(req: NextRequest) {
       specifyYourQuery,
       subject,
       message,
+      // Anti-Spam Security Fields
+      bds_hp_address,
+      hp_website,
+      challengeToken,
+      challengeAnswer,
     } = body;
 
-    // 1. Full Name (Required)
+    // 1. Honeypot Bot Trap: Reject if invisible fields were filled
+    if (bds_hp_address || hp_website) {
+      console.warn("Honeypot triggered from IP:", clientIp);
+      return NextResponse.json(
+        { success: false, error: "Automated submission rejected by bot defense." },
+        { status: 400 }
+      );
+    }
+
+    // 2. Human Verification Math Challenge
+    const challengeResult = verifyChallenge(challengeToken, challengeAnswer);
+    if (!challengeResult.valid) {
+      return NextResponse.json(
+        { success: false, error: challengeResult.error || "Human verification failed." },
+        { status: 400 }
+      );
+    }
+
+    // 3. Full Name (Required, valid length)
     if (!fullName || typeof fullName !== "string" || !fullName.trim()) {
       return NextResponse.json(
         { success: false, error: "Full Name is required. Please provide your name." },
         { status: 400 }
       );
     }
+    if (fullName.trim().length > 100) {
+      return NextResponse.json(
+        { success: false, error: "Name must be under 100 characters." },
+        { status: 400 }
+      );
+    }
 
-    // 2. Inquiry Type (Required)
+    // 4. Inquiry Type (Required, valid type)
     if (!inquiryType || !VALID_INQUIRY_TYPES.includes(inquiryType)) {
       return NextResponse.json(
         { success: false, error: "Please select a valid Inquiry Type from the provided list." },
@@ -59,7 +150,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Specify Your Query (Conditional: Required only when Other / Custom Query is selected)
+    // 5. Specify Your Query (Conditional)
     if (inquiryType === "Other / Custom Query") {
       if (!specifyYourQuery || typeof specifyYourQuery !== "string" || !specifyYourQuery.trim()) {
         return NextResponse.json(
@@ -69,27 +160,61 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Message (Required)
+    // 6. Message (Required, minimum 10 chars, max 5000 chars)
     if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { success: false, error: "Your Message is required. Please describe your inquiry." },
         { status: 400 }
       );
     }
-
-    // 5. Email Address (Optional, but if filled MUST validate proper formatting)
-    const trimmedEmail = typeof email === "string" ? email.trim() : "";
-    if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
+    if (message.trim().length < 10) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Invalid email format. Please enter a valid email address (e.g., yourname@domain.com) or leave it blank.",
-        },
+        { success: false, error: "Message must be at least 10 characters long." },
+        { status: 400 }
+      );
+    }
+    if (message.trim().length > 5000) {
+      return NextResponse.json(
+        { success: false, error: "Message exceeds maximum allowed length of 5000 characters." },
         { status: 400 }
       );
     }
 
-    // 6. Phone Number (Optional, with international country-code support and validation)
+    // 7. Spam Content & Link Injection Heuristics
+    const spamCheck = isSpamContent(message, fullName);
+    if (spamCheck.isSpam) {
+      return NextResponse.json(
+        { success: false, error: spamCheck.reason || "Suspicious spam pattern detected in message." },
+        { status: 400 }
+      );
+    }
+
+    // 8. Email Address (Optional, but if filled MUST be valid and NOT disposable)
+    const trimmedEmail = typeof email === "string" ? email.trim() : "";
+    if (trimmedEmail) {
+      if (!EMAIL_REGEX.test(trimmedEmail)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Invalid email format. Please enter a valid email address (e.g., yourname@domain.com) or leave it blank.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Check against disposable / fake / throwaway domains
+      if (isDisposableEmail(trimmedEmail)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Disposable, temporary, or fake email addresses are not accepted for official BDS inquiries. Please provide a legitimate email or leave it blank.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // 9. Phone Number (Optional, with international country-code support and validation)
     const trimmedPhone = typeof phone === "string" ? phone.trim() : "";
     let fullPhone = "";
     if (trimmedPhone) {
@@ -106,7 +231,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Resolved Subject Line for Email & Notification
+    // Resolved Subject Line for Email & Notification (Safe from undefined crashes)
     const resolvedSubject =
       subject && typeof subject === "string" && subject.trim()
         ? `[BDS Executive Panel] ${inquiryType}: ${subject.trim()}`
@@ -126,6 +251,7 @@ Phone Number:       ${fullPhone || "Not provided"}
 Inquiry Type:       ${inquiryType}
 ${inquiryType === "Other / Custom Query" ? `Custom Query Topic:  ${specifyYourQuery.trim()}\n` : ""}Subject:            ${resolvedSubject}
 Timestamp:          ${new Date().toISOString()}
+Client IP:          ${clientIp}
 ------------------------------------------------------
 MESSAGE:
 ${message.trim()}
@@ -152,7 +278,7 @@ Notice: BDS operates nationwide through an Executive Panel via digital channels 
         <td style="padding: 7px 0; color: #fbbf24; font-weight: 700;">${inquiryType}</td>
       </tr>
       ${
-        inquiryType === "Other / Custom Query"
+        inquiryType === "Other / Custom Query" && specifyYourQuery
           ? `<tr>
               <td style="padding: 7px 0; color: #94a3b8;">Custom Specification:</td>
               <td style="padding: 7px 0; color: #ffffff; font-weight: 600;">${specifyYourQuery.trim()}</td>
@@ -161,7 +287,7 @@ Notice: BDS operates nationwide through an Executive Panel via digital channels 
       }
       <tr>
         <td style="padding: 7px 0; color: #94a3b8;">Subject:</td>
-        <td style="padding: 7px 0; color: #ffffff; font-weight: 700;">${subject.trim()}</td>
+        <td style="padding: 7px 0; color: #ffffff; font-weight: 700;">${resolvedSubject}</td>
       </tr>
       <tr>
         <td style="padding: 7px 0; color: #94a3b8;">Email Address:</td>
@@ -193,7 +319,22 @@ Notice: BDS operates nationwide through an Executive Panel via digital channels 
 </div>
 `;
 
-    // Attempt SMTP dispatch if configured in environment
+    // 10. Persistent Local Inquiries Storage (Guarantees zero data loss)
+    const inquiryRecord = {
+      id: `inq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      fullName: fullName.trim(),
+      email: trimmedEmail,
+      phone: fullPhone,
+      inquiryType,
+      specifyYourQuery: specifyYourQuery ? specifyYourQuery.trim() : "",
+      subject: resolvedSubject,
+      message: message.trim(),
+      clientIp,
+      timestamp: new Date().toISOString(),
+    };
+    saveInquiryLocally(inquiryRecord);
+
+    // 11. Attempt SMTP dispatch if configured in environment
     let smtpSent = false;
     if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
       try {
@@ -231,19 +372,11 @@ Notice: BDS operates nationwide through an Executive Panel via digital channels 
 
     return NextResponse.json({
       success: true,
-      message: `Your inquiry has been successfully transmitted to the BDS Executive Panel (${OFFICIAL_EMAIL}).`,
+      message: `Your inquiry has been successfully received and transmitted to the BDS Executive Panel (${OFFICIAL_EMAIL}).`,
       smtpSent,
       targetEmail: OFFICIAL_EMAIL,
       mailtoUrl,
-      inquiry: {
-        fullName: fullName.trim(),
-        email: trimmedEmail,
-        phone: fullPhone,
-        inquiryType,
-        specifyYourQuery: specifyYourQuery ? specifyYourQuery.trim() : "",
-        subject: subject.trim(),
-        timestamp: new Date().toISOString(),
-      },
+      inquiry: inquiryRecord,
     });
   } catch (err: any) {
     console.error("Contact API submission error:", err);

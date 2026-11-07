@@ -70,10 +70,10 @@ export default function Footer() {
             <ul className="space-y-2 text-xs text-slate-400">
               <li><Link href="/" prefetch={true} className="hover:text-amber-300 transition">Home</Link></li>
               <li><Link href="/#about" prefetch={true} className="hover:text-amber-300 transition">About BDS</Link></li>
-              <li><Link href="/events" prefetch={true} className="hover:text-amber-300 transition">BDS Tournaments</Link></li>
-              <li><Link href="/tournaments" prefetch={true} className="hover:text-amber-300 transition">External Tournaments</Link></li>
+              <li><Link href="/tournaments" prefetch={true} className="hover:text-amber-300 transition">Debate Calander</Link></li>
               <li><Link href="/notices" prefetch={true} className="hover:text-amber-300 transition">Notices & Circulars</Link></li>
               <li><Link href="/leadership" prefetch={true} className="hover:text-amber-300 transition">Leadership</Link></li>
+              <li><Link href="/resources" prefetch={true} className="hover:text-amber-300 transition">Resources & Motions</Link></li>
             </ul>
           </div>
 

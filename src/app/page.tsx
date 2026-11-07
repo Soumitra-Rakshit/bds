@@ -12,6 +12,7 @@ import {
   Shield,
   Sparkles,
   Calendar,
+  BookOpen,
   MapPin,
   ExternalLink,
   CheckCircle,
@@ -22,12 +23,11 @@ export default function HomePage() {
   const { brand, tournaments, notices, circuitTournaments } = useCMS();
   const [activeSpotlightIndex, setActiveSpotlightIndex] = useState(0);
 
-  // Unified Upcoming Tournaments (Top 5 across BDS and National External Circuit)
+  // Unified Upcoming Tournaments (Equal representation across all organizing bodies)
   const unifiedUpcomingTournaments = useMemo(() => {
     const bdsItems = (tournaments || []).map((t) => ({
-      id: t.id,
       source: "bds" as const,
-      sourceLabel: "BDS Official",
+      id: t.id,
       title: t.title,
       organizer: t.organizer || "Bangladesh Debaters Society",
       city: t.city || "Dhaka",
@@ -46,20 +46,20 @@ export default function HomePage() {
       isSlotsTba: Boolean(t.isSlotsTba),
       imageUrl: t.imageUrl,
       status: t.status,
-      isSignature: Boolean(t.isSignature),
       description: t.description,
       facebookEventUrl: t.facebookEventUrl,
       isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
-      actionHref: "/events",
-      actionLabel: "Pre-Register Team Delegation",
+      preRegUrl: t.preRegUrl,
+      isPreRegTba: Boolean(t.isPreRegTba),
+      actionHref: t.preRegUrl && !t.isPreRegTba ? t.preRegUrl : (t.facebookEventUrl || "/tournaments"),
+      actionLabel: t.preRegUrl && !t.isPreRegTba ? "Pre-Register Team" : (t.facebookEventUrl ? "See the Event" : "View Details"),
     }));
 
     const circuitItems = (circuitTournaments || [])
       .filter((c) => c.status !== "Pending Review")
       .map((c) => ({
+        source: "circuit" as const,
         id: c.id,
-        source: "external" as const,
-        sourceLabel: "External Verified",
         title: c.title,
         organizer: c.organizer || "National Debate Forum",
         city: c.city || "Dhaka",
@@ -78,7 +78,6 @@ export default function HomePage() {
         isSlotsTba: Boolean(c.isSlotsTba),
         imageUrl: c.imageUrl,
         status: c.status,
-        isSignature: false,
         description: c.description || "Official debating championship on the Bangladesh national debating circuit.",
         facebookEventUrl: c.facebookEventUrl,
         isFacebookUrlTba: Boolean(c.isFacebookUrlTba),
@@ -88,11 +87,9 @@ export default function HomePage() {
         actionLabel: c.preRegUrl && !c.isPreRegTba ? "Pre-Register Team" : (c.facebookEventUrl ? "See the Event" : "View Details"),
       }));
 
-    // Prioritize BDS signature event, then chronological/premier order
+    // Equal chronological sorting by start date across all tournaments
     const list = [...bdsItems, ...circuitItems];
     list.sort((a, b) => {
-      if (a.isSignature) return -1;
-      if (b.isSignature) return 1;
       if (a.startDate && b.startDate) {
         return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
       }
@@ -288,31 +285,23 @@ export default function HomePage() {
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-slate-200 dark:border-white/10 pb-4 gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider mb-1.5">
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              <span>Tournament Spotlight</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+              <Sparkles className="w-3 h-3 text-blue-500" />
+              <span>National Debate Calendar</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
-              Upcoming Tournaments
+              Debate Calander Spotlight
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Featuring 5 upcoming championships across BDS & the national circuit
+              Upcoming championships and invitationals across Bangladesh
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs font-bold shrink-0">
             <Link
-              href="/events"
-              className="text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1"
-            >
-              <span>BDS Tournaments ({tournaments.length})</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <Link
               href="/tournaments"
-              className="text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:underline flex items-center gap-1"
+              className="text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1.5 font-bold"
             >
-              <span>External Tournaments ({circuitTournaments.length})</span>
+              <span>View Debate Calander</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -341,19 +330,15 @@ export default function HomePage() {
                 >
                   0{idx + 1}
                 </span>
-                <span className="truncate max-w-[130px] sm:max-w-[190px]">{t.title}</span>
+                <span className="truncate max-w-[140px] sm:max-w-[200px]">{t.title}</span>
                 <span
-                  className={`text-[9px] px-1.5 py-0.2 rounded font-semibold uppercase tracking-wider transition-colors duration-200 ${
-                    t.source === "bds"
-                      ? isActive
-                        ? "bg-amber-400 text-slate-950 dark:bg-slate-950 dark:text-amber-300"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                      : isActive
-                      ? "bg-cyan-400 text-slate-950 dark:bg-slate-950 dark:text-cyan-300"
-                      : "bg-blue-500/15 text-blue-700 dark:text-cyan-300"
+                  className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                    isActive
+                      ? "bg-white/20 dark:bg-black/20 text-white dark:text-slate-950"
+                      : "bg-blue-500/10 text-blue-700 dark:text-blue-300"
                   }`}
                 >
-                  {t.source === "bds" ? "BDS" : "External"}
+                  {t.format}
                 </span>
               </button>
             );
@@ -379,20 +364,9 @@ export default function HomePage() {
                 {/* Overlaid Badges */}
                 <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm border ${
-                        currentSpotlight.source === "bds"
-                          ? "bg-amber-500/90 text-slate-950 border-amber-300"
-                          : "bg-cyan-600/90 text-white border-cyan-400"
-                      }`}
-                    >
-                      {currentSpotlight.sourceLabel}
+                    <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm border bg-[#0B2545]/90 text-white border-white/20">
+                      {currentSpotlight.format}
                     </span>
-                    {currentSpotlight.isSignature && (
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 border border-amber-300 uppercase shadow-sm">
-                        ★ Signature
-                      </span>
-                    )}
                   </div>
 
                   <span className="px-3 py-1 rounded-full text-[10px] font-bold backdrop-blur-md bg-black/60 text-white border border-white/20 flex items-center gap-1.5">
@@ -421,16 +395,6 @@ export default function HomePage() {
             {/* Badges and Quota Line */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${
-                    currentSpotlight.source === "bds"
-                      ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/50 dark:text-amber-300"
-                      : "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-900/50 dark:text-blue-300"
-                  }`}
-                >
-                  {currentSpotlight.sourceLabel}
-                </span>
-
                 {currentSpotlight.categories.map((cat) => (
                   <span
                     key={cat}
@@ -512,22 +476,24 @@ export default function HomePage() {
 
             {/* Action Bar */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
-              {currentSpotlight.source === "bds" ? (
-                <Link
-                  href="/events"
-                  className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
+              {currentSpotlight.preRegUrl && !currentSpotlight.isPreRegTba && currentSpotlight.preRegUrl.trim() !== "TBA" ? (
+                <a
+                  href={currentSpotlight.preRegUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-10 px-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
                 >
-                  <span>Pre-Register Team Delegation</span>
+                  <span>Pre-Register Team</span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              ) : currentSpotlight.facebookEventUrl ? (
+                </a>
+              ) : currentSpotlight.facebookEventUrl && !currentSpotlight.isFacebookUrlTba && currentSpotlight.facebookEventUrl.trim() !== "TBA" ? (
                 <a
                   href={currentSpotlight.facebookEventUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="h-10 px-6 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
                 >
-                  <span>See the Event (Facebook)</span>
+                  <span>See the Event</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               ) : (
@@ -535,18 +501,16 @@ export default function HomePage() {
                   href="/tournaments"
                   className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
                 >
-                  <span>View in External Directory</span>
+                  <span>View in Debate Calander</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               )}
 
               <Link
-                href={currentSpotlight.source === "bds" ? "/events" : "/tournaments"}
+                href="/tournaments"
                 className="h-10 px-5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 transition border border-slate-200 dark:border-white/10"
               >
-                <span>
-                  {currentSpotlight.source === "bds" ? "Browse BDS Catalog" : "Browse All External Tournaments"}
-                </span>
+                <span>Browse All Tournaments</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -586,28 +550,16 @@ export default function HomePage() {
                           alt={t.title}
                           className="w-full h-full object-cover"
                         />
-                        <span
-                          className={`absolute top-1.5 left-1.5 px-2 py-0.2 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-                            t.source === "bds"
-                              ? "bg-amber-400 text-slate-950 font-black"
-                              : "bg-cyan-500 text-white"
-                          }`}
-                        >
-                          {t.source === "bds" ? "BDS" : "External"}
+                        <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-black/60 backdrop-blur-md text-white border border-white/20">
+                          {t.format}
                         </span>
                       </div>
                     )}
 
                     {!t.imageUrl && (
                       <div className="flex items-center justify-between">
-                        <span
-                          className={`px-2 py-0.2 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-                            t.source === "bds"
-                              ? "bg-amber-400 text-slate-950 font-black"
-                              : "bg-cyan-500 text-white"
-                          }`}
-                        >
-                          {t.source === "bds" ? "BDS" : "External"}
+                        <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
+                          {t.format}
                         </span>
                         <span className="text-[10px] font-mono text-slate-400">0{idx + 1}</span>
                       </div>
@@ -724,32 +676,16 @@ export default function HomePage() {
       {/* GATEWAY HUBS */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Link
-          href="/events"
-          className="editorial-card rounded-2xl p-5 flex items-center justify-between group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 flex items-center justify-center">
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">BDS Tournaments</div>
-              <div className="text-[11px] text-slate-500">Invitationals & Championships</div>
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
-        </Link>
-
-        <Link
           href="/tournaments"
           className="editorial-card rounded-2xl p-5 flex items-center justify-between group"
         >
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-300 flex items-center justify-center">
-              <Users className="w-5 h-5" />
+              <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">External Tournaments</div>
-              <div className="text-[11px] text-slate-500">Verified Institutional Directory</div>
+              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">Debate Calander</div>
+              <div className="text-[11px] text-slate-500">National Circuit Schedules & Pre-Reg</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
@@ -766,6 +702,22 @@ export default function HomePage() {
             <div>
               <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">Notices & Circulars</div>
               <div className="text-[11px] text-slate-500">Official Executive Council Orders</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
+        </Link>
+
+        <Link
+          href="/resources"
+          className="editorial-card rounded-2xl p-5 flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 flex items-center justify-center">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">Resources & Motions</div>
+              <div className="text-[11px] text-slate-500">Motions Bank, Handbooks & Rules</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />

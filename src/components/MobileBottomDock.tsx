@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Trophy, Users, FileText, Menu } from "lucide-react";
+import { Home, Calendar, FileText, BookOpen, Menu } from "lucide-react";
 
 interface MobileBottomDockProps {
   onToggleDrawer: () => void;
@@ -15,11 +15,19 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
   const pathname = usePathname();
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
-  const tabs = [
+  interface TabItem {
+    id: string;
+    label: string;
+    href: string;
+    icon: any;
+    pulse?: boolean;
+  }
+
+  const tabs: TabItem[] = [
     { id: "home", label: "Home", href: "/", icon: Home },
-    { id: "events", label: "Events", href: "/events", icon: Trophy, pulse: true },
-    { id: "tournaments", label: "External", href: "/tournaments", icon: Users },
+    { id: "tournaments", label: "Calander", href: "/tournaments", icon: Calendar },
     { id: "notices", label: "Notices", href: "/notices", icon: FileText },
+    { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
   ];
 
   const checkIsActive = (href: string) => {

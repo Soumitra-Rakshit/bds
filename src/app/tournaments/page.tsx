@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useCMS } from "@/context/CMSContext";
 import {
   CircuitTournamentItem,
@@ -22,7 +21,7 @@ import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, 
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 
 export default function TournamentsPage() {
-  const { circuitTournaments, addCircuitTournament } = useCMS();
+  const { tournaments, circuitTournaments, addCircuitTournament } = useCMS();
   const [mounted, setMounted] = useState(false);
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -31,6 +30,50 @@ export default function TournamentsPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Unified tournament calendar: BDS tournaments and external circuit tournaments merged equally
+  const allTournaments = React.useMemo(() => {
+    const bdsItems: CircuitTournamentItem[] = (tournaments || []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      organizer: t.organizer || "Bangladesh Debaters Society",
+      city: t.city || "Dhaka",
+      locationType: t.locationType || "Offline",
+      venue: t.venue || "",
+      venueMapUrl: t.venueMapUrl || "",
+      isLocationTba: Boolean(t.isLocationTba),
+      categories: getTournamentCategories(t),
+      category: getTournamentCategories(t).join(", "),
+      format: t.format,
+      dates: t.dates,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      teamFee: t.teamFee || "TBA",
+      isFeeTba: Boolean(t.isFeeTba),
+      totalSlots: t.totalSlots || 32,
+      isSlotsTba: Boolean(t.isSlotsTba),
+      imageUrl: t.imageUrl,
+      status: (t.status === "Registration Closed" ? "Event Not Launched" : "Verified") as "Verified" | "Event Not Launched",
+      description: t.description,
+      facebookEventUrl: t.facebookEventUrl || "",
+      isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
+      preRegUrl: t.preRegUrl || "",
+      isPreRegTba: Boolean(t.isPreRegTba),
+    }));
+
+    const circuitItems = (circuitTournaments || []).filter(
+      (c) => c.status !== "Pending Review"
+    );
+
+    const merged = [...bdsItems, ...circuitItems];
+    merged.sort((a, b) => {
+      if (a.startDate && b.startDate) {
+        return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+      }
+      return 0;
+    });
+    return merged;
+  }, [tournaments, circuitTournaments]);
 
   // Modal form states
   const [modalTitle, setModalTitle] = useState<string>("");
@@ -47,7 +90,6 @@ export default function TournamentsPage() {
   const [isLocationTba, setIsLocationTba] = useState<boolean>(false);
   const [modalFeeAmount, setModalFeeAmount] = useState<string>("2000");
   const [modalFeeCurrency, setModalFeeCurrency] = useState<string>("BDT");
-  const [modalFeeNote, setModalFeeNote] = useState<string>("/ Team");
   const [isFeeTBA, setIsFeeTBA] = useState<boolean>(false);
   const [modalTotalSlots, setModalTotalSlots] = useState<string>("32");
   const [isSlotsTba, setIsSlotsTba] = useState<boolean>(false);
@@ -69,8 +111,8 @@ export default function TournamentsPage() {
 
   const filteredTournaments =
     selectedCat === "all"
-      ? circuitTournaments
-      : circuitTournaments.filter((t) => {
+      ? allTournaments
+      : allTournaments.filter((t) => {
           const cats = getTournamentCategories(t);
           return cats.includes(selectedCat as any) || t.category?.includes(selectedCat);
         });
@@ -185,10 +227,10 @@ export default function TournamentsPage() {
               Bangladeshi Debate Calander
             </div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-              External Tournaments
+              Debate Calander
             </h1>
             <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
-              Verified debating tournaments organized by affiliated institutional clubs across Bangladesh
+              Unified schedule of debating tournaments, invitationals, and championships across Bangladesh
             </p>
           </div>
 
@@ -259,14 +301,14 @@ export default function TournamentsPage() {
                 </div>
                 <span
                   className={`text-[10px] font-bold flex items-center gap-1 shrink-0 ${
-                    tournament.status === "Verified"
+                    tournament.status === "Verified" || tournament.status === "Pre-Registration Open"
                       ? "text-emerald-600 dark:text-emerald-400"
-                      : tournament.status === "Event Not Launched"
+                      : tournament.status === "Event Not Launched" || tournament.status === "Registration Closed"
                       ? "text-purple-600 dark:text-purple-400"
                       : "text-amber-600 dark:text-amber-400"
                   }`}
                 >
-                  {tournament.status === "Verified" ? (
+                  {tournament.status === "Verified" || tournament.status === "Pre-Registration Open" ? (
                     <CheckCircle className="w-3.5 h-3.5" />
                   ) : (
                     <Clock className="w-3.5 h-3.5" />
@@ -1106,8 +1148,7 @@ export default function TournamentsPage() {
               )}
             </div>
           </div>
-        </div>,
-        document.body
+        </div>
       )}
     </div>
   );

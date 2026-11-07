@@ -28,6 +28,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  generateBuildId: async () => "bds-production-build",
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,

@@ -266,7 +266,7 @@ export interface CircuitTournamentItem {
   isPreRegTba?: boolean;
   imageUrl?: string;
   description?: string;
-  status: "Verified" | "Event Not Launched" | "Pending Review";
+  status: "Verified" | "Event Not Launched" | "Pending Review" | "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
 }
 
 export interface NoticeItem {
@@ -324,8 +324,7 @@ export const siteContent = {
   navigation: [
     { id: "home", label: "Home", href: "/" },
     { id: "about", label: "About", href: "/#about" },
-    { id: "events", label: "BDS Tournaments", href: "/events" },
-    { id: "tournaments", label: "External Tournaments", href: "/tournaments" },
+    { id: "tournaments", label: "Debate Calander", href: "/tournaments" },
     { id: "notices", label: "Notices", href: "/notices" },
     { id: "leadership", label: "Leadership", href: "/leadership" },
     { id: "resources", label: "Resources", href: "/resources" },
@@ -335,9 +334,9 @@ export const siteContent = {
   // Mobile Bottom Dock Items (5 tabs)
   mobileDock: [
     { id: "home", label: "Home", href: "/" },
-    { id: "events", label: "Events", href: "/events" },
-    { id: "tournaments", label: "External", href: "/tournaments" },
+    { id: "tournaments", label: "Calander", href: "/tournaments" },
     { id: "notices", label: "Notices", href: "/notices" },
+    { id: "resources", label: "Resources", href: "/resources" },
     { id: "menu", label: "Menu", href: "#menu" },
   ],
 

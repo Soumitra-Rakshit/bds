@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { siteContent } from "@/content/siteContent";
 import {
   Phone,
@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ExternalLink,
+  ShieldCheck,
+  RotateCw,
 } from "lucide-react";
 
 const INQUIRY_TYPES = [
@@ -53,7 +55,14 @@ export default function ContactPage() {
     inquiryType: "Executive Query",
     specifyYourQuery: "",
     message: "",
+    // Anti-Spam & Bot Protection Fields
+    bds_hp_address: "",
+    hp_website: "",
+    challengeAnswer: "",
   });
+
+  const [challenge, setChallenge] = useState<{ question: string; token: string } | null>(null);
+  const [isLoadingChallenge, setIsLoadingChallenge] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<{
     fullName?: string;
@@ -62,6 +71,7 @@ export default function ContactPage() {
     inquiryType?: string;
     specifyYourQuery?: string;
     message?: string;
+    challengeAnswer?: string;
     form?: string;
   }>({});
 
@@ -71,6 +81,27 @@ export default function ContactPage() {
     targetEmail: string;
     mailtoUrl: string;
   } | null>(null);
+
+  // Fetch human verification challenge on mount
+  const fetchChallenge = async () => {
+    setIsLoadingChallenge(true);
+    try {
+      const res = await fetch("/api/contact", { cache: "no-store" });
+      const data = await res.json();
+      if (data.success && data.challenge) {
+        setChallenge(data.challenge);
+        setFormData((prev) => ({ ...prev, challengeAnswer: "" }));
+      }
+    } catch (err) {
+      console.warn("Could not load challenge dynamically:", err);
+    } finally {
+      setIsLoadingChallenge(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchChallenge();
+  }, []);
 
   // Email validation regex (RFC 5322 compliant)
   const emailRegex =
@@ -85,6 +116,8 @@ export default function ContactPage() {
     // 1. Full Name (Required)
     if (!formData.fullName.trim()) {
       errors.fullName = "Full Name is required.";
+    } else if (formData.fullName.trim().length > 100) {
+      errors.fullName = "Full Name cannot exceed 100 characters.";
     }
 
     // 2. Email Address (Optional, but if filled MUST validate proper formatting)
@@ -120,6 +153,13 @@ export default function ContactPage() {
       errors.message = "Message must be at least 10 characters long.";
     }
 
+    // 7. Human Verification Challenge
+    if (!formData.challengeAnswer.trim()) {
+      errors.challengeAnswer = "Please answer the security math question.";
+    } else if (isNaN(parseInt(formData.challengeAnswer.trim(), 10))) {
+      errors.challengeAnswer = "Please enter a valid number.";
+    }
+
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -132,15 +172,32 @@ export default function ContactPage() {
     setFieldErrors({});
 
     try {
+      const payload = {
+        fullName: formData.fullName,
+        email: formData.email,
+        phone: formData.phone,
+        countryCode: formData.countryCode,
+        inquiryType: formData.inquiryType,
+        specifyYourQuery: formData.specifyYourQuery,
+        message: formData.message,
+        // Anti-Spam Parameters
+        bds_hp_address: formData.bds_hp_address,
+        hp_website: formData.hp_website,
+        challengeToken: challenge?.token || "",
+        challengeAnswer: formData.challengeAnswer,
+      };
+
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        // If challenge was rejected, refresh the challenge
+        fetchChallenge();
         throw new Error(data.error || "Failed to submit inquiry. Please try again.");
       }
 
@@ -158,7 +215,7 @@ export default function ContactPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 px-2 sm:px-4">
-      {/* 1. Contact Us – Clean Header Section (No badges or pills above) */}
+      {/* 1. Contact Us – Clean Header Section */}
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-5 sm:pb-6 space-y-1.5 sm:space-y-2">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
           Contact Us
@@ -293,7 +350,7 @@ export default function ContactPage() {
           </ul>
         </div>
 
-        {/* 3. Submit Your Message – Clean Form (No unnecessary notices or redundant subject) */}
+        {/* 3. Submit Your Message – Clean Form with Anti-Spam Security */}
         <div className="lg:col-span-7 editorial-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 space-y-5 sm:space-y-6 text-[#0B2545] dark:text-white">
           <div>
             <h2 className="font-bold text-base sm:text-lg font-editorial-en text-slate-900 dark:text-white">
@@ -339,8 +396,12 @@ export default function ContactPage() {
                       inquiryType: "Executive Query",
                       specifyYourQuery: "",
                       message: "",
+                      bds_hp_address: "",
+                      hp_website: "",
+                      challengeAnswer: "",
                     });
                     setFieldErrors({});
+                    fetchChallenge();
                   }}
                   className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold transition text-center"
                 >
@@ -350,8 +411,28 @@ export default function ContactPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs sm:text-sm">
+              {/* Invisible Honeypot Inputs to Trap Automated Bots */}
+              <div className="hidden" aria-hidden="true" style={{ display: "none" }}>
+                <input
+                  type="text"
+                  name="bds_hp_address"
+                  value={formData.bds_hp_address}
+                  onChange={(e) => setFormData({ ...formData, bds_hp_address: e.target.value })}
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+                <input
+                  type="text"
+                  name="hp_website"
+                  value={formData.hp_website}
+                  onChange={(e) => setFormData({ ...formData, hp_website: e.target.value })}
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </div>
+
               {fieldErrors.form && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
                   <span>{fieldErrors.form}</span>
                 </div>
@@ -382,7 +463,7 @@ export default function ContactPage() {
                 )}
               </div>
 
-              {/* 2. Email Address (Optional, validated) & 3. Phone Number (Optional, validated) */}
+              {/* 2. Email Address (Optional, validated, anti-disposable) & 3. Phone Number (Optional, validated) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
@@ -400,12 +481,12 @@ export default function ContactPage() {
                       fieldErrors.email
                         ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30"
                         : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80"
-                    } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20`}
+                  } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20`}
                   />
                   {fieldErrors.email ? (
                     <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.email}</p>
                   ) : (
-                    <p className="text-[10px] text-slate-500 mt-1">If provided, must be a valid email address.</p>
+                    <p className="text-[10px] text-slate-500 mt-1">If provided, must be a valid non-disposable email.</p>
                   )}
                 </div>
 
@@ -501,7 +582,7 @@ export default function ContactPage() {
                 </div>
               )}
 
-              {/* 6. Your Message (Required, multiline, Subject has been removed) */}
+              {/* 6. Your Message (Required, multiline) */}
               <div>
                 <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
                   Your Message <span className="text-rose-500">*</span>
@@ -524,6 +605,62 @@ export default function ContactPage() {
                 {fieldErrors.message && (
                   <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.message}</p>
                 )}
+              </div>
+
+              {/* 7. Human Verification / Anti-Bot Security Card */}
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      Human Verification
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-500/20">
+                      Bot Defense
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={fetchChallenge}
+                    disabled={isLoadingChallenge}
+                    title="Reload challenge"
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+                  >
+                    <RotateCw className={`w-3.5 h-3.5 ${isLoadingChallenge ? "animate-spin" : ""}`} />
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <label className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                    Please solve:{" "}
+                    <span className="font-mono font-bold text-slate-900 dark:text-amber-400 text-sm px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 inline-block">
+                      {challenge?.question ? `${challenge.question} = ?` : "Loading..."}
+                    </span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={formData.challengeAnswer}
+                    onChange={(e) => {
+                      setFormData({ ...formData, challengeAnswer: e.target.value });
+                      if (fieldErrors.challengeAnswer) setFieldErrors({ ...fieldErrors, challengeAnswer: undefined });
+                    }}
+                    placeholder="Enter answer"
+                    className={`w-28 min-h-[38px] px-3 py-1.5 rounded-xl border ${
+                      fieldErrors.challengeAnswer
+                        ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/40"
+                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    } text-slate-900 dark:text-white font-mono text-center font-bold text-xs focus:outline-none focus:ring-2 focus:ring-amber-400`}
+                  />
+                </div>
+                {fieldErrors.challengeAnswer && (
+                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium">
+                    {fieldErrors.challengeAnswer}
+                  </p>
+                )}
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Protects official BDS executive channels against automated bot attacks and fake email submissions.
+                </p>
               </div>
 
               {/* Form Submission Button */}
