@@ -55,7 +55,7 @@ export const TOURNAMENT_CATEGORY_META: Record<TournamentCategory, { short: strin
   },
   IV: {
     short: "IV",
-    full: "IV (Inter-Varsity)",
+    full: "IV (Inter-Versity)",
     description: "Exclusively for university debating teams",
   },
 };
@@ -149,12 +149,20 @@ export const BANGLADESH_DIVISIONS = [
 export type LocationType = "Offline" | "Online" | "Hybrid" | "TBA";
 
 export const SUPPORTED_CURRENCIES = [
-  { code: "BDT", symbol: "৳", label: "BDT (৳ - Bangladeshi Taka)" },
+  { code: "BDT", symbol: "BDT", label: "BDT (Bangladeshi Taka)" },
   { code: "USD", symbol: "$", label: "USD ($ - US Dollar)" },
   { code: "EUR", symbol: "€", label: "EUR (€ - Euro)" },
   { code: "GBP", symbol: "£", label: "GBP (£ - British Pound)" },
-  { code: "INR", symbol: "₹", label: "INR (₹ - Indian Rupee)" },
+  { code: "INR", symbol: "₹", label: "INR (Indian Rupee)" },
 ] as const;
+
+export function toEnglishDigits(str: string): string {
+  const bnToEn: Record<string, string> = {
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+  };
+  return str.replace(/[০-৯]/g, (d) => bnToEn[d] || d);
+}
 
 export function parseFeeString(feeStr?: string): { amount: number | string; currency: string; note: string; isTba: boolean } {
   if (!feeStr || feeStr.trim().toUpperCase() === "TBA") {
@@ -166,11 +174,7 @@ export function parseFeeString(feeStr?: string): { amount: number | string; curr
   else if (feeStr.includes("GBP") || feeStr.includes("£")) currency = "GBP";
   else if (feeStr.includes("INR") || feeStr.includes("₹")) currency = "INR";
 
-  const bnToEn: Record<string, string> = {
-    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
-    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
-  };
-  const normalized = feeStr.replace(/[০-৯]/g, (d) => bnToEn[d] || d);
+  const normalized = toEnglishDigits(feeStr);
   const match = normalized.match(/[\d,]+(\.\d+)?/);
   const numStr = match ? match[0].replace(/,/g, "") : "";
   const num = numStr ? Number(numStr) : "";
@@ -186,20 +190,24 @@ export function parseFeeString(feeStr?: string): { amount: number | string; curr
 export function formatFeeString(amount?: number | string | null, currency: string = "BDT", note: string = "/ Team", isTba: boolean = false): string {
   if (isTba) return "TBA";
   if (amount === undefined || amount === null || amount === "") return "TBA";
-  const num = typeof amount === "string" ? parseFloat(amount) : amount;
+  const str = toEnglishDigits(String(amount)).replace(/[^\d.]/g, "");
+  const num = parseFloat(str);
   if (num === 0) return "Free";
   if (isNaN(num)) return "TBA";
-  const symbols: Record<string, string> = {
-    BDT: "৳",
-    USD: "$",
-    EUR: "€",
-    GBP: "£",
-    INR: "₹",
-  };
-  const sym = symbols[currency] || currency;
   const formattedNum = num.toLocaleString("en-US");
   const trimmedNote = note?.trim() ? ` ${note.trim()}` : "";
-  return `${sym} ${formattedNum} (${currency})${trimmedNote}`;
+  const curr = currency?.trim().toUpperCase() || "BDT";
+  if (curr === "USD") {
+    return `$${formattedNum} USD${trimmedNote}`;
+  }
+  return `${curr} ${formattedNum}${trimmedNote}`;
+}
+
+export function sanitizeFeeDisplay(feeStr?: string): string {
+  if (!feeStr || feeStr.trim().toUpperCase() === "TBA") return "TBA";
+  const { amount, currency, note, isTba } = parseFeeString(feeStr);
+  if (isTba) return "TBA";
+  return formatFeeString(amount, currency, note, false);
 }
 
 export interface TournamentItem {
@@ -324,7 +332,7 @@ export const siteContent = {
   navigation: [
     { id: "home", label: "Home", href: "/" },
     { id: "about", label: "About", href: "/#about" },
-    { id: "tournaments", label: "Debate Calander", href: "/tournaments" },
+    { id: "tournaments", label: "Debate Calendar", href: "/tournaments" },
     { id: "notices", label: "Notices", href: "/notices" },
     { id: "leadership", label: "Leadership", href: "/leadership" },
     { id: "resources", label: "Resources", href: "/resources" },
@@ -334,7 +342,7 @@ export const siteContent = {
   // Mobile Bottom Dock Items (5 tabs)
   mobileDock: [
     { id: "home", label: "Home", href: "/" },
-    { id: "tournaments", label: "Calander", href: "/tournaments" },
+    { id: "tournaments", label: "Calendar", href: "/tournaments" },
     { id: "notices", label: "Notices", href: "/notices" },
     { id: "resources", label: "Resources", href: "/resources" },
     { id: "menu", label: "Menu", href: "#menu" },
@@ -387,7 +395,7 @@ export const siteContent = {
       startDate: "2026-12-18",
       endDate: "2026-12-20",
       dates: "18–20 Dec 2026",
-      teamFee: "৳ ২,৫০০ (BDT) / Team",
+      teamFee: "BDT 2,500 / Team",
       slotsFilled: 48,
       totalSlots: 64,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
@@ -410,7 +418,7 @@ export const siteContent = {
       startDate: "2027-01-15",
       endDate: "2027-01-17",
       dates: "15–17 Jan 2027",
-      teamFee: "৳ ১,৮০০ (BDT) / Team",
+      teamFee: "BDT 1,800 / Team",
       slotsFilled: 28,
       totalSlots: 48,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
@@ -418,7 +426,7 @@ export const siteContent = {
       status: "Pre-Registration Open",
       isSignature: false,
       description:
-        "Inter School & College tier • 48 Schools & Colleges competing in dual-bracket national debate stages.",
+        "Inter School & College category • 48 Schools & Colleges competing in dual-bracket national debate stages.",
     },
     {
       id: "bds-inter-school-2027",
@@ -433,7 +441,7 @@ export const siteContent = {
       startDate: "2027-02-20",
       endDate: "2027-02-22",
       dates: "20–22 Feb 2027",
-      teamFee: "৳ ১,২০০ (BDT) / Team",
+      teamFee: "BDT 1,200 / Team",
       slotsFilled: 16,
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
@@ -456,7 +464,7 @@ export const siteContent = {
       startDate: "2027-03-12",
       endDate: "2027-03-14",
       dates: "12–14 Mar 2027",
-      teamFee: "৳ ২,০০০ (BDT) / Team",
+      teamFee: "BDT 2,000 / Team",
       slotsFilled: 0,
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
@@ -472,7 +480,7 @@ export const siteContent = {
   circuitTournaments: [
     {
       id: "circuit-du-iv",
-      title: "DUDS National Inter-Varsity 2026",
+      title: "DUDS National Inter-Versity 2026",
       organizer: "Dhaka University Debating Society (DUDS)",
       locationType: "Offline",
       city: "Dhaka",
@@ -484,12 +492,12 @@ export const siteContent = {
       startDate: "2026-12-05",
       endDate: "2026-12-07",
       dates: "5–7 Dec 2026",
-      teamFee: "৳ ২,৫০০ (BDT)",
+      teamFee: "BDT 2,500 / Team",
       totalSlots: 48,
       preRegUrl: "https://forms.gle/duds-iv-2026",
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=1200&auto=format&fit=crop&q=80",
-      description: "Premier inter-varsity debate championship hosted at University of Dhaka campus.",
+      description: "Premier inter-versity debate championship hosted at University of Dhaka campus.",
       status: "Verified",
     },
     {
@@ -505,7 +513,7 @@ export const siteContent = {
       startDate: "2027-01-22",
       endDate: "2027-01-24",
       dates: "22–24 Jan 2027",
-      teamFee: "৳ ১,৮০০ (BDT)",
+      teamFee: "BDT 1,800 / Team",
       totalSlots: 32,
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&auto=format&fit=crop&q=80",
@@ -525,11 +533,11 @@ export const siteContent = {
       startDate: "2027-02-05",
       endDate: "2027-02-07",
       dates: "5–7 Feb 2027",
-      teamFee: "৳ ২,২০০ (BDT)",
+      teamFee: "BDT 2,200 / Team",
       totalSlots: 36,
-      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      facebookEventUrl: "",
+      isFacebookUrlTba: true,
       imageUrl: "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=1200&auto=format&fit=crop&q=80",
-      description: "Sylhet regional flagship open debating festival uniting debaters across all divisions.",
       status: "Event Not Launched",
     },
   ] as CircuitTournamentItem[],

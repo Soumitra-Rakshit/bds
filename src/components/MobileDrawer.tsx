@@ -87,7 +87,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
               onClick={onClose}
               className="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
             >
-              <span>Browse Debate Calander</span>
+              <span>Browse Debate Calendar</span>
             </Link>
           </div>
 

@@ -11,6 +11,7 @@ import {
   TournamentFormat,
   getTournamentCategories,
   formatDateRange,
+  sanitizeFeeDisplay,
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
 import { ResourceItem } from "@/content/siteContent";
@@ -52,6 +53,7 @@ export type AdminRole = "Super Admin" | "Tournament Director" | "Notices Editor"
 
 export type CMSModulePermission =
   | "dashboard"
+  | "traffic"
   | "notices"
   | "tournaments"
   | "registrations"
@@ -67,6 +69,7 @@ export type CMSModulePermission =
 export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> = {
   "Super Admin": [
     "dashboard",
+    "traffic",
     "notices",
     "tournaments",
     "registrations",
@@ -81,6 +84,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
   ],
   "Tournament Director": [
     "dashboard",
+    "traffic",
     "tournaments",
     "circuit",
     "registrations",
@@ -89,12 +93,14 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
   ],
   "Notices Editor": [
     "dashboard",
+    "traffic",
     "notices",
     "resources",
     "inquiries",
   ],
   "Adjudication Core": [
     "dashboard",
+    "traffic",
     "tournaments",
     "circuit",
     "resources",
@@ -104,6 +110,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
 
 export const MODULE_METADATA: { id: CMSModulePermission; label: string; description: string }[] = [
   { id: "dashboard", label: "Executive Dashboard", description: "Real-time key statistics & fast action shortcuts" },
+  { id: "traffic", label: "Traffic Analytics", description: "Real-time visitor counts, page views, and geographic audience analytics" },
   { id: "notices", label: "Notices & Circulars", description: "Publish official notices, gazettes, and resolutions" },
   { id: "tournaments", label: "BDS Tournaments", description: "Create and administer official BDS championships" },
   { id: "registrations", label: "Pre-Registrations & Teams", description: "Review and verify participating delegation records" },
@@ -526,6 +533,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           setTournaments(
             parsed.tournaments.map((t: TournamentItem) => ({
               ...t,
+              teamFee: sanitizeFeeDisplay(t.teamFee),
               categories: getTournamentCategories(t),
               format: t.format || "AP",
             }))
@@ -533,11 +541,23 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         }
         if (parsed.circuitTournaments) {
           setCircuitTournaments(
-            parsed.circuitTournaments.map((c: CircuitTournamentItem) => ({
-              ...c,
-              categories: getTournamentCategories(c),
-              format: c.format || "AP",
-            }))
+            parsed.circuitTournaments.map((c: CircuitTournamentItem) => {
+              const hasEventLink = Boolean(
+                c.facebookEventUrl &&
+                !c.isFacebookUrlTba &&
+                c.facebookEventUrl.trim() !== "" &&
+                c.facebookEventUrl.trim().toUpperCase() !== "TBA"
+              );
+              return {
+                ...c,
+                title: c.title?.replace(/Inter-Varsity/gi, "Inter-Versity") || c.title,
+                description: c.description?.replace(/inter-varsity/gi, "inter-versity") || c.description,
+                teamFee: sanitizeFeeDisplay(c.teamFee),
+                categories: getTournamentCategories(c),
+                format: c.format || "AP",
+                status: (hasEventLink ? "Verified" : "Event Not Launched") as "Verified" | "Event Not Launched",
+              };
+            })
           );
         }
         if (parsed.notices && Array.isArray(parsed.notices)) {
@@ -641,6 +661,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     const dates = (t.startDate || t.endDate) ? formatDateRange(t.startDate, t.endDate) : (t.dates || "");
     const newTournament: TournamentItem = {
       ...t,
+      teamFee: sanitizeFeeDisplay(t.teamFee),
       id: `tourn-${Date.now()}`,
       categories: cats,
       category: cats.join(", "),
@@ -665,6 +686,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
         return {
           ...merged,
+          teamFee: sanitizeFeeDisplay(merged.teamFee),
           categories: cats,
           category: cats.join(", "),
           dates,
@@ -687,14 +709,23 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const addCircuitTournament = (c: Omit<CircuitTournamentItem, "id">) => {
     const cats = c.categories && c.categories.length > 0 ? c.categories : getTournamentCategories(c);
     const dates = (c.startDate || c.endDate) ? formatDateRange(c.startDate, c.endDate) : (c.dates || "");
+    const hasEventLink = Boolean(
+      c.facebookEventUrl &&
+      !c.isFacebookUrlTba &&
+      c.facebookEventUrl.trim() !== "" &&
+      c.facebookEventUrl.trim().toUpperCase() !== "TBA"
+    );
+    const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
     const newCircuit: CircuitTournamentItem = {
       ...c,
+      teamFee: sanitizeFeeDisplay(c.teamFee),
       id: `circuit-${Date.now()}`,
       categories: cats,
       category: cats.join(", "),
       dates,
       format: c.format || "AP",
       city: c.city || "Dhaka",
+      status: effectiveStatus,
     };
     setCircuitTournaments((prev) => {
       const updated = [newCircuit, ...prev];
@@ -710,11 +741,20 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         const merged = { ...item, ...c };
         const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
         const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
+        const hasEventLink = Boolean(
+          merged.facebookEventUrl &&
+          !merged.isFacebookUrlTba &&
+          merged.facebookEventUrl.trim() !== "" &&
+          merged.facebookEventUrl.trim().toUpperCase() !== "TBA"
+        );
+        const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
         return {
           ...merged,
+          teamFee: sanitizeFeeDisplay(merged.teamFee),
           categories: cats,
           category: cats.join(", "),
           dates,
+          status: effectiveStatus,
         };
       });
       saveAll({ circuitTournaments: updated });

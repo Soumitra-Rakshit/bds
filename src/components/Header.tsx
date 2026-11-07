@@ -166,13 +166,13 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-3 sm:top-5 lg:top-6 z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 transition-all duration-200">
-      <div className="duds-pill-nav rounded-full px-3.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between shadow-lg">
+    <header className="sticky top-2.5 sm:top-4 z-40 max-w-5xl mx-auto px-3 sm:px-4 transition-all duration-200">
+      <div className="duds-pill-nav rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between shadow-md">
         {/* Brand Left */}
-        <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
+        <Link href="/" prefetch={true} className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
             <svg
-              className="w-5 h-5 text-amber-300"
+              className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-300"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -182,60 +182,75 @@ export default function Header() {
             </svg>
           </div>
           <div>
-            <div className="font-extrabold text-sm tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
+            <div className="font-extrabold text-xs sm:text-[13px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1 font-editorial-en">
               <span>{brand.shortName}</span>
               <span className="hidden sm:inline text-slate-400 text-xs font-normal">|</span>
               <span className="hidden sm:inline text-xs font-bold text-[#0B2545] dark:text-slate-200 font-sans">
                 {brand.name}
               </span>
             </div>
-            <div className="text-[12px] text-rose-700 dark:text-rose-400 font-bold tracking-wide font-editorial-bn leading-tight whitespace-nowrap">
+            <div className="text-[11px] sm:text-[11.5px] text-rose-700 dark:text-rose-400 font-bold tracking-wide font-editorial-bn leading-tight whitespace-nowrap">
               {brand.sloganBn}
             </div>
           </div>
         </Link>
 
-        {/* Center: Desktop Navigation Links with Spring Physics Glider */}
-        <nav className="desktop-nav relative hidden lg:flex items-center gap-1 text-[13px] font-medium text-slate-700 dark:text-slate-200 p-0.5 rounded-full">
-          <div
-            id="desktop-pill-glider"
-            style={{
-              transform: `translateX(${gliderStyle.left}px)`,
-              width: `${gliderStyle.width}px`,
-              opacity: gliderStyle.opacity,
-              height: "36px",
-            }}
-          />
+        {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
+        <div className="hidden lg:flex items-center gap-1.5 xl:gap-2">
+          {/* Navigation Links with Glider */}
+          <nav className="desktop-nav relative flex items-center gap-0.5 text-[12.5px] xl:text-[13px] font-medium text-slate-700 dark:text-slate-200 p-0.5 rounded-full">
+            <div
+              id="desktop-pill-glider"
+              style={{
+                transform: `translateX(${gliderStyle.left}px)`,
+                width: `${gliderStyle.width}px`,
+                opacity: gliderStyle.opacity,
+                height: "32px",
+              }}
+            />
 
-          {siteContent.navigation.map((item) => {
-            const isActive = activeHref === item.href;
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                prefetch={true}
-                data-nav-href={item.href}
-                onClick={(e) => handleNavClick(item.href, e)}
-                className={`relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
-                  isActive
-                    ? "text-[#0B2545] dark:text-white font-bold"
-                    : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+            {siteContent.navigation.map((item) => {
+              const isActive = activeHref === item.href;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  prefetch={true}
+                  data-nav-href={item.href}
+                  onClick={(e) => handleNavClick(item.href, e)}
+                  className={`relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
+                    isActive
+                      ? "text-[#0B2545] dark:text-white font-bold"
+                      : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
-        {/* Right Actions: Theme Toggle + Admin Gateway */}
-        <div className="flex items-center gap-2">
+          {/* Subtle Vertical Divider between Nav and Theme Toggle */}
+          <div className="w-px h-4 bg-slate-300/80 dark:bg-white/15 mx-0.5 shrink-0" />
+
+          {/* Theme Toggle (Desktop) */}
           <button
             onClick={toggleTheme}
             aria-label="Toggle Theme"
-            className="w-9 h-9 rounded-full flex items-center justify-center bg-white/60 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-sm border border-slate-200/60 dark:border-white/10 active:scale-95 transition"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-white/60 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/60 dark:border-white/10 active:scale-95 transition shrink-0"
           >
-            {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
+            {isDark ? <Moon className="w-3.5 h-3.5 text-cyan-400" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
+          </button>
+        </div>
+
+        {/* Theme Toggle (Mobile Only) */}
+        <div className="flex lg:hidden items-center">
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle Theme"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-white/60 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/60 dark:border-white/10 active:scale-95 transition"
+          >
+            {isDark ? <Moon className="w-3.5 h-3.5 text-cyan-400" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
           </button>
         </div>
       </div>

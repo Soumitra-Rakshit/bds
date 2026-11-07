@@ -17,14 +17,19 @@ import {
   LocationType,
   SUPPORTED_CURRENCIES,
   formatFeeString,
+  sanitizeFeeDisplay,
 } from "@/content/siteContent";
-import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight, Sparkles, AlertCircle } from "lucide-react";
+import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight, Sparkles, AlertCircle, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 
 export default function TournamentsPage() {
   const { tournaments, circuitTournaments, addCircuitTournament } = useCMS();
   const [mounted, setMounted] = useState(false);
   const [selectedCat, setSelectedCat] = useState<string>("all");
+  const [selectedLocation, setSelectedLocation] = useState<string>("all");
+  const [selectedFormat, setSelectedFormat] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [showMobileFilter, setShowMobileFilter] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -109,14 +114,72 @@ export default function TournamentsPage() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
+  const locationTypes = [
+    { value: "all", label: "All Modes" },
+    { value: "Offline", label: "Offline (In-Person)" },
+    { value: "Online", label: "Online (Virtual)" },
+    { value: "Hybrid", label: "Hybrid" },
+  ];
+  const formats = [
+    { value: "all", label: "All Formats" },
+    { value: "AP", label: "AP (Asian 3v3)" },
+    { value: "BP", label: "BP (British 2v2)" },
+    { value: "Traditionals", label: "Traditionals" },
+    { value: "Australs", label: "Australs" },
+  ];
 
-  const filteredTournaments =
-    selectedCat === "all"
-      ? allTournaments
-      : allTournaments.filter((t) => {
-          const cats = getTournamentCategories(t);
-          return cats.includes(selectedCat as any) || t.category?.includes(selectedCat);
-        });
+  const filteredTournaments = React.useMemo(() => {
+    return allTournaments.filter((t) => {
+      // 1. Category Filter
+      if (selectedCat !== "all") {
+        const cats = getTournamentCategories(t);
+        const matchCat = cats.includes(selectedCat as any) || t.category?.includes(selectedCat);
+        if (!matchCat) return false;
+      }
+
+      // 2. Location / Mode Filter
+      if (selectedLocation !== "all") {
+        const loc = t.locationType || (t.city?.toLowerCase().includes("online") ? "Online" : "Offline");
+        if (selectedLocation === "Online") {
+          if (loc !== "Online" && !t.city?.toLowerCase().includes("online")) return false;
+        } else if (selectedLocation === "Offline") {
+          if (loc !== "Offline") return false;
+        } else if (selectedLocation === "Hybrid") {
+          if (loc !== "Hybrid") return false;
+        }
+      }
+
+      // 3. Format Filter
+      if (selectedFormat !== "all") {
+        if (t.format !== selectedFormat) return false;
+      }
+
+      // 4. Search Query Filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchTitle = t.title.toLowerCase().includes(q);
+        const matchOrg = (t.organizer || "").toLowerCase().includes(q);
+        const matchCity = (t.city || "").toLowerCase().includes(q);
+        const matchVenue = (t.venue || "").toLowerCase().includes(q);
+        if (!matchTitle && !matchOrg && !matchCity && !matchVenue) return false;
+      }
+
+      return true;
+    });
+  }, [allTournaments, selectedCat, selectedLocation, selectedFormat, searchQuery]);
+
+  const activeFilterCount =
+    (selectedCat !== "all" ? 1 : 0) +
+    (selectedLocation !== "all" ? 1 : 0) +
+    (selectedFormat !== "all" ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0);
+
+  const clearAllFilters = () => {
+    setSelectedCat("all");
+    setSelectedLocation("all");
+    setSelectedFormat("all");
+    setSearchQuery("");
+  };
 
   const resetForm = () => {
     setModalTitle("");
@@ -240,10 +303,52 @@ export default function TournamentsPage() {
           </button>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-2">
-          <span className="text-xs font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1.5 mr-1">
-            <Filter className="w-3.5 h-3.5 text-blue-500" /> Filter:
+        {/* Mobile Search and Filter Trigger Bar (< sm) */}
+        <div className="flex sm:hidden items-center gap-2 pt-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tournaments..."
+              className="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545] dark:focus:ring-amber-400"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setShowMobileFilter(true)}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition shrink-0 ${
+              activeFilterCount > 0
+                ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                : "bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10"
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                selectedLocation !== "all" || selectedFormat !== "all"
+                  ? "bg-amber-400 text-slate-950 dark:bg-[#0B2545] dark:text-amber-300"
+                  : "bg-blue-600 text-white"
+              }`}>
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Category Filter Pills (Horizontal on both Mobile & Desktop) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar pt-1">
+          <span className="hidden sm:flex text-xs font-bold text-slate-500 uppercase shrink-0 items-center gap-1.5 mr-1">
+            <Filter className="w-3.5 h-3.5 text-blue-500" /> Categories:
           </span>
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
@@ -251,9 +356,9 @@ export default function TournamentsPage() {
               <button
                 key={cat}
                 onClick={() => setSelectedCat(cat)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
+                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-sm"
+                    ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-xs"
                     : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
                 }`}
               >
@@ -261,6 +366,81 @@ export default function TournamentsPage() {
               </button>
             );
           })}
+        </div>
+
+        {/* Desktop Secondary Filter Bar (Mode, Format & Search) */}
+        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-white/5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Location / Mode Filter */}
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2 uppercase flex items-center gap-1">
+                <Globe className="w-3 h-3 text-cyan-500" /> Mode:
+              </span>
+              {locationTypes.map((loc) => (
+                <button
+                  key={loc.value}
+                  onClick={() => setSelectedLocation(loc.value)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    selectedLocation === loc.value
+                      ? "bg-white dark:bg-slate-800 text-[#0B2545] dark:text-amber-300 shadow-xs font-bold"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {loc.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Format Filter */}
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2 uppercase flex items-center gap-1">
+                <Trophy className="w-3 h-3 text-amber-500" /> Format:
+              </span>
+              {formats.map((fmt) => (
+                <button
+                  key={fmt.value}
+                  onClick={() => setSelectedFormat(fmt.value)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    selectedFormat === fmt.value
+                      ? "bg-white dark:bg-slate-800 text-[#0B2545] dark:text-amber-300 shadow-xs font-bold"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {fmt.label}
+                </button>
+              ))}
+            </div>
+
+            {activeFilterCount > 0 && (
+              <button
+                onClick={clearAllFilters}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
+          {/* Desktop Search Bar */}
+          <div className="relative w-64 shrink-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, host, city..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545] dark:focus:ring-amber-400"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -363,7 +543,7 @@ export default function TournamentsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 dark:text-slate-400">Registration Fee:</span>
                   <strong className={tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 font-bold" : "text-slate-800 dark:text-slate-200 font-bold"}>
-                    {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : (tournament.teamFee || "TBA")}
+                    {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : sanitizeFeeDisplay(tournament.teamFee || "TBA")}
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
@@ -375,12 +555,6 @@ export default function TournamentsPage() {
                   )}
                 </div>
               </div>
-
-              {tournament.description && (
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-1 whitespace-pre-line font-sans">
-                  {tournament.description}
-                </p>
-              )}
             </div>
 
             {/* Direct Action Links: Pre-Register Team & See the Event */}
@@ -390,7 +564,7 @@ export default function TournamentsPage() {
                   href={tournament.preRegUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 py-2 px-3.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                  className="flex-1 py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-xs"
                 >
                   <span>Pre-Register Team</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -405,10 +579,10 @@ export default function TournamentsPage() {
                   href={tournament.facebookEventUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`py-2 px-4 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
+                  className={`py-2 px-3.5 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
                     tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA"
-                      ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-                      : "flex-1 bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950"
+                      ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
+                      : "w-full bg-[#0B2545] hover:bg-[#133E68] text-white shadow-xs"
                   }`}
                 >
                   <span>See the Event</span>
@@ -416,23 +590,168 @@ export default function TournamentsPage() {
                 </a>
               ) : (
                 <div
-                  className={`py-2 px-4 rounded-full text-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/5 text-slate-500 dark:text-slate-400 select-none ${
+                  className={`py-2 px-3.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
                     tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA"
                       ? "flex-1"
                       : "w-full"
                   }`}
-                  title="Official event link to be announced"
+                  title="Official event announcement link will be published soon"
                 >
-                  <span className="opacity-80">See the Event</span>
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/30">
-                    TBA
-                  </span>
+                  <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                  <span>Event Not Launched</span>
                 </div>
               )}
             </div>
           </div>
         ))}
       </div>
+
+      {/* Empty State */}
+      {filteredTournaments.length === 0 && (
+        <div className="text-center py-16 bg-white dark:bg-[#0B172A] rounded-3xl border border-slate-200 dark:border-white/10 p-8 space-y-3">
+          <Calendar className="w-10 h-10 text-slate-400 mx-auto" />
+          <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
+            No Tournaments Found
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            No debate championships match your current filter criteria. Try resetting your filters or search keywords.
+          </p>
+          <button
+            onClick={clearAllFilters}
+            className="px-4 py-2 rounded-xl bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs transition inline-flex items-center gap-1.5 shadow-xs"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset All Filters</span>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Filter Drawer / Bottom Sheet */}
+      {showMobileFilter && mounted && createPortal(
+        <div
+          className="fixed inset-0 z-[9998] bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 smooth-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowMobileFilter(false);
+          }}
+        >
+          <div className="bg-white dark:bg-[#0B172A] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-amber-400" />
+                <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
+                  Filter Tournaments
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowMobileFilter(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Filter 1: Location & Mode */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Location & Mode
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {locationTypes.map((loc) => {
+                  const isSelected = selectedLocation === loc.value;
+                  return (
+                    <button
+                      key={loc.value}
+                      type="button"
+                      onClick={() => setSelectedLocation(loc.value)}
+                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
+                        isSelected
+                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {loc.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Filter 2: Debate Format */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Debate Format
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {formats.map((fmt) => {
+                  const isSelected = selectedFormat === fmt.value;
+                  return (
+                    <button
+                      key={fmt.value}
+                      type="button"
+                      onClick={() => setSelectedFormat(fmt.value)}
+                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
+                        isSelected
+                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {fmt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Filter 3: Category */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Circuit Category
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {categories.map((cat) => {
+                  const isSelected = selectedCat === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCat(cat)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                        isSelected
+                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs font-bold"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {cat === "all" ? "All Categories" : cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  clearAllFilters();
+                }}
+                className="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMobileFilter(false)}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
+              >
+                <span>Show {filteredTournaments.length} Tournaments</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Submission Modal */}
       {showSubmitModal && mounted && createPortal(

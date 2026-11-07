@@ -32,6 +32,7 @@ import {
   SUPPORTED_CURRENCIES,
   formatFeeString,
   parseFeeString,
+  sanitizeFeeDisplay,
 } from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
@@ -92,10 +93,23 @@ import {
   MessageSquare,
   Calendar,
   Filter,
+  BarChart3,
+  TrendingUp,
+  Smartphone,
+  Monitor,
+  Tablet,
+  Sparkles,
+  CornerDownLeft,
+  Menu,
+  ChevronDown,
+  Layers,
 } from "lucide-react";
+import { getTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
+import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
 
 type CMSTab =
   | "dashboard"
+  | "traffic"
   | "tournaments"
   | "notices"
   | "registrations"
@@ -142,6 +156,63 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<CMSTab>("dashboard");
   const [notification, setNotification] = useState("");
+
+  // Traffic Analytics State
+  const [trafficRange, setTrafficRange] = useState<"today" | "7d" | "30d" | "all">("7d");
+  const [trafficData, setTrafficData] = useState<TrafficSummary>(() => getTrafficAnalytics("7d"));
+
+  // Mobile Navigation Drawer & Global AI Search State
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchCategory, setSearchCategory] = useState<SearchCategory | "all">("all");
+  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+
+  // Update traffic when range changes
+  React.useEffect(() => {
+    setTrafficData(getTrafficAnalytics(trafficRange));
+  }, [trafficRange]);
+
+  // Global Keyboard Shortcut: Ctrl+K or Cmd+K to toggle Search
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setIsSearchOpen(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Live AJAX Debounce for AI Search Engine
+  React.useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const results = performAdminAISearch(
+        searchQuery,
+        {
+          tournaments: cms.tournaments,
+          circuitTournaments: cms.circuitTournaments,
+          notices: cms.notices,
+          registrations: cms.registrations,
+          leadership: cms.leadership,
+          resources: cms.resources,
+          inquiries: cms.inquiries,
+          users: cms.users,
+        },
+        searchCategory
+      );
+      setSearchResults(results);
+    }, 35);
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchCategory, cms]);
 
   // Role-Based Privilege & Visibility Enforcement
   const isSuperAdmin = cms.currentUser.role === "Super Admin";
@@ -260,7 +331,7 @@ export default function AdminPage() {
     startDate: "",
     endDate: "",
     dates: "",
-    teamFee: "৳ ২,৫০০ (BDT)",
+    teamFee: "BDT 2,500 / Team",
     isFeeTba: false,
     slotsFilled: 0,
     totalSlots: 64,
@@ -293,7 +364,7 @@ export default function AdminPage() {
     startDate: "",
     endDate: "",
     dates: "",
-    teamFee: "৳ ২,০০০ (BDT)",
+    teamFee: "BDT 2,000 / Team",
     isFeeTba: false,
     slotsFilled: 0,
     totalSlots: 32,
@@ -784,7 +855,7 @@ export default function AdminPage() {
         startDate: item.startDate || "",
         endDate: item.endDate || "",
         dates: item.dates || "",
-        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ ২,৫০০ (BDT)"),
+        teamFee: isFeeTba ? "TBA" : (item.teamFee || "BDT 2,500 / Team"),
         feeAmount: parsedFee.amount,
         feeCurrency: parsedFee.currency,
         feeNote: parsedFee.note,
@@ -818,7 +889,7 @@ export default function AdminPage() {
         startDate: "",
         endDate: "",
         dates: "",
-        teamFee: "৳ 2,500 (BDT) / Team",
+        teamFee: "BDT 2,500 / Team",
         feeAmount: 2500,
         feeCurrency: "BDT",
         feeNote: "/ Team",
@@ -920,7 +991,7 @@ export default function AdminPage() {
         startDate: item.startDate || "",
         endDate: item.endDate || "",
         dates: item.dates || "",
-        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ 2,000 (BDT) / Team"),
+        teamFee: isFeeTba ? "TBA" : (item.teamFee || "BDT 2,000 / Team"),
         feeAmount: parsedFee.amount,
         feeCurrency: parsedFee.currency,
         feeNote: parsedFee.note,
@@ -953,7 +1024,7 @@ export default function AdminPage() {
         startDate: "",
         endDate: "",
         dates: "",
-        teamFee: "৳ 2,000 (BDT) / Team",
+        teamFee: "BDT 2,000 / Team",
         feeAmount: 2000,
         feeCurrency: "BDT",
         feeNote: "/ Team",
@@ -1000,6 +1071,14 @@ export default function AdminPage() {
       circuitFormData.isFeeTba
     );
 
+    const hasEventLink = Boolean(
+      circuitFormData.facebookEventUrl &&
+      !circuitFormData.isFacebookUrlTba &&
+      circuitFormData.facebookEventUrl.trim() !== "" &&
+      circuitFormData.facebookEventUrl.trim().toUpperCase() !== "TBA"
+    );
+    const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
+
     const payload: Omit<CircuitTournamentItem, "id"> = {
       ...circuitFormData,
       city: finalCity,
@@ -1012,6 +1091,7 @@ export default function AdminPage() {
       totalSlots: circuitFormData.isSlotsTba ? "TBA" : (Number(circuitFormData.totalSlots) || 0),
       facebookEventUrl: circuitFormData.isFacebookUrlTba ? "TBA" : circuitFormData.facebookEventUrl,
       preRegUrl: circuitFormData.isPreRegTba ? "TBA" : circuitFormData.preRegUrl,
+      status: effectiveStatus,
     };
 
     if (editingCircuitId) {
@@ -3651,7 +3731,7 @@ export default function AdminPage() {
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-500 block">Registration Fee</span>
                           <strong className={t.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
-                            {t.teamFee || "TBA"}
+                            {sanitizeFeeDisplay(t.teamFee || "TBA")}
                           </strong>
                         </div>
                         <div>
@@ -4426,7 +4506,7 @@ export default function AdminPage() {
                           <div className="text-slate-400 truncate">
                             Organizer: <strong>{c.organizer}</strong> • Format: {c.format} • Registration Fee:{" "}
                             <strong className={c.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
-                              {c.teamFee || "TBA"}
+                              {sanitizeFeeDisplay(c.teamFee || "TBA")}
                             </strong>
                           </div>
                         </div>

@@ -25,7 +25,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   const tabs: TabItem[] = [
     { id: "home", label: "Home", href: "/", icon: Home },
-    { id: "tournaments", label: "Calander", href: "/tournaments", icon: Calendar },
+    { id: "tournaments", label: "Calendar", href: "/tournaments", icon: Calendar },
     { id: "notices", label: "Notices", href: "/notices", icon: FileText },
     { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
   ];

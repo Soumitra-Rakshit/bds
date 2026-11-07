@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
@@ -8,10 +8,17 @@ import MobileBottomDock from "./MobileBottomDock";
 import MobileDrawer from "./MobileDrawer";
 import PreRegisterModal from "./PreRegisterModal";
 import { CMSProvider } from "@/context/CMSContext";
+import { recordTrafficHit } from "@/lib/trafficAnalytics";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdmin = pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (!isAdmin) {
+      recordTrafficHit(pathname);
+    }
+  }, [pathname, isAdmin]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
