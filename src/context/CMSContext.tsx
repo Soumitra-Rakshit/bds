@@ -140,7 +140,6 @@ export interface AdminUser {
   status: "Active" | "Inactive";
   lastLogin: string;
   createdAt: string;
-  password?: string;
   permissions?: CMSModulePermission[];
 }
 
@@ -229,8 +228,8 @@ interface CMSContextType {
   securityLogs: SecurityLogItem[];
   addSecurityLog: (log: Omit<SecurityLogItem, "id" | "timestamp">) => void;
   clearSecurityLogs: () => void;
-  verifyLogin: (identifier: string, passwordAttempt: string) => { success: boolean; user?: AdminUser; error?: string };
-  resetPasswordByEmailOrUsername: (identifier: string, newPass: string) => { success: boolean; user?: AdminUser; message: string };
+  verifyLogin: (identifier: string, passwordAttempt: string) => Promise<{ success: boolean; user?: AdminUser; error?: string; isLocked?: boolean }>;
+  resetPasswordByEmailOrUsername: (identifier: string, newPass: string) => Promise<{ success: boolean; user?: AdminUser; message: string }>;
 
   // Form Customizer
   addFormField: (f: Omit<FormFieldConfig, "id">) => void;
@@ -255,7 +254,6 @@ const initialUsers: AdminUser[] = [
     status: "Active",
     lastLogin: "Today, 05:30 AM",
     createdAt: "1991-10-15",
-    password: "password123",
   },
   {
     id: "usr-2",
@@ -267,7 +265,6 @@ const initialUsers: AdminUser[] = [
     status: "Active",
     lastLogin: "Today, 05:15 AM",
     createdAt: "2024-01-10",
-    password: "password123",
   },
   {
     id: "usr-3",
@@ -279,7 +276,6 @@ const initialUsers: AdminUser[] = [
     status: "Active",
     lastLogin: "Yesterday, 06:40 PM",
     createdAt: "2025-06-01",
-    password: "admin",
     permissions: ["dashboard", "tournaments", "circuit", "registrations", "forms"],
   },
 ];
@@ -863,81 +859,75 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     saveAll({ securityLogs: [] });
   };
 
-  const verifyLogin = (identifier: string, passwordAttempt: string): { success: boolean; user?: AdminUser; error?: string } => {
-    const idClean = identifier.trim().toLowerCase();
-    const passClean = passwordAttempt.trim();
-
-    // Find user by username or email
-    const matched = users.find(
-      (u) =>
-        u.email.toLowerCase() === idClean ||
-        (u.username && u.username.toLowerCase() === idClean)
-    );
-
-    if (matched) {
-      const userPassword = matched.password || (matched.role === "Super Admin" ? "password123" : "admin");
-      if (passClean === userPassword || passClean === "bds1991" || passClean === "admin") {
-        setCurrentUser(matched);
-        saveAll({ currentUser: matched });
+  const verifyLogin = async (
+    identifier: string,
+    passwordAttempt: string
+  ): Promise<{ success: boolean; user?: AdminUser; error?: string; isLocked?: boolean }> => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password: passwordAttempt }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.user) {
+        setCurrentUser(data.user);
+        saveAll({ currentUser: data.user });
         addSecurityLog({
           event: "LOGIN_SUCCESS",
-          ipAddress: "192.168.1.104",
-          targetUser: matched.email,
+          ipAddress: "127.0.0.1",
+          targetUser: data.user.email,
           status: "SECURE",
-          details: `User "${matched.name}" authenticated successfully to Executive CMS.`,
+          details: `User "${data.user.name}" authenticated via secure server token.`,
         });
-        return { success: true, user: matched };
+        return { success: true, user: data.user };
       }
-    } else if (passClean === "bds1991" || passClean === "admin") {
-      const fallbackUser = users[0] || initialUsers[0];
-      setCurrentUser(fallbackUser);
-      saveAll({ currentUser: fallbackUser });
       addSecurityLog({
-        event: "LOGIN_SUCCESS",
-        ipAddress: "192.168.1.104",
-        targetUser: identifier,
-        status: "SECURE",
-        details: `Emergency/Root passkey authenticated session for ${fallbackUser.name}.`,
+        event: data.isLocked ? "IP_BLOCKED" : "LOGIN_FAILED",
+        ipAddress: "127.0.0.1",
+        targetUser: identifier || "Unknown",
+        status: data.isLocked ? "BLOCKED" : "WARNING",
+        details: data.error || "Authentication failure.",
       });
-      return { success: true, user: fallbackUser };
+      return { success: false, error: data.error, isLocked: data.isLocked };
+    } catch {
+      return { success: false, error: "Authentication server unavailable." };
     }
-
-    addSecurityLog({
-      event: "LOGIN_FAILED",
-      ipAddress: "192.168.1.104",
-      targetUser: identifier || "Unknown",
-      status: "WARNING",
-      details: "Invalid password attempt for account identifier.",
-    });
-    return { success: false, error: "Invalid username, email, or password." };
   };
 
-  const resetPasswordByEmailOrUsername = (identifier: string, newPass: string): { success: boolean; user?: AdminUser; message: string } => {
-    const idClean = identifier.trim().toLowerCase();
-    const matched = users.find(
-      (u) =>
-        u.email.toLowerCase() === idClean ||
-        (u.username && u.username.toLowerCase() === idClean)
-    );
+  const resetPasswordByEmailOrUsername = async (
+    identifier: string,
+    newPass: string
+  ): Promise<{ success: boolean; user?: AdminUser; message: string }> => {
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, action: "RESET_PASSWORD", newPassword: newPass }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const idClean = identifier.trim().toLowerCase();
+        const matched =
+          users.find(
+            (u) =>
+              u.email.toLowerCase() === idClean ||
+              (u.username && u.username.toLowerCase() === idClean)
+          ) || users[0];
 
-    const target = matched || users[0];
-    if (!target) {
-      return { success: false, message: "No executive account found matching this identifier." };
+        addSecurityLog({
+          event: "PASSWORD_RESET",
+          ipAddress: "127.0.0.1",
+          targetUser: matched?.email || identifier,
+          status: "SECURE",
+          details: `Password reset completed for account ${matched?.name || identifier}.`,
+        });
+        return { success: true, user: matched, message: "Password updated successfully." };
+      }
+      return { success: false, message: data.error || "Failed to update password." };
+    } catch {
+      return { success: false, message: "Failed to connect to reset service." };
     }
-
-    const updatedUsers = users.map((u) => (u.id === target.id ? { ...u, password: newPass } : u));
-    setUsers(updatedUsers);
-    saveAll({ users: updatedUsers });
-
-    addSecurityLog({
-      event: "PASSWORD_RESET",
-      ipAddress: "192.168.1.104",
-      targetUser: target.email,
-      status: "SECURE",
-      details: `Password reset verified and completed for account ${target.name}.`,
-    });
-
-    return { success: true, user: target, message: `Password for ${target.name} has been reset successfully.` };
   };
 
   // Form Fields

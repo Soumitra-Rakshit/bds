@@ -159,7 +159,7 @@ export default function AdminPage() {
   // User Management Modal State
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
-  const [userFormData, setUserFormData] = useState<Omit<AdminUser, "id" | "createdAt">>({
+  const [userFormData, setUserFormData] = useState<Omit<AdminUser, "id" | "createdAt"> & { password?: string }>({
     name: "",
     username: "",
     email: "",
@@ -325,7 +325,7 @@ export default function AdminPage() {
     return () => clearInterval(interval);
   }, [ipLockoutUntil]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
     setAuthNotice("");
@@ -343,46 +343,32 @@ export default function AdminPage() {
 
     setIsSubmitting(true);
 
-    const result = cms.verifyLogin(usernameOrEmail, loginPassword);
+    try {
+      const result = await cms.verifyLogin(usernameOrEmail, loginPassword);
 
-    if (result.success) {
-      setIsAuthenticated(true);
-      setFailedAttempts(0);
-      localStorage.removeItem("bds_cms_failed_attempts");
-      localStorage.removeItem("bds_cms_ip_lockout_until");
-      if (rememberMe) {
-        localStorage.setItem("bds_cms_authenticated", "true");
-      }
-      setAuthError("");
-      setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
-    } else {
-      const newAttempts = failedAttempts + 1;
-      setFailedAttempts(newAttempts);
-      localStorage.setItem("bds_cms_failed_attempts", newAttempts.toString());
-
-      if (newAttempts >= 5) {
-        const lockoutDuration = 15 * 60 * 1000; // 15 minutes lockout
-        const lockUntil = Date.now() + lockoutDuration;
-        setIpLockoutUntil(lockUntil);
-        localStorage.setItem("bds_cms_ip_lockout_until", lockUntil.toString());
-        cms.addSecurityLog({
-          event: "IP_BLOCKED",
-          ipAddress: CLIENT_IP,
-          targetUser: usernameOrEmail.trim(),
-          status: "BLOCKED",
-          details: `IP ${CLIENT_IP} blocked for 15 minutes due to 5 consecutive failed login attempts.`,
-        });
-        setAuthError(
-          `SECURITY ALERT: IP address ${CLIENT_IP} has been temporarily BLOCKED due to 5 failed attempts.`
-        );
+      if (result.success) {
+        setIsAuthenticated(true);
+        setFailedAttempts(0);
+        localStorage.removeItem("bds_cms_failed_attempts");
+        localStorage.removeItem("bds_cms_ip_lockout_until");
+        if (rememberMe) {
+          localStorage.setItem("bds_cms_authenticated", "true");
+        }
+        setAuthError("");
+        setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
       } else {
-        const remaining = 5 - newAttempts;
-        setAuthError(
-          `ERROR: Invalid username, email, or password. (${remaining} attempt${remaining === 1 ? "" : "s"} remaining before IP lockout)`
-        );
+        if (result.isLocked) {
+          const lockUntil = Date.now() + 15 * 60 * 1000;
+          setIpLockoutUntil(lockUntil);
+          localStorage.setItem("bds_cms_ip_lockout_until", lockUntil.toString());
+        }
+        setAuthError(result.error || "Invalid username, email, or password.");
       }
+    } catch {
+      setAuthError("Authentication service connection failed. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   const handleEmergencyUnlock = () => {
@@ -454,7 +440,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleCompletePasswordReset = (e: React.FormEvent) => {
+  const handleCompletePasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
     setAuthNotice("");
@@ -479,7 +465,10 @@ export default function AdminPage() {
       return;
     }
 
-    const res = cms.resetPasswordByEmailOrUsername(resetIdentifier, newResetPassword);
+    setIsSubmitting(true);
+    const res = await cms.resetPasswordByEmailOrUsername(resetIdentifier, newResetPassword);
+    setIsSubmitting(false);
+
     if (res.success) {
       setAuthSuccess("Your password has been reset successfully! You can now log in with your new credentials.");
       setAuthView("login");
@@ -489,11 +478,12 @@ export default function AdminPage() {
       setNewResetPassword("");
       setConfirmResetPassword("");
     } else {
-      setAuthError(res.message);
+      setAuthError(res.message || "Failed to update password.");
     }
   };
 
   const handleLogout = () => {
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setIsAuthenticated(false);
     localStorage.removeItem("bds_cms_authenticated");
     setLoginPassword("");
