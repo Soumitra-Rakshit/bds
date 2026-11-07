@@ -179,3 +179,20 @@ export async function updateRegistrationStatus(id: string, status: RegistrationR
   }
   return true;
 }
+
+export async function getResourcesFromDb() {
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("resources")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (!error && data && data.length > 0) {
+        return data;
+      }
+    } catch (err) {
+      console.warn("Notice: Resources fetched from synchronized local store:", err);
+    }
+  }
+  return siteContent.resources || [];
+}
