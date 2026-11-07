@@ -124,8 +124,10 @@ export default function EventsPage() {
                   <strong>{tournament.dates}</strong>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Team Fee:</span>
-                  <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{tournament.teamFee}</strong>
+                  <span className="text-slate-500 dark:text-slate-400">Registration Fee:</span>
+                  <strong className={tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 dark:text-amber-400 font-bold" : "text-emerald-600 dark:text-emerald-400 font-bold"}>
+                    {tournament.teamFee || "TBA"}
+                  </strong>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Quota Cap:</span>

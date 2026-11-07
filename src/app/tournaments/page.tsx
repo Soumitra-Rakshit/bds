@@ -29,6 +29,8 @@ export default function TournamentsPage() {
   const [modalEndDate, setModalEndDate] = useState<string>("");
   const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
   const [modalImageUrl, setModalImageUrl] = useState<string>("");
+  const [modalTeamFee, setModalTeamFee] = useState<string>("৳ ২,০০০ (BDT)");
+  const [isFeeTBA, setIsFeeTBA] = useState<boolean>(false);
 
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
 
@@ -59,7 +61,7 @@ export default function TournamentsPage() {
       startDate: modalStartDate,
       endDate: modalEndDate,
       dates: computedDates,
-      teamFee: String(formData.get("teamFee") || "৳ ২,০০০ (BDT)"),
+      teamFee: isFeeTBA ? "TBA" : (modalTeamFee || String(formData.get("teamFee") || "৳ ২,০০০ (BDT)")),
       totalSlots: Number(formData.get("totalSlots") || 32),
       facebookEventUrl: modalFacebookEventUrl,
       imageUrl: modalImageUrl,
@@ -200,7 +202,10 @@ export default function TournamentsPage() {
             {/* Direct Action Link: See the Event */}
             <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-slate-500">
-                {tournament.teamFee ? tournament.teamFee : "Open Circuit"}
+                Registration:{" "}
+                <strong className={tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-500 font-bold" : "text-slate-800 dark:text-slate-200"}>
+                  {tournament.teamFee || "TBA"}
+                </strong>
               </span>
 
               <a
@@ -455,11 +460,31 @@ export default function TournamentsPage() {
                 {/* Registration Fee & Team Slots */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Registration / Team Fee</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">Registration Fee</label>
+                      <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isFeeTBA}
+                          onChange={(e) => {
+                            setIsFeeTBA(e.target.checked);
+                            if (e.target.checked) setModalTeamFee("TBA");
+                            else setModalTeamFee("৳ ২,০০০ (BDT)");
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                        />
+                        <span>Check as TBA</span>
+                      </label>
+                    </div>
                     <input
                       name="teamFee"
-                      placeholder="e.g. ৳ ২,০০০ (BDT) / Team"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      value={modalTeamFee}
+                      disabled={isFeeTBA}
+                      onChange={(e) => setModalTeamFee(e.target.value)}
+                      placeholder="e.g. ৳ ২,০০০ (BDT) or TBA"
+                      className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                        isFeeTBA ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                      }`}
                     />
                   </div>
                   <div>

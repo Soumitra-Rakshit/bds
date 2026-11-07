@@ -35,7 +35,7 @@ export default function HomePage() {
       format: t.format,
       dates: t.dates,
       startDate: t.startDate,
-      teamFee: t.teamFee,
+      teamFee: t.teamFee || "TBA",
       slotsFilled: t.slotsFilled,
       totalSlots: t.totalSlots,
       imageUrl: t.imageUrl,
@@ -60,7 +60,7 @@ export default function HomePage() {
         format: c.format,
         dates: c.dates,
         startDate: c.startDate,
-        teamFee: c.teamFee || "Circuit Registration",
+        teamFee: c.teamFee || "TBA",
         slotsFilled: undefined,
         totalSlots: c.totalSlots,
         imageUrl: c.imageUrl,
@@ -473,10 +473,14 @@ export default function HomePage() {
 
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
                 <span className="text-slate-500 dark:text-slate-400 block text-[10px] uppercase font-bold">
-                  Delegation / Entry Fee
+                  Registration Fee
                 </span>
-                <strong className="text-emerald-700 dark:text-emerald-400 font-editorial-bn text-sm font-bold">
-                  {currentSpotlight.teamFee || "Circuit Reg"}
+                <strong className={`font-editorial-bn text-sm font-bold ${
+                  currentSpotlight.teamFee?.trim().toUpperCase() === "TBA"
+                    ? "text-amber-500 dark:text-amber-400"
+                    : "text-emerald-700 dark:text-emerald-400"
+                }`}>
+                  {currentSpotlight.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : (currentSpotlight.teamFee || "TBA")}
                 </strong>
               </div>
             </div>
@@ -600,8 +604,12 @@ export default function HomePage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold truncate max-w-[90px]">
-                        {t.teamFee || "Circuit Reg"}
+                      <span className={`font-semibold truncate max-w-[95px] ${
+                        t.teamFee?.trim().toUpperCase() === "TBA"
+                          ? "text-amber-500 dark:text-amber-400 font-bold"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}>
+                        {t.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : (t.teamFee || "TBA")}
                       </span>
                       <span
                         className={`text-[9px] font-bold ${

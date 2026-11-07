@@ -2713,8 +2713,10 @@ export default function AdminPage() {
                         <strong className="text-white">{t.format}</strong>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Team Fee</span>
-                        <strong className="text-emerald-400 font-bold">{t.teamFee}</strong>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Registration Fee</span>
+                        <strong className={t.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
+                          {t.teamFee || "TBA"}
+                        </strong>
                       </div>
                       <div>
                         <span className="text-[10px] uppercase font-bold text-slate-500 block">Quota Slots</span>
@@ -2928,7 +2930,10 @@ export default function AdminPage() {
                         </div>
                         <div className="font-bold text-sm text-white font-editorial-en truncate">{c.title}</div>
                         <div className="text-slate-400 truncate">
-                          Organizer: <strong>{c.organizer}</strong> • Format: {c.format}
+                          Organizer: <strong>{c.organizer}</strong> • Format: {c.format} • Registration Fee:{" "}
+                          <strong className={c.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
+                            {c.teamFee || "TBA"}
+                          </strong>
                         </div>
                       </div>
                     </div>
@@ -4111,13 +4116,33 @@ export default function AdminPage() {
               {/* Registration Fee & Total Slots */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Registration / Team Fee</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">Registration Fee</label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setTournamentFormData({ ...tournamentFormData, teamFee: "TBA" });
+                          } else {
+                            setTournamentFormData({ ...tournamentFormData, teamFee: "৳ ২,৫০০ (BDT)" });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
                   <input
                     type="text"
                     value={tournamentFormData.teamFee}
+                    disabled={tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
                     onChange={(e) => setTournamentFormData({ ...tournamentFormData, teamFee: e.target.value })}
-                    placeholder="৳ ২,৫০০ (BDT) / Team"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                    placeholder="৳ ২,৫০০ (BDT) or TBA"
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      tournamentFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
+                    }`}
                   />
                 </div>
                 <div>
@@ -4525,13 +4550,33 @@ export default function AdminPage() {
               {/* Registration Fee & Total Slots */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Registration / Team Fee</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-300">Registration Fee</label>
+                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setCircuitFormData({ ...circuitFormData, teamFee: "TBA" });
+                          } else {
+                            setCircuitFormData({ ...circuitFormData, teamFee: "৳ ২,০০০ (BDT)" });
+                          }
+                        }}
+                        className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                      />
+                      <span>Mark as TBA</span>
+                    </label>
+                  </div>
                   <input
                     type="text"
                     value={circuitFormData.teamFee || ""}
+                    disabled={circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
                     onChange={(e) => setCircuitFormData({ ...circuitFormData, teamFee: e.target.value })}
-                    placeholder="e.g. ৳ ২,০০০ (BDT) / Team"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                    placeholder="e.g. ৳ ২,০০০ (BDT) or TBA"
+                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
+                      circuitFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
+                    }`}
                   />
                 </div>
                 <div>
