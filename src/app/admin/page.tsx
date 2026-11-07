@@ -1757,20 +1757,103 @@ export default function AdminPage() {
             )}
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-900/90 border border-white/10 text-[10px] text-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-200">BDS Executive Enterprise</span>
-              <span className="flex items-center gap-1 text-[9px] text-emerald-400 font-medium font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Production
-              </span>
-            </div>
-            <div className="text-slate-400 font-mono text-[9px] flex items-center justify-between">
-              <span>PostgreSQL • RBAC</span>
-              <span>TLS 1.3</span>
-            </div>
-            <div className="text-[9px] text-slate-500 pt-1 border-t border-white/5">
-              Bangladesh Debaters Society
+          {/* Executive User Profile & Details Hub */}
+          <div className="pt-2 border-t border-white/10 space-y-2 shrink-0">
+            <div className="p-3 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-white/10 shadow-lg space-y-2.5">
+              {/* User Identity Row */}
+              <div className="flex items-center gap-2.5">
+                <div className="relative shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 via-amber-300 to-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shadow-md">
+                    {cms.currentUser.name
+                      ? cms.currentUser.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase()
+                      : "AD"}
+                  </div>
+                  <span
+                    className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-900"
+                    title="Active Authenticated Session"
+                  />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-xs text-white truncate font-editorial-en">
+                    {cms.currentUser.name}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate leading-tight">
+                    {cms.currentUser.designation || "Executive Officer"}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span
+                      className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ${
+                        cms.currentUser.role === "Super Admin"
+                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                          : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                      }`}
+                    >
+                      {cms.currentUser.role}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Account Details & Session Telemetry */}
+              <div className="p-2 rounded-xl bg-slate-950/70 border border-white/5 text-[9.5px] text-slate-400 space-y-1 font-mono">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Username</span>
+                  <span className="text-slate-300 truncate max-w-[125px] font-semibold">
+                    {cms.currentUser.username || cms.currentUser.email.split("@")[0]}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Email</span>
+                  <span className="text-slate-300 truncate max-w-[125px]">
+                    {cms.currentUser.email}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Client IP</span>
+                  <span className="text-emerald-400">{CLIENT_IP}</span>
+                </div>
+                <div className="flex items-center justify-between pt-0.5 border-t border-white/5 text-[9px]">
+                  <span className="text-slate-500">Security</span>
+                  <span className="text-slate-400">Zero-Trust • TLS 1.3</span>
+                </div>
+              </div>
+
+              {/* Profile Quick Action Buttons */}
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileFormData({
+                      name: cms.currentUser.name,
+                      email: cms.currentUser.email,
+                      designation: cms.currentUser.designation,
+                      newPassword: "",
+                    });
+                    setIsProfileModalOpen(true);
+                  }}
+                  className="px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-[10px] font-bold border border-white/10 flex items-center justify-center gap-1 transition active:scale-95 shadow-sm"
+                  title="Edit Executive Profile & Credentials"
+                >
+                  <Edit3 className="w-3 h-3 text-amber-400" />
+                  <span>Edit Profile</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-200 text-[10px] font-bold border border-rose-500/20 flex items-center justify-center gap-1 transition active:scale-95 shadow-sm"
+                  title="Terminate Session & Log Out"
+                >
+                  <LogOut className="w-3 h-3 text-rose-400" />
+                  <span>Log Out</span>
+                </button>
+              </div>
             </div>
           </div>
         </aside>
