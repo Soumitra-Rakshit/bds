@@ -48,7 +48,7 @@ export default function Header() {
     <header className="sticky top-2 z-40 max-w-7xl mx-auto px-4 sm:px-8 pt-2">
       <div className="duds-pill-nav rounded-full px-3.5 sm:px-5 py-2 flex items-center justify-between shadow-lg">
         {/* Brand Left */}
-        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group">
+        <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
             <svg
               className="w-5 h-5 text-amber-300"
@@ -92,6 +92,7 @@ export default function Header() {
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={true}
                 data-nav-href={item.href}
                 className={`relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
                   isActive

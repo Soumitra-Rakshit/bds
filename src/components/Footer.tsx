@@ -54,12 +54,12 @@ export default function Footer() {
           <div className="md:col-span-2 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Explore</h4>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link href="/" className="hover:text-amber-300 transition">Home</Link></li>
-              <li><Link href="/#about" className="hover:text-amber-300 transition">About BDS</Link></li>
-              <li><Link href="/events" className="hover:text-amber-300 transition">BDS Tournaments</Link></li>
-              <li><Link href="/tournaments" className="hover:text-amber-300 transition">External Tournaments</Link></li>
-              <li><Link href="/notices" className="hover:text-amber-300 transition">Notices & Circulars</Link></li>
-              <li><Link href="/leadership" className="hover:text-amber-300 transition">Leadership</Link></li>
+              <li><Link href="/" prefetch={true} className="hover:text-amber-300 transition">Home</Link></li>
+              <li><Link href="/#about" prefetch={true} className="hover:text-amber-300 transition">About BDS</Link></li>
+              <li><Link href="/events" prefetch={true} className="hover:text-amber-300 transition">BDS Tournaments</Link></li>
+              <li><Link href="/tournaments" prefetch={true} className="hover:text-amber-300 transition">External Tournaments</Link></li>
+              <li><Link href="/notices" prefetch={true} className="hover:text-amber-300 transition">Notices & Circulars</Link></li>
+              <li><Link href="/leadership" prefetch={true} className="hover:text-amber-300 transition">Leadership</Link></li>
             </ul>
           </div>
 

@@ -85,6 +85,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
             <Link
               key={tab.id}
               href={tab.href}
+              prefetch={true}
               data-dock-id={tab.id}
               className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[44px] transition-colors duration-200 active:scale-95 ${
                 isActive

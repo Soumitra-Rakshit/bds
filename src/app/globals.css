@@ -223,8 +223,8 @@ body {
 /* Hardware accelerated smooth page transitions */
 @keyframes smoothPageFadeIn {
   0% {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.75;
+    transform: translateY(3px);
   }
   100% {
     opacity: 1;
@@ -233,7 +233,7 @@ body {
 }
 
 .smooth-page-transition {
-  animation: smoothPageFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: smoothPageFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: opacity, transform;
 }
 

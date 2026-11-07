@@ -105,6 +105,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
             <Link
               href="/#about"
+              prefetch={true}
               onClick={onClose}
               className="group w-full text-left p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between transition active:scale-[0.98]"
             >
@@ -126,6 +127,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
             <Link
               href="/leadership"
+              prefetch={true}
               onClick={onClose}
               className="group w-full text-left p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between transition active:scale-[0.98]"
             >
@@ -156,6 +158,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
             <Link
               href="/resources"
+              prefetch={true}
               onClick={onClose}
               className="group w-full text-left p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between transition active:scale-[0.98]"
             >
@@ -177,6 +180,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
             <Link
               href="/tournaments#submit"
+              prefetch={true}
               onClick={onClose}
               className="group w-full text-left p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between transition active:scale-[0.98]"
             >
@@ -203,6 +207,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
             <Link
               href="/contact"
+              prefetch={true}
               onClick={onClose}
               className="group w-full text-left p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between transition active:scale-[0.98]"
             >
