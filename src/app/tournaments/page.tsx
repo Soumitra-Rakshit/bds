@@ -6,11 +6,14 @@ import {
   CircuitTournamentItem,
   TOURNAMENT_CATEGORIES,
   TOURNAMENT_FORMATS,
+  TOURNAMENT_CATEGORY_META,
+  TOURNAMENT_FORMAT_META,
   TournamentCategory,
   TournamentFormat,
   getTournamentCategories,
+  formatDateRange,
 } from "@/content/siteContent";
-import { Users, Plus, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check } from "lucide-react";
+import { Users, Plus, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink } from "lucide-react";
 
 export default function TournamentsPage() {
   const { circuitTournaments, addCircuitTournament } = useCMS();
@@ -20,7 +23,11 @@ export default function TournamentsPage() {
 
   // Modal form states
   const [modalCategories, setModalCategories] = useState<TournamentCategory[]>(["Open"]);
-  const [modalFormat, setModalFormat] = useState<TournamentFormat>("AP");
+  const [modalFormat, setModalFormat] = useState<string>("AP");
+  const [customFormat, setCustomFormat] = useState<string>("");
+  const [modalStartDate, setModalStartDate] = useState<string>("");
+  const [modalEndDate, setModalEndDate] = useState<string>("");
+  const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
 
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
 
@@ -36,14 +43,25 @@ export default function TournamentsPage() {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
 
+    const finalFormat = modalFormat === "Custom" && customFormat ? customFormat : modalFormat;
+    const computedDates = (modalStartDate || modalEndDate)
+      ? formatDateRange(modalStartDate, modalEndDate)
+      : String(formData.get("dates") || "");
+
     addCircuitTournament({
       title: String(formData.get("title") || ""),
       organizer: String(formData.get("organizer") || ""),
+      city: String(formData.get("city") || "Dhaka"),
       categories: modalCategories,
       category: modalCategories.join(", "),
-      format: modalFormat,
-      dates: String(formData.get("dates") || ""),
-      city: String(formData.get("city") || "Dhaka"),
+      format: finalFormat,
+      startDate: modalStartDate,
+      endDate: modalEndDate,
+      dates: computedDates,
+      teamFee: String(formData.get("teamFee") || "৳ ২,০০০ (BDT)"),
+      totalSlots: Number(formData.get("totalSlots") || 32),
+      facebookEventUrl: modalFacebookEventUrl,
+      description: String(formData.get("description") || ""),
       status: "Pending Review",
     });
 
@@ -57,13 +75,13 @@ export default function TournamentsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              External Directory
+              National Circuit Directory
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
-              External Tournaments Circuit
+              External Tournaments
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Sanctioned debating tournaments organized by institutional clubs across Bangladesh
+              Sanctioned debating tournaments organized by affiliated institutional clubs across Bangladesh
             </p>
           </div>
 
@@ -72,7 +90,7 @@ export default function TournamentsPage() {
             className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Submit Club Tournament</span>
+            <span>Submit Tournament</span>
           </button>
         </div>
 
@@ -105,9 +123,9 @@ export default function TournamentsPage() {
         {filteredTournaments.map((tournament: CircuitTournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between"
+            className="editorial-card rounded-3xl p-5 space-y-3.5 text-[#0B2545] dark:text-white flex flex-col justify-between"
           >
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {getTournamentCategories(tournament).map((cat) => (
@@ -157,6 +175,29 @@ export default function TournamentsPage() {
                   <span>{tournament.city}, Bangladesh</span>
                 </div>
               </div>
+
+              {tournament.description && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 pt-0.5">
+                  {tournament.description}
+                </p>
+              )}
+            </div>
+
+            {/* Direct Action Link: See the Event */}
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-500">
+                {tournament.teamFee ? tournament.teamFee : "Open Circuit"}
+              </span>
+
+              <a
+                href={tournament.facebookEventUrl || "https://www.facebook.com/BangladeshDebatersSociety"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-1.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+              >
+                <span>See the Event</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           </div>
         ))}
@@ -170,11 +211,11 @@ export default function TournamentsPage() {
             if (e.target === e.currentTarget) setShowSubmitModal(false);
           }}
         >
-          <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+          <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-[#0B172A] z-10">
               <h2 className="text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
                 <Users className="w-5 h-5 text-blue-500" />
-                <span>Submit Club Tournament</span>
+                <span>Submit Tournament</span>
               </h2>
               <button
                 onClick={() => setShowSubmitModal(false)}
@@ -191,7 +232,7 @@ export default function TournamentsPage() {
                 </div>
                 <h3 className="font-bold text-base text-[#0B2545] dark:text-white">Tournament Submitted!</h3>
                 <p className="text-xs text-slate-500">
-                  The BDS Secretariat will verify your tournament details and approve it for the national circuit.
+                  The BDS Secretariat will verify your tournament details and publish it on the national directory.
                 </p>
                 <button
                   onClick={() => {
@@ -204,28 +245,39 @@ export default function TournamentsPage() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
                 <div>
                   <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Tournament Title *</label>
                   <input
                     name="title"
                     required
                     placeholder="e.g. 5th NDC National Debate Championship"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                   />
                 </div>
 
-                <div>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host Club / Institution *</label>
-                  <input
-                    name="organizer"
-                    required
-                    placeholder="e.g. Notre Dame Debating Club"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host Club / Institution *</label>
+                    <input
+                      name="organizer"
+                      required
+                      placeholder="e.g. Notre Dame Debating Club"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host City / Location *</label>
+                    <input
+                      name="city"
+                      required
+                      placeholder="e.g. Dhaka, Chittagong"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
                 </div>
 
-                {/* Multi-Select Tournament Categories */}
+                {/* Multi-Select Tournament Categories with Full Forms */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block font-bold text-slate-700 dark:text-slate-300">
@@ -235,8 +287,9 @@ export default function TournamentsPage() {
                       {modalCategories.length} selected
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-2 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                  <div className="space-y-1.5 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                     {TOURNAMENT_CATEGORIES.map((cat) => {
+                      const meta = TOURNAMENT_CATEGORY_META[cat];
                       const isSelected = modalCategories.includes(cat);
                       return (
                         <button
@@ -251,71 +304,185 @@ export default function TournamentsPage() {
                                 : [...prev, cat]
                             );
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                          className={`w-full p-2 rounded-xl text-left border transition flex items-start gap-2.5 ${
                             isSelected
                               ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-sm"
                               : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
                           }`}
                         >
-                          {isSelected && <Check className="w-3.5 h-3.5" />}
-                          <span>{cat}</span>
+                          <div
+                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                              isSelected
+                                ? "bg-white text-[#0B2545] dark:bg-[#0B2545] dark:text-amber-400"
+                                : "border border-slate-400"
+                            }`}
+                          >
+                            {isSelected && "✓"}
+                          </div>
+                          <div>
+                            <div className="font-bold text-xs leading-snug">{meta.full}</div>
+                            <div
+                              className={`text-[10px] mt-0.5 ${
+                                isSelected ? "opacity-90 font-medium" : "text-slate-500 dark:text-slate-400"
+                              }`}
+                            >
+                              {meta.description}
+                            </div>
+                          </div>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Tournament Format */}
+                {/* Tournament Format with Full Forms + Custom */}
                 <div>
                   <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
                     Tournament Type / Format *
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {TOURNAMENT_FORMATS.map((fmt) => {
+                      const meta = TOURNAMENT_FORMAT_META[fmt];
                       const isSelected = modalFormat === fmt;
                       return (
                         <button
                           key={fmt}
                           type="button"
                           onClick={() => setModalFormat(fmt)}
-                          className={`px-3 py-2 rounded-xl text-xs font-bold transition text-center border ${
+                          className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
                             isSelected
                               ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
                           }`}
                         >
-                          {fmt}
+                          <div className="flex items-center justify-between">
+                            <span>{meta.short}</span>
+                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                          </div>
+                          <div className="text-[10px] font-normal opacity-85 mt-0.5">{meta.full}</div>
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => setModalFormat("Custom")}
+                      className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
+                        modalFormat === "Custom"
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span>Custom Format</span>
+                        {modalFormat === "Custom" && <Check className="w-3.5 h-3.5" />}
+                      </div>
+                      <div className="text-[10px] font-normal opacity-85 mt-0.5">Specify custom debate rules</div>
+                    </button>
+                  </div>
+
+                  {modalFormat === "Custom" && (
+                    <div className="mt-2 animate-fade-in">
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. World Universities Debating Format, 1v1 Lincoln-Douglas, etc."
+                        value={customFormat}
+                        onChange={(e) => setCustomFormat(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-blue-500 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Real Date Picker: From Date & To Date */}
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-700 dark:text-slate-300">
+                      Tournament Schedule (Real Date Picker) *
+                    </label>
+                    {(modalStartDate || modalEndDate) && (
+                      <span className="text-[11px] font-bold text-blue-600 dark:text-amber-400">
+                        Preview: {formatDateRange(modalStartDate, modalEndDate)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
+                        From (Start Date) *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={modalStartDate}
+                        onChange={(e) => setModalStartDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
+                        To (End Date) *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={modalEndDate}
+                        onChange={(e) => setModalEndDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </div>
                   </div>
                 </div>
 
+                {/* Registration Fee & Team Slots */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Dates *</label>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Registration / Team Fee</label>
                     <input
-                      name="dates"
-                      required
-                      placeholder="e.g. 15–17 Oct 2026"
+                      name="teamFee"
+                      placeholder="e.g. ৳ ২,০০০ (BDT) / Team"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">City *</label>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Total Team Slots (Cap)</label>
                     <input
-                      name="city"
-                      required
-                      placeholder="e.g. Dhaka, Chittagong"
+                      name="totalSlots"
+                      type="number"
+                      placeholder="e.g. 32"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
 
-                <div className="pt-2">
+                {/* Facebook Event Link */}
+                <div>
+                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                    Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://www.facebook.com/events/1234567890..."
+                    value={modalFacebookEventUrl}
+                    onChange={(e) => setModalFacebookEventUrl(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Description / Guidelines</label>
+                  <textarea
+                    name="description"
+                    rows={3}
+                    placeholder="Brief summary of guidelines, tournament eligibility, adjudication structure..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="pt-2 sticky bottom-0 bg-white dark:bg-[#0B172A] py-2 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-full bg-[#0B2545] text-white font-bold text-xs shadow-md active:scale-95 transition"
+                    className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-95 transition"
                   >
                     Submit Tournament for Verification
                   </button>

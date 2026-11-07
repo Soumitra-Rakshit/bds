@@ -190,7 +190,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                       Submit Tournament
                     </span>
                     <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-semibold border border-purple-200 dark:border-purple-500/30">
-                      Circuit
+                      External
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-600 dark:text-slate-400 leading-tight">

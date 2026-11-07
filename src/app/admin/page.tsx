@@ -12,7 +12,10 @@ import {
   TournamentFormat,
   TOURNAMENT_CATEGORIES,
   TOURNAMENT_FORMATS,
+  TOURNAMENT_CATEGORY_META,
+  TOURNAMENT_FORMAT_META,
   getTournamentCategories,
+  formatDateRange,
 } from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -138,13 +141,19 @@ export default function AdminPage() {
   const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
   const [tournamentFormData, setTournamentFormData] = useState<Omit<TournamentItem, "id">>({
     title: "",
+    organizer: "Bangladesh Debaters Society",
+    city: "Dhaka",
     category: "Open",
     categories: ["Open"],
     format: "AP",
+    customFormat: "",
+    startDate: "",
+    endDate: "",
     dates: "",
     teamFee: "৳ ২,৫০০ (BDT)",
     slotsFilled: 0,
     totalSlots: 64,
+    facebookEventUrl: "",
     status: "Pre-Registration Open",
     isSignature: false,
     description: "",
@@ -156,11 +165,18 @@ export default function AdminPage() {
   const [circuitFormData, setCircuitFormData] = useState<Omit<CircuitTournamentItem, "id">>({
     title: "",
     organizer: "",
+    city: "Dhaka",
     category: "Open",
     categories: ["Open"],
     format: "AP",
+    customFormat: "",
+    startDate: "",
+    endDate: "",
     dates: "",
-    city: "Dhaka",
+    teamFee: "৳ ২,০০০ (BDT)",
+    totalSlots: 32,
+    facebookEventUrl: "",
+    description: "",
     status: "Sanctioned",
   });
 
@@ -370,30 +386,43 @@ export default function AdminPage() {
     if (item) {
       setEditingTournamentId(item.id);
       const cats = getTournamentCategories(item);
+      const isCustomFormat = !TOURNAMENT_FORMATS.includes(item.format as any);
       setTournamentFormData({
         title: item.title,
+        organizer: item.organizer || "Bangladesh Debaters Society",
+        city: item.city || "Dhaka",
         category: cats.join(", "),
         categories: cats,
-        format: item.format || "AP",
-        dates: item.dates,
-        teamFee: item.teamFee,
-        slotsFilled: item.slotsFilled,
-        totalSlots: item.totalSlots,
+        format: isCustomFormat ? "Custom" : (item.format || "AP"),
+        customFormat: isCustomFormat ? item.format : "",
+        startDate: item.startDate || "",
+        endDate: item.endDate || "",
+        dates: item.dates || "",
+        teamFee: item.teamFee || "৳ ২,৫০০ (BDT)",
+        slotsFilled: item.slotsFilled || 0,
+        totalSlots: item.totalSlots || 64,
+        facebookEventUrl: item.facebookEventUrl || "",
         status: item.status,
         isSignature: Boolean(item.isSignature),
-        description: item.description,
+        description: item.description || "",
       });
     } else {
       setEditingTournamentId(null);
       setTournamentFormData({
         title: "",
+        organizer: "Bangladesh Debaters Society",
+        city: "Dhaka",
         category: "Open",
         categories: ["Open"],
         format: "AP",
+        customFormat: "",
+        startDate: "",
+        endDate: "",
         dates: "",
         teamFee: "৳ ২,৫০০ (BDT)",
         slotsFilled: 0,
         totalSlots: 64,
+        facebookEventUrl: "",
         status: "Pre-Registration Open",
         isSignature: false,
         description: "",
@@ -406,11 +435,26 @@ export default function AdminPage() {
     e.preventDefault();
     if (!tournamentFormData.title) return;
 
+    const finalFormat =
+      tournamentFormData.format === "Custom" && tournamentFormData.customFormat
+        ? tournamentFormData.customFormat
+        : tournamentFormData.format;
+    const computedDates =
+      tournamentFormData.startDate || tournamentFormData.endDate
+        ? formatDateRange(tournamentFormData.startDate, tournamentFormData.endDate)
+        : tournamentFormData.dates;
+
+    const payload = {
+      ...tournamentFormData,
+      format: finalFormat,
+      dates: computedDates,
+    };
+
     if (editingTournamentId) {
-      cms.updateTournament(editingTournamentId, tournamentFormData);
+      cms.updateTournament(editingTournamentId, payload);
       notify("Tournament updated!");
     } else {
-      cms.addTournament(tournamentFormData);
+      cms.addTournament(payload);
       notify("BDS tournament created!");
     }
     setIsTournamentModalOpen(false);
@@ -423,14 +467,22 @@ export default function AdminPage() {
     if (item) {
       setEditingCircuitId(item.id);
       const cats = getTournamentCategories(item);
+      const isCustomFormat = !TOURNAMENT_FORMATS.includes(item.format as any);
       setCircuitFormData({
         title: item.title,
-        organizer: item.organizer,
+        organizer: item.organizer || "",
+        city: item.city || "Dhaka",
         category: cats.join(", "),
         categories: cats,
-        format: item.format || "AP",
-        dates: item.dates,
-        city: item.city,
+        format: isCustomFormat ? "Custom" : (item.format || "AP"),
+        customFormat: isCustomFormat ? item.format : "",
+        startDate: item.startDate || "",
+        endDate: item.endDate || "",
+        dates: item.dates || "",
+        teamFee: item.teamFee || "৳ ২,০০০ (BDT)",
+        totalSlots: item.totalSlots || 32,
+        facebookEventUrl: item.facebookEventUrl || "",
+        description: item.description || "",
         status: item.status,
       });
     } else {
@@ -438,11 +490,18 @@ export default function AdminPage() {
       setCircuitFormData({
         title: "",
         organizer: "",
+        city: "Dhaka",
         category: "Open",
         categories: ["Open"],
         format: "AP",
+        customFormat: "",
+        startDate: "",
+        endDate: "",
         dates: "",
-        city: "Dhaka",
+        teamFee: "৳ ২,০০০ (BDT)",
+        totalSlots: 32,
+        facebookEventUrl: "",
+        description: "",
         status: "Sanctioned",
       });
     }
@@ -452,12 +511,28 @@ export default function AdminPage() {
   const handleSaveCircuit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!circuitFormData.title) return;
+
+    const finalFormat =
+      circuitFormData.format === "Custom" && circuitFormData.customFormat
+        ? circuitFormData.customFormat
+        : circuitFormData.format;
+    const computedDates =
+      circuitFormData.startDate || circuitFormData.endDate
+        ? formatDateRange(circuitFormData.startDate, circuitFormData.endDate)
+        : circuitFormData.dates;
+
+    const payload = {
+      ...circuitFormData,
+      format: finalFormat,
+      dates: computedDates,
+    };
+
     if (editingCircuitId) {
-      cms.updateCircuitTournament(editingCircuitId, circuitFormData);
-      notify("Circuit tournament updated!");
+      cms.updateCircuitTournament(editingCircuitId, payload);
+      notify("Tournament updated!");
     } else {
-      cms.addCircuitTournament(circuitFormData);
-      notify("Circuit tournament published!");
+      cms.addCircuitTournament(payload);
+      notify("Tournament published!");
     }
     setIsCircuitModalOpen(false);
   };
@@ -845,7 +920,7 @@ export default function AdminPage() {
             >
               <span className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4" />
-                <span>External Circuit</span>
+                <span>External Tournaments</span>
               </span>
               {pendingCircuitCount > 0 && (
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-bold">
@@ -1029,7 +1104,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add Question / Field</span>
+                  <span>Add Question / Field</span>
                 </button>
               </div>
 
@@ -1138,7 +1213,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ Create Admin User</span>
+                  <span>Create Admin User</span>
                 </button>
               </div>
 
@@ -1374,7 +1449,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Create Official Circular</span>
+                  <span>Create Official Circular</span>
                 </button>
               </div>
 
@@ -1444,7 +1519,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Create BDS Tournament</span>
+                  <span>Create BDS Tournament</span>
                 </button>
               </div>
 
@@ -1668,10 +1743,10 @@ export default function AdminPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
                   <h2 className="font-bold text-base text-white font-editorial-en">
-                    National Debate Circuit Directory
+                    External Tournaments Directory
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Sanction external institutional club tournaments and verify circuit schedules.
+                    Sanction and schedule external institutional club tournaments across Bangladesh.
                   </p>
                 </div>
                 <button
@@ -1679,7 +1754,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add Circuit Tournament</span>
+                  <span>Add External Tournament</span>
                 </button>
               </div>
 
@@ -1777,7 +1852,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add Leadership Record</span>
+                  <span>Add Leadership Record</span>
                 </button>
               </div>
 
@@ -1849,7 +1924,7 @@ export default function AdminPage() {
                   className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Upload / Add Resource</span>
+                  <span>Upload / Add Resource</span>
                 </button>
               </div>
 
@@ -2432,12 +2507,12 @@ export default function AdminPage() {
       )}
 
       {/* ============================================================= */}
-      {/* MODAL: CREATE / EDIT TOURNAMENT                               */}
+      {/* MODAL: CREATE / EDIT BDS TOURNAMENT                           */}
       {/* ============================================================= */}
       {isTournamentModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en">
                 {editingTournamentId ? "Edit BDS Tournament" : "Create BDS Tournament"}
               </h3>
@@ -2449,7 +2524,7 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveTournament} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSaveTournament} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold mb-1 text-slate-300">Tournament Title *</label>
                 <input
@@ -2462,7 +2537,32 @@ export default function AdminPage() {
                 />
               </div>
 
-              {/* Tournament Categories (Multi-Select) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1 text-slate-300">Host Organizer / Club *</label>
+                  <input
+                    type="text"
+                    required
+                    value={tournamentFormData.organizer || "Bangladesh Debaters Society"}
+                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, organizer: e.target.value })}
+                    placeholder="e.g. Bangladesh Debaters Society"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 text-slate-300">Host City *</label>
+                  <input
+                    type="text"
+                    required
+                    value={tournamentFormData.city || "Dhaka"}
+                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, city: e.target.value })}
+                    placeholder="e.g. Dhaka"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Tournament Categories (Multi-Select with Full Forms) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block font-bold text-slate-300">
@@ -2472,8 +2572,9 @@ export default function AdminPage() {
                     {tournamentFormData.categories?.length || 0} selected
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-2 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
+                <div className="space-y-1.5 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
                   {TOURNAMENT_CATEGORIES.map((cat) => {
+                    const meta = TOURNAMENT_CATEGORY_META[cat];
                     const isSelected = tournamentFormData.categories?.includes(cat);
                     return (
                       <button
@@ -2492,59 +2593,168 @@ export default function AdminPage() {
                             category: next.join(", "),
                           });
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                        className={`w-full p-2 rounded-xl text-left border transition flex items-start gap-2.5 ${
                           isSelected
                             ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
-                            : "bg-slate-900 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                            : "bg-slate-900/80 text-slate-300 border-white/5 hover:border-white/20 hover:text-white"
                         }`}
                       >
-                        {isSelected && <Check className="w-3.5 h-3.5" />}
-                        <span>{cat}</span>
+                        <div
+                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                            isSelected
+                              ? "bg-slate-950 text-amber-300"
+                              : "border border-slate-600 bg-slate-800"
+                          }`}
+                        >
+                          {isSelected && "✓"}
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs leading-snug">{meta.full}</div>
+                          <div
+                            className={`text-[10px] mt-0.5 ${
+                              isSelected ? "text-slate-800 font-medium" : "text-slate-400"
+                            }`}
+                          >
+                            {meta.description}
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Tournament Type / Format */}
+              {/* Tournament Type / Format with Full Forms + Custom */}
               <div>
                 <label className="block font-bold mb-1.5 text-slate-300">
                   Tournament Type (Format) *
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {TOURNAMENT_FORMATS.map((fmt) => {
+                    const meta = TOURNAMENT_FORMAT_META[fmt];
                     const isSelected = tournamentFormData.format === fmt;
                     return (
                       <button
                         key={fmt}
                         type="button"
                         onClick={() => setTournamentFormData({ ...tournamentFormData, format: fmt })}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition text-center border ${
+                        className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
                           isSelected
                             ? "bg-blue-500 text-white border-blue-400 shadow-sm"
                             : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
                         }`}
                       >
-                        {fmt}
+                        <div className="flex items-center justify-between">
+                          <span>{meta.short}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5" />}
+                        </div>
+                        <div className="text-[10px] font-normal opacity-80 mt-0.5">{meta.full}</div>
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => setTournamentFormData({ ...tournamentFormData, format: "Custom" })}
+                    className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
+                      tournamentFormData.format === "Custom"
+                        ? "bg-blue-500 text-white border-blue-400 shadow-sm"
+                        : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span>Custom Format</span>
+                      {tournamentFormData.format === "Custom" && <Check className="w-3.5 h-3.5" />}
+                    </div>
+                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Define custom debate rules</div>
+                  </button>
+                </div>
+
+                {tournamentFormData.format === "Custom" && (
+                  <div className="mt-2 animate-fade-in">
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. World Universities Debating Format, 1v1 Lincoln-Douglas, etc."
+                      value={tournamentFormData.customFormat || ""}
+                      onChange={(e) =>
+                        setTournamentFormData({ ...tournamentFormData, customFormat: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-blue-400 bg-slate-800 text-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Real Date Picker: From Date & To Date */}
+              <div className="p-3 rounded-2xl bg-slate-800/60 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-300">
+                    Tournament Schedule (Real Date Picker) *
+                  </label>
+                  {(tournamentFormData.startDate || tournamentFormData.endDate) && (
+                    <span className="text-[11px] font-bold text-amber-400">
+                      Preview: {formatDateRange(tournamentFormData.startDate, tournamentFormData.endDate)}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                      From (Start Date) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={tournamentFormData.startDate || ""}
+                      onChange={(e) => {
+                        const start = e.target.value;
+                        const dates = formatDateRange(start, tournamentFormData.endDate);
+                        setTournamentFormData({
+                          ...tournamentFormData,
+                          startDate: start,
+                          dates: dates || start,
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                      To (End Date) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={tournamentFormData.endDate || ""}
+                      onChange={(e) => {
+                        const end = e.target.value;
+                        const dates = formatDateRange(tournamentFormData.startDate, end);
+                        setTournamentFormData({
+                          ...tournamentFormData,
+                          endDate: end,
+                          dates: dates || end,
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              {/* Registration Fee & Total Slots */}
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Dates</label>
+                  <label className="block font-bold mb-1 text-slate-300">Registration / Team Fee</label>
                   <input
                     type="text"
-                    value={tournamentFormData.dates}
-                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, dates: e.target.value })}
-                    placeholder="18–20 Dec 2026"
+                    value={tournamentFormData.teamFee}
+                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, teamFee: e.target.value })}
+                    placeholder="৳ ২,৫০০ (BDT) / Team"
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Total Slots</label>
+                  <label className="block font-bold mb-1 text-slate-300">Total Slots (Team Cap)</label>
                   <input
                     type="number"
                     value={tournamentFormData.totalSlots}
@@ -2554,15 +2764,22 @@ export default function AdminPage() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Team Fee</label>
-                  <input
-                    type="text"
-                    value={tournamentFormData.teamFee}
-                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, teamFee: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
-                </div>
+              </div>
+
+              {/* Facebook Event Link */}
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">
+                  Facebook Event Link <span className="text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://www.facebook.com/events/1234567890..."
+                  value={tournamentFormData.facebookEventUrl || ""}
+                  onChange={(e) =>
+                    setTournamentFormData({ ...tournamentFormData, facebookEventUrl: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
               </div>
 
               <div>
@@ -2584,9 +2801,10 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Description</label>
+                <label className="block font-bold mb-1 text-slate-300">Description / Guidelines</label>
                 <textarea
                   rows={3}
+                  placeholder="Brief details about adjudication core, motions format, team builder drafting, or awards..."
                   value={tournamentFormData.description}
                   onChange={(e) => setTournamentFormData({ ...tournamentFormData, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
@@ -2606,7 +2824,7 @@ export default function AdminPage() {
                 </label>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="pt-2 flex items-center justify-end gap-2 sticky bottom-0 bg-[#0B1528] py-2 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setIsTournamentModalOpen(false)}
@@ -2626,13 +2844,15 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* MODAL: Circuit Tournament */}
+      {/* ============================================================= */}
+      {/* MODAL: CREATE / EDIT EXTERNAL TOURNAMENT                      */}
+      {/* ============================================================= */}
       {isCircuitModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-lg text-white font-editorial-en">
-                {editingCircuitId ? "Edit Circuit Tournament" : "Add Circuit Tournament"}
+          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-slate-900 z-10">
+              <h3 className="font-bold text-base text-white font-editorial-en">
+                {editingCircuitId ? "Edit External Tournament" : "Add External Tournament"}
               </h3>
               <button
                 onClick={() => setIsCircuitModalOpen(false)}
@@ -2642,22 +2862,22 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCircuit} className="space-y-3 text-xs">
+            <form onSubmit={handleSaveCircuit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold mb-1 text-slate-300">Tournament Title</label>
+                <label className="block font-bold mb-1 text-slate-300">Tournament Title *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. 14th National Debating Championship 2026"
                   value={circuitFormData.title}
                   onChange={(e) => setCircuitFormData({ ...circuitFormData, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-semibold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host Club / Institution</label>
+                  <label className="block font-bold mb-1 text-slate-300">Host Club / Institution *</label>
                   <input
                     type="text"
                     required
@@ -2668,10 +2888,11 @@ export default function AdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Host City</label>
+                  <label className="block font-bold mb-1 text-slate-300">Host City *</label>
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Dhaka, Chittagong"
                     value={circuitFormData.city}
                     onChange={(e) => setCircuitFormData({ ...circuitFormData, city: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
@@ -2679,18 +2900,19 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Tournament Categories (Multi-Select) */}
+              {/* Tournament Categories (Multi-Select with Full Forms) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block font-bold text-slate-300">
-                    Circuit Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
+                    Tournament Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
                   </label>
                   <span className="text-[10px] text-slate-400 font-medium">
                     {circuitFormData.categories?.length || 0} selected
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-2 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
+                <div className="space-y-1.5 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80">
                   {TOURNAMENT_CATEGORIES.map((cat) => {
+                    const meta = TOURNAMENT_CATEGORY_META[cat];
                     const isSelected = circuitFormData.categories?.includes(cat);
                     return (
                       <button
@@ -2709,72 +2931,224 @@ export default function AdminPage() {
                             category: next.join(", "),
                           });
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                        className={`w-full p-2 rounded-xl text-left border transition flex items-start gap-2.5 ${
                           isSelected
                             ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
-                            : "bg-slate-900 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                            : "bg-slate-900 text-slate-300 border-white/5 hover:border-white/20 hover:text-white"
                         }`}
                       >
-                        {isSelected && <Check className="w-3.5 h-3.5" />}
-                        <span>{cat}</span>
+                        <div
+                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                            isSelected
+                              ? "bg-slate-950 text-amber-300"
+                              : "border border-slate-600 bg-slate-800"
+                          }`}
+                        >
+                          {isSelected && "✓"}
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs leading-snug">{meta.full}</div>
+                          <div
+                            className={`text-[10px] mt-0.5 ${
+                              isSelected ? "text-slate-800 font-medium" : "text-slate-400"
+                            }`}
+                          >
+                            {meta.description}
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Tournament Type / Format */}
+              {/* Tournament Type / Format with Full Forms + Custom */}
               <div>
                 <label className="block font-bold mb-1.5 text-slate-300">
                   Tournament Type (Format) *
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {TOURNAMENT_FORMATS.map((fmt) => {
+                    const meta = TOURNAMENT_FORMAT_META[fmt];
                     const isSelected = circuitFormData.format === fmt;
                     return (
                       <button
                         key={fmt}
                         type="button"
                         onClick={() => setCircuitFormData({ ...circuitFormData, format: fmt })}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition text-center border ${
+                        className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
                           isSelected
                             ? "bg-blue-500 text-white border-blue-400 shadow-sm"
                             : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
                         }`}
                       >
-                        {fmt}
+                        <div className="flex items-center justify-between">
+                          <span>{meta.short}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5" />}
+                        </div>
+                        <div className="text-[10px] font-normal opacity-80 mt-0.5">{meta.full}</div>
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => setCircuitFormData({ ...circuitFormData, format: "Custom" })}
+                    className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
+                      circuitFormData.format === "Custom"
+                        ? "bg-blue-500 text-white border-blue-400 shadow-sm"
+                        : "bg-slate-800 text-slate-300 border-white/10 hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span>Custom Format</span>
+                      {circuitFormData.format === "Custom" && <Check className="w-3.5 h-3.5" />}
+                    </div>
+                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Define custom debate rules</div>
+                  </button>
+                </div>
+
+                {circuitFormData.format === "Custom" && (
+                  <div className="mt-2 animate-fade-in">
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. World Universities Debating Format, 1v1 Lincoln-Douglas, etc."
+                      value={circuitFormData.customFormat || ""}
+                      onChange={(e) =>
+                        setCircuitFormData({ ...circuitFormData, customFormat: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-blue-400 bg-slate-800 text-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Real Date Picker: From Date & To Date */}
+              <div className="p-3 rounded-2xl bg-slate-800/60 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-300">
+                    Tournament Schedule (Real Date Picker) *
+                  </label>
+                  {(circuitFormData.startDate || circuitFormData.endDate) && (
+                    <span className="text-[11px] font-bold text-amber-400">
+                      Preview: {formatDateRange(circuitFormData.startDate, circuitFormData.endDate)}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                      From (Start Date) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={circuitFormData.startDate || ""}
+                      onChange={(e) => {
+                        const start = e.target.value;
+                        const dates = formatDateRange(start, circuitFormData.endDate);
+                        setCircuitFormData({
+                          ...circuitFormData,
+                          startDate: start,
+                          dates: dates || start,
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                      To (End Date) *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={circuitFormData.endDate || ""}
+                      onChange={(e) => {
+                        const end = e.target.value;
+                        const dates = formatDateRange(circuitFormData.startDate, end);
+                        setCircuitFormData({
+                          ...circuitFormData,
+                          endDate: end,
+                          dates: dates || end,
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
+                    />
+                  </div>
                 </div>
               </div>
 
+              {/* Registration Fee & Total Slots */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Tournament Dates</label>
+                  <label className="block font-bold mb-1 text-slate-300">Registration / Team Fee</label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. 18–20 December 2026"
-                    value={circuitFormData.dates}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, dates: e.target.value })}
+                    value={circuitFormData.teamFee || ""}
+                    onChange={(e) => setCircuitFormData({ ...circuitFormData, teamFee: e.target.value })}
+                    placeholder="e.g. ৳ ২,০০০ (BDT) / Team"
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-300">Circuit Status</label>
-                  <select
-                    value={circuitFormData.status}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, status: e.target.value as CircuitTournamentItem["status"] })}
+                  <label className="block font-bold mb-1 text-slate-300">Total Slots (Team Cap)</label>
+                  <input
+                    type="number"
+                    value={circuitFormData.totalSlots || 32}
+                    onChange={(e) =>
+                      setCircuitFormData({ ...circuitFormData, totalSlots: Number(e.target.value) })
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Sanctioned">Sanctioned</option>
-                    <option value="Pending Review">Pending Review</option>
-                  </select>
+                  />
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              {/* Facebook Event Link */}
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">
+                  Facebook Event Link <span className="text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://www.facebook.com/events/1234567890..."
+                  value={circuitFormData.facebookEventUrl || ""}
+                  onChange={(e) =>
+                    setCircuitFormData({ ...circuitFormData, facebookEventUrl: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Circuit Sanction Status</label>
+                <select
+                  value={circuitFormData.status}
+                  onChange={(e) =>
+                    setCircuitFormData({
+                      ...circuitFormData,
+                      status: e.target.value as CircuitTournamentItem["status"],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                >
+                  <option value="Sanctioned">Sanctioned</option>
+                  <option value="Pending Review">Pending Review</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Description / Guidelines</label>
+                <textarea
+                  rows={3}
+                  placeholder="Brief summary of guidelines, tournament eligibility, motions nuances..."
+                  value={circuitFormData.description || ""}
+                  onChange={(e) => setCircuitFormData({ ...circuitFormData, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 sticky bottom-0 bg-slate-900 py-2 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setIsCircuitModalOpen(false)}
@@ -2786,7 +3160,7 @@ export default function AdminPage() {
                   type="submit"
                   className="px-5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow-md transition"
                 >
-                  {editingCircuitId ? "Save Changes" : "Publish to Circuit"}
+                  {editingCircuitId ? "Save Changes" : "Publish External Tournament"}
                 </button>
               </div>
             </form>

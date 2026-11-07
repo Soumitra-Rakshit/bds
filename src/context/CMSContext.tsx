@@ -10,6 +10,7 @@ import {
   TournamentCategory,
   TournamentFormat,
   getTournamentCategories,
+  formatDateRange,
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
 
@@ -457,12 +458,16 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   // Tournaments
   const addTournament = (t: Omit<TournamentItem, "id">) => {
     const cats = t.categories && t.categories.length > 0 ? t.categories : getTournamentCategories(t);
+    const dates = (t.startDate || t.endDate) ? formatDateRange(t.startDate, t.endDate) : (t.dates || "");
     const newTournament: TournamentItem = {
       ...t,
       id: `tourn-${Date.now()}`,
       categories: cats,
       category: cats.join(", "),
+      dates,
       format: t.format || "AP",
+      organizer: t.organizer || "Bangladesh Debaters Society",
+      city: t.city || "Dhaka",
     };
     setTournaments((prev) => {
       const updated = [newTournament, ...prev];
@@ -477,10 +482,12 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         if (item.id !== id) return item;
         const merged = { ...item, ...t };
         const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+        const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
         return {
           ...merged,
           categories: cats,
           category: cats.join(", "),
+          dates,
         };
       });
       saveAll({ tournaments: updated });
@@ -499,12 +506,15 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   // Circuit Tournaments
   const addCircuitTournament = (c: Omit<CircuitTournamentItem, "id">) => {
     const cats = c.categories && c.categories.length > 0 ? c.categories : getTournamentCategories(c);
+    const dates = (c.startDate || c.endDate) ? formatDateRange(c.startDate, c.endDate) : (c.dates || "");
     const newCircuit: CircuitTournamentItem = {
       ...c,
       id: `circuit-${Date.now()}`,
       categories: cats,
       category: cats.join(", "),
+      dates,
       format: c.format || "AP",
+      city: c.city || "Dhaka",
     };
     setCircuitTournaments((prev) => {
       const updated = [newCircuit, ...prev];
@@ -519,10 +529,12 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         if (item.id !== id) return item;
         const merged = { ...item, ...c };
         const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+        const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
         return {
           ...merged,
           categories: cats,
           category: cats.join(", "),
+          dates,
         };
       });
       saveAll({ circuitTournaments: updated });

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
 import { TournamentItem, getTournamentCategories, TOURNAMENT_CATEGORIES } from "@/content/siteContent";
-import { Trophy, ArrowRight, Filter } from "lucide-react";
+import { Trophy, ArrowRight, Filter, ExternalLink } from "lucide-react";
 import PreRegisterModal from "@/components/PreRegisterModal";
 
 export default function EventsPage() {
@@ -123,14 +123,25 @@ export default function EventsPage() {
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex items-center gap-2">
               <button
                 onClick={() => setSelectedTournamentForModal(tournament.title)}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95"
               >
                 <span>Pre-Register Team Delegation</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+              {tournament.facebookEventUrl && (
+                <a
+                  href={tournament.facebookEventUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 transition shrink-0"
+                  title="See Facebook Event"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
             </div>
           </div>
         ))}

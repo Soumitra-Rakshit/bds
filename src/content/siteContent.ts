@@ -32,6 +32,34 @@ export const TOURNAMENT_CATEGORIES: TournamentCategory[] = [
   "IV",
 ];
 
+export const TOURNAMENT_CATEGORY_META: Record<TournamentCategory, { short: string; full: string; description: string }> = {
+  Open: {
+    short: "Open",
+    full: "Open (Open to All / Club & Institution)",
+    description: "Open to school, college, university, and club debaters nationwide",
+  },
+  IC: {
+    short: "IC",
+    full: "IC (Inter Club)",
+    description: "Exclusively for registered debating clubs",
+  },
+  "ISC (Open)": {
+    short: "ISC (Open)",
+    full: "ISC (Open) (Inter School & College - Open)",
+    description: "Open circuit for school and college debaters",
+  },
+  "ISC (Institutional)": {
+    short: "ISC (Institutional)",
+    full: "ISC (Institutional) (Inter School & College - Institutional)",
+    description: "Strict institutional representation from schools and colleges",
+  },
+  IV: {
+    short: "IV",
+    full: "IV (Inter-Varsity)",
+    description: "Exclusively for university debating teams",
+  },
+};
+
 export type TournamentFormat = "AP" | "BP" | "Traditionals" | "Australs";
 export const TOURNAMENT_FORMATS: TournamentFormat[] = [
   "AP",
@@ -39,6 +67,54 @@ export const TOURNAMENT_FORMATS: TournamentFormat[] = [
   "Traditionals",
   "Australs",
 ];
+
+export const TOURNAMENT_FORMAT_META: Record<string, { short: string; full: string }> = {
+  AP: { short: "AP", full: "AP (Asian Parliamentary 3v3)" },
+  BP: { short: "BP", full: "BP (British Parliamentary 2v2)" },
+  Traditionals: { short: "Traditionals", full: "Traditionals (Bangla Traditional Debate)" },
+  Australs: { short: "Australs", full: "Australs (Australasian Parliamentary)" },
+};
+
+export function formatDateRange(start?: string, end?: string): string {
+  if (!start && !end) return "";
+  if (start && !end) {
+    try {
+      return new Date(start).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      return start;
+    }
+  }
+  if (!start && end) {
+    try {
+      return new Date(end).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      return end;
+    }
+  }
+  try {
+    const s = new Date(start!);
+    const e = new Date(end!);
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) {
+      return `${start} – ${end}`;
+    }
+    const sDay = s.getDate();
+    const eDay = e.getDate();
+    const sMonth = s.toLocaleDateString("en-GB", { month: "short" });
+    const eMonth = e.toLocaleDateString("en-GB", { month: "short" });
+    const sYear = s.getFullYear();
+    const eYear = e.getFullYear();
+
+    if (sYear === eYear && sMonth === eMonth) {
+      return `${sDay}–${eDay} ${sMonth} ${sYear}`;
+    }
+    if (sYear === eYear) {
+      return `${sDay} ${sMonth} – ${eDay} ${eMonth} ${sYear}`;
+    }
+    return `${sDay} ${sMonth} ${sYear} – ${eDay} ${eMonth} ${eYear}`;
+  } catch {
+    return `${start} – ${end}`;
+  }
+}
 
 export function getTournamentCategories(item: { categories?: TournamentCategory[]; category?: string }): TournamentCategory[] {
   if (item.categories && Array.isArray(item.categories) && item.categories.length > 0) {
@@ -59,13 +135,19 @@ export function getTournamentCategories(item: { categories?: TournamentCategory[
 export interface TournamentItem {
   id: string;
   title: string;
+  organizer?: string;
+  city?: string;
   category?: string;
   categories: TournamentCategory[];
-  format: TournamentFormat | string;
+  format: string;
+  customFormat?: string;
+  startDate?: string;
+  endDate?: string;
   dates: string;
   teamFee: string;
   slotsFilled: number;
   totalSlots: number;
+  facebookEventUrl?: string;
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
   isSignature?: boolean;
   description: string;
@@ -75,11 +157,18 @@ export interface CircuitTournamentItem {
   id: string;
   title: string;
   organizer: string;
+  city: string;
   category?: string;
   categories: TournamentCategory[];
-  format: TournamentFormat | string;
+  format: string;
+  customFormat?: string;
+  startDate?: string;
+  endDate?: string;
   dates: string;
-  city: string;
+  teamFee?: string;
+  totalSlots?: number;
+  facebookEventUrl?: string;
+  description?: string;
   status: "Sanctioned" | "Pending Review";
 }
 
@@ -136,7 +225,7 @@ export const siteContent = {
   mobileDock: [
     { id: "home", label: "Home", href: "/" },
     { id: "events", label: "Events", href: "/events" },
-    { id: "tournaments", label: "Circuit", href: "/tournaments" },
+    { id: "tournaments", label: "External", href: "/tournaments" },
     { id: "notices", label: "Notices", href: "/notices" },
     { id: "menu", label: "Menu", href: "#menu" },
   ],
@@ -177,13 +266,18 @@ export const siteContent = {
     {
       id: "bds-invitationals-2026",
       title: "BDS Invitationals 2026",
+      organizer: "Bangladesh Debaters Society",
+      city: "Dhaka",
       category: "Open",
       categories: ["Open", "IC", "IV"],
       format: "AP",
+      startDate: "2026-12-18",
+      endDate: "2026-12-20",
       dates: "18–20 Dec 2026",
       teamFee: "৳ ২,৫০০ (BDT) / Team",
       slotsFilled: 48,
       totalSlots: 64,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       status: "Pre-Registration Open",
       isSignature: true,
       description:
@@ -192,13 +286,18 @@ export const siteContent = {
     {
       id: "bds-national-school-college-2026",
       title: "BDS National School & College Parliamentary 2026",
+      organizer: "Bangladesh Debaters Society",
+      city: "Dhaka",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)", "ISC (Open)"],
       format: "AP",
+      startDate: "2027-01-15",
+      endDate: "2027-01-17",
       dates: "15–17 Jan 2027",
       teamFee: "৳ ১,৮০০ (BDT) / Team",
       slotsFilled: 28,
       totalSlots: 48,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       status: "Pre-Registration Open",
       isSignature: false,
       description:
@@ -207,13 +306,18 @@ export const siteContent = {
     {
       id: "bds-inter-school-2027",
       title: "BDS National Inter-School Championship 2027",
+      organizer: "Bangladesh Debaters Society",
+      city: "Dhaka",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)"],
       format: "AP",
+      startDate: "2027-02-20",
+      endDate: "2027-02-22",
       dates: "20–22 Feb 2027",
       teamFee: "৳ ১,২০০ (BDT) / Team",
       slotsFilled: 16,
       totalSlots: 32,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       status: "Pre-Registration Open",
       isSignature: false,
       description:
@@ -222,13 +326,18 @@ export const siteContent = {
     {
       id: "bds-inter-club-2027",
       title: "BDS Inter-Club National Tournament 2027",
+      organizer: "Bangladesh Debaters Society",
+      city: "Dhaka",
       category: "IC",
       categories: ["IC", "Open"],
       format: "BP",
+      startDate: "2027-03-12",
+      endDate: "2027-03-14",
       dates: "12–14 Mar 2027",
       teamFee: "৳ ২,০০০ (BDT) / Team",
       slotsFilled: 0,
       totalSlots: 32,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       status: "Pre-Registration Scheduled",
       isSignature: false,
       description:
@@ -245,8 +354,14 @@ export const siteContent = {
       category: "IV",
       categories: ["IV", "Open"],
       format: "AP",
+      startDate: "2026-12-05",
+      endDate: "2026-12-07",
       dates: "5–7 Dec 2026",
       city: "Dhaka",
+      teamFee: "৳ ২,৫০০ (BDT)",
+      totalSlots: 48,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      description: "Premier inter-varsity debate championship hosted at University of Dhaka campus.",
       status: "Sanctioned",
     },
     {
@@ -256,8 +371,14 @@ export const siteContent = {
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)", "ISC (Open)"],
       format: "BP",
+      startDate: "2027-01-22",
+      endDate: "2027-01-24",
       dates: "22–24 Jan 2027",
       city: "Chittagong",
+      teamFee: "৳ ১,৮০০ (BDT)",
+      totalSlots: 32,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      description: "Regional college parliamentary debate festival in British Parliamentary format.",
       status: "Sanctioned",
     },
     {
@@ -267,8 +388,14 @@ export const siteContent = {
       category: "Open",
       categories: ["Open"],
       format: "Australs",
+      startDate: "2027-02-05",
+      endDate: "2027-02-07",
       dates: "5–7 Feb 2027",
       city: "Sylhet",
+      teamFee: "৳ ২,২০০ (BDT)",
+      totalSlots: 36,
+      facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
+      description: "Sylhet regional flagship open debating festival uniting debaters across all divisions.",
       status: "Sanctioned",
     },
   ] as CircuitTournamentItem[],

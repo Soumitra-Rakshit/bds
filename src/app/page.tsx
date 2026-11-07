@@ -297,7 +297,7 @@ export default function HomePage() {
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">External Circuit</div>
+              <div className="font-bold text-sm text-[#0B2545] dark:text-white font-editorial-en">External Tournaments</div>
               <div className="text-[11px] text-slate-500">Sanctioned Club Events</div>
             </div>
           </div>
