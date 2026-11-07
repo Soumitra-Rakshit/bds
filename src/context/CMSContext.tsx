@@ -53,6 +53,83 @@ export interface SiteSocials {
 
 export type AdminRole = "Super Admin" | "Tournament Director" | "Notices Editor" | "Adjudication Core";
 
+export type CMSModulePermission =
+  | "dashboard"
+  | "notices"
+  | "tournaments"
+  | "registrations"
+  | "forms"
+  | "circuit"
+  | "leadership"
+  | "resources"
+  | "brand"
+  | "settings"
+  | "users";
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> = {
+  "Super Admin": [
+    "dashboard",
+    "notices",
+    "tournaments",
+    "registrations",
+    "forms",
+    "circuit",
+    "leadership",
+    "resources",
+    "brand",
+    "settings",
+    "users",
+  ],
+  "Tournament Director": [
+    "dashboard",
+    "tournaments",
+    "circuit",
+    "registrations",
+    "forms",
+  ],
+  "Notices Editor": [
+    "dashboard",
+    "notices",
+    "resources",
+  ],
+  "Adjudication Core": [
+    "dashboard",
+    "tournaments",
+    "circuit",
+    "resources",
+  ],
+};
+
+export const MODULE_METADATA: { id: CMSModulePermission; label: string; description: string }[] = [
+  { id: "dashboard", label: "Executive Dashboard", description: "Real-time key statistics & fast action shortcuts" },
+  { id: "notices", label: "Notices & Circulars", description: "Publish official notices, gazettes, and resolutions" },
+  { id: "tournaments", label: "BDS Tournaments", description: "Create and administer official BDS championships" },
+  { id: "registrations", label: "Pre-Registrations & Teams", description: "Review and verify participating delegation records" },
+  { id: "forms", label: "Form Questions Builder", description: "Customize dynamic questions on public registration forms" },
+  { id: "circuit", label: "External Tournaments", description: "Verify external debating tournaments on the national directory" },
+  { id: "leadership", label: "Leadership Tenures", description: "Manage executive council members, profiles, and tenures" },
+  { id: "resources", label: "Resources & Handbooks", description: "Upload motion banks, guides, and adjudication handbooks" },
+  { id: "brand", label: "Brand Assets & Logo", description: "Edit official slogans, crest motto, and emblem styling" },
+  { id: "settings", label: "System & Supabase Database", description: "Configure system backend parameters and backups" },
+];
+
+export function getUserPermissions(user: AdminUser): CMSModulePermission[] {
+  if (user.role === "Super Admin") {
+    return DEFAULT_ROLE_PERMISSIONS["Super Admin"];
+  }
+  return user.permissions && user.permissions.length > 0
+    ? user.permissions
+    : DEFAULT_ROLE_PERMISSIONS[user.role] || ["dashboard"];
+}
+
+export function canUserAccessModule(user: AdminUser, module: CMSModulePermission): boolean {
+  if (user.role === "Super Admin") return true;
+  // Non-super admins are strictly forbidden from user management
+  if (module === "users") return false;
+  const perms = getUserPermissions(user);
+  return perms.includes(module);
+}
+
 export interface AdminUser {
   id: string;
   name: string;
@@ -64,6 +141,7 @@ export interface AdminUser {
   lastLogin: string;
   createdAt: string;
   password?: string;
+  permissions?: CMSModulePermission[];
 }
 
 export interface SecurityLogItem {
@@ -202,6 +280,7 @@ const initialUsers: AdminUser[] = [
     lastLogin: "Yesterday, 06:40 PM",
     createdAt: "2025-06-01",
     password: "admin",
+    permissions: ["dashboard", "tournaments", "circuit", "registrations", "forms"],
   },
 ];
 

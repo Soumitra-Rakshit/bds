@@ -2,7 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useCMS, ResourceItem, AdminUser, AdminRole, FormFieldConfig } from "@/context/CMSContext";
+import {
+  useCMS,
+  ResourceItem,
+  AdminUser,
+  AdminRole,
+  FormFieldConfig,
+  CMSModulePermission,
+  MODULE_METADATA,
+  DEFAULT_ROLE_PERMISSIONS,
+  canUserAccessModule,
+  getUserPermissions,
+} from "@/context/CMSContext";
 import {
   TournamentItem,
   CircuitTournamentItem,
@@ -116,6 +127,20 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<CMSTab>("dashboard");
   const [notification, setNotification] = useState("");
 
+  // Role-Based Privilege & Visibility Enforcement
+  const isSuperAdmin = cms.currentUser.role === "Super Admin";
+
+  const canAccess = (module: CMSModulePermission): boolean => {
+    return canUserAccessModule(cms.currentUser, module);
+  };
+
+  // Strictly redirect if activeTab is not permitted for the logged-in administrator
+  React.useEffect(() => {
+    if (!canAccess(activeTab as CMSModulePermission)) {
+      setActiveTab("dashboard");
+    }
+  }, [cms.currentUser, activeTab]);
+
   // Search and Filter States
   const [regFilter, setRegFilter] = useState<"ALL" | RegistrationRecord["status"]>("ALL");
   const [userSearch, setUserSearch] = useState("");
@@ -141,6 +166,7 @@ export default function AdminPage() {
     status: "Active",
     lastLogin: "Never",
     password: "",
+    permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
   });
 
   // Form Field Customizer Modal State
@@ -489,6 +515,12 @@ export default function AdminPage() {
   // USER HANDLERS
   // -------------------------------------------------------------
   const openUserModal = (u?: AdminUser) => {
+    // Access Control: Strictly Super Admin only
+    if (!isSuperAdmin) {
+      alert("Access Denied: Only Super Administrators can create or modify admin accounts and access permissions.");
+      return;
+    }
+
     if (u) {
       setEditingUserId(u.id);
       setUserFormData({
@@ -500,6 +532,7 @@ export default function AdminPage() {
         status: u.status,
         lastLogin: u.lastLogin,
         password: "",
+        permissions: u.permissions && u.permissions.length > 0 ? u.permissions : DEFAULT_ROLE_PERMISSIONS[u.role] || [],
       });
     } else {
       setEditingUserId(null);
@@ -512,6 +545,7 @@ export default function AdminPage() {
         status: "Active",
         lastLogin: "Never",
         password: "",
+        permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
       });
     }
     setIsUserModalOpen(true);
@@ -519,30 +553,44 @@ export default function AdminPage() {
 
   const handleSaveUser = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSuperAdmin) return;
     if (!userFormData.name || !userFormData.email) return;
 
     const usernameVal =
       userFormData.username ||
-      userFormData.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+      userFormData.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "");
+
+    const assignedPermissions =
+      userFormData.role === "Super Admin"
+        ? DEFAULT_ROLE_PERMISSIONS["Super Admin"]
+        : userFormData.permissions && userFormData.permissions.length > 0
+        ? userFormData.permissions
+        : DEFAULT_ROLE_PERMISSIONS[userFormData.role];
+
+    const payload = {
+      ...userFormData,
+      username: usernameVal,
+      permissions: assignedPermissions,
+    };
 
     if (editingUserId) {
-      cms.updateUser(editingUserId, { ...userFormData, username: usernameVal });
+      cms.updateUser(editingUserId, payload);
       cms.addSecurityLog({
         event: "USER_CREATED",
         ipAddress: CLIENT_IP,
         targetUser: userFormData.email,
         status: "INFO",
-        details: `Administrator account "${userFormData.name}" updated with role ${userFormData.role}.`,
+        details: `Administrator account "${userFormData.name}" updated with role ${userFormData.role} (${assignedPermissions.length} modules granted).`,
       });
       notify("User permissions updated!");
     } else {
-      cms.addUser({ ...userFormData, username: usernameVal });
+      cms.addUser(payload);
       cms.addSecurityLog({
         event: "USER_CREATED",
         ipAddress: CLIENT_IP,
         targetUser: userFormData.email,
         status: "SECURE",
-        details: `New administrator account created for "${userFormData.name}" (${userFormData.email}).`,
+        details: `New administrator account created for "${userFormData.name}" (${userFormData.email}) with ${assignedPermissions.length} accessible modules.`,
       });
       notify("New administrator created!");
     }
@@ -1440,177 +1488,202 @@ export default function AdminPage() {
               Management Modules
             </div>
 
-            <button
-              onClick={() => setActiveTab("dashboard")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                activeTab === "dashboard"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4" />
-              <span>Dashboard</span>
-            </button>
+            {canAccess("dashboard") && (
+              <button
+                onClick={() => setActiveTab("dashboard")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
+                  activeTab === "dashboard"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                <span>Dashboard</span>
+              </button>
+            )}
 
-            <button
-              onClick={() => setActiveTab("notices")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "notices"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <FileText className="w-4 h-4" />
-                <span>Notices & Circulars</span>
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-                {cms.notices.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("tournaments")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "tournaments"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Trophy className="w-4 h-4" />
-                <span>BDS Tournaments</span>
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
-                {cms.tournaments.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("registrations")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "registrations"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Users className="w-4 h-4" />
-                <span>Pre-Registrations</span>
-              </span>
-              {pendingRegistrationsCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 font-bold animate-pulse">
-                  {pendingRegistrationsCount}
+            {canAccess("notices") && (
+              <button
+                onClick={() => setActiveTab("notices")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "notices"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <FileText className="w-4 h-4" />
+                  <span>Notices & Circulars</span>
                 </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab("forms")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "forms"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Sliders className="w-4 h-4" />
-                <span>Form Questions Editor</span>
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
-                {cms.formFields.filter((f) => f.enabled).length} Active
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("users")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "users"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <UserCheck className="w-4 h-4" />
-                <span>Admin Users & Access</span>
-              </span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-                {cms.users.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("circuit")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                activeTab === "circuit"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Compass className="w-4 h-4" />
-                <span>External Tournaments</span>
-              </span>
-              {pendingCircuitCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-bold">
-                  {pendingCircuitCount}
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+                  {cms.notices.length}
                 </span>
-              )}
-            </button>
+              </button>
+            )}
 
-            <button
-              onClick={() => setActiveTab("leadership")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                activeTab === "leadership"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <Shield className="w-4 h-4" />
-              <span>Leadership Tenures</span>
-            </button>
+            {canAccess("tournaments") && (
+              <button
+                onClick={() => setActiveTab("tournaments")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "tournaments"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Trophy className="w-4 h-4" />
+                  <span>BDS Tournaments</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
+                  {cms.tournaments.length}
+                </span>
+              </button>
+            )}
 
-            <button
-              onClick={() => setActiveTab("resources")}
-              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                activeTab === "resources"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
-                  : "text-slate-300 hover:bg-white/10"
-              }`}
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Resources & Rubrics</span>
-            </button>
+            {canAccess("registrations") && (
+              <button
+                onClick={() => setActiveTab("registrations")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "registrations"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Users className="w-4 h-4" />
+                  <span>Pre-Registrations</span>
+                </span>
+                {pendingRegistrationsCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 font-bold animate-pulse">
+                    {pendingRegistrationsCount}
+                  </span>
+                )}
+              </button>
+            )}
 
-            <div className="pt-2 border-t border-white/10">
-              <div className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1.5 tracking-wider">
-                Identity & Settings
+            {canAccess("forms") && (
+              <button
+                onClick={() => setActiveTab("forms")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "forms"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Sliders className="w-4 h-4" />
+                  <span>Form Questions Editor</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
+                  {cms.formFields.filter((f) => f.enabled).length} Active
+                </span>
+              </button>
+            )}
+
+            {/* ONLY SUPER ADMINS CAN ACCESS USER MANAGEMENT & ROLE ALLOCATION */}
+            {isSuperAdmin && (
+              <button
+                onClick={() => setActiveTab("users")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "users"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <UserCheck className="w-4 h-4" />
+                  <span>Admin Users & Access</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+                  {cms.users.length}
+                </span>
+              </button>
+            )}
+
+            {canAccess("circuit") && (
+              <button
+                onClick={() => setActiveTab("circuit")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                  activeTab === "circuit"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Compass className="w-4 h-4" />
+                  <span>External Tournaments</span>
+                </span>
+                {pendingCircuitCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-bold">
+                    {pendingCircuitCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {canAccess("leadership") && (
+              <button
+                onClick={() => setActiveTab("leadership")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
+                  activeTab === "leadership"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <Shield className="w-4 h-4" />
+                <span>Leadership Tenures</span>
+              </button>
+            )}
+
+            {canAccess("resources") && (
+              <button
+                onClick={() => setActiveTab("resources")}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
+                  activeTab === "resources"
+                    ? "bg-amber-400 text-slate-950 shadow-sm"
+                    : "text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Resources & Rubrics</span>
+              </button>
+            )}
+
+            {(canAccess("brand") || canAccess("settings")) && (
+              <div className="pt-2 border-t border-white/10">
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1.5 tracking-wider">
+                  Identity & Settings
+                </div>
+
+                {canAccess("brand") && (
+                  <button
+                    onClick={() => setActiveTab("brand")}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
+                      activeTab === "brand"
+                        ? "bg-amber-400 text-slate-950 shadow-sm"
+                        : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    <span>Logo & Slogans</span>
+                  </button>
+                )}
+
+                {canAccess("settings") && (
+                  <button
+                    onClick={() => setActiveTab("settings")}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
+                      activeTab === "settings"
+                        ? "bg-amber-400 text-slate-950 shadow-sm"
+                        : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>Executive Settings</span>
+                  </button>
+                )}
               </div>
-
-              <button
-                onClick={() => setActiveTab("brand")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                  activeTab === "brand"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <ImageIcon className="w-4 h-4" />
-                <span>Logo & Slogans</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("settings")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                  activeTab === "settings"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <Settings className="w-4 h-4" />
-                <span>Secretariat Settings</span>
-              </button>
-            </div>
+            )}
           </div>
 
           <div className="p-3 rounded-xl bg-slate-900 border border-white/10 text-[10px] text-slate-400 space-y-1">
@@ -1646,11 +1719,22 @@ export default function AdminPage() {
                   <div className="text-[10px] text-blue-400 font-semibold">{pendingRegistrationsCount} Pending Verification</div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Admins</div>
-                  <div className="text-3xl font-bold text-white font-editorial-en">{cms.users.length}</div>
-                  <div className="text-[10px] text-purple-400 font-semibold">With Assigned Access</div>
-                </div>
+                {isSuperAdmin ? (
+                  <div
+                    onClick={() => setActiveTab("users")}
+                    className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  >
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Admins</div>
+                    <div className="text-3xl font-bold text-white font-editorial-en">{cms.users.length}</div>
+                    <div className="text-[10px] text-purple-400 font-semibold">Manage Accounts & Access</div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">External Tournaments</div>
+                    <div className="text-3xl font-bold text-white font-editorial-en">{cms.circuitTournaments.length}</div>
+                    <div className="text-[10px] text-purple-400 font-semibold">National Directory</div>
+                  </div>
+                )}
               </div>
 
               {/* Quick Publisher Shortcuts */}
@@ -1664,49 +1748,70 @@ export default function AdminPage() {
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <button
-                    onClick={() => openNoticeModal()}
-                    className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
-                  >
-                    <div className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-amber-400" />
-                      <span>Post Notice</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1">Circular / PDF Gazette</div>
-                  </button>
+                  {canAccess("notices") && (
+                    <button
+                      onClick={() => openNoticeModal()}
+                      className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
+                    >
+                      <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-amber-400" />
+                        <span>Post Notice</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">Circular / PDF Gazette</div>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openTournamentModal()}
-                    className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
-                  >
-                    <div className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <Trophy className="w-4 h-4 text-emerald-400" />
-                      <span>Add Tournament</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1">Set Slots & Fees</div>
-                  </button>
+                  {canAccess("tournaments") && (
+                    <button
+                      onClick={() => openTournamentModal()}
+                      className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
+                    >
+                      <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                        <Trophy className="w-4 h-4 text-emerald-400" />
+                        <span>Add BDS Tournament</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">Set Slots & Fees</div>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openUserModal()}
-                    className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
-                  >
-                    <div className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <UserPlus className="w-4 h-4 text-blue-400" />
-                      <span>Create User</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1">Assign Admin Role</div>
-                  </button>
+                  {canAccess("circuit") && (
+                    <button
+                      onClick={() => openCircuitModal()}
+                      className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
+                    >
+                      <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                        <Compass className="w-4 h-4 text-cyan-400" />
+                        <span>Add External</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">Club Tournaments</div>
+                    </button>
+                  )}
 
-                  <button
-                    onClick={() => openFieldModal()}
-                    className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
-                  >
-                    <div className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <Sliders className="w-4 h-4 text-purple-400" />
-                      <span>Edit Questions</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1">Registration Form Fields</div>
-                  </button>
+                  {canAccess("forms") && (
+                    <button
+                      onClick={() => openFieldModal()}
+                      className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-left transition"
+                    >
+                      <div className="font-bold text-xs text-white flex items-center gap-1.5">
+                        <Sliders className="w-4 h-4 text-purple-400" />
+                        <span>Edit Questions</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">Registration Form Fields</div>
+                    </button>
+                  )}
+
+                  {isSuperAdmin && (
+                    <button
+                      onClick={() => openUserModal()}
+                      className="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/30 text-left transition"
+                    >
+                      <div className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
+                        <UserPlus className="w-4 h-4 text-amber-400" />
+                        <span>Create Admin User</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">Assign Modules & Access</div>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1824,7 +1929,7 @@ export default function AdminPage() {
           {/* ========================================================= */}
           {/* MODULE: USER MANAGEMENT & ACCESS CONTROL (RBAC)           */}
           {/* ========================================================= */}
-          {activeTab === "users" && (
+          {activeTab === "users" && isSuperAdmin && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
@@ -1833,7 +1938,7 @@ export default function AdminPage() {
                     <span>Executive Access Control & Security Firewall</span>
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Manage executive administrator credentials, role-based access, and real-time security intrusion audit logs.
+                    Manage executive administrator credentials, role-based access, and real-time security intrusion audit logs. (Super Admin Only)
                   </p>
                 </div>
 
@@ -1877,95 +1982,121 @@ export default function AdminPage() {
               {/* SUBTAB 1: ADMIN ACCOUNTS */}
               {userSubTab === "accounts" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {cms.users.map((u) => (
-                    <div
-                      key={u.id}
-                      className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
-                            {u.name.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-bold text-sm text-white font-editorial-en flex items-center gap-1.5">
-                              <span>{u.name}</span>
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-amber-400 font-normal">
-                                @{u.username || u.email.split("@")[0]}
-                              </span>
+                  {cms.users.map((u) => {
+                    const accessibleModules = getUserPermissions(u);
+                    return (
+                      <div
+                        key={u.id}
+                        className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
+                              {u.name.slice(0, 2).toUpperCase()}
                             </div>
-                            <div className="text-[11px] text-slate-400">{u.designation}</div>
+                            <div>
+                              <div className="font-bold text-sm text-white font-editorial-en flex items-center gap-1.5">
+                                <span>{u.name}</span>
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-amber-400 font-normal">
+                                  @{u.username || u.email.split("@")[0]}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-400">{u.designation}</div>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                              u.role === "Super Admin"
+                                ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                                : u.role === "Tournament Director"
+                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 pt-1 text-slate-300">
+                          <div className="flex items-center gap-2">
+                            <Mail className="w-3.5 h-3.5 text-slate-500" />
+                            <span className="font-mono text-slate-200">{u.email}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                            <Lock className="w-3.5 h-3.5 text-slate-500" />
+                            <span className="font-mono text-slate-400">Security Credentials:</span>
+                            <span className="tracking-widest text-slate-500 font-mono">••••••••</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                            <Clock className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Last Activity: {u.lastLogin}</span>
                           </div>
                         </div>
 
-                        <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                            u.role === "Super Admin"
-                              ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                              : u.role === "Tournament Director"
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                              : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                          }`}
-                        >
-                          {u.role}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5 pt-1 text-slate-300">
-                        <div className="flex items-center gap-2">
-                          <Mail className="w-3.5 h-3.5 text-slate-500" />
-                          <span className="font-mono text-slate-200">{u.email}</span>
+                        {/* Allowed Options / Modules Summary */}
+                        <div className="pt-2 border-t border-white/5 space-y-1">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                            <span>Permitted Options ({accessibleModules.length}):</span>
+                            {u.role === "Super Admin" && (
+                              <span className="text-amber-400 text-[9px] font-normal">Unrestricted</span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {accessibleModules.map((modId) => {
+                              const meta = MODULE_METADATA.find((m) => m.id === modId);
+                              return (
+                                <span
+                                  key={modId}
+                                  className="px-2 py-0.5 rounded text-[9px] font-medium bg-white/5 border border-white/10 text-slate-300"
+                                >
+                                  {meta?.label || modId}
+                                </span>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 text-slate-400 text-[11px]">
-                          <Lock className="w-3.5 h-3.5 text-slate-500" />
-                          <span className="font-mono text-slate-400">Security Credentials:</span>
-                          <span className="tracking-widest text-slate-500 font-mono">••••••••</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-slate-400 text-[11px]">
-                          <Clock className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Last Activity: {u.lastLogin}</span>
-                        </div>
-                      </div>
 
-                      <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                        <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          {u.status}
-                        </span>
+                        <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                          <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            {u.status}
+                          </span>
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => openUserModal(u)}
-                            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
-                            title="Edit Permissions & Password"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          {cms.users.length > 1 && (
+                          <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => {
-                                if (confirm(`Remove administrator "${u.name}"?`)) {
-                                  cms.deleteUser(u.id);
-                                  cms.addSecurityLog({
-                                    event: "USER_CREATED",
-                                    ipAddress: CLIENT_IP,
-                                    targetUser: u.email,
-                                    status: "WARNING",
-                                    details: `Admin account "${u.name}" deleted from CMS.`,
-                                  });
-                                  notify("Admin user deleted.");
-                                }
-                              }}
-                              className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
-                              title="Delete User"
+                              onClick={() => openUserModal(u)}
+                              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
+                              title="Edit Permissions & Password"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                            {cms.users.length > 1 && (
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Remove administrator "${u.name}"?`)) {
+                                    cms.deleteUser(u.id);
+                                    cms.addSecurityLog({
+                                      event: "USER_CREATED",
+                                      ipAddress: CLIENT_IP,
+                                      targetUser: u.email,
+                                      status: "WARNING",
+                                      details: `Admin account "${u.name}" deleted from CMS.`,
+                                    });
+                                    notify("Admin user deleted.");
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
+                                title="Delete User"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -2995,8 +3126,8 @@ export default function AdminPage() {
       {/* ============================================================= */}
       {isUserModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-amber-400" />
                 <span>{editingUserId ? "Edit Administrator Access" : "Create New Admin User"}</span>
@@ -3057,10 +3188,17 @@ export default function AdminPage() {
                   <label className="block font-bold mb-1 text-slate-300">Role / Access Level</label>
                   <select
                     value={userFormData.role}
-                    onChange={(e) => setUserFormData({ ...userFormData, role: e.target.value as AdminRole })}
+                    onChange={(e) => {
+                      const newRole = e.target.value as AdminRole;
+                      setUserFormData({
+                        ...userFormData,
+                        role: newRole,
+                        permissions: DEFAULT_ROLE_PERMISSIONS[newRole],
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   >
-                    <option value="Super Admin">Super Admin (Full Access)</option>
+                    <option value="Super Admin">Super Admin (Full Unconstrained Access)</option>
                     <option value="Tournament Director">Tournament Director</option>
                     <option value="Notices Editor">Notices Editor</option>
                     <option value="Adjudication Core">Adjudication Core</option>
@@ -3085,7 +3223,7 @@ export default function AdminPage() {
                   type="text"
                   value={userFormData.designation}
                   onChange={(e) => setUserFormData({ ...userFormData, designation: e.target.value })}
-                  placeholder="e.g. Chairman, Tournament Director"
+                  placeholder="e.g. Tournament Director, Notices Editor"
                   className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                 />
               </div>
@@ -3108,7 +3246,80 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              {/* Granular Module Visibility & Permission Selector */}
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/10 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block font-bold text-slate-200 text-xs">
+                      Module Visibility & Access Permissions
+                    </label>
+                    <p className="text-[10px] text-slate-400">
+                      {userFormData.role === "Super Admin"
+                        ? "Super Admin has unconstrained permissions across all system modules."
+                        : "Select exactly which CMS tabs and options this admin can see and operate:"}
+                    </p>
+                  </div>
+                  {userFormData.role !== "Super Admin" && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold shrink-0">
+                      {userFormData.permissions?.length || 0} Modules Selected
+                    </span>
+                  )}
+                </div>
+
+                {userFormData.role === "Super Admin" ? (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/20 text-amber-300 text-[11px] font-semibold flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>Super Admin inherently inherits unconstrained access to all modules, settings, and user administration.</span>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[10px] text-slate-400 italic">
+                      Non-super admins cannot see or manage other admins, and will only see the options checked below:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                      {MODULE_METADATA.map((mod) => {
+                        const isPermitted = userFormData.permissions?.includes(mod.id);
+                        return (
+                          <label
+                            key={mod.id}
+                            className={`p-2.5 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
+                              isPermitted
+                                ? "bg-blue-950/60 border-blue-500/50 text-white shadow-sm"
+                                : "bg-slate-900/60 border-white/5 text-slate-400 hover:border-white/20 hover:text-slate-200"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isPermitted}
+                              onChange={(e) => {
+                                const current = userFormData.permissions || [];
+                                const next = e.target.checked
+                                  ? [...current, mod.id]
+                                  : current.filter((m) => m !== mod.id);
+                                setUserFormData({
+                                  ...userFormData,
+                                  permissions: next,
+                                });
+                              }}
+                              className="mt-0.5 rounded border-slate-700 text-blue-500 focus:ring-blue-400 focus:ring-offset-slate-900"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-[11px] leading-tight text-slate-200">
+                                {mod.label}
+                              </div>
+                              <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                                {mod.description}
+                              </div>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 sticky bottom-0 bg-[#0B1528] py-2 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setIsUserModalOpen(false)}
