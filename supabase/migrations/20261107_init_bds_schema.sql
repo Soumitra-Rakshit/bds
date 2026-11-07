@@ -88,6 +88,19 @@ CREATE TABLE IF NOT EXISTS public.site_content (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 8. OFFICIAL & EDUCATIONAL RESOURCES (Constitution, Guidelines, Official Documents, Motions)
+CREATE TABLE IF NOT EXISTS public.resources (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  format TEXT NOT NULL DEFAULT 'PDF',
+  file_url TEXT,
+  file_name TEXT,
+  description TEXT,
+  updated_at TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ====================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ====================================================================
@@ -97,6 +110,7 @@ ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leadership_tenures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pre_registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.resources ENABLE ROW LEVEL SECURITY;
 
 -- Public Read Policies
 CREATE POLICY "Public can view tournaments" ON public.tournaments FOR SELECT USING (true);
@@ -104,6 +118,7 @@ CREATE POLICY "Public can view sanctioned circuit tournaments" ON public.circuit
 CREATE POLICY "Public can view notices" ON public.notices FOR SELECT USING (true);
 CREATE POLICY "Public can view leadership" ON public.leadership_tenures FOR SELECT USING (true);
 CREATE POLICY "Public can view site content" ON public.site_content FOR SELECT USING (true);
+CREATE POLICY "Public can view resources" ON public.resources FOR SELECT USING (true);
 
 -- Public Guest Registration Submissions (INSERT only, cannot view other teams' sensitive PII)
 CREATE POLICY "Guests can submit pre-registrations" ON public.pre_registrations FOR INSERT WITH CHECK (true);
@@ -115,3 +130,4 @@ CREATE POLICY "Admins have full access to notices" ON public.notices FOR ALL TO 
 CREATE POLICY "Admins have full access to leadership" ON public.leadership_tenures FOR ALL TO authenticated USING (true);
 CREATE POLICY "Admins have full access to pre-registrations" ON public.pre_registrations FOR ALL TO authenticated USING (true);
 CREATE POLICY "Admins have full access to site content" ON public.site_content FOR ALL TO authenticated USING (true);
+CREATE POLICY "Admins have full access to resources" ON public.resources FOR ALL TO authenticated USING (true);
