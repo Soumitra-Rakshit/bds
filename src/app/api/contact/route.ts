@@ -372,7 +372,7 @@ Notice: BDS operates nationwide through an Executive Panel via digital channels 
 
     return NextResponse.json({
       success: true,
-      message: `Your inquiry has been successfully received and transmitted to the BDS Executive Panel (${OFFICIAL_EMAIL}).`,
+      message: "Your inquiry has been successfully received.",
       smtpSent,
       targetEmail: OFFICIAL_EMAIL,
       mailtoUrl,

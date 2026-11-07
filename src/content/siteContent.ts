@@ -552,7 +552,7 @@ export const siteContent = {
       category: "Tournament",
       summary:
         "Pre-registration is now active for institutional delegations. Slots are allocated on a first-verified basis across School, College, and Open pools.",
-      fileUrl: "/tournaments",
+      fileUrl: "/docs/BDS_Invitationals_2026_PreReg_Circular.pdf",
     },
     {
       id: "notice-03",
@@ -570,7 +570,7 @@ export const siteContent = {
       category: "Circular",
       summary:
         "Annual renewal circular for all university, college, and school debating societies to update executive rosters and voting accreditation.",
-      fileUrl: "https://facebook.com/BangladeshDebatersSociety",
+      fileUrl: "/docs/BDS_Club_Accreditation_Circular_2026.pdf",
     },
     {
       id: "notice-05",

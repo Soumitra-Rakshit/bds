@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
-import { FileText, Calendar, Tag, Search, Download, ExternalLink, ShieldCheck, Filter } from "lucide-react";
+import { FileText, Calendar, Tag, Search, Download, ExternalLink, Filter } from "lucide-react";
 
 export default function NoticesPage() {
   const { notices } = useCMS();
@@ -83,12 +83,21 @@ export default function NoticesPage() {
             <p className="text-xs text-slate-500">Try modifying your category filter or search query.</p>
           </div>
         ) : (
-          filteredNotices.map((notice: NoticeItem) => (
-            <div
-              key={notice.id}
-              className="editorial-card rounded-2xl p-6 sm:p-7 space-y-4 text-[#0B2545] dark:text-white transition hover:-translate-y-0.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          filteredNotices.map((notice: NoticeItem) => {
+            const isDocOrPdf = Boolean(
+              notice.fileUrl &&
+                (notice.fileUrl.endsWith(".pdf") ||
+                  notice.fileUrl.endsWith(".doc") ||
+                  notice.fileUrl.endsWith(".docx") ||
+                  notice.fileUrl.includes(".pdf?") ||
+                  notice.fileUrl.includes("/docs/"))
+            );
+
+            return (
+              <div
+                key={notice.id}
+                className="editorial-card rounded-2xl p-5 sm:p-6 space-y-3.5 text-[#0B2545] dark:text-white transition hover:-translate-y-0.5"
+              >
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase flex items-center gap-1">
                     <Tag className="w-2.5 h-2.5" />
@@ -100,42 +109,37 @@ export default function NoticesPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Official BDS Gazette</span>
+                <h2 className="text-base sm:text-lg font-bold font-editorial-en tracking-tight">
+                  <span>{notice.title}</span>
+                </h2>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-end">
+                  {isDocOrPdf ? (
+                    <a
+                      href={notice.fileUrl}
+                      download
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full sm:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                    >
+                      <span>Download PDF</span>
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <a
+                      href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
+                      target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
+                      rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                      className="w-full sm:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                    >
+                      <span>See the Notice</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
               </div>
-
-              <h2 className="text-base sm:text-lg font-bold font-editorial-en flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>{notice.title}</span>
-              </h2>
-
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                {notice.summary}
-              </p>
-
-              <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>
-                    {notice.fileUrl?.endsWith(".pdf")
-                      ? "Official Signed PDF Gazette"
-                      : "Official Executive Gazette / Dispatch"}
-                  </span>
-                </div>
-                <a
-                  href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
-                  target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
-                  rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
-                  className="w-full sm:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
-                >
-                  <span>See the Notice</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

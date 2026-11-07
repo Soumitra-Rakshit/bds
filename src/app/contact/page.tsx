@@ -367,23 +367,12 @@ export default function ContactPage() {
                     Message Sent Successfully
                   </h3>
                   <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                    Your inquiry has been submitted and transmitted to the Executive Panel (
-                    <strong className="font-mono">{successData.targetEmail}</strong>). We will review your message and respond through your provided contact information.
+                    Thank you for reaching out. We have received your inquiry and our team will get in touch with you through your provided contact information soon.
                   </p>
                 </div>
               </div>
 
-              {/* Direct Mailto Fallback Action */}
-              <div className="pt-2 border-t border-emerald-200/60 dark:border-emerald-800/60 flex flex-col sm:flex-row items-center gap-2.5">
-                <a
-                  href={successData.mailtoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition"
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>Open Copy in Email Client</span>
-                </a>
+              <div className="pt-2 border-t border-emerald-200/60 dark:border-emerald-800/60 flex items-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -403,9 +392,10 @@ export default function ContactPage() {
                     setFieldErrors({});
                     fetchChallenge();
                   }}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold transition text-center"
+                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-sm"
                 >
-                  Submit Another Inquiry
+                  <RotateCw className="w-4 h-4" />
+                  <span>Submit Another Message</span>
                 </button>
               </div>
             </div>
