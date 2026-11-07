@@ -167,15 +167,10 @@ export default function NoticesPage() {
                         <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
                           {year}
                         </span>
-                        {isDocOrPdf ? (
+                        {isDocOrPdf && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center gap-1">
                             <FileText className="w-2.5 h-2.5" />
                             <span>PDF</span>
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
-                            <ExternalLink className="w-2.5 h-2.5" />
-                            <span>Dispatch</span>
                           </span>
                         )}
                       </div>
@@ -245,13 +240,9 @@ export default function NoticesPage() {
                           <Tag className="w-2.5 h-2.5" />
                           <span>{notice.category}</span>
                         </span>
-                        {isDocOrPdf ? (
+                        {isDocOrPdf && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                             PDF
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                            Link
                           </span>
                         )}
                       </div>
