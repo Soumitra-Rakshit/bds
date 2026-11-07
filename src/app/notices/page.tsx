@@ -167,12 +167,6 @@ export default function NoticesPage() {
                         <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
                           {year}
                         </span>
-                        {isDocOrPdf && (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center gap-1">
-                            <FileText className="w-2.5 h-2.5" />
-                            <span>PDF</span>
-                          </span>
-                        )}
                       </div>
 
                       <h2 className="text-sm sm:text-base font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-blue-600 dark:group-hover:text-amber-300 transition">
@@ -235,17 +229,10 @@ export default function NoticesPage() {
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase flex items-center gap-1">
-                          <Tag className="w-2.5 h-2.5" />
-                          <span>{notice.category}</span>
-                        </span>
-                        {isDocOrPdf && (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                            PDF
-                          </span>
-                        )}
-                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase flex items-center gap-1">
+                        <Tag className="w-2.5 h-2.5" />
+                        <span>{notice.category}</span>
+                      </span>
 
                       <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-slate-400" />

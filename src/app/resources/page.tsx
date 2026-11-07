@@ -115,7 +115,7 @@ export default function ResourcesPage() {
             Debating Resources & Rulebooks
           </h1>
           <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
-            Organization Constitution, Debate Guidelines, Official Documents & Educational Resources.
+            Organization Constitution, Debate Guidelines, Directives & Educational Resources.
           </p>
         </div>
 
@@ -175,7 +175,7 @@ export default function ResourcesPage() {
             No Resources Matching "{searchQuery || selectedCat}"
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Try adjusting your search query or reset the category filter to view all official documents.
+            Try adjusting your search query or reset the category filter to view all resources.
           </p>
           {(searchQuery || selectedCat !== "ALL") && (
             <button
@@ -225,8 +225,8 @@ export default function ResourcesPage() {
               </div>
 
               <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-2">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {doc.fileName ? `File: ${doc.format}` : "Official Document"}
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  {doc.format || ""}
                 </div>
 
                 {doc.fileUrl ? (
