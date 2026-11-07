@@ -229,12 +229,12 @@ export default function TournamentsPage() {
       {/* Submission Modal */}
       {showSubmitModal && (
         <div
-          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowSubmitModal(false);
           }}
         >
-          <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-[#0B172A] z-10">
               <h2 className="text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
                 <Users className="w-5 h-5 text-blue-500" />

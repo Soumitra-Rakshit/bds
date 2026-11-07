@@ -3360,8 +3360,8 @@ export default function AdminPage() {
       {/* MODAL: PROFILE EDIT                                           */}
       {/* ============================================================= */}
       {isProfileModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4 smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-amber-400" />
@@ -3443,8 +3443,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT ADMIN USER                               */}
       {/* ============================================================= */}
       {isUserModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-amber-400" />
@@ -3661,8 +3661,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT FORM FIELD QUESTION                      */}
       {/* ============================================================= */}
       {isFieldModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4 smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 <Sliders className="w-5 h-5 text-purple-400" />
@@ -3782,8 +3782,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT NOTICE                                   */}
       {/* ============================================================= */}
       {isNoticeModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4 smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en">
                 {editingNoticeId ? "Edit Notice / Circular" : "Publish Official Circular"}
@@ -3882,8 +3882,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT BDS TOURNAMENT                           */}
       {/* ============================================================= */}
       {isTournamentModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en">
                 {editingTournamentId ? "Edit BDS Tournament" : "Create BDS Tournament"}
@@ -4316,8 +4316,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT EXTERNAL TOURNAMENT                      */}
       {/* ============================================================= */}
       {isCircuitModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm smooth-backdrop">
+          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-slate-900 z-10">
               <h3 className="font-bold text-base text-white font-editorial-en">
                 {editingCircuitId ? "Edit External Tournament" : "Add External Tournament"}
@@ -4735,8 +4735,8 @@ export default function AdminPage() {
 
       {/* MODAL: Leadership Member */}
       {isLeaderModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm smooth-backdrop">
+          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 smooth-modal-entrance">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-lg text-white font-editorial-en">
                 {editingLeaderId ? "Edit Leadership Profile" : "Add Executive Member"}
@@ -4846,8 +4846,8 @@ export default function AdminPage() {
 
       {/* MODAL: Resource Item */}
       {isResourceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm smooth-backdrop">
+          <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 smooth-modal-entrance">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-lg text-white font-editorial-en">
                 {editingResourceId ? "Edit Resource" : "Upload / Add Debate Resource"}

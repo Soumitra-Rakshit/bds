@@ -187,10 +187,13 @@ body {
 
 /* Editorial Card Motion */
 .editorial-card {
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease !important;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, background-color 0.25s ease !important;
+  will-change: transform, box-shadow;
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 .editorial-card:hover {
-  transform: translateY(-3px) !important;
+  transform: translateY(-2.5px) translateZ(0) !important;
 }
 
 .light .editorial-card {
@@ -211,4 +214,97 @@ body {
 .dark .editorial-card:hover {
   box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.75), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.18) !important;
   border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* ================================================================= */
+/* 🎭 SILKY-SMOOTH REFLOW & TRANSITION ARCHITECTURE                  */
+/* ================================================================= */
+
+/* Hardware accelerated smooth page transitions */
+@keyframes smoothPageFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.smooth-page-transition {
+  animation: smoothPageFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+/* Silky smooth content crossfade (for spotlight switcher & tabs) */
+@keyframes smoothContentFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.smooth-content-shift {
+  animation: smoothContentFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+/* Modal Smooth Pop */
+@keyframes smoothModalEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.smooth-modal-entrance {
+  animation: smoothModalEntrance 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+/* Drawer Smooth Slide */
+@keyframes smoothDrawerSlideIn {
+  0% {
+    transform: translateX(100%);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.smooth-drawer-entrance {
+  animation: smoothDrawerSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Backdrop Fade */
+@keyframes smoothBackdropFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.smooth-backdrop {
+  animation: smoothBackdropFadeIn 0.25s ease-out forwards;
+}
+
+/* Universal Smooth Button Active Clicks (Subtle & Fluid, Zero Layout Jump) */
+button:active:not(:disabled),
+a:active {
+  transform: scale(0.98) !important;
+  transition-duration: 0.12s !important;
 }

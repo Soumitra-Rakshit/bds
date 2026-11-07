@@ -310,14 +310,14 @@ export default function HomePage() {
               <button
                 key={t.id}
                 onClick={() => setActiveSpotlightIndex(idx)}
-                className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+                className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition-all duration-300 ease-out flex items-center gap-2 shrink-0 ${
                   isActive
-                    ? "bg-[#0B2545] dark:bg-amber-400 text-white dark:text-slate-950 shadow-md ring-2 ring-amber-400/50 scale-[1.02]"
+                    ? "bg-[#0B2545] dark:bg-amber-400 text-white dark:text-slate-950 shadow-md ring-2 ring-amber-400/50"
                     : "bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10"
                 }`}
               >
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full transition-colors duration-200 ${
                     isActive
                       ? "bg-white/20 dark:bg-slate-900/20 text-white dark:text-slate-950 font-bold"
                       : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400"
@@ -327,7 +327,7 @@ export default function HomePage() {
                 </span>
                 <span className="truncate max-w-[130px] sm:max-w-[190px]">{t.title}</span>
                 <span
-                  className={`text-[9px] px-1.5 py-0.2 rounded font-semibold uppercase tracking-wider ${
+                  className={`text-[9px] px-1.5 py-0.2 rounded font-semibold uppercase tracking-wider transition-colors duration-200 ${
                     t.source === "bds"
                       ? isActive
                         ? "bg-amber-400 text-slate-950 dark:bg-slate-950 dark:text-amber-300"
@@ -346,7 +346,10 @@ export default function HomePage() {
 
         {/* Featured Hero Card for Current Spotlight */}
         {currentSpotlight && (
-          <div className="editorial-card rounded-3xl p-6 md:p-8 space-y-6 overflow-hidden transition-all duration-300">
+          <div
+            key={currentSpotlight.id}
+            className="editorial-card rounded-3xl p-6 md:p-8 space-y-6 overflow-hidden smooth-content-shift min-h-[440px]"
+          >
             {/* Visual Banner Poster */}
             {currentSpotlight.imageUrl && (
               <div className="relative w-full h-52 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 group">
@@ -546,10 +549,10 @@ export default function HomePage() {
                 <div
                   key={t.id}
                   onClick={() => setActiveSpotlightIndex(idx)}
-                  className={`editorial-card rounded-2xl p-3.5 cursor-pointer transition-all duration-200 flex flex-col justify-between space-y-3 text-left ${
+                  className={`editorial-card rounded-2xl p-3.5 cursor-pointer transition-all duration-300 ease-out flex flex-col justify-between space-y-3 text-left ${
                     isSelected
-                      ? "ring-2 ring-amber-400 dark:ring-amber-400 shadow-md bg-amber-50/40 dark:bg-amber-950/20"
-                      : "hover:-translate-y-0.5 hover:shadow-md"
+                      ? "ring-2 ring-amber-400 dark:ring-amber-400 shadow-lg bg-amber-50/50 dark:bg-amber-950/25"
+                      : "hover:shadow-md"
                   }`}
                 >
                   <div className="space-y-2">

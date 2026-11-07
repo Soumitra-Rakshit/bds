@@ -39,12 +39,12 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-md transition-opacity duration-300 md:hidden"
+      className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-md md:hidden smooth-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="absolute right-0 top-0 bottom-0 w-80 sm:w-88 bg-white/95 dark:bg-[#071324]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-5 shadow-[-16px_0_40px_rgba(0,0,0,0.35)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar transform transition-transform duration-300 ease-out">
+      <div className="absolute right-0 top-0 bottom-0 w-80 sm:w-88 bg-white/95 dark:bg-[#071324]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-5 shadow-[-16px_0_40px_rgba(0,0,0,0.35)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
         <div className="space-y-4">
           {/* Header */}
           <div className="flex items-center justify-between pb-3.5 border-b border-slate-200/80 dark:border-white/10">
