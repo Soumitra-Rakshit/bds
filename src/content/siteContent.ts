@@ -148,6 +148,60 @@ export const BANGLADESH_DIVISIONS = [
 
 export type LocationType = "Offline" | "Online" | "Hybrid" | "TBA";
 
+export const SUPPORTED_CURRENCIES = [
+  { code: "BDT", symbol: "৳", label: "BDT (৳ - Bangladeshi Taka)" },
+  { code: "USD", symbol: "$", label: "USD ($ - US Dollar)" },
+  { code: "EUR", symbol: "€", label: "EUR (€ - Euro)" },
+  { code: "GBP", symbol: "£", label: "GBP (£ - British Pound)" },
+  { code: "INR", symbol: "₹", label: "INR (₹ - Indian Rupee)" },
+] as const;
+
+export function parseFeeString(feeStr?: string): { amount: number | string; currency: string; note: string; isTba: boolean } {
+  if (!feeStr || feeStr.trim().toUpperCase() === "TBA") {
+    return { amount: "", currency: "BDT", note: "/ Team", isTba: true };
+  }
+  let currency = "BDT";
+  if (feeStr.includes("USD") || feeStr.includes("$")) currency = "USD";
+  else if (feeStr.includes("EUR") || feeStr.includes("€")) currency = "EUR";
+  else if (feeStr.includes("GBP") || feeStr.includes("£")) currency = "GBP";
+  else if (feeStr.includes("INR") || feeStr.includes("₹")) currency = "INR";
+
+  const bnToEn: Record<string, string> = {
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+  };
+  const normalized = feeStr.replace(/[০-৯]/g, (d) => bnToEn[d] || d);
+  const match = normalized.match(/[\d,]+(\.\d+)?/);
+  const numStr = match ? match[0].replace(/,/g, "") : "";
+  const num = numStr ? Number(numStr) : "";
+
+  let note = "/ Team";
+  if (feeStr.includes("/")) {
+    note = "/" + feeStr.split("/").slice(1).join("/").trim();
+  }
+
+  return { amount: num, currency, note, isTba: false };
+}
+
+export function formatFeeString(amount?: number | string | null, currency: string = "BDT", note: string = "/ Team", isTba: boolean = false): string {
+  if (isTba) return "TBA";
+  if (amount === undefined || amount === null || amount === "") return "TBA";
+  const num = typeof amount === "string" ? parseFloat(amount) : amount;
+  if (num === 0) return "Free";
+  if (isNaN(num)) return "TBA";
+  const symbols: Record<string, string> = {
+    BDT: "৳",
+    USD: "$",
+    EUR: "€",
+    GBP: "£",
+    INR: "₹",
+  };
+  const sym = symbols[currency] || currency;
+  const formattedNum = num.toLocaleString("en-US");
+  const trimmedNote = note?.trim() ? ` ${note.trim()}` : "";
+  return `${sym} ${formattedNum} (${currency})${trimmedNote}`;
+}
+
 export interface TournamentItem {
   id: string;
   title: string;
@@ -165,6 +219,9 @@ export interface TournamentItem {
   endDate?: string;
   dates: string;
   teamFee: string;
+  feeAmount?: number | string;
+  feeCurrency?: string;
+  feeNote?: string;
   isFeeTba?: boolean;
   slotsFilled?: number;
   totalSlots: number | string;
@@ -196,6 +253,9 @@ export interface CircuitTournamentItem {
   endDate?: string;
   dates: string;
   teamFee?: string;
+  feeAmount?: number | string;
+  feeCurrency?: string;
+  feeNote?: string;
   isFeeTba?: boolean;
   slotsFilled?: number;
   totalSlots?: number | string;
@@ -234,16 +294,20 @@ export const siteContent = {
   // Social & Official Channels
   socials: {
     facebook: "https://www.facebook.com/BangladeshDebatersSociety",
+    instagram: "https://www.instagram.com/BangladeshDebatersSociety",
     youtube: "https://youtube.com",
     linkedin: "https://linkedin.com",
   },
 
-  // Secretariat & Contact Desk
+  // Executive Panel & Contact Desk
   contact: {
-    office: "BDS National Secretariat, Dhaka, Bangladesh",
-    phone: "+880 1711-000000 | +880 1819-000000",
-    email: "secretariat@bds.org.bd",
-    officeHours: "Sunday – Thursday (10:00 AM – 6:00 PM BST)",
+    office: "Nationwide Digital & Virtual Circuit (No Physical Office)",
+    phone: "+880 1407-402144 | +880 1534-685138",
+    phones: ["01407402144", "01534685138"],
+    email: "bddebaterssociety@gmail.com",
+    facebook: "https://www.facebook.com/BangladeshDebatersSociety",
+    instagram: "https://www.instagram.com/BangladeshDebatersSociety",
+    officeHours: "Virtual Operations • Inquiries handled digitally by Executive Panel",
   },
 
   // Navigation Links
@@ -353,7 +417,7 @@ export const siteContent = {
       organizer: "Bangladesh Debaters Society",
       locationType: "Hybrid",
       city: "Dhaka",
-      venue: "BDS Secretariat & Online Circuit",
+      venue: "BDS Executive Operations & Online Circuit",
       category: "ISC (Institutional)",
       categories: ["ISC (Institutional)"],
       format: "AP",
@@ -489,7 +553,7 @@ export const siteContent = {
     },
     {
       id: "notice-04",
-      title: "Institutional Club Affiliation & Annual Secretariat Accreditation 2026–2027",
+      title: "Institutional Club Affiliation & Annual Executive Accreditation 2026–2027",
       date: "15 Oct 2026",
       category: "Circular",
       summary:

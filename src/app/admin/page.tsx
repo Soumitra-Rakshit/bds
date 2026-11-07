@@ -29,8 +29,12 @@ import {
   formatDateRange,
   BANGLADESH_DIVISIONS,
   LocationType,
+  SUPPORTED_CURRENCIES,
+  formatFeeString,
+  parseFeeString,
 } from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
+import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 import {
   Lock,
   LayoutDashboard,
@@ -730,6 +734,7 @@ export default function AdminPage() {
       const isSlotsTba = item.totalSlots === "TBA" || Boolean(item.isSlotsTba);
       const isFbTba = item.facebookEventUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isFacebookUrlTba);
       const isLocTba = item.locationType === "TBA" || item.city === "TBA" || Boolean(item.isLocationTba);
+      const parsedFee = parseFeeString(item.teamFee);
       setTournamentFormData({
         title: item.title,
         organizer: item.organizer || "Bangladesh Debaters Society",
@@ -746,6 +751,9 @@ export default function AdminPage() {
         endDate: item.endDate || "",
         dates: item.dates || "",
         teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ ২,৫০০ (BDT)"),
+        feeAmount: parsedFee.amount,
+        feeCurrency: parsedFee.currency,
+        feeNote: parsedFee.note,
         isFeeTba,
         slotsFilled: item.slotsFilled || 0,
         totalSlots: isSlotsTba ? "TBA" : (item.totalSlots || 64),
@@ -776,7 +784,10 @@ export default function AdminPage() {
         startDate: "",
         endDate: "",
         dates: "",
-        teamFee: "৳ ২,৫০০ (BDT)",
+        teamFee: "৳ 2,500 (BDT) / Team",
+        feeAmount: 2500,
+        feeCurrency: "BDT",
+        feeNote: "/ Team",
         isFeeTba: false,
         slotsFilled: 0,
         totalSlots: 64,
@@ -814,12 +825,22 @@ export default function AdminPage() {
         ? "TBA"
         : tournamentFormData.city || "Dhaka";
 
+    const finalFee = formatFeeString(
+      tournamentFormData.feeAmount,
+      tournamentFormData.feeCurrency,
+      tournamentFormData.feeNote,
+      tournamentFormData.isFeeTba
+    );
+
     const payload: Omit<TournamentItem, "id"> = {
       ...tournamentFormData,
       city: finalCity,
       format: finalFormat,
       dates: computedDates,
-      teamFee: tournamentFormData.isFeeTba ? "TBA" : (tournamentFormData.teamFee || "TBA"),
+      teamFee: finalFee,
+      feeAmount: tournamentFormData.feeAmount,
+      feeCurrency: tournamentFormData.feeCurrency,
+      feeNote: tournamentFormData.feeNote,
       totalSlots: tournamentFormData.isSlotsTba ? "TBA" : (Number(tournamentFormData.totalSlots) || 0),
       facebookEventUrl: tournamentFormData.isFacebookUrlTba ? "TBA" : tournamentFormData.facebookEventUrl,
     };
@@ -847,6 +868,7 @@ export default function AdminPage() {
       const isFbTba = item.facebookEventUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isFacebookUrlTba);
       const isPreTba = item.preRegUrl?.trim().toUpperCase() === "TBA" || Boolean(item.isPreRegTba);
       const isLocTba = item.locationType === "TBA" || item.city === "TBA" || Boolean(item.isLocationTba);
+      const parsedFee = parseFeeString(item.teamFee);
       setCircuitFormData({
         title: item.title,
         organizer: item.organizer || "",
@@ -862,7 +884,10 @@ export default function AdminPage() {
         startDate: item.startDate || "",
         endDate: item.endDate || "",
         dates: item.dates || "",
-        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ ২,০০০ (BDT)"),
+        teamFee: isFeeTba ? "TBA" : (item.teamFee || "৳ 2,000 (BDT) / Team"),
+        feeAmount: parsedFee.amount,
+        feeCurrency: parsedFee.currency,
+        feeNote: parsedFee.note,
         isFeeTba,
         slotsFilled: item.slotsFilled || 0,
         totalSlots: isSlotsTba ? "TBA" : (item.totalSlots || 32),
@@ -892,7 +917,10 @@ export default function AdminPage() {
         startDate: "",
         endDate: "",
         dates: "",
-        teamFee: "৳ ২,০০০ (BDT)",
+        teamFee: "৳ 2,000 (BDT) / Team",
+        feeAmount: 2000,
+        feeCurrency: "BDT",
+        feeNote: "/ Team",
         isFeeTba: false,
         slotsFilled: 0,
         totalSlots: 32,
@@ -929,12 +957,22 @@ export default function AdminPage() {
         ? "TBA"
         : circuitFormData.city || "Dhaka";
 
+    const finalFee = formatFeeString(
+      circuitFormData.feeAmount,
+      circuitFormData.feeCurrency,
+      circuitFormData.feeNote,
+      circuitFormData.isFeeTba
+    );
+
     const payload: Omit<CircuitTournamentItem, "id"> = {
       ...circuitFormData,
       city: finalCity,
       format: finalFormat,
       dates: computedDates,
-      teamFee: circuitFormData.isFeeTba ? "TBA" : (circuitFormData.teamFee || "TBA"),
+      teamFee: finalFee,
+      feeAmount: circuitFormData.feeAmount,
+      feeCurrency: circuitFormData.feeCurrency,
+      feeNote: circuitFormData.feeNote,
       totalSlots: circuitFormData.isSlotsTba ? "TBA" : (Number(circuitFormData.totalSlots) || 0),
       facebookEventUrl: circuitFormData.isFacebookUrlTba ? "TBA" : circuitFormData.facebookEventUrl,
       preRegUrl: circuitFormData.isPreRegTba ? "TBA" : circuitFormData.preRegUrl,
@@ -2536,15 +2574,37 @@ export default function AdminPage() {
 
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                      Custom Logo Image URL (PNG/SVG/WebP)
+                      Custom Logo Image (PNG / SVG / WebP)
                     </label>
-                    <input
-                      type="url"
-                      value={cms.brand.logoUrl || ""}
-                      onChange={(e) => cms.updateBrand({ logoUrl: e.target.value })}
-                      placeholder="https://.../bds-official-logo.png"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
+                    <div className="flex gap-2 items-center">
+                      <input
+                        type="url"
+                        value={cms.brand.logoUrl || ""}
+                        onChange={(e) => cms.updateBrand({ logoUrl: e.target.value })}
+                        placeholder="https://... or upload local file"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs"
+                      />
+                      <label className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1 transition">
+                        <FileUp className="w-3.5 h-3.5" />
+                        <span>Upload File</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              notify("Applying lossless logo optimization...");
+                              const res = await uploadWithLosslessCompression(file, "branding");
+                              if (res.success && (res.url || res.dataUrl)) {
+                                cms.updateBrand({ logoUrl: res.url || res.dataUrl!, logoType: "image" });
+                                notify(`Logo losslessly optimized! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
+                              }
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   <div>
@@ -3932,14 +3992,36 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1 text-slate-300">PDF Document Attachment URL</label>
-                <input
-                  type="url"
-                  value={noticeFormData.fileUrl}
-                  onChange={(e) => setNoticeFormData({ ...noticeFormData, fileUrl: e.target.value })}
-                  placeholder="https://.../signed-circular.pdf"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                />
+                <label className="block font-bold mb-1 text-slate-300">PDF Document Attachment</label>
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="text"
+                    value={noticeFormData.fileUrl}
+                    onChange={(e) => setNoticeFormData({ ...noticeFormData, fileUrl: e.target.value })}
+                    placeholder="https://... or upload PDF circular"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs"
+                  />
+                  <label className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1 transition">
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>Upload PDF</span>
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          notify("Applying lossless PDF stream optimization...");
+                          const res = await uploadWithLosslessCompression(file, "receipts");
+                          if (res.success && (res.url || res.dataUrl)) {
+                            setNoticeFormData({ ...noticeFormData, fileUrl: res.url || res.dataUrl! });
+                            notify(`PDF losslessly compressed! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2">
@@ -4034,38 +4116,35 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Offline", isLocationTba: false })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       tournamentFormData.locationType === "Offline" && !tournamentFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Building className="w-3.5 h-3.5" />
-                    <span>In-Person</span>
+                    Offline (In-Person)
                   </button>
                   <button
                     type="button"
                     onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Online", isLocationTba: false, city: "Online" })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       tournamentFormData.locationType === "Online" && !tournamentFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Globe className="w-3.5 h-3.5" />
-                    <span>Online (Discord)</span>
+                    Online
                   </button>
                   <button
                     type="button"
                     onClick={() => setTournamentFormData({ ...tournamentFormData, locationType: "Hybrid", isLocationTba: false })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       tournamentFormData.locationType === "Hybrid" && !tournamentFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Radio className="w-3.5 h-3.5" />
-                    <span>Hybrid</span>
+                    Hybrid
                   </button>
                 </div>
 
@@ -4076,33 +4155,19 @@ export default function AdminPage() {
                     <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
                   </div>
                 ) : tournamentFormData.locationType === "Online" ? (
-                  <div className="space-y-2.5">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform *</label>
-                        <select
-                          value={tournamentFormData.venue || "Discord"}
-                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, venue: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
-                        >
-                          <option value="Discord">Discord Server</option>
-                          <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
-                          <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
-                          <option value="Google Meet">Google Meet</option>
-                          <option value="Online Virtual Portal">Online Virtual Portal</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Server / Channel Link or Tag</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. discord.gg/bds or #announcements"
-                          value={tournamentFormData.venueMapUrl || ""}
-                          onChange={(e) => setTournamentFormData({ ...tournamentFormData, venueMapUrl: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
-                        />
-                      </div>
-                    </div>
+                  <div className="space-y-2">
+                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
+                    <select
+                      value={tournamentFormData.venue || "Discord Server"}
+                      onChange={(e) => setTournamentFormData({ ...tournamentFormData, venue: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                    >
+                      <option value="Discord Server">Discord Server</option>
+                      <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
+                      <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
+                      <option value="Google Meet">Google Meet</option>
+                      <option value="Online Virtual Portal">Online Virtual Portal</option>
+                    </select>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -4333,27 +4398,78 @@ export default function AdminPage() {
                         type="checkbox"
                         checked={tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
                         onChange={(e) => {
-                          if (e.target.checked) {
-                            setTournamentFormData({ ...tournamentFormData, teamFee: "TBA", isFeeTba: true });
-                          } else {
-                            setTournamentFormData({ ...tournamentFormData, teamFee: "৳ ২,৫০০ (BDT)", isFeeTba: false });
-                          }
+                          const isTba = e.target.checked;
+                          setTournamentFormData({
+                            ...tournamentFormData,
+                            isFeeTba: isTba,
+                            teamFee: isTba ? "TBA" : formatFeeString(tournamentFormData.feeAmount, tournamentFormData.feeCurrency, tournamentFormData.feeNote, false),
+                          });
                         }}
                         className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
                       />
                       <span>Mark as TBA</span>
                     </label>
                   </div>
-                  <input
-                    type="text"
-                    value={tournamentFormData.teamFee}
-                    disabled={tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
-                    onChange={(e) => setTournamentFormData({ ...tournamentFormData, teamFee: e.target.value })}
-                    placeholder="৳ ২,৫০০ (BDT) or TBA"
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
-                      tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
-                    }`}
-                  />
+                  {tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA" ? (
+                    <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-bold text-center">
+                      Registration Fee: TBA
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <div className="col-span-4">
+                        <select
+                          value={tournamentFormData.feeCurrency || "BDT"}
+                          onChange={(e) => {
+                            const cur = e.target.value;
+                            setTournamentFormData({
+                              ...tournamentFormData,
+                              feeCurrency: cur,
+                              teamFee: formatFeeString(tournamentFormData.feeAmount, cur, tournamentFormData.feeNote, false),
+                            });
+                          }}
+                          className="w-full px-2 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs font-bold"
+                        >
+                          {SUPPORTED_CURRENCIES.map((c) => (
+                            <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-span-5">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="Amount (e.g. 2500)"
+                          value={tournamentFormData.feeAmount ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? 0 : Number(e.target.value);
+                            setTournamentFormData({
+                              ...tournamentFormData,
+                              feeAmount: val,
+                              teamFee: formatFeeString(val, tournamentFormData.feeCurrency, tournamentFormData.feeNote, false),
+                            });
+                          }}
+                          className="w-full px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <input
+                          type="text"
+                          placeholder="/ Team"
+                          value={tournamentFormData.feeNote ?? "/ Team"}
+                          onChange={(e) => {
+                            const note = e.target.value;
+                            setTournamentFormData({
+                              ...tournamentFormData,
+                              feeNote: note,
+                              teamFee: formatFeeString(tournamentFormData.feeAmount, tournamentFormData.feeCurrency, note, false),
+                            });
+                          }}
+                          className="w-full px-2 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -4428,41 +4544,33 @@ export default function AdminPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
+                  <div>
+                    <label className="p-4 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 w-full">
                       <FileUp className="w-5 h-5 text-amber-400" />
                       <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
-                      <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
+                      <span className="text-[10px] text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
                       <input
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => {
+                            notify("Applying lossless image compression...");
+                            const res = await uploadWithLosslessCompression(file, "banners");
+                            if (res.success && (res.url || res.dataUrl)) {
                               setTournamentFormData({
                                 ...tournamentFormData,
-                                imageUrl: ev.target?.result as string,
+                                imageUrl: res.url || res.dataUrl!,
                               });
-                            };
-                            reader.readAsDataURL(file);
+                              notify(`Losslessly compressed! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
+                            } else {
+                              notify(res.error || "Failed to compress image");
+                            }
                           }
                         }}
                       />
                     </label>
-
-                    <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Image URL</label>
-                      <input
-                        type="url"
-                        placeholder="https://.../banner.jpg"
-                        value={tournamentFormData.imageUrl || ""}
-                        onChange={(e) => setTournamentFormData({ ...tournamentFormData, imageUrl: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
-                      />
-                    </div>
                   </div>
                 )}
               </div>
@@ -4640,38 +4748,35 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Offline", isLocationTba: false })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       circuitFormData.locationType === "Offline" && !circuitFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Building className="w-3.5 h-3.5" />
-                    <span>In-Person</span>
+                    Offline (In-Person)
                   </button>
                   <button
                     type="button"
                     onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Online", isLocationTba: false, city: "Online" })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       circuitFormData.locationType === "Online" && !circuitFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Globe className="w-3.5 h-3.5" />
-                    <span>Online (Discord)</span>
+                    Online
                   </button>
                   <button
                     type="button"
                     onClick={() => setCircuitFormData({ ...circuitFormData, locationType: "Hybrid", isLocationTba: false })}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition text-center ${
                       circuitFormData.locationType === "Hybrid" && !circuitFormData.isLocationTba
                         ? "bg-amber-400 text-slate-950 border-amber-300 shadow-sm"
                         : "bg-slate-900/80 text-slate-300 border-slate-700 hover:bg-slate-800"
                     }`}
                   >
-                    <Radio className="w-3.5 h-3.5" />
-                    <span>Hybrid</span>
+                    Hybrid
                   </button>
                 </div>
 
@@ -4682,33 +4787,19 @@ export default function AdminPage() {
                     <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
                   </div>
                 ) : circuitFormData.locationType === "Online" ? (
-                  <div className="space-y-2.5">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform *</label>
-                        <select
-                          value={circuitFormData.venue || "Discord"}
-                          onChange={(e) => setCircuitFormData({ ...circuitFormData, venue: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
-                        >
-                          <option value="Discord">Discord Server</option>
-                          <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
-                          <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
-                          <option value="Google Meet">Google Meet</option>
-                          <option value="Online Virtual Portal">Online Virtual Portal</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Server / Channel Link or Tag</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. discord.gg/club or #announcements"
-                          value={circuitFormData.venueMapUrl || ""}
-                          onChange={(e) => setCircuitFormData({ ...circuitFormData, venueMapUrl: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white"
-                        />
-                      </div>
-                    </div>
+                  <div className="space-y-2">
+                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
+                    <select
+                      value={circuitFormData.venue || "Discord Server"}
+                      onChange={(e) => setCircuitFormData({ ...circuitFormData, venue: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                    >
+                      <option value="Discord Server">Discord Server</option>
+                      <option value="Discord + Tabbycat">Discord + Tabbycat Server</option>
+                      <option value="Zoom Cloud Meetings">Zoom Cloud Meetings</option>
+                      <option value="Google Meet">Google Meet</option>
+                      <option value="Online Virtual Portal">Online Virtual Portal</option>
+                    </select>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -4939,27 +5030,78 @@ export default function AdminPage() {
                         type="checkbox"
                         checked={circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
                         onChange={(e) => {
-                          if (e.target.checked) {
-                            setCircuitFormData({ ...circuitFormData, teamFee: "TBA", isFeeTba: true });
-                          } else {
-                            setCircuitFormData({ ...circuitFormData, teamFee: "৳ ২,০০০ (BDT)", isFeeTba: false });
-                          }
+                          const isTba = e.target.checked;
+                          setCircuitFormData({
+                            ...circuitFormData,
+                            isFeeTba: isTba,
+                            teamFee: isTba ? "TBA" : formatFeeString(circuitFormData.feeAmount, circuitFormData.feeCurrency, circuitFormData.feeNote, false),
+                          });
                         }}
                         className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
                       />
                       <span>Mark as TBA</span>
                     </label>
                   </div>
-                  <input
-                    type="text"
-                    value={circuitFormData.teamFee || ""}
-                    disabled={circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
-                    onChange={(e) => setCircuitFormData({ ...circuitFormData, teamFee: e.target.value })}
-                    placeholder="e.g. ৳ ২,০০০ (BDT) or TBA"
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white ${
-                      circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA" ? "opacity-60 cursor-not-allowed font-bold text-amber-400" : ""
-                    }`}
-                  />
+                  {circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA" ? (
+                    <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-bold text-center">
+                      Registration Fee: TBA
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <div className="col-span-4">
+                        <select
+                          value={circuitFormData.feeCurrency || "BDT"}
+                          onChange={(e) => {
+                            const cur = e.target.value;
+                            setCircuitFormData({
+                              ...circuitFormData,
+                              feeCurrency: cur,
+                              teamFee: formatFeeString(circuitFormData.feeAmount, cur, circuitFormData.feeNote, false),
+                            });
+                          }}
+                          className="w-full px-2 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs font-bold"
+                        >
+                          {SUPPORTED_CURRENCIES.map((c) => (
+                            <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-span-5">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="Amount (e.g. 2000)"
+                          value={circuitFormData.feeAmount ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? 0 : Number(e.target.value);
+                            setCircuitFormData({
+                              ...circuitFormData,
+                              feeAmount: val,
+                              teamFee: formatFeeString(val, circuitFormData.feeCurrency, circuitFormData.feeNote, false),
+                            });
+                          }}
+                          className="w-full px-2.5 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <input
+                          type="text"
+                          placeholder="/ Team"
+                          value={circuitFormData.feeNote ?? "/ Team"}
+                          onChange={(e) => {
+                            const note = e.target.value;
+                            setCircuitFormData({
+                              ...circuitFormData,
+                              feeNote: note,
+                              teamFee: formatFeeString(circuitFormData.feeAmount, circuitFormData.feeCurrency, note, false),
+                            });
+                          }}
+                          className="w-full px-2 py-2 rounded-xl border border-slate-700 bg-slate-900 text-white text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -5034,41 +5176,33 @@ export default function AdminPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className="p-3 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1">
+                  <div>
+                    <label className="p-4 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 w-full">
                       <FileUp className="w-5 h-5 text-amber-400" />
                       <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
-                      <span className="text-[9.5px] text-slate-400">PNG, JPG, WebP up to 5MB</span>
+                      <span className="text-[10px] text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
                       <input
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => {
+                            notify("Applying lossless image compression...");
+                            const res = await uploadWithLosslessCompression(file, "banners");
+                            if (res.success && (res.url || res.dataUrl)) {
                               setCircuitFormData({
                                 ...circuitFormData,
-                                imageUrl: ev.target?.result as string,
+                                imageUrl: res.url || res.dataUrl!,
                               });
-                            };
-                            reader.readAsDataURL(file);
+                              notify(`Losslessly compressed! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
+                            } else {
+                              notify(res.error || "Failed to compress image");
+                            }
                           }
                         }}
                       />
                     </label>
-
-                    <div className="p-3 rounded-xl border border-slate-700 bg-slate-900/60 flex flex-col justify-center space-y-1.5">
-                      <label className="block text-[10px] font-bold text-slate-300 uppercase">Image URL</label>
-                      <input
-                        type="url"
-                        placeholder="https://.../banner.jpg"
-                        value={circuitFormData.imageUrl || ""}
-                        onChange={(e) => setCircuitFormData({ ...circuitFormData, imageUrl: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-[11px]"
-                      />
-                    </div>
                   </div>
                 )}
               </div>
@@ -5150,7 +5284,7 @@ export default function AdminPage() {
                   <input
                     type="text"
                     disabled={circuitFormData.isPreRegTba || circuitFormData.preRegUrl?.trim().toUpperCase() === "TBA"}
-                    placeholder="https://forms.gle/... or https://tabbycat.org/... or TBA"
+                    placeholder="https://... or TBA"
                     value={circuitFormData.preRegUrl || ""}
                     onChange={(e) =>
                       setCircuitFormData({ ...circuitFormData, preRegUrl: e.target.value })
@@ -5372,13 +5506,41 @@ export default function AdminPage() {
 
               <div>
                 <label className="block font-bold mb-1 text-slate-300">File Download / External URL</label>
-                <input
-                  type="text"
-                  placeholder="https://... or /files/rulebook.pdf"
-                  value={resourceFormData.fileUrl}
-                  onChange={(e) => setResourceFormData({ ...resourceFormData, fileUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                />
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="text"
+                    placeholder="https://... or upload local handbook / PDF"
+                    value={resourceFormData.fileUrl}
+                    onChange={(e) => setResourceFormData({ ...resourceFormData, fileUrl: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs"
+                  />
+                  <label className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0 cursor-pointer flex items-center gap-1 transition">
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>Upload Document</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.doc,.txt,.json"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          notify("Applying lossless document compression...");
+                          const res = await uploadWithLosslessCompression(file, "resources");
+                          if (res.success && (res.url || res.dataUrl)) {
+                            const isPdf = file.name.toLowerCase().endsWith(".pdf");
+                            const isDocx = file.name.toLowerCase().endsWith(".docx");
+                            setResourceFormData({
+                              ...resourceFormData,
+                              fileUrl: res.url || res.dataUrl!,
+                              format: isPdf ? "PDF" : isDocx ? "DOCX" : "PDF",
+                            });
+                            notify(`Document losslessly optimized! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div>

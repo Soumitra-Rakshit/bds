@@ -8,6 +8,8 @@
     "start": "next start",
     "start:cluster": "node cluster.js",
     "start:pm2": "pm2 start ecosystem.config.cjs",
+    "fonts:download": "node scripts/download-fonts.js",
+    "compress:assets": "node scripts/compress-existing-assets.js",
     "lint": "next lint"
   },
   "dependencies": {
@@ -15,12 +17,17 @@
     "clsx": "^2.1.1",
     "lucide-react": "^0.475.0",
     "next": "^15.1.7",
+    "nodemailer": "^10.3.1",
+    "pdf-lib": "^1.17.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "^0.35.5",
+    "svgo": "^4.1.0",
     "tailwind-merge": "^3.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "autoprefixer": "^10.4.20",

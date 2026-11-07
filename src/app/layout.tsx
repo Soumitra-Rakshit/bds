@@ -1,18 +1,95 @@
 import type { Metadata } from "next";
-import { Inter, Lora } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
 
-const inter = Inter({
-  subsets: ["latin"],
+// Self-hosted offline-first fonts (Zero external Google Fonts requests)
+const inter = localFont({
+  src: [
+    {
+      path: "../fonts/Inter-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Inter-500.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Inter-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Inter-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-inter",
   display: "swap",
 });
 
-const lora = Lora({
-  subsets: ["latin"],
+const lora = localFont({
+  src: [
+    {
+      path: "../fonts/Lora-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Lora-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Lora-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../fonts/Lora-400-Italic.woff2",
+      weight: "400",
+      style: "italic",
+    },
+  ],
   variable: "--font-lora",
+  display: "swap",
+});
+
+const kalpurush = localFont({
+  src: [
+    {
+      path: "../fonts/kalpurush.ttf",
+      weight: "400",
+      style: "normal",
+    },
+  ],
+  variable: "--font-kalpurush",
+  display: "swap",
+});
+
+const notoSerifBengali = localFont({
+  src: [
+    {
+      path: "../fonts/NotoSerifBengali-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/NotoSerifBengali-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../fonts/NotoSerifBengali-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
+  variable: "--font-noto-bengali",
   display: "swap",
 });
 
@@ -37,7 +114,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="light" suppressHydrationWarning>
-      <body className={`${inter.variable} ${lora.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200`}>
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200`}>
         <SecurityGuard />
         <ClientLayout>{children}</ClientLayout>
       </body>

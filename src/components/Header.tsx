@@ -43,41 +43,61 @@ export default function Header() {
       return;
     }
 
+    // On homepage: setup IntersectionObserver and scroll tracking for #about and Home
+    let observer: IntersectionObserver | null = null;
+    const aboutSection = document.getElementById("about");
+
     const checkHashAndScroll = () => {
-      // If user explicitly clicked a navigation link, don't let scroll-spy override for a moment
       if (isManualNavRef.current) return;
 
-      const aboutSection = document.getElementById("about");
+      if (window.scrollY < 250) {
+        setActiveHref("/");
+        return;
+      }
+
       if (aboutSection) {
         const rect = aboutSection.getBoundingClientRect();
-        // Section is in view if top is near top of viewport or bottom is still visible
-        if (rect.top <= 280 && rect.bottom >= 120) {
+        // Section is in viewing area if top is near header or section occupies viewport
+        if (rect.top <= 380 && rect.bottom >= 140) {
           setActiveHref("/#about");
           return;
         }
       }
 
-      // If near top of page, activate Home
-      if (window.scrollY < 200) {
-        setActiveHref("/");
-        return;
-      }
-
       const hash = window.location.hash;
       if (hash === "#about") {
         setActiveHref("/#about");
-      } else if (window.scrollY < 500) {
-        setActiveHref("/");
       }
     };
 
+    if (aboutSection && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (isManualNavRef.current) return;
+          const entry = entries[0];
+          if (entry.isIntersecting && window.scrollY >= 250) {
+            setActiveHref("/#about");
+          } else if (window.scrollY < 250) {
+            setActiveHref("/");
+          }
+        },
+        { rootMargin: "-80px 0px -25% 0px", threshold: [0.1, 0.3, 0.6] }
+      );
+      observer.observe(aboutSection);
+    }
+
     if (window.location.hash === "#about") {
       setActiveHref("/#about");
-      const aboutSection = document.getElementById("about");
+      isManualNavRef.current = true;
       if (aboutSection) {
         setTimeout(() => {
           aboutSection.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 120);
+          isManualNavRef.current = false;
+        }, 150);
+      } else {
+        setTimeout(() => {
+          isManualNavRef.current = false;
+        }, 500);
       }
     } else {
       checkHashAndScroll();
@@ -87,6 +107,7 @@ export default function Header() {
     window.addEventListener("hashchange", checkHashAndScroll);
 
     return () => {
+      if (observer) observer.disconnect();
       window.removeEventListener("scroll", checkHashAndScroll);
       window.removeEventListener("hashchange", checkHashAndScroll);
       if (manualNavTimerRef.current) clearTimeout(manualNavTimerRef.current);
@@ -109,9 +130,11 @@ export default function Header() {
 
     updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
+    const timeoutId = setTimeout(updateGlider, 60);
     window.addEventListener("resize", updateGlider);
     return () => {
       cancelAnimationFrame(rafId);
+      clearTimeout(timeoutId);
       window.removeEventListener("resize", updateGlider);
     };
   }, [activeHref]);
@@ -122,7 +145,7 @@ export default function Header() {
     if (manualNavTimerRef.current) clearTimeout(manualNavTimerRef.current);
     manualNavTimerRef.current = setTimeout(() => {
       isManualNavRef.current = false;
-    }, 1000);
+    }, 1800);
 
     if (href === "/#about") {
       if (pathname === "/") {

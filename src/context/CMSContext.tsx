@@ -417,7 +417,7 @@ const initialFormFields: FormFieldConfig[] = [
     label: "Do you require out-of-district accommodation?",
     type: "select",
     required: false,
-    options: ["No - Local Delegation", "Yes - Request Secretariat Dorms", "Self-Arranged"],
+    options: ["No - Local Delegation", "Yes - Request Executive Host Dorms", "Self-Arranged"],
     formType: "pre_registration",
     order: 10,
     enabled: true,

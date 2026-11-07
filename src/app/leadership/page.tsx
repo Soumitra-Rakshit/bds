@@ -17,27 +17,27 @@ export default function LeadershipPage() {
       : leadership.filter((l) => l.tenure === selectedTenure || l.tenure.includes(selectedTenure));
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-slate-200 dark:border-white/10 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-8 sm:space-y-10">
+      <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-amber-500/20 w-fit mb-2">
             Society Governance
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
             Executive Tenures & Council
           </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
             Official leadership registry and constitutional governance across tenures
           </p>
         </div>
 
         {/* Tenure Switcher */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 shrink-0">
           <span className="text-xs font-bold text-slate-500">Tenure:</span>
           <select
             value={selectedTenure}
             onChange={(e) => setSelectedTenure(e.target.value)}
-            className="px-3 py-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-[#0B2545] dark:text-white shadow-sm"
+            className="px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold text-[#0B2545] dark:text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20"
           >
             <option value="all">All Executive Records</option>
             <option value="2025–2026">2025–2026 (Current Council)</option>
@@ -47,11 +47,11 @@ export default function LeadershipPage() {
       </div>
 
       {/* Leadership Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 sm:gap-7">
         {displayMembers.map((member) => (
           <div
             key={member.id}
-            className="editorial-card rounded-3xl p-6 text-center space-y-3 text-[#0B2545] dark:text-white"
+            className="editorial-card rounded-3xl p-7 text-center space-y-4 text-[#0B2545] dark:text-white"
           >
             <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-tr from-[#0B2545] to-[#134074] text-amber-300 flex items-center justify-center font-extrabold text-sm shadow-md border-2 border-white dark:border-slate-700">
               {member.initials}

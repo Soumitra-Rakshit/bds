@@ -56,7 +56,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
               </div>
               <div>
                 <div className="font-bold text-sm tracking-tight text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
-                  <span>BDS Secretariat</span>
+                  <span>Executive Panel</span>
                   <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-sans font-semibold border border-amber-500/20">
                     Est. {brand.foundingYear}
                   </span>
@@ -217,10 +217,10 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#0B2545] dark:group-hover:text-amber-400 transition-colors">
-                    Contact & Secretariat
+                    Contact Us
                   </div>
                   <div className="text-[10px] text-slate-600 dark:text-slate-400 leading-tight">
-                    Official inquiries & district wings
+                    Executive inquiries & circuit coordination
                   </div>
                 </div>
               </div>

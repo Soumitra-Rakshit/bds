@@ -22,18 +22,18 @@ export default function EventsPage() {
         });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 sm:space-y-10">
       {/* Page Header */}
-      <div className="border-b border-slate-200 dark:border-white/10 pb-4 space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-amber-500/20 w-fit mb-2">
               Championship Circuit
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
               BDS Tournaments
             </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
               National Invitationals & Sanctioned Inter-Institutional Debating Championships
             </p>
           </div>
@@ -41,8 +41,8 @@ export default function EventsPage() {
 
         {/* Real Debate Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-2">
-          <span className="text-[11px] font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1">
-            <Filter className="w-3 h-3" /> Division:
+          <span className="text-xs font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1.5 mr-1">
+            <Filter className="w-3.5 h-3.5" /> Division:
           </span>
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
@@ -50,7 +50,7 @@ export default function EventsPage() {
               <button
                 key={cat}
                 onClick={() => setSelectedCat(cat)}
-                className={`px-3.5 py-1 rounded-full text-xs font-bold transition whitespace-nowrap ${
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
                   isSelected
                     ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-sm"
                     : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
@@ -64,11 +64,11 @@ export default function EventsPage() {
       </div>
 
       {/* Tournaments Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
         {filteredTournaments.map((tournament: TournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 space-y-3 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
+            className="editorial-card rounded-3xl p-6 sm:p-7 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
           >
             <div className="space-y-2.5">
               {tournament.imageUrl && (

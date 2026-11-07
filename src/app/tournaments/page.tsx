@@ -14,8 +14,11 @@ import {
   formatDateRange,
   BANGLADESH_DIVISIONS,
   LocationType,
+  SUPPORTED_CURRENCIES,
+  formatFeeString,
 } from "@/content/siteContent";
-import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight } from "lucide-react";
+import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight, Sparkles } from "lucide-react";
+import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 
 export default function TournamentsPage() {
   const { circuitTournaments, addCircuitTournament } = useCMS();
@@ -34,11 +37,19 @@ export default function TournamentsPage() {
   const [modalVenue, setModalVenue] = useState<string>("");
   const [modalVenueMapUrl, setModalVenueMapUrl] = useState<string>("");
   const [isLocationTba, setIsLocationTba] = useState<boolean>(false);
-  const [modalTeamFee, setModalTeamFee] = useState<string>("৳ ২,০০০ (BDT)");
+  const [modalFeeAmount, setModalFeeAmount] = useState<string>("2000");
+  const [modalFeeCurrency, setModalFeeCurrency] = useState<string>("BDT");
+  const [modalFeeNote, setModalFeeNote] = useState<string>("/ Team");
   const [isFeeTBA, setIsFeeTBA] = useState<boolean>(false);
   const [modalTotalSlots, setModalTotalSlots] = useState<string>("32");
   const [isSlotsTba, setIsSlotsTba] = useState<boolean>(false);
   const [modalImageUrl, setModalImageUrl] = useState<string>("");
+  const [compressionMeta, setCompressionMeta] = useState<{
+    original: number;
+    compressed: number;
+    percent: number;
+    isOptimizing: boolean;
+  } | null>(null);
   const [modalDescription, setModalDescription] = useState<string>("");
   const [modalFacebookEventUrl, setModalFacebookEventUrl] = useState<string>("");
   const [isFacebookUrlTba, setIsFacebookUrlTba] = useState<boolean>(false);
@@ -64,13 +75,15 @@ export default function TournamentsPage() {
       ? formatDateRange(modalStartDate, modalEndDate)
       : String(formData.get("dates") || "");
 
+    const finalFee = formatFeeString(modalFeeAmount, modalFeeCurrency, modalFeeNote, isFeeTBA);
+
     addCircuitTournament({
       title: String(formData.get("title") || ""),
       organizer: String(formData.get("organizer") || ""),
       city: modalLocationType === "Online" ? "Online Virtual" : modalCity,
       locationType: modalLocationType,
-      venue: modalVenue,
-      venueMapUrl: modalVenueMapUrl,
+      venue: modalLocationType === "Online" ? "Virtual Online Circuit" : modalVenue,
+      venueMapUrl: modalLocationType === "Online" ? "" : modalVenueMapUrl,
       isLocationTba,
       categories: modalCategories,
       category: modalCategories.join(", "),
@@ -78,7 +91,7 @@ export default function TournamentsPage() {
       startDate: modalStartDate,
       endDate: modalEndDate,
       dates: computedDates,
-      teamFee: isFeeTBA ? "TBA" : (modalTeamFee || String(formData.get("teamFee") || "৳ ২,০০০ (BDT)")),
+      teamFee: finalFee,
       isFeeTba: isFeeTBA,
       totalSlots: isSlotsTba ? "TBA" : (Number(modalTotalSlots) || 32),
       isSlotsTba,
@@ -95,34 +108,34 @@ export default function TournamentsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 sm:space-y-10">
       {/* Header */}
-      <div className="border-b border-slate-200 dark:border-white/10 pb-4 space-y-3">
+      <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-blue-500/20 w-fit mb-2">
               National Circuit Directory
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
               External Tournaments
             </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
               Verified debating tournaments organized by affiliated institutional clubs across Bangladesh
             </p>
           </div>
 
           <button
             onClick={() => setShowSubmitModal(true)}
-            className="h-9 px-4 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition shadow-sm active:scale-95 shrink-0"
+            className="h-10 px-5 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 shrink-0"
           >
             <span>Submit Tournament</span>
           </button>
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
-          <span className="text-[11px] font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1">
-            <Filter className="w-3 h-3" /> Division:
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-2">
+          <span className="text-xs font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1.5 mr-1">
+            <Filter className="w-3.5 h-3.5" /> Division:
           </span>
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
@@ -130,7 +143,7 @@ export default function TournamentsPage() {
               <button
                 key={cat}
                 onClick={() => setSelectedCat(cat)}
-                className={`px-3.5 py-1 rounded-full text-xs font-bold transition whitespace-nowrap ${
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
                   isSelected
                     ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-sm"
                     : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
@@ -144,11 +157,11 @@ export default function TournamentsPage() {
       </div>
 
       {/* Directory Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
         {filteredTournaments.map((tournament: CircuitTournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 space-y-3.5 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
+            className="editorial-card rounded-3xl p-6 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
           >
             <div className="space-y-2.5">
               {tournament.imageUrl && (
@@ -304,535 +317,597 @@ export default function TournamentsPage() {
       {/* Submission Modal */}
       {showSubmitModal && (
         <div
-          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop"
+          className="fixed inset-0 z-[95] bg-black/50 dark:bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 smooth-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowSubmitModal(false);
           }}
         >
-          <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-[#0B172A] z-10">
-              <h2 className="text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
-                <Users className="w-5 h-5 text-blue-500" />
-                <span>Submit Tournament</span>
-              </h2>
+          <div className="water-drop-glass rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col smooth-modal-entrance border border-white/60 dark:border-white/10">
+            {/* Fluid Water-Drop Glossy Matte Header */}
+            <div className="water-drop-header px-6 py-4 flex items-center justify-between sticky top-0 z-20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 dark:from-amber-400 dark:to-amber-500 flex items-center justify-center text-white dark:text-slate-950 shadow-md border border-white/20">
+                  <Users className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight">
+                    Submit Tournament
+                  </h2>
+                  <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-sans">
+                    National Debating Circuit Directory Verification
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setShowSubmitModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500"
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-200/50 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 border border-slate-300/40 dark:border-white/10 shadow-sm transition active:scale-95"
+                aria-label="Close Modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {submitted ? (
-              <div className="text-center py-6 space-y-3">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-xl font-bold">
-                  ✓
+            <div className="p-6 space-y-4 overflow-y-auto no-scrollbar">
+              {submitted ? (
+                <div className="text-center py-6 space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto text-xl font-bold">
+                    ✓
+                  </div>
+                  <h3 className="font-bold text-base text-[#0B2545] dark:text-white">Tournament Submitted!</h3>
+                  <p className="text-xs text-slate-500">
+                    The BDS Secretariat will verify your tournament details and publish it on the national directory.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setSubmitted(false);
+                      setShowSubmitModal(false);
+                    }}
+                    className="mt-4 px-6 py-2 rounded-full bg-[#0B2545] text-white text-xs font-bold"
+                  >
+                    Done
+                  </button>
                 </div>
-                <h3 className="font-bold text-base text-[#0B2545] dark:text-white">Tournament Submitted!</h3>
-                <p className="text-xs text-slate-500">
-                  The BDS Secretariat will verify your tournament details and publish it on the national directory.
-                </p>
-                <button
-                  onClick={() => {
-                    setSubmitted(false);
-                    setShowSubmitModal(false);
-                  }}
-                  className="mt-4 px-6 py-2 rounded-full bg-[#0B2545] text-white text-xs font-bold"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Tournament Title *</label>
-                  <input
-                    name="title"
-                    required
-                    placeholder="e.g. 5th NDC National Debate Championship"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
                   <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host Club / Institution *</label>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Tournament Title *</label>
                     <input
-                      name="organizer"
+                      name="title"
                       required
-                      placeholder="e.g. Notre Dame Debating Club"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      placeholder="e.g. 5th NDC National Debate Championship"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                     />
                   </div>
-                  <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Mode / Format *</label>
-                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                      {(["Offline", "Online", "Hybrid", "TBA"] as LocationType[]).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => {
-                            setModalLocationType(mode);
-                            if (mode === "TBA") setIsLocationTba(true);
-                            else setIsLocationTba(false);
-                          }}
-                          className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
-                            modalLocationType === mode
-                              ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm"
-                              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                          }`}
-                        >
-                          {mode === "Offline" && <MapPin className="w-3 h-3" />}
-                          {mode === "Online" && <Globe className="w-3 h-3" />}
-                          {mode === "Hybrid" && <Radio className="w-3 h-3" />}
-                          <span>{mode}</span>
-                        </button>
-                      ))}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Host Club / Institution *</label>
+                      <input
+                        name="organizer"
+                        required
+                        placeholder="e.g. Notre Dame Debating Club"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
                     </div>
-                  </div>
-                </div>
-
-                {/* Location Details Conditioned on Mode */}
-                {modalLocationType !== "Online" && modalLocationType !== "TBA" && (
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5 animate-fade-in">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-blue-500" /> In-Person Venue & City Details
-                      </span>
-                      <label className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isLocationTba}
-                          onChange={(e) => setIsLocationTba(e.target.checked)}
-                          className="rounded border-slate-300 text-amber-500 w-3.5 h-3.5"
-                        />
-                        <span>Location TBA</span>
-                      </label>
-                    </div>
-
-                    {!isLocationTba && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Host City / Division *</label>
-                          <select
-                            value={modalCity}
-                            onChange={(e) => setModalCity(e.target.value)}
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                          >
-                            {BANGLADESH_DIVISIONS.map((div) => (
-                              <option key={div} value={div}>{div}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Campus / Hall / Venue</label>
-                          <input
-                            type="text"
-                            value={modalVenue}
-                            onChange={(e) => setModalVenue(e.target.value)}
-                            placeholder="e.g. TSC Auditorium, DU"
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-semibold mb-1">Google Maps Link (Optional)</label>
-                          <input
-                            type="url"
-                            value={modalVenueMapUrl}
-                            onChange={(e) => setModalVenueMapUrl(e.target.value)}
-                            placeholder="https://maps.app.goo.gl/..."
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {modalLocationType === "Online" && (
-                  <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 space-y-1.5 animate-fade-in">
-                    <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-blue-500" /> Virtual / Discord Tournament
-                    </span>
-                    <input
-                      type="text"
-                      value={modalVenue}
-                      onChange={(e) => setModalVenue(e.target.value)}
-                      placeholder="Discord Server Name / Discord Invite link"
-                      className="w-full px-2.5 py-2 rounded-xl border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                    />
-                  </div>
-                )}
-
-                {/* Multi-Select Tournament Categories with Full Forms */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Tournament Categories <span className="text-amber-500 font-normal">(Select multiple)</span> *
-                    </label>
-                    <span className="text-[10px] text-slate-400">
-                      {modalCategories.length} selected
-                    </span>
-                  </div>
-                  <div className="space-y-1.5 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                    {TOURNAMENT_CATEGORIES.map((cat) => {
-                      const meta = TOURNAMENT_CATEGORY_META[cat];
-                      const isSelected = modalCategories.includes(cat);
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => {
-                            setModalCategories((prev) =>
-                              prev.includes(cat)
-                                ? prev.length > 1
-                                  ? prev.filter((c) => c !== cat)
-                                  : prev
-                                : [...prev, cat]
-                            );
-                          }}
-                          className={`w-full p-2 rounded-xl text-left border transition flex items-start gap-2.5 ${
-                            isSelected
-                              ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-sm"
-                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
-                          }`}
-                        >
-                          <div
-                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                              isSelected
-                                ? "bg-white text-[#0B2545] dark:bg-[#0B2545] dark:text-amber-400"
-                                : "border border-slate-400"
+                    <div>
+                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Mode / Format *</label>
+                      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                        {(["Offline", "Online", "Hybrid", "TBA"] as LocationType[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => {
+                              setModalLocationType(mode);
+                              if (mode === "TBA") setIsLocationTba(true);
+                              else setIsLocationTba(false);
+                            }}
+                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center ${
+                              modalLocationType === mode
+                                ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             }`}
                           >
-                            {isSelected && "✓"}
+                            <span>{mode}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Location Details Conditioned on Mode */}
+                  {modalLocationType !== "Online" && modalLocationType !== "TBA" && (
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5 animate-fade-in">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-blue-500" /> In-Person Venue & City Details
+                        </span>
+                        <label className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isLocationTba}
+                            onChange={(e) => setIsLocationTba(e.target.checked)}
+                            className="rounded border-slate-300 text-amber-500 w-3.5 h-3.5"
+                          />
+                          <span>Location TBA</span>
+                        </label>
+                      </div>
+
+                      {!isLocationTba && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] text-slate-500 font-semibold mb-1">Host City / Division *</label>
+                            <select
+                              value={modalCity}
+                              onChange={(e) => setModalCity(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            >
+                              {BANGLADESH_DIVISIONS.map((div) => (
+                                <option key={div} value={div}>{div}</option>
+                              ))}
+                            </select>
                           </div>
                           <div>
-                            <div className="font-bold text-xs leading-snug">{meta.full}</div>
-                            <div
-                              className={`text-[10px] mt-0.5 ${
-                                isSelected ? "opacity-90 font-medium" : "text-slate-500 dark:text-slate-400"
-                              }`}
-                            >
-                              {meta.description}
-                            </div>
+                            <label className="block text-[10px] text-slate-500 font-semibold mb-1">Campus / Hall / Venue</label>
+                            <input
+                              type="text"
+                              value={modalVenue}
+                              onChange={(e) => setModalVenue(e.target.value)}
+                              placeholder="e.g. TSC Auditorium, DU"
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            />
                           </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Tournament Format with Full Forms + Custom */}
-                <div>
-                  <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
-                    Tournament Type / Format *
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {TOURNAMENT_FORMATS.map((fmt) => {
-                      const meta = TOURNAMENT_FORMAT_META[fmt];
-                      const isSelected = modalFormat === fmt;
-                      return (
-                        <button
-                          key={fmt}
-                          type="button"
-                          onClick={() => setModalFormat(fmt)}
-                          className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
-                            isSelected
-                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span>{meta.short}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                          <div>
+                            <label className="block text-[10px] text-slate-500 font-semibold mb-1">Google Maps Link (Optional)</label>
+                            <input
+                              type="url"
+                              value={modalVenueMapUrl}
+                              onChange={(e) => setModalVenueMapUrl(e.target.value)}
+                              placeholder="https://maps.app.goo.gl/..."
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            />
                           </div>
-                          <div className="text-[10px] font-normal opacity-85 mt-0.5">{meta.full}</div>
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setModalFormat("Custom")}
-                      className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
-                        modalFormat === "Custom"
-                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span>Custom Format</span>
-                        {modalFormat === "Custom" && <Check className="w-3.5 h-3.5" />}
-                      </div>
-                      <div className="text-[10px] font-normal opacity-85 mt-0.5">Specify custom debate rules</div>
-                    </button>
-                  </div>
-
-                  {modalFormat === "Custom" && (
-                    <div className="mt-2 animate-fade-in">
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. World Universities Debating Format, 1v1 Lincoln-Douglas, etc."
-                        value={customFormat}
-                        onChange={(e) => setCustomFormat(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-blue-500 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                      />
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
 
-                {/* Tournament Schedule */}
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Tournament Schedule *
-                    </label>
-                    {(modalStartDate || modalEndDate) && (
-                      <span className="text-[11px] font-bold text-blue-600 dark:text-amber-400">
-                        Preview: {formatDateRange(modalStartDate, modalEndDate)}
+                  {modalLocationType === "Online" && (
+                    <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 flex items-center gap-2.5 text-xs text-blue-900 dark:text-blue-200 animate-fade-in">
+                      <Globe className="w-4 h-4 text-blue-500 shrink-0" />
+                      <span>Virtual tournament hosted online (no physical venue or link submission required).</span>
+                    </div>
+                  )}
+
+                  {/* Multi-Select Tournament Categories with Full Forms */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">
+                        Tournament Categories <span className="text-amber-500 font-normal">(Select multiple)</span> *
+                      </label>
+                      <span className="text-[10px] text-slate-400">
+                        {modalCategories.length} selected
                       </span>
+                    </div>
+                    <div className="space-y-1.5 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                      {TOURNAMENT_CATEGORIES.map((cat) => {
+                        const meta = TOURNAMENT_CATEGORY_META[cat];
+                        const isSelected = modalCategories.includes(cat);
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              setModalCategories((prev) =>
+                                prev.includes(cat)
+                                  ? prev.length > 1
+                                    ? prev.filter((c) => c !== cat)
+                                    : prev
+                                  : [...prev, cat]
+                              );
+                            }}
+                            className={`w-full p-2 rounded-xl text-left border transition flex items-start gap-2.5 ${
+                              isSelected
+                                ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-sm"
+                                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
+                            }`}
+                          >
+                            <div
+                              className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                                isSelected
+                                  ? "bg-white text-[#0B2545] dark:bg-[#0B2545] dark:text-amber-400"
+                                  : "border border-slate-400"
+                              }`}
+                            >
+                              {isSelected && "✓"}
+                            </div>
+                            <div>
+                              <div className="font-bold text-xs leading-snug">{meta.full}</div>
+                              <div
+                                className={`text-[10px] mt-0.5 ${
+                                  isSelected ? "opacity-90 font-medium" : "text-slate-500 dark:text-slate-400"
+                                }`}
+                              >
+                                {meta.description}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tournament Format with Full Forms + Custom */}
+                  <div>
+                    <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
+                      Tournament Type / Format *
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {TOURNAMENT_FORMATS.map((fmt) => {
+                        const meta = TOURNAMENT_FORMAT_META[fmt];
+                        const isSelected = modalFormat === fmt;
+                        return (
+                          <button
+                            key={fmt}
+                            type="button"
+                            onClick={() => setModalFormat(fmt)}
+                            className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
+                              isSelected
+                                ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span>{meta.short}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5" />}
+                            </div>
+                            <div className="text-[10px] font-normal opacity-85 mt-0.5">{meta.full}</div>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setModalFormat("Custom")}
+                        className={`p-2 rounded-xl text-left text-xs font-bold transition border ${
+                          modalFormat === "Custom"
+                            ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span>Custom Format</span>
+                          {modalFormat === "Custom" && <Check className="w-3.5 h-3.5" />}
+                        </div>
+                        <div className="text-[10px] font-normal opacity-85 mt-0.5">Specify custom debate rules</div>
+                      </button>
+                    </div>
+
+                    {modalFormat === "Custom" && (
+                      <div className="mt-2 animate-fade-in">
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. World Universities Debating Format, 1v1 Lincoln-Douglas, etc."
+                          value={customFormat}
+                          onChange={(e) => setCustomFormat(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-blue-500 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                        />
+                      </div>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
-                        From (Start Date) *
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={modalStartDate}
-                        onChange={(e) => setModalStartDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
-                        To (End Date) *
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={modalEndDate}
-                        onChange={(e) => setModalEndDate(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                </div>
 
-                {/* Registration Fee & Team Slots */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block font-bold text-slate-700 dark:text-slate-300">Registration Fee</label>
-                      <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isFeeTBA}
-                          onChange={(e) => {
-                            setIsFeeTBA(e.target.checked);
-                            if (e.target.checked) setModalTeamFee("TBA");
-                            else setModalTeamFee("৳ ২,০০০ (BDT)");
-                          }}
-                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
-                        />
-                        <span>Check as TBA</span>
+                  {/* Tournament Schedule */}
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">
+                        Tournament Schedule *
                       </label>
+                      {(modalStartDate || modalEndDate) && (
+                        <span className="text-[11px] font-bold text-blue-600 dark:text-amber-400">
+                          Preview: {formatDateRange(modalStartDate, modalEndDate)}
+                        </span>
+                      )}
                     </div>
-                    <input
-                      name="teamFee"
-                      value={modalTeamFee}
-                      disabled={isFeeTBA}
-                      onChange={(e) => setModalTeamFee(e.target.value)}
-                      placeholder="e.g. ৳ ২,০০০ (BDT) or TBA"
-                      className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
-                        isFeeTBA ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
-                      }`}
-                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
+                          From (Start Date) *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={modalStartDate}
+                          onChange={(e) => setModalStartDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">
+                          To (End Date) *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={modalEndDate}
+                          onChange={(e) => setModalEndDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Registration Fee & Team Slots */}
+                  <div className="space-y-3">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="block font-bold text-slate-700 dark:text-slate-300">Registration Fee</label>
+                        <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isFeeTBA}
+                            onChange={(e) => setIsFeeTBA(e.target.checked)}
+                            className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                          />
+                          <span>Check as TBA</span>
+                        </label>
+                      </div>
+
+                      {!isFeeTBA ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 animate-fade-in">
+                          <div>
+                            <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Currency</label>
+                            <select
+                              value={modalFeeCurrency}
+                              onChange={(e) => setModalFeeCurrency(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            >
+                              {SUPPORTED_CURRENCIES.map((c) => (
+                                <option key={c.code} value={c.code}>{c.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Fee Amount (Number)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="e.g. 2000 (0 = Free)"
+                              value={modalFeeAmount}
+                              onChange={(e) => setModalFeeAmount(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Note / Unit</label>
+                            <input
+                              type="text"
+                              placeholder="e.g. / Team"
+                              value={modalFeeNote}
+                              onChange={(e) => setModalFeeNote(e.target.value)}
+                              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-xs">
+                          Registration Fee marked as TBA (To Be Announced)
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block font-bold text-slate-700 dark:text-slate-300">Total Team Slots (Cap)</label>
+                        <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isSlotsTba}
+                            onChange={(e) => {
+                              setIsSlotsTba(e.target.checked);
+                              if (e.target.checked) setModalTotalSlots("TBA");
+                              else setModalTotalSlots("32");
+                            }}
+                            className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                          />
+                          <span>Mark as TBA</span>
+                        </label>
+                      </div>
+                      <input
+                        name="totalSlots"
+                        value={modalTotalSlots}
+                        disabled={isSlotsTba}
+                        onChange={(e) => setModalTotalSlots(e.target.value)}
+                        placeholder="e.g. 32 or TBA"
+                        className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                          isSlotsTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Pre-Registration Link */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-bold text-slate-700 dark:text-slate-300">Total Team Slots (Cap)</label>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">
+                        Pre-Registration Link / Portal URL
+                      </label>
                       <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={isSlotsTba}
+                          checked={isPreRegTba}
                           onChange={(e) => {
-                            setIsSlotsTba(e.target.checked);
-                            if (e.target.checked) setModalTotalSlots("TBA");
-                            else setModalTotalSlots("32");
+                            setIsPreRegTba(e.target.checked);
+                            if (e.target.checked) setModalPreRegUrl("TBA");
+                            else setModalPreRegUrl("");
                           }}
-                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 focus:ring-amber-500 w-3.5 h-3.5"
+                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
                         />
                         <span>Mark as TBA</span>
                       </label>
                     </div>
                     <input
-                      name="totalSlots"
-                      value={modalTotalSlots}
-                      disabled={isSlotsTba}
-                      onChange={(e) => setModalTotalSlots(e.target.value)}
-                      placeholder="e.g. 32 or TBA"
+                      type="url"
+                      disabled={isPreRegTba}
+                      placeholder="https://..."
+                      value={modalPreRegUrl}
+                      onChange={(e) => setModalPreRegUrl(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
-                        isSlotsTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                        isPreRegTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
                       }`}
                     />
                   </div>
-                </div>
 
-                {/* Pre-Registration Link */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Pre-Registration Link / Portal URL
-                    </label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isPreRegTba}
-                        onChange={(e) => {
-                          setIsPreRegTba(e.target.checked);
-                          if (e.target.checked) setModalPreRegUrl("TBA");
-                          else setModalPreRegUrl("");
-                        }}
-                        className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
-                      />
-                      <span>Mark as TBA</span>
-                    </label>
-                  </div>
-                  <input
-                    type="url"
-                    disabled={isPreRegTba}
-                    placeholder="https://forms.gle/... or https://tabbycat.org/..."
-                    value={modalPreRegUrl}
-                    onChange={(e) => setModalPreRegUrl(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
-                      isPreRegTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
-                    }`}
-                  />
-                </div>
-
-                {/* Facebook Event Link */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
-                    </label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isFacebookUrlTba}
-                        onChange={(e) => {
-                          setIsFacebookUrlTba(e.target.checked);
-                          if (e.target.checked) setModalFacebookEventUrl("TBA");
-                          else setModalFacebookEventUrl("");
-                        }}
-                        className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
-                      />
-                      <span>Mark as TBA</span>
-                    </label>
-                  </div>
-                  <input
-                    type="url"
-                    disabled={isFacebookUrlTba}
-                    placeholder="https://www.facebook.com/events/1234567890..."
-                    value={modalFacebookEventUrl}
-                    onChange={(e) => setModalFacebookEventUrl(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
-                      isFacebookUrlTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
-                    }`}
-                  />
-                </div>
-
-                {/* Event Banner */}
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      Event Banner
-                    </label>
-                    {modalImageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setModalImageUrl("")}
-                        className="text-[10px] text-rose-500 hover:text-rose-600 font-bold"
-                      >
-                        ✕ Remove Banner
-                      </button>
-                    )}
+                  {/* Facebook Event Link */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300">
+                        Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isFacebookUrlTba}
+                          onChange={(e) => {
+                            setIsFacebookUrlTba(e.target.checked);
+                            if (e.target.checked) setModalFacebookEventUrl("TBA");
+                            else setModalFacebookEventUrl("");
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
+                        />
+                        <span>Mark as TBA</span>
+                      </label>
+                    </div>
+                    <input
+                      type="url"
+                      disabled={isFacebookUrlTba}
+                      placeholder="https://www.facebook.com/events/1234567890..."
+                      value={modalFacebookEventUrl}
+                      onChange={(e) => setModalFacebookEventUrl(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white ${
+                        isFacebookUrlTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                      }`}
+                    />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* Event Banner */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300">
+                          Event Banner
+                        </label>
+                        <p className="text-[10px] text-slate-500">
+                          Upload promotional poster or banner artwork (PNG, JPG, WebP)
+                        </p>
+                      </div>
+                      {modalImageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalImageUrl("");
+                            setCompressionMeta(null);
+                          }}
+                          className="text-[10px] text-rose-500 hover:text-rose-600 font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40"
+                        >
+                          ✕ Remove Banner
+                        </button>
+                      )}
+                    </div>
+
                     <div>
-                      <span className="block text-[10px] text-slate-500 mb-1">Upload Banner (PNG, JPG, WebP)</span>
                       <input
                         type="file"
                         accept="image/*"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
-                            if (file.size > 3 * 1024 * 1024) {
-                              alert("Please select an image smaller than 3MB.");
+                            if (file.size > 20 * 1024 * 1024) {
+                              alert("Please select an image smaller than 20MB.");
                               return;
                             }
-                            const reader = new FileReader();
-                            reader.onload = (event) => {
-                              setModalImageUrl(event.target?.result as string);
-                            };
-                            reader.readAsDataURL(file);
+                            setCompressionMeta({
+                              original: file.size,
+                              compressed: 0,
+                              percent: 0,
+                              isOptimizing: true,
+                            });
+                            try {
+                              const res = await uploadWithLosslessCompression(file, "banners");
+                              if (res.success && (res.url || res.dataUrl)) {
+                                setModalImageUrl(res.url || res.dataUrl!);
+                                setCompressionMeta({
+                                  original: res.originalSize,
+                                  compressed: res.compressedSize,
+                                  percent: res.savingsPercent,
+                                  isOptimizing: false,
+                                });
+                              }
+                            } catch {
+                              setCompressionMeta(null);
+                            }
                           }
                         }}
-                        className="w-full text-[11px] text-slate-600 dark:text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-[#0B2545] file:text-white dark:file:bg-amber-400 dark:file:text-slate-950 cursor-pointer"
+                        className="w-full text-[11px] text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[10px] file:font-bold file:bg-[#0B2545] file:text-white dark:file:bg-amber-400 dark:file:text-slate-950 cursor-pointer"
                       />
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-slate-500 mb-1">Online Image URL</span>
-                      <input
-                        type="url"
-                        placeholder="https://images.unsplash.com/..."
-                        value={modalImageUrl.startsWith("data:") ? "" : modalImageUrl}
-                        onChange={(e) => setModalImageUrl(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
-                      />
-                    </div>
+
+                    {compressionMeta && (
+                      <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[10.5px] flex items-center justify-between transition-all">
+                        <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                          {compressionMeta.isOptimizing ? (
+                            <span>Applying lossless compression pipeline...</span>
+                          ) : (
+                            <span>
+                              Losslessly compressed: <strong>{formatBytes(compressionMeta.original)}</strong> →{" "}
+                              <strong>{formatBytes(compressionMeta.compressed)}</strong>
+                            </span>
+                          )}
+                        </div>
+                        {!compressionMeta.isOptimizing && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[9.5px]">
+                            -{compressionMeta.percent}% (100% Lossless)
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {modalImageUrl && (
+                      <div className="relative w-full h-36 rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 shadow-sm mt-1.5 bg-slate-900">
+                        <img
+                          src={modalImageUrl}
+                          alt="Event Banner Preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-amber-300 text-[9px] font-bold">
+                          Attached Banner Preview
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {modalImageUrl && (
-                    <div className="relative w-full h-32 rounded-xl overflow-hidden border border-slate-300 dark:border-white/10 shadow-sm mt-1.5 bg-slate-900">
-                      <img
-                        src={modalImageUrl}
-                        alt="Event Banner Preview"
-                        className="w-full h-full object-cover"
-                      />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-amber-300 text-[9px] font-bold">
-                        Attached Banner Preview
-                      </span>
-                    </div>
-                  )}
-                </div>
+                  <div>
+                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Description</label>
+                    <textarea
+                      name="description"
+                      rows={3}
+                      value={modalDescription}
+                      onChange={(e) => setModalDescription(e.target.value)}
+                      placeholder="Brief summary of guidelines, tournament eligibility, adjudication structure..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">Event Description</label>
-                  <textarea
-                    name="description"
-                    rows={3}
-                    value={modalDescription}
-                    onChange={(e) => setModalDescription(e.target.value)}
-                    placeholder="Brief summary of guidelines, tournament eligibility, adjudication structure..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div className="pt-2 sticky bottom-0 bg-white dark:bg-[#0B172A] py-2 border-t border-slate-200 dark:border-slate-800">
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-95 transition"
-                  >
-                    Submit Tournament for Verification
-                  </button>
-                </div>
-              </form>
-            )}
+                  <div className="pt-2 sticky bottom-0 bg-white/90 dark:bg-[#0B172A]/90 backdrop-blur-md py-3 -mx-6 -mb-6 px-6 border-t border-slate-200/80 dark:border-slate-800">
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-95 transition"
+                    >
+                      Submit Tournament for Verification
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}

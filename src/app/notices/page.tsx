@@ -21,38 +21,38 @@ export default function NoticesPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 sm:space-y-10">
       {/* Header */}
-      <div className="border-b border-slate-200 dark:border-white/10 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-emerald-500/20 w-fit mb-2">
             Official Publications & Gazettes
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
             Notices & Circulars
           </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
             Official executive council orders, tournament allocations, and adjudication directives.
           </p>
         </div>
 
         {/* Live Counter */}
-        <div className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 w-fit">
+        <div className="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 w-fit shrink-0">
           Showing <strong>{filteredNotices.length}</strong> circulars
         </div>
       </div>
 
       {/* Search & Category Filter Controls */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full sm:w-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar w-full sm:w-auto pb-1">
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 selectedCategory === cat
-                  ? "bg-[#0B2545] text-white dark:bg-white dark:text-[#0B2545] shadow-sm"
+                  ? "bg-[#0B2545] text-white dark:bg-white dark:text-[#0B2545] shadow-sm font-bold"
                   : "bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10"
               }`}
             >
@@ -62,20 +62,20 @@ export default function NoticesPage() {
         </div>
 
         {/* Search Bar */}
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search circulars..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545]"
+            className="w-full pl-9 pr-4 py-2 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-white/20"
           />
         </div>
       </div>
 
       {/* Notices Feed */}
-      <div className="space-y-3">
+      <div className="space-y-4">
         {filteredNotices.length === 0 ? (
           <div className="text-center py-16 bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-white/10 p-6 space-y-2">
             <FileText className="w-8 h-8 text-slate-400 mx-auto" />
@@ -86,7 +86,7 @@ export default function NoticesPage() {
           filteredNotices.map((notice: NoticeItem) => (
             <div
               key={notice.id}
-              className="editorial-card rounded-2xl p-5 space-y-3 text-[#0B2545] dark:text-white transition hover:-translate-y-0.5"
+              className="editorial-card rounded-2xl p-6 sm:p-7 space-y-4 text-[#0B2545] dark:text-white transition hover:-translate-y-0.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

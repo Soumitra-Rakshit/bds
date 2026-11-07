@@ -22,10 +22,12 @@ const config: Config = {
         sans: ["var(--font-inter)", "Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
         "editorial-en": ["var(--font-lora)", "Lora", "Georgia", "serif"],
         "editorial-bn": [
+          "var(--font-kalpurush)",
           "Kalpurush",
+          "var(--font-noto-bengali)",
+          "Noto Serif Bengali",
           "SutonnyMJ",
           "SutonnyBanglaOMJ",
-          "Noto Serif Bengali",
           "Tiro Bangla",
           "serif",
         ],

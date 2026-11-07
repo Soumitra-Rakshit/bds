@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Trophy, Check, Copy, CheckCircle2 } from "lucide-react";
+import { X, Trophy, Check, Copy, CheckCircle2, FileUp, Sparkles } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
 import { submitRegistration, RegistrationRecord } from "@/lib/supabase";
+import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 
 interface PreRegisterModalProps {
   isOpen: boolean;
@@ -16,6 +17,14 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
   const [submitting, setSubmitting] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState<RegistrationRecord | null>(null);
   const [copied, setCopied] = useState(false);
+  const [attachmentUrl, setAttachmentUrl] = useState<string>("");
+  const [attachmentMeta, setAttachmentMeta] = useState<{
+    original: number;
+    compressed: number;
+    percent: number;
+    name: string;
+    isCompressing: boolean;
+  } | null>(null);
 
   if (!isOpen) return null;
 
@@ -211,6 +220,85 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                   )}
                 </div>
               ))}
+              {/* Optional Delegation Verification Document / Slip */}
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Delegation Verification / Payment Slip (Optional)</span>
+                  </label>
+                  {attachmentUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachmentUrl("");
+                        setAttachmentMeta(null);
+                      }}
+                      className="text-[10px] text-rose-500 hover:text-rose-600 font-bold"
+                    >
+                      ✕ Remove
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label className="flex-1 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs transition">
+                    <FileUp className="w-4 h-4 text-emerald-500" />
+                    <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                      {attachmentMeta?.name ? attachmentMeta.name : "Select Image (PNG, JPG, WebP) or PDF"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf,.pdf"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setAttachmentMeta({
+                            original: file.size,
+                            compressed: 0,
+                            percent: 0,
+                            name: file.name,
+                            isCompressing: true,
+                          });
+                          const res = await uploadWithLosslessCompression(file, "receipts");
+                          if (res.success && (res.url || res.dataUrl)) {
+                            setAttachmentUrl(res.url || res.dataUrl!);
+                            setAttachmentMeta({
+                              original: res.originalSize,
+                              compressed: res.compressedSize,
+                              percent: res.savingsPercent,
+                              name: file.name,
+                              isCompressing: false,
+                            });
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {attachmentMeta && (
+                  <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[10px] flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      {attachmentMeta.isCompressing ? (
+                        <span>Applying lossless compression...</span>
+                      ) : (
+                        <span>
+                          Losslessly compressed: <strong>{formatBytes(attachmentMeta.original)}</strong> →{" "}
+                          <strong>{formatBytes(attachmentMeta.compressed)}</strong>
+                        </span>
+                      )}
+                    </div>
+                    {!attachmentMeta.isCompressing && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[9px]">
+                        -{attachmentMeta.percent}% (100% Lossless)
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="pt-2">
