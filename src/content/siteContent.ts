@@ -409,7 +409,7 @@ export const siteContent = {
     },
   ] as CircuitTournamentItem[],
 
-  // Recent Official Notices
+  // Recent Official Notices (Verified Institutional Gazettes)
   notices: [
     {
       id: "notice-01",
@@ -434,6 +434,30 @@ export const siteContent = {
       category: "Adjudication",
       summary:
         "Applications open for certified adjudicators and subsidized judging panels for the upcoming championship season.",
+    },
+    {
+      id: "notice-04",
+      title: "Institutional Club Affiliation & Annual Secretariat Accreditation 2026–2027",
+      date: "15 Oct 2026",
+      category: "Circular",
+      summary:
+        "Annual renewal circular for all university, college, and school debating societies to update executive rosters and voting accreditation.",
+    },
+    {
+      id: "notice-05",
+      title: "Asian Parliamentary & British Parliamentary Motion Archive Compendium",
+      date: "05 Oct 2026",
+      category: "Tournament",
+      summary:
+        "Comprehensive compilation of debate motions, info slides, and adjudication guidelines released for debaters and institutional coaches.",
+    },
+    {
+      id: "notice-06",
+      title: "Election Commission Gazette: BDS Executive Council Representation & Tenures",
+      date: "20 Sep 2026",
+      category: "Election",
+      summary:
+        "Official circular announcing procedural timelines and nomination guidelines for institutional council representatives.",
     },
   ] as NoticeItem[],
 };

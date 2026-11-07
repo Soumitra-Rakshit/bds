@@ -516,7 +516,18 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
             }))
           );
         }
-        if (parsed.notices) setNotices(parsed.notices);
+        if (parsed.notices && Array.isArray(parsed.notices)) {
+          if (parsed.notices.length >= 5) {
+            setNotices(parsed.notices);
+          } else {
+            const existingIds = new Set(parsed.notices.map((n: NoticeItem) => n.id));
+            const merged = [
+              ...parsed.notices,
+              ...siteContent.notices.filter((n) => !existingIds.has(n.id)),
+            ];
+            setNotices(merged);
+          }
+        }
         if (parsed.leadership) setLeadership(parsed.leadership);
         if (parsed.resources) setResources(parsed.resources);
         if (parsed.users) setUsers(parsed.users);
