@@ -59,6 +59,7 @@ export type CMSModulePermission =
   | "circuit"
   | "leadership"
   | "resources"
+  | "inquiries"
   | "brand"
   | "settings"
   | "users";
@@ -73,6 +74,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
     "circuit",
     "leadership",
     "resources",
+    "inquiries",
     "brand",
     "settings",
     "users",
@@ -83,17 +85,20 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
     "circuit",
     "registrations",
     "forms",
+    "inquiries",
   ],
   "Notices Editor": [
     "dashboard",
     "notices",
     "resources",
+    "inquiries",
   ],
   "Adjudication Core": [
     "dashboard",
     "tournaments",
     "circuit",
     "resources",
+    "inquiries",
   ],
 };
 
@@ -106,6 +111,7 @@ export const MODULE_METADATA: { id: CMSModulePermission; label: string; descript
   { id: "circuit", label: "External Tournaments", description: "Verify external debating tournaments on the national directory" },
   { id: "leadership", label: "Leadership Tenures", description: "Manage executive council members, profiles, and tenures" },
   { id: "resources", label: "Resources & Handbooks", description: "Upload motion banks, guides, and adjudication handbooks" },
+  { id: "inquiries", label: "Inquiries & Messages", description: "Review, manage, and respond to official public desk inquiries" },
   { id: "brand", label: "Brand Assets & Logo", description: "Edit official slogans, crest motto, and emblem styling" },
   { id: "settings", label: "System & Supabase Database", description: "Configure system backend parameters and backups" },
 ];
@@ -164,6 +170,20 @@ export interface FormFieldConfig {
   helpText?: string;
 }
 
+export interface InquiryRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  inquiryType: string;
+  specifyYourQuery?: string;
+  subject: string;
+  message: string;
+  clientIp?: string;
+  timestamp: string;
+  status: "Unread" | "In Review" | "Resolved" | "Archived";
+}
+
 interface CMSContextType {
   // Data
   brand: SiteBrand;
@@ -175,6 +195,7 @@ interface CMSContextType {
   leadership: LeadershipMember[];
   resources: ResourceItem[];
   registrations: RegistrationRecord[];
+  inquiries: InquiryRecord[];
   users: AdminUser[];
   currentUser: AdminUser;
   formFields: FormFieldConfig[];
@@ -214,6 +235,11 @@ interface CMSContextType {
   refreshRegistrations: () => Promise<void>;
   changeRegistrationStatus: (id: string, status: RegistrationRecord["status"]) => Promise<void>;
   deleteRegistration: (id: string) => void;
+
+  // Inquiries
+  refreshInquiries: () => Promise<void>;
+  updateInquiryStatus: (id: string, status: InquiryRecord["status"]) => Promise<void>;
+  deleteInquiry: (id: string) => Promise<void>;
 
   // Users & Access Control
   addUser: (u: Omit<AdminUser, "id" | "createdAt">) => void;
@@ -481,6 +507,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const [leadership, setLeadership] = useState<LeadershipMember[]>(siteContent.leadership);
   const [resources, setResources] = useState<ResourceItem[]>(initialResources);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
   const [currentUser, setCurrentUser] = useState<AdminUser>(initialUsers[0]);
   const [formFields, setFormFields] = useState<FormFieldConfig[]>(initialFormFields);
@@ -543,8 +570,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       console.warn("Could not load stored CMS data:", e);
     }
 
-    // Load registrations
+    // Load registrations & inquiries
     getRegistrations().then(setRegistrations);
+    refreshInquiries();
   }, []);
 
   const saveAll = (data: {
@@ -810,6 +838,50 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     setRegistrations((prev) => prev.filter((r) => r.id !== id));
   };
 
+  // Inquiries
+  const refreshInquiries = async () => {
+    try {
+      const res = await fetch("/api/contact?admin=true");
+      const data = await res.json();
+      if (data.success && Array.isArray(data.inquiries)) {
+        setInquiries(
+          data.inquiries.map((inq: any) => ({
+            ...inq,
+            status: inq.status || "Unread",
+          }))
+        );
+      }
+    } catch (e) {
+      console.warn("Could not load inquiries:", e);
+    }
+  };
+
+  const updateInquiryStatus = async (id: string, status: InquiryRecord["status"]) => {
+    try {
+      setInquiries((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status } : item))
+      );
+      await fetch("/api/contact", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+    } catch (e) {
+      console.warn("Failed to update inquiry status:", e);
+    }
+  };
+
+  const deleteInquiry = async (id: string) => {
+    try {
+      setInquiries((prev) => prev.filter((item) => item.id !== id));
+      await fetch(`/api/contact?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+    } catch (e) {
+      console.warn("Failed to delete inquiry:", e);
+    }
+  };
+
   // Users & Access Control
   const addUser = (u: Omit<AdminUser, "id" | "createdAt">) => {
     const newUser: AdminUser = {
@@ -999,6 +1071,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     leadership,
     resources,
     registrations,
+    inquiries,
     users,
     currentUser,
     formFields,
@@ -1033,6 +1106,10 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     changeRegistrationStatus,
     deleteRegistration,
 
+    refreshInquiries,
+    updateInquiryStatus,
+    deleteInquiry,
+
     addUser,
     updateUser,
     deleteUser,
@@ -1059,6 +1136,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     leadership,
     resources,
     registrations,
+    inquiries,
     users,
     currentUser,
     formFields,

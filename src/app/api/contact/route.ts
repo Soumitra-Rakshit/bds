@@ -40,13 +40,149 @@ const EMAIL_REGEX =
 // International E.164 and localized telephone regex (7 to 15 digits)
 const PHONE_REGEX = /^\+?[0-9]{1,4}?[-.\s]?\(?[0-9]{1,4}?\)?[-.\s]?[0-9]{1,4}[-.\s]?[0-9]{1,9}$/;
 
-// GET handler to provide fresh silent security token for client
-export async function GET() {
+// GET handler: returns silent security token for public contact page OR inquiries list for admin
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const isAdmin = searchParams.get("admin") === "true" || searchParams.get("action") === "list";
+
+  if (isAdmin) {
+    try {
+      const dataDir = path.join(process.cwd(), "data");
+      const filePath = path.join(dataDir, "inquiries.json");
+      let inquiries: any[] = [];
+      if (fs.existsSync(filePath)) {
+        try {
+          const content = fs.readFileSync(filePath, "utf8");
+          inquiries = JSON.parse(content);
+          if (!Array.isArray(inquiries)) inquiries = [];
+        } catch {
+          inquiries = [];
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        inquiries,
+      });
+    } catch (err: any) {
+      return NextResponse.json(
+        { success: false, error: err.message || "Failed to load inquiries" },
+        { status: 500 }
+      );
+    }
+  }
+
   const silentToken = generateSilentToken();
   return NextResponse.json({
     success: true,
     silentToken,
   });
+}
+
+// PATCH handler: updates inquiry status (e.g. Unread, In Review, Resolved, Archived)
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { id, status } = body;
+
+    if (!id || !status) {
+      return NextResponse.json(
+        { success: false, error: "Inquiry ID and new status are required" },
+        { status: 400 }
+      );
+    }
+
+    const dataDir = path.join(process.cwd(), "data");
+    const filePath = path.join(dataDir, "inquiries.json");
+
+    if (!fs.existsSync(filePath)) {
+      return NextResponse.json(
+        { success: false, error: "No inquiries file found" },
+        { status: 404 }
+      );
+    }
+
+    const content = fs.readFileSync(filePath, "utf8");
+    let inquiries: any[] = JSON.parse(content);
+    if (!Array.isArray(inquiries)) inquiries = [];
+
+    let updated = false;
+    inquiries = inquiries.map((item) => {
+      if (item.id === id) {
+        updated = true;
+        return { ...item, status };
+      }
+      return item;
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { success: false, error: "Inquiry not found" },
+        { status: 404 }
+      );
+    }
+
+    fs.writeFileSync(filePath, JSON.stringify(inquiries, null, 2), "utf8");
+
+    return NextResponse.json({
+      success: true,
+      message: "Inquiry status updated successfully",
+      inquiries,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message || "Failed to update inquiry" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE handler: deletes an inquiry by id
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    let id = searchParams.get("id");
+
+    if (!id) {
+      try {
+        const body = await req.json();
+        id = body.id;
+      } catch {
+        // no json body
+      }
+    }
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "Inquiry ID is required" },
+        { status: 400 }
+      );
+    }
+
+    const dataDir = path.join(process.cwd(), "data");
+    const filePath = path.join(dataDir, "inquiries.json");
+
+    if (!fs.existsSync(filePath)) {
+      return NextResponse.json({ success: true, inquiries: [] });
+    }
+
+    const content = fs.readFileSync(filePath, "utf8");
+    let inquiries: any[] = JSON.parse(content);
+    if (!Array.isArray(inquiries)) inquiries = [];
+
+    inquiries = inquiries.filter((item) => item.id !== id);
+    fs.writeFileSync(filePath, JSON.stringify(inquiries, null, 2), "utf8");
+
+    return NextResponse.json({
+      success: true,
+      message: "Inquiry deleted successfully",
+      inquiries,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message || "Failed to delete inquiry" },
+      { status: 500 }
+    );
+  }
 }
 
 function saveInquiryLocally(inquiryRecord: Record<string, any>) {

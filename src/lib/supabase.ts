@@ -27,6 +27,8 @@ export interface RegistrationRecord {
   speaker_2_name: string;
   speaker_3_name: string;
   adjudicator_name?: string;
+  payment_slip_url?: string;
+  custom_answers?: Record<string, any>;
   status: "Pending Verification" | "Confirmed" | "Waitlisted" | "Rejected";
   created_at?: string;
 }
