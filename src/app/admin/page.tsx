@@ -290,8 +290,9 @@ export default function AdminPage() {
   const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [resourceFormData, setResourceFormData] = useState<Omit<ResourceItem, "id">>({
     title: "",
-    category: "Handbook",
+    category: "Debate Guidelines",
     format: "PDF",
+    fileName: "",
     fileUrl: "",
     description: "",
     updatedAt: "2026",
@@ -1039,6 +1040,7 @@ export default function AdminPage() {
         title: item.title,
         category: item.category,
         format: item.format,
+        fileName: item.fileName || "",
         fileUrl: item.fileUrl,
         description: item.description,
         updatedAt: item.updatedAt,
@@ -1047,8 +1049,9 @@ export default function AdminPage() {
       setEditingResourceId(null);
       setResourceFormData({
         title: "",
-        category: "Handbook",
+        category: "Debate Guidelines",
         format: "PDF",
+        fileName: "",
         fileUrl: "",
         description: "",
         updatedAt: "2026",
@@ -5481,13 +5484,16 @@ export default function AdminPage() {
                   <label className="block font-bold mb-1 text-slate-300">Category</label>
                   <select
                     value={resourceFormData.category}
-                    onChange={(e) => setResourceFormData({ ...resourceFormData, category: e.target.value as ResourceItem["category"] })}
+                    onChange={(e) => setResourceFormData({ ...resourceFormData, category: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                   >
+                    <option value="Constitution">Constitution (Organization Charter)</option>
+                    <option value="Debate Guidelines">Debate Guidelines & Rules</option>
+                    <option value="Official Documents">Official Documents & Orders</option>
+                    <option value="Educational Resources">Educational Resources & Motions</option>
                     <option value="Handbook">Handbook</option>
                     <option value="Rubric">Rubric</option>
-                    <option value="Motions">Motions</option>
-                    <option value="Constitution">Constitution</option>
+                    <option value="Motions">Motions Archive</option>
                   </select>
                 </div>
                 <div>
@@ -5502,6 +5508,17 @@ export default function AdminPage() {
                     <option value="Link">Web Link</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">File Name (Displayed to Public)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. BDS_Constitution_Charter_v2.pdf or AP_Guidelines_2026.pdf"
+                  value={resourceFormData.fileName || ""}
+                  onChange={(e) => setResourceFormData({ ...resourceFormData, fileName: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs"
+                />
               </div>
 
               <div>
@@ -5532,6 +5549,7 @@ export default function AdminPage() {
                             setResourceFormData({
                               ...resourceFormData,
                               fileUrl: res.url || res.dataUrl!,
+                              fileName: file.name,
                               format: isPdf ? "PDF" : isDocx ? "DOCX" : "PDF",
                             });
                             notify(`Document losslessly optimized! Saved ${res.savingsPercent}% (${formatBytes(res.bytesSaved)})`);
