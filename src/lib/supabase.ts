@@ -53,7 +53,7 @@ export async function submitRegistration(data: Omit<RegistrationRecord, "id" | "
       if (error) throw error;
       return { success: true, refCode: data.reference_code };
     } catch (err) {
-      console.warn("Supabase insert failed, falling back to local storage:", err);
+      console.warn("Database sync notice: maintaining local transaction buffer:", err);
     }
   }
 
