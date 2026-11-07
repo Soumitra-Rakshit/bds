@@ -13,6 +13,7 @@ export default function Header() {
   const pathname = usePathname();
   const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
+  const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
   useEffect(() => {
@@ -33,9 +34,46 @@ export default function Header() {
     }
   };
 
+  // Sync activeHref with pathname, hash, and scroll-spy for #about
+  useEffect(() => {
+    if (pathname !== "/") {
+      setActiveHref(pathname);
+      return;
+    }
+
+    const checkHashAndScroll = () => {
+      const hash = window.location.hash;
+      if (hash === "#about") {
+        setActiveHref("/#about");
+        return;
+      }
+
+      const aboutSection = document.getElementById("about");
+      if (aboutSection) {
+        const rect = aboutSection.getBoundingClientRect();
+        // If about section is in viewport view
+        if (rect.top <= 250 && rect.bottom >= 150) {
+          setActiveHref("/#about");
+          return;
+        }
+      }
+
+      setActiveHref("/");
+    };
+
+    checkHashAndScroll();
+    window.addEventListener("scroll", checkHashAndScroll, { passive: true });
+    window.addEventListener("hashchange", checkHashAndScroll);
+
+    return () => {
+      window.removeEventListener("scroll", checkHashAndScroll);
+      window.removeEventListener("hashchange", checkHashAndScroll);
+    };
+  }, [pathname]);
+
   useIsomorphicLayoutEffect(() => {
     const updateGlider = () => {
-      const activeBtn = document.querySelector(`[data-nav-href="${pathname}"]`) as HTMLElement;
+      const activeBtn = document.querySelector(`[data-nav-href="${activeHref}"]`) as HTMLElement;
       if (activeBtn && activeBtn.offsetWidth > 0) {
         setGliderStyle({
           left: activeBtn.offsetLeft,
@@ -50,7 +88,7 @@ export default function Header() {
     updateGlider();
     window.addEventListener("resize", updateGlider);
     return () => window.removeEventListener("resize", updateGlider);
-  }, [pathname]);
+  }, [activeHref]);
 
   return (
     <header className="sticky top-2 z-40 max-w-7xl mx-auto px-4 sm:px-8 pt-2">
@@ -95,13 +133,14 @@ export default function Header() {
           />
 
           {siteContent.navigation.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = activeHref === item.href;
             return (
               <Link
                 key={item.id}
                 href={item.href}
                 prefetch={true}
                 data-nav-href={item.href}
+                onClick={() => setActiveHref(item.href)}
                 className={`relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
                   isActive
                     ? "text-[#0B2545] dark:text-white font-bold"
