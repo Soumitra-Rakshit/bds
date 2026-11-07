@@ -224,14 +224,11 @@ export default function TournamentsPage() {
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-blue-500/20 w-fit mb-2">
-              Bangladeshi Debate Calander
-            </div>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-              Debate Calander
+              Bangladesh&apos;s Debate Calander
             </h1>
             <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
-              Unified schedule of debating tournaments, invitationals, and championships across Bangladesh
+              Unified schedule of debating tournaments, invitationals, and nationals across Bangladesh.
             </p>
           </div>
 

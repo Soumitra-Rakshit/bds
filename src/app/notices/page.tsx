@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
-import { FileText, Calendar, Tag, Search, Download, ExternalLink, ShieldCheck } from "lucide-react";
+import { FileText, Calendar, Tag, Search, Download, ExternalLink, ShieldCheck, Filter } from "lucide-react";
 
 export default function NoticesPage() {
   const { notices } = useCMS();
@@ -25,14 +25,11 @@ export default function NoticesPage() {
       {/* Header */}
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-emerald-500/20 w-fit mb-2">
-            Official Publications & Gazettes
-          </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
             Notices & Circulars
           </h1>
           <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2.5 max-w-2xl leading-relaxed">
-            Official executive council orders, tournament allocations, and adjudication directives.
+            Official executive notices, reports and updates.
           </p>
         </div>
 
@@ -46,6 +43,9 @@ export default function NoticesPage() {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         {/* Category Pills */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar w-full sm:w-auto pb-1">
+          <span className="text-xs font-bold text-slate-500 uppercase shrink-0 flex items-center gap-1.5 mr-1">
+            <Filter className="w-3.5 h-3.5 text-blue-500" /> Filter:
+          </span>
           {categories.map((cat) => (
             <button
               key={cat}
@@ -115,22 +115,25 @@ export default function NoticesPage() {
                 {notice.summary}
               </p>
 
-              {notice.fileUrl && (
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                    <span>Attached Document: Official Signed Circular</span>
+              <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>
+                    {notice.fileUrl?.endsWith(".pdf")
+                      ? "Official Signed PDF Gazette"
+                      : "Official Executive Gazette / Dispatch"}
                   </span>
-                  <a
-                    href={notice.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-xs font-bold text-slate-800 dark:text-slate-200 transition"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download Official PDF</span>
-                  </a>
                 </div>
-              )}
+                <a
+                  href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
+                  target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
+                  rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                  className="w-full sm:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition"
+                >
+                  <span>See the Notice</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
           ))
         )}

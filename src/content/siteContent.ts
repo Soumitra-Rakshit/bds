@@ -543,6 +543,7 @@ export const siteContent = {
       category: "Circular",
       summary:
         "The Executive Council formally affirms the national mission that debate must remain open, accessible, and inclusive for all students across Bangladesh.",
+      fileUrl: "https://facebook.com/BangladeshDebatersSociety",
     },
     {
       id: "notice-02",
@@ -551,6 +552,7 @@ export const siteContent = {
       category: "Tournament",
       summary:
         "Pre-registration is now active for institutional delegations. Slots are allocated on a first-verified basis across School, College, and Open pools.",
+      fileUrl: "/tournaments",
     },
     {
       id: "notice-03",
@@ -559,6 +561,7 @@ export const siteContent = {
       category: "Adjudication",
       summary:
         "Applications open for certified adjudicators and subsidized judging panels for the upcoming championship season.",
+      fileUrl: "https://facebook.com/BangladeshDebatersSociety",
     },
     {
       id: "notice-04",
@@ -567,6 +570,7 @@ export const siteContent = {
       category: "Circular",
       summary:
         "Annual renewal circular for all university, college, and school debating societies to update executive rosters and voting accreditation.",
+      fileUrl: "https://facebook.com/BangladeshDebatersSociety",
     },
     {
       id: "notice-05",
@@ -575,6 +579,7 @@ export const siteContent = {
       category: "Tournament",
       summary:
         "Comprehensive compilation of debate motions, info slides, and adjudication guidelines released for debaters and institutional coaches.",
+      fileUrl: "/resources",
     },
     {
       id: "notice-06",
@@ -583,6 +588,7 @@ export const siteContent = {
       category: "Election",
       summary:
         "Official circular announcing procedural timelines and nomination guidelines for institutional council representatives.",
+      fileUrl: "https://facebook.com/BangladeshDebatersSociety",
     },
   ] as NoticeItem[],
 
