@@ -214,7 +214,7 @@ export default function ContactPage() {
               </div>
               <div className="space-y-2 flex-1">
                 <strong className="block text-slate-900 dark:text-white font-semibold text-xs sm:text-sm">
-                  Executive Phone Lines
+                  Contact Number
                 </strong>
                 <div className="space-y-2">
                   {/* Chairman */}

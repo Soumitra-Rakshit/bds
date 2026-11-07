@@ -273,7 +273,7 @@ export interface NoticeItem {
   id: string;
   title: string;
   date: string;
-  category: "Circular" | "Tournament" | "Adjudication" | "Election";
+  category?: string;
   summary: string;
   fileUrl?: string;
 }
@@ -281,7 +281,7 @@ export interface NoticeItem {
 export interface ResourceItem {
   id: string;
   title: string;
-  category: "Constitution" | "Debate Guidelines" | "Official Documents" | "Educational Resources" | string;
+  category: "Constitution" | "Debate Guidelines" | "Directives & Policies" | "Educational Resources" | string;
   format: "PDF" | "DOCX" | "Link";
   fileUrl?: string;
   fileName?: string;
@@ -619,7 +619,7 @@ export const siteContent = {
     {
       id: "res-3",
       title: "National Debate Adjudication Directives & Scoring Rubric",
-      category: "Official Documents",
+      category: "Directives & Policies",
       format: "PDF",
       fileName: "National_Adjudication_Directives_2026.pdf",
       fileUrl: "https://bds.org.bd/docs/adjudication-rubric.pdf",

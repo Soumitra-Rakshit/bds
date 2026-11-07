@@ -52,7 +52,7 @@ export default function HomePage() {
       preRegUrl: t.preRegUrl,
       isPreRegTba: Boolean(t.isPreRegTba),
       actionHref: t.preRegUrl && !t.isPreRegTba ? t.preRegUrl : (t.facebookEventUrl || "/tournaments"),
-      actionLabel: t.preRegUrl && !t.isPreRegTba ? "Pre-Register Team" : (t.facebookEventUrl ? "See the Event" : "View Details"),
+      actionLabel: t.preRegUrl && !t.isPreRegTba ? "Pre-Register Team" : (t.facebookEventUrl && !t.isFacebookUrlTba && t.facebookEventUrl.trim() !== "TBA" ? "See the Event" : "See the Event (TBA)"),
     }));
 
     const circuitItems = (circuitTournaments || [])
@@ -84,7 +84,7 @@ export default function HomePage() {
         preRegUrl: c.preRegUrl,
         isPreRegTba: Boolean(c.isPreRegTba),
         actionHref: c.preRegUrl && !c.isPreRegTba ? c.preRegUrl : (c.facebookEventUrl || "/tournaments"),
-        actionLabel: c.preRegUrl && !c.isPreRegTba ? "Pre-Register Team" : (c.facebookEventUrl ? "See the Event" : "View Details"),
+        actionLabel: c.preRegUrl && !c.isPreRegTba ? "Pre-Register Team" : (c.facebookEventUrl && !c.isFacebookUrlTba && c.facebookEventUrl.trim() !== "TBA" ? "See the Event" : "See the Event (TBA)"),
       }));
 
     // Equal chronological sorting by start date across all tournaments
@@ -204,10 +204,7 @@ export default function HomePage() {
             {displayedNotices[0] && (
               <div className="md:col-span-5 editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 border-l-4 border-l-amber-500">
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 uppercase">
-                      {displayedNotices[0].category}
-                    </span>
+                  <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-slate-400" />
                       <span>{displayedNotices[0].date}</span>
@@ -247,9 +244,6 @@ export default function HomePage() {
                 >
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase border border-slate-200 dark:border-white/10 shrink-0">
-                        {notice.category}
-                      </span>
                       <span className="text-[10px] text-slate-500 font-medium shrink-0 flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-slate-400" />
                         <span>{notice.date}</span>
@@ -472,7 +466,7 @@ export default function HomePage() {
 
             {/* Action Bar */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
-              {currentSpotlight.preRegUrl && !currentSpotlight.isPreRegTba && currentSpotlight.preRegUrl.trim() !== "TBA" ? (
+              {currentSpotlight.preRegUrl && !currentSpotlight.isPreRegTba && currentSpotlight.preRegUrl.trim() !== "TBA" && (
                 <a
                   href={currentSpotlight.preRegUrl}
                   target="_blank"
@@ -482,7 +476,9 @@ export default function HomePage() {
                   <span>Pre-Register Team</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </a>
-              ) : currentSpotlight.facebookEventUrl && !currentSpotlight.isFacebookUrlTba && currentSpotlight.facebookEventUrl.trim() !== "TBA" ? (
+              )}
+
+              {currentSpotlight.facebookEventUrl && !currentSpotlight.isFacebookUrlTba && currentSpotlight.facebookEventUrl.trim() !== "" && currentSpotlight.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
                 <a
                   href={currentSpotlight.facebookEventUrl}
                   target="_blank"
@@ -493,13 +489,15 @@ export default function HomePage() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               ) : (
-                <Link
-                  href="/tournaments"
-                  className="h-10 px-6 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs flex items-center gap-2 active:scale-95 transition shadow-sm"
+                <div
+                  className="h-10 px-5 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold text-xs flex items-center gap-2 select-none"
+                  title="Official event link to be announced"
                 >
-                  <span>View in Debate Calander</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                  <span className="opacity-80">See the Event</span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/30">
+                    TBA
+                  </span>
+                </div>
               )}
 
               <Link

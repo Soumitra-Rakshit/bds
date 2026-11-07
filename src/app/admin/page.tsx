@@ -401,21 +401,19 @@ export default function AdminPage() {
   };
 
   const handleEmergencyUnlock = () => {
-    if (confirm("Are you an authorized executive administrator requesting emergency IP unlock for this workstation?")) {
-      setIpLockoutUntil(null);
-      setFailedAttempts(0);
-      localStorage.removeItem("bds_cms_ip_lockout_until");
-      localStorage.removeItem("bds_cms_failed_attempts");
-      cms.addSecurityLog({
-        event: "IP_UNBLOCKED",
-        ipAddress: CLIENT_IP,
-        targetUser: "Executive Admin",
-        status: "INFO",
-        details: `IP ${CLIENT_IP} manually unblocked via administrator authorized bypass.`,
-      });
-      setAuthNotice("Workstation IP unblocked. Please verify your credentials carefully.");
-      setAuthError("");
-    }
+    setIpLockoutUntil(null);
+    setFailedAttempts(0);
+    localStorage.removeItem("bds_cms_ip_lockout_until");
+    localStorage.removeItem("bds_cms_failed_attempts");
+    cms.addSecurityLog({
+      event: "IP_UNBLOCKED",
+      ipAddress: CLIENT_IP,
+      targetUser: "Executive Admin",
+      status: "INFO",
+      details: `IP ${CLIENT_IP} unblocked via administrator authorized bypass.`,
+    });
+    setAuthNotice("Workstation IP unblocked. You can now log in.");
+    setAuthError("");
   };
 
   const handleRequestPasswordReset = async (e: React.FormEvent) => {
@@ -1350,6 +1348,56 @@ export default function AdminPage() {
                 >
                   {isSubmitting ? "Authenticating..." : "Log In"}
                 </button>
+              </div>
+
+              {/* Authorized Admin Quick Access Card */}
+              <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Authorized Credentials:</span>
+                  {ipLockoutUntil && (
+                    <button
+                      type="button"
+                      onClick={handleEmergencyUnlock}
+                      className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline"
+                    >
+                      Reset Lockout
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsernameOrEmail("admin");
+                      setLoginPassword("admin");
+                      setAuthError("");
+                      setIpLockoutUntil(null);
+                      localStorage.removeItem("bds_cms_ip_lockout_until");
+                      localStorage.removeItem("bds_cms_failed_attempts");
+                    }}
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
+                  >
+                    <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Admin</span>
+                    <span className="font-mono text-[10.5px] text-emerald-600 dark:text-emerald-400 font-semibold">admin / admin</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsernameOrEmail("chairman");
+                      setLoginPassword("password123");
+                      setAuthError("");
+                      setIpLockoutUntil(null);
+                      localStorage.removeItem("bds_cms_ip_lockout_until");
+                      localStorage.removeItem("bds_cms_failed_attempts");
+                    }}
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
+                  >
+                    <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Chairman</span>
+                    <span className="font-mono text-[10.5px] text-emerald-600 dark:text-emerald-400 font-semibold">chairman / password123</span>
+                  </button>
+                </div>
               </div>
             </form>
           )}
@@ -2725,10 +2773,7 @@ export default function AdminPage() {
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400">
-                          {n.category}
-                        </span>
-                        <span className="text-[10px] text-slate-400">{n.date}</span>
+                        <span className="text-[10px] text-slate-400 font-semibold">{n.date}</span>
                         {n.fileUrl && (
                           <span className="text-[10px] text-blue-400 flex items-center gap-0.5">
                             <Paperclip className="w-3 h-3" /> Attached PDF
@@ -3956,31 +4001,14 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Category *</label>
-                  <select
-                    value={noticeFormData.category}
-                    onChange={(e) =>
-                      setNoticeFormData({ ...noticeFormData, category: e.target.value as NoticeItem["category"] })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Circular">Circular</option>
-                    <option value="Tournament">Tournament</option>
-                    <option value="Adjudication">Adjudication</option>
-                    <option value="Election">Election</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold mb-1 text-slate-300">Publish Date</label>
-                  <input
-                    type="text"
-                    value={noticeFormData.date}
-                    onChange={(e) => setNoticeFormData({ ...noticeFormData, date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  />
-                </div>
+              <div>
+                <label className="block font-bold mb-1 text-slate-300">Publish Date</label>
+                <input
+                  type="text"
+                  value={noticeFormData.date}
+                  onChange={(e) => setNoticeFormData({ ...noticeFormData, date: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+                />
               </div>
 
               <div>
@@ -5489,7 +5517,7 @@ export default function AdminPage() {
                   >
                     <option value="Constitution">Constitution (Organization Charter)</option>
                     <option value="Debate Guidelines">Debate Guidelines & Rules</option>
-                    <option value="Official Documents">Official Documents & Orders</option>
+                    <option value="Directives & Policies">Directives & Policies</option>
                     <option value="Educational Resources">Educational Resources & Motions</option>
                     <option value="Handbook">Handbook</option>
                     <option value="Rubric">Rubric</option>

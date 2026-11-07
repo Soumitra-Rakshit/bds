@@ -446,7 +446,7 @@ const initialResources: ResourceItem[] = siteContent.resources || [
   {
     id: "res-3",
     title: "National Debate Adjudication Directives & Scoring Rubric",
-    category: "Official Documents",
+    category: "Directives & Policies",
     format: "PDF",
     fileName: "National_Adjudication_Directives_2026.pdf",
     fileUrl: "https://bds.org.bd/docs/adjudication-rubric.pdf",
@@ -526,7 +526,14 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           }
         }
         if (parsed.leadership) setLeadership(parsed.leadership);
-        if (parsed.resources) setResources(parsed.resources);
+        if (parsed.resources && Array.isArray(parsed.resources)) {
+          setResources(
+            parsed.resources.map((r: ResourceItem) => ({
+              ...r,
+              category: r.category === "Official Documents" ? "Directives & Policies" : r.category,
+            }))
+          );
+        }
         if (parsed.users) setUsers(parsed.users);
         if (parsed.currentUser) setCurrentUser(parsed.currentUser);
         if (parsed.formFields) setFormFields(parsed.formFields);
