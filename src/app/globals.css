@@ -254,6 +254,47 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
 }
 
+/* Progressive Apple-Inspired Proximity Content Blur Zone (50–100px vertical gradient) */
+.apple-proximity-blur-container {
+  mask-image: linear-gradient(to bottom, 
+    rgba(0, 0, 0, 1) 0%, 
+    rgba(0, 0, 0, 0.98) 42%, 
+    rgba(0, 0, 0, 0.68) 68%, 
+    rgba(0, 0, 0, 0.24) 86%, 
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(to bottom, 
+    rgba(0, 0, 0, 1) 0%, 
+    rgba(0, 0, 0, 0.98) 42%, 
+    rgba(0, 0, 0, 0.68) 68%, 
+    rgba(0, 0, 0, 0.24) 86%, 
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.apple-proximity-backdrop {
+  backdrop-filter: blur(26px) saturate(220%);
+  -webkit-backdrop-filter: blur(26px) saturate(220%);
+}
+
+.light .apple-proximity-tint {
+  background: linear-gradient(to bottom,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.65) 45%,
+    rgba(255, 255, 255, 0.2) 76%,
+    transparent 100%
+  );
+}
+
+.dark .apple-proximity-tint {
+  background: linear-gradient(to bottom,
+    rgba(7, 19, 36, 0.94) 0%,
+    rgba(7, 19, 36, 0.7) 45%,
+    rgba(7, 19, 36, 0.24) 76%,
+    transparent 100%
+  );
+}
+
 .mobile-frosted-scrim {
   backdrop-filter: blur(28px) saturate(220%);
   -webkit-backdrop-filter: blur(28px) saturate(220%);
@@ -397,31 +438,97 @@ body {
 }
 
 /* Fluid Glider Elements */
-#desktop-pill-glider, #mobile-dock-glider {
+#desktop-pill-glider {
   position: absolute;
   pointer-events: none;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.2s cubic-bezier(0.16, 1, 0.3, 1), height 0.2s ease, opacity 0.15s ease;
+  top: 0;
+  left: 0;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1), height 0.2s ease, opacity 0.15s ease;
   will-change: transform, width, height;
   border-radius: 9999px;
   z-index: 0;
   transform: translateZ(0);
 }
 
-#desktop-pill-glider {
-  top: 0;
-  left: 0;
-}
-
-.light #desktop-pill-glider, .light #mobile-dock-glider {
+.light #desktop-pill-glider {
   background: rgba(11, 37, 69, 0.09) !important;
   border: 1px solid rgba(11, 37, 69, 0.14) !important;
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.95), 0 2px 8px -1px rgba(11, 37, 69, 0.12) !important;
 }
 
-.dark #desktop-pill-glider, .dark #mobile-dock-glider {
+.dark #desktop-pill-glider {
   background: rgba(255, 255, 255, 0.16) !important;
   border: 1px solid rgba(255, 255, 255, 0.24) !important;
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 14px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock */
+#mobile-dock-glider {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, width;
+  border-radius: 16px;
+  z-index: 0;
+  transform: translateZ(0);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
+}
+
+/* Instant 1:1 finger tracking during active drag */
+.is-dragging #mobile-dock-glider {
+  transition: none !important;
+}
+
+.light #mobile-dock-glider {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.9) 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 
+    0 4px 14px -1px rgba(11, 37, 69, 0.14),
+    0 1px 3px 0 rgba(11, 37, 69, 0.08),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px 0 rgba(11, 37, 69, 0.04) !important;
+}
+
+.dark #mobile-dock-glider {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(19, 36, 64, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  box-shadow: 
+    0 6px 20px -2px rgba(0, 0, 0, 0.65),
+    0 2px 6px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 1.5px 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+.is-dragging #mobile-dock-glider {
+  transform: translateZ(0) scale(0.985);
+  box-shadow: 
+    0 8px 24px -2px rgba(11, 37, 69, 0.24),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1) !important;
+}
+
+.dark.is-dragging #mobile-dock-glider {
+  box-shadow: 
+    0 10px 28px -2px rgba(0, 0, 0, 0.8),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 🔍 Apple-Inspired Active Navigation Item Optical Magnification & Specular Glow */
+.mobile-tab-inner {
+  transform-origin: center center;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, filter 0.24s ease;
+  will-change: transform, filter;
+  transform: scale(1) translateZ(0);
+}
+
+.mobile-tab-btn.is-active .mobile-tab-inner {
+  transform: scale(1.085) translateZ(0);
+}
+
+.light .mobile-tab-btn.is-active .mobile-tab-inner {
+  filter: drop-shadow(0 1.5px 3.5px rgba(11, 37, 69, 0.16));
+}
+
+.dark .mobile-tab-btn.is-active .mobile-tab-inner {
+  filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.28));
 }
 
 /* Editorial Card Motion */

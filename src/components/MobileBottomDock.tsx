@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Home, Calendar, FileText, BookOpen, Menu } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
@@ -10,48 +10,66 @@ interface MobileBottomDockProps {
   onToggleDrawer: () => void;
 }
 
+interface DockTab {
+  id: string;
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  isDrawerTrigger?: boolean;
+  pulse?: boolean;
+}
+
+const DOCK_TABS: DockTab[] = [
+  { id: "tournaments", label: "Calendar", href: "/tournaments", icon: Calendar },
+  { id: "notices", label: "Notices", href: "/notices", icon: FileText },
+  { id: "home", label: "Home", href: "/", icon: Home },
+  { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
+  { id: "menu", label: "Menu", href: "#menu", icon: Menu, isDrawerTrigger: true },
+];
+
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockProps) {
   const pathname = usePathname();
-  const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
+  const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  interface TabItem {
-    id: string;
-    label: string;
-    href: string;
-    icon: any;
-    pulse?: boolean;
-  }
-
-  // Home placed in the middle (Tab index 2 in 5-column layout: Calendar, Notices, Home, Resources, Menu)
-  const tabs: TabItem[] = [
-    { id: "tournaments", label: "Calendar", href: "/tournaments", icon: Calendar },
-    { id: "notices", label: "Notices", href: "/notices", icon: FileText },
-    { id: "home", label: "Home", href: "/", icon: Home },
-    { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
-  ];
-
-  const checkIsActive = (href: string) => {
-    if (href === "/") return pathname === "/";
-    return pathname.startsWith(href);
+  // Active index (0 to 4) derived from current URL
+  const getActiveIndexFromPath = (path: string): number => {
+    if (path === "/") return 2; // Home in the center
+    if (path.startsWith("/tournaments")) return 0;
+    if (path.startsWith("/notices")) return 1;
+    if (path.startsWith("/resources")) return 3;
+    return 2;
   };
 
+  const activeIndex = getActiveIndexFromPath(pathname);
+  const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
+
+  // Native iOS segmented drag-to-select state
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragTranslateX, setDragTranslateX] = useState<number | null>(null);
+  const [previewIndex, setPreviewIndex] = useState<number>(activeIndex);
+
+  const pointerStartX = useRef<number>(0);
+  const initialGliderX = useRef<number>(0);
+  const hasDragged = useRef<boolean>(false);
+  const suppressClickRef = useRef<boolean>(false);
+  const previewIndexRef = useRef<number>(activeIndex);
+
+  // Sync glider position when active index or window size changes (when not dragging)
   useIsomorphicLayoutEffect(() => {
     const updateGlider = () => {
-      let matchedTabEl: HTMLElement | null = null;
-      for (const tab of tabs) {
-        if (checkIsActive(tab.href)) {
-          matchedTabEl = document.querySelector(`[data-dock-id="${tab.id}"]`) as HTMLElement;
-          break;
-        }
-      }
+      if (isDragging || !containerRef.current) return;
+      const targetBtn = containerRef.current.querySelector(
+        `[data-dock-id="${DOCK_TABS[activeIndex].id}"]`
+      ) as HTMLElement;
 
-      if (matchedTabEl && matchedTabEl.offsetWidth > 0) {
+      if (targetBtn && targetBtn.offsetWidth > 0) {
         const insetX = 2;
         setGliderStyle({
-          left: matchedTabEl.offsetLeft + insetX,
-          width: Math.max(matchedTabEl.offsetWidth - insetX * 2, 44),
+          left: targetBtn.offsetLeft + insetX,
+          width: Math.max(targetBtn.offsetWidth - insetX * 2, 44),
           opacity: 1,
         });
       } else {
@@ -60,122 +78,214 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     };
 
     updateGlider();
+    const rafId = requestAnimationFrame(updateGlider);
     window.addEventListener("resize", updateGlider);
 
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener("resize", updateGlider);
     };
-  }, [pathname]);
+  }, [activeIndex, isDragging]);
+
+  // Pointer Down: Start Drag-to-Select interaction
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return; // Only primary mouse/touch
+    if (!containerRef.current) return;
+
+    const rect = containerRef.current.getBoundingClientRect();
+    pointerStartX.current = e.clientX;
+    hasDragged.current = false;
+
+    const tabWidth = rect.width / 5;
+    const currentX = activeIndex * tabWidth + 2;
+    initialGliderX.current = currentX;
+
+    try {
+      containerRef.current.setPointerCapture(e.pointerId);
+    } catch {}
+
+    setIsDragging(true);
+    setDragTranslateX(currentX);
+    setPreviewIndex(activeIndex);
+    previewIndexRef.current = activeIndex;
+  };
+
+  // Pointer Move: 1:1 fluid tracking with finger + haptic boundary tick
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDragging || !containerRef.current) return;
+
+    const deltaX = e.clientX - pointerStartX.current;
+    if (Math.abs(deltaX) > 6) {
+      hasDragged.current = true;
+    }
+
+    const rect = containerRef.current.getBoundingClientRect();
+    const tabWidth = rect.width / 5;
+    const maxLeft = rect.width - tabWidth - 2;
+
+    // Direct real-time horizontal tracking
+    const newX = Math.max(2, Math.min(maxLeft, initialGliderX.current + deltaX));
+    setDragTranslateX(newX);
+
+    // Calculate nearest tab based on finger center
+    const gliderCenter = newX + tabWidth / 2;
+    const closestIndex = Math.max(0, Math.min(4, Math.floor(gliderCenter / tabWidth)));
+
+    if (closestIndex !== previewIndexRef.current) {
+      previewIndexRef.current = closestIndex;
+      setPreviewIndex(closestIndex);
+      haptics.selection(); // Subtle Apple-like tactile tick across tabs
+    }
+  };
+
+  // Pointer Up / Cancel: Spring snap to closest option and execute action
+  const handlePointerUpOrCancel = (e: React.PointerEvent) => {
+    if (!isDragging) return;
+
+    if (containerRef.current) {
+      try {
+        containerRef.current.releasePointerCapture(e.pointerId);
+      } catch {}
+    }
+
+    const finalIndex = previewIndexRef.current;
+    const targetTab = DOCK_TABS[finalIndex];
+
+    setIsDragging(false);
+    setDragTranslateX(null);
+
+    if (hasDragged.current) {
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 200);
+
+      haptics.light(); // Tactile confirmation on snap
+
+      if (targetTab.isDrawerTrigger) {
+        onToggleDrawer();
+      } else {
+        router.push(targetTab.href);
+      }
+    }
+  };
+
+  // Tap handler (for normal clicks without dragging)
+  const handleTabClick = (tab: DockTab, index: number, e: React.MouseEvent) => {
+    if (suppressClickRef.current) {
+      e.preventDefault();
+      return;
+    }
+
+    if (tab.isDrawerTrigger) {
+      e.preventDefault();
+      haptics.medium();
+      onToggleDrawer();
+    } else {
+      haptics.light();
+    }
+  };
+
+  const currentSelection = isDragging ? previewIndex : activeIndex;
 
   return (
     <nav
-      className="glass-tab-bar md:hidden z-50 px-2.5 py-1.5 shadow-2xl"
+      className={`glass-tab-bar md:hidden z-50 px-2 py-1 shadow-2xl select-none ${
+        isDragging ? "is-dragging" : ""
+      }`}
       aria-label="Mobile Navigation Dock"
+      style={{ touchAction: "pan-y" }}
     >
       <div
+        ref={containerRef}
         id="mobile-dock-container"
-        className="grid grid-cols-5 relative h-[52px] sm:h-[54px] items-center text-center"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUpOrCancel}
+        onPointerCancel={handlePointerUpOrCancel}
+        className="grid grid-cols-5 relative h-[52px] sm:h-[56px] items-center text-center cursor-grab active:cursor-grabbing"
       >
-        {/* Sliding Fluid Convex Glider (Covers whole icon and text properly) */}
+        {/* 🍎 Sliding Fluid Convex Glider (Follows finger during drag or springs into place) */}
         <div
           id="mobile-dock-glider"
           style={{
-            transform: `translateX(${gliderStyle.left}px)`,
-            width: `${gliderStyle.width}px`,
-            opacity: gliderStyle.opacity,
+            transform: `translateX(${
+              dragTranslateX !== null ? dragTranslateX : gliderStyle.left
+            }px)`,
+            width: `${gliderStyle.width || 60}px`,
+            opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
             height: "46px",
             top: "3px",
-            borderRadius: "16px",
           }}
         />
 
-        {/* Tab 1: Calendar */}
-        {tabs.slice(0, 2).map((tab) => {
-          const isActive = checkIsActive(tab.href);
+        {/* 5 Dock Tabs */}
+        {DOCK_TABS.map((tab, index) => {
+          const isActive = currentSelection === index;
           const Icon = tab.icon;
+
+          const content = (
+            <div
+              className={`mobile-tab-inner relative z-10 flex flex-col items-center justify-center pointer-events-none transition-colors duration-200 ${
+                isActive
+                  ? "text-[#0B2545] dark:text-white"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {tab.pulse && (
+                <span className="absolute top-0 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
+              )}
+              <div className="relative">
+                <Icon
+                  className="w-[20px] h-[20px] mb-0.5"
+                  strokeWidth={isActive ? 2.4 : 1.8}
+                />
+              </div>
+              <span
+                className={`text-[11px] tracking-tight leading-none ${
+                  isActive ? "font-extrabold" : "font-medium"
+                }`}
+              >
+                {tab.label}
+              </span>
+            </div>
+          );
+
+          if (tab.isDrawerTrigger) {
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                id="m-tab-menu"
+                data-dock-id={tab.id}
+                data-haptic="medium"
+                aria-label="Open Institutional Menu"
+                onClick={(e) => handleTabClick(tab, index, e)}
+                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[50px] transition-transform ${
+                  isActive ? "is-active font-extrabold" : ""
+                }`}
+              >
+                {content}
+              </button>
+            );
+          }
+
           return (
             <Link
               key={tab.id}
               href={tab.href}
               prefetch={true}
               data-dock-id={tab.id}
-              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
-                isActive
-                  ? "text-[#0B2545] dark:text-white font-extrabold"
-                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
+              data-haptic="light"
+              onClick={(e) => handleTabClick(tab, index, e)}
+              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[50px] transition-transform ${
+                isActive ? "is-active font-extrabold" : ""
               }`}
             >
-              {tab.pulse && (
-                <span className="absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
-              )}
-              <Icon className="w-[19px] h-[19px] mb-0.5" strokeWidth={isActive ? 2.3 : 1.8} />
-              <span className="text-[11px] font-semibold tracking-tight leading-none">{tab.label}</span>
+              {content}
             </Link>
           );
         })}
-
-        {/* Tab 3: HOME IN THE EXACT MIDDLE */}
-        {(() => {
-          const homeTab = tabs[2];
-          const isActive = checkIsActive(homeTab.href);
-          const Icon = homeTab.icon;
-          return (
-            <Link
-              key={homeTab.id}
-              href={homeTab.href}
-              prefetch={true}
-              data-dock-id={homeTab.id}
-              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
-                isActive
-                  ? "text-[#0B2545] dark:text-white font-extrabold"
-                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
-              }`}
-            >
-              <div className="relative">
-                <Icon className="w-[20px] h-[20px] mb-0.5" strokeWidth={isActive ? 2.4 : 2} />
-              </div>
-              <span className="text-[11px] font-bold tracking-tight leading-none">{homeTab.label}</span>
-            </Link>
-          );
-        })()}
-
-        {/* Tab 4: Resources */}
-        {(() => {
-          const resTab = tabs[3];
-          const isActive = checkIsActive(resTab.href);
-          const Icon = resTab.icon;
-          return (
-            <Link
-              key={resTab.id}
-              href={resTab.href}
-              prefetch={true}
-              data-dock-id={resTab.id}
-              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
-                isActive
-                  ? "text-[#0B2545] dark:text-white font-extrabold"
-                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
-              }`}
-            >
-              <Icon className="w-[19px] h-[19px] mb-0.5" strokeWidth={isActive ? 2.3 : 1.8} />
-              <span className="text-[11px] font-semibold tracking-tight leading-none">{resTab.label}</span>
-            </Link>
-          );
-        })()}
-
-        {/* Tab 5: Menu Trigger */}
-        <button
-          onClick={() => {
-            haptics.medium();
-            onToggleDrawer();
-          }}
-          id="m-tab-menu"
-          aria-label="Open Institutional Menu"
-          data-haptic="medium"
-          className="mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
-        >
-          <Menu className="w-[19px] h-[19px] mb-0.5" strokeWidth={1.8} />
-          <span className="text-[11px] font-semibold tracking-tight leading-none">Menu</span>
-        </button>
       </div>
     </nav>
   );

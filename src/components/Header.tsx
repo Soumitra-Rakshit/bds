@@ -173,23 +173,31 @@ export default function Header() {
 
   return (
     <>
-      {/* Mobile Top Frosted Grainy Blur Scrim (activates smoothly based on Apple Liquid Glass scroll dynamics) */}
+      {/* 🍏 Dynamic Content Blur Near Header — Progressive Apple-Inspired Proximity Gradient */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed top-0 left-0 right-0 h-24 sm:h-28 md:hidden z-30 transition-all duration-350 ease-out apple-scrim-diffusion ${
+        className={`pointer-events-none fixed top-0 left-0 right-0 h-36 sm:h-44 md:hidden z-30 transition-opacity duration-350 ease-out ${
           glassState === "top"
             ? "opacity-0"
             : glassState === "down"
-            ? "opacity-55"
+            ? "opacity-75"
             : "opacity-100"
         }`}
       >
-        <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/50 to-transparent dark:from-[#071324]/90 dark:via-[#071324]/50 dark:to-transparent mobile-frosted-scrim" />
-        <div
-          className={`absolute inset-0 bg-grainy-noise pointer-events-none transition-opacity duration-350 ${
-            glassState === "up" ? "opacity-25" : "opacity-10"
-          } [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]`}
-        />
+        <div className="apple-proximity-blur-container absolute inset-0">
+          {/* Progressive Backdrop Blur Filter */}
+          <div className="absolute inset-0 apple-proximity-backdrop" />
+          
+          {/* Soft Liquid Glass Diffusion Tint Gradient */}
+          <div className="absolute inset-0 apple-proximity-tint" />
+          
+          {/* Monochromatic Grain Texture with Progressive Taper */}
+          <div
+            className={`absolute inset-0 bg-grainy-noise pointer-events-none transition-opacity duration-350 ${
+              glassState === "up" ? "opacity-25" : "opacity-10"
+            } [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]`}
+          />
+        </div>
       </div>
 
       <header
