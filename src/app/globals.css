@@ -737,6 +737,122 @@ body {
   will-change: opacity, transform;
 }
 
+/* ================================================================= */
+/* 📱 NATIVE APP-LIKE MOBILE PAGE-TO-PAGE ROUTE TRANSITIONS          */
+/* ================================================================= */
+
+/* Forward: Incoming slides in from right (10px -> 0), scales 0.99 -> 1, fades 0 -> 1 */
+@keyframes mobileRouteEnterForward {
+  0% {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Forward: Outgoing slides gently left (0 -> -8px), fades 1 -> 0 */
+@keyframes mobileRouteExitForward {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0) scale(0.995);
+  }
+}
+
+/* Backward: Incoming slides in from left (-10px -> 0), scales 0.99 -> 1, fades 0 -> 1 */
+@keyframes mobileRouteEnterBackward {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Backward: Outgoing slides gently right (0 -> 8px), fades 1 -> 0 */
+@keyframes mobileRouteExitBackward {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0) scale(0.995);
+  }
+}
+
+/* Applied exclusively to mobile/tablet viewports (< 1024px) */
+@media (max-width: 1023px) {
+  .mobile-route-container {
+    position: relative;
+    width: 100%;
+    min-height: calc(100vh - 160px);
+    overflow-x: hidden;
+  }
+
+  .mobile-route-enter-forward {
+    animation: mobileRouteEnterForward 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .mobile-route-exit-forward {
+    animation: mobileRouteExitForward 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .mobile-route-enter-backward {
+    animation: mobileRouteEnterBackward 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .mobile-route-exit-backward {
+    animation: mobileRouteExitBackward 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+}
+
+/* Desktop viewports (>= 1024px): Transitions remain unchanged / instant */
+@media (min-width: 1024px) {
+  .mobile-route-container,
+  .mobile-route-enter-forward,
+  .mobile-route-enter-backward,
+  .mobile-route-exit-forward,
+  .mobile-route-exit-backward {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    position: static !important;
+  }
+}
+
+/* Accessibility: Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .mobile-route-enter-forward,
+  .mobile-route-enter-backward,
+  .mobile-route-exit-forward,
+  .mobile-route-exit-backward {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
 /* Silky smooth content crossfade (for spotlight switcher & tabs) */
 @keyframes smoothContentFadeIn {
   0% {
