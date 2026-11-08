@@ -274,22 +274,24 @@ body {
     0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
 }
 
-/* Light Mode Mobile Bottom Dock Island (High Contrast, Never Fades on White) */
+/* Light Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
 .light .glass-tab-bar, .glass-tab-bar {
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(24px) saturate(200%) contrast(102%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(200%) contrast(102%) !important;
-  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(240, 246, 255, 0.35) 100%) !important;
+  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
   box-shadow: 
-    0 16px 36px -6px rgba(11, 37, 69, 0.2),
-    0 4px 12px -2px rgba(11, 37, 69, 0.08),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 2px 0 rgba(11, 37, 69, 0.04) !important;
+    0 20px 45px -15px rgba(11, 37, 69, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 2px 0 rgba(11, 37, 69, 0.05),
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.4),
+    0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
 }
 
-/* Dark Mode Desktop Pill Nav */
-.dark .duds-pill-nav {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(8, 14, 28, 0.45) !important;
+/* Dark Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
+.dark .glass-tab-bar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(8, 14, 28, 0.55) !important;
   backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
   border: 1px solid rgba(255, 255, 255, 0.24) !important;
@@ -300,58 +302,6 @@ body {
     inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5),
     inset 0 0 20px 0 rgba(255, 255, 255, 0.06),
     0 0 32px -2px rgba(56, 189, 248, 0.28) !important;
-}
-
-/* Dark Mode Mobile Bottom Dock Island */
-.dark .glass-tab-bar {
-  background: rgba(10, 20, 36, 0.88) !important;
-  backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  box-shadow: 
-    0 24px 50px -12px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.1),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5) !important;
-}
-
-/* ================================================================= */
-/* 🫧 PRESTIGE CORNER BUBBLE REFLECTIONS FOR LIQUID GLASS DOCK        */
-/* ================================================================= */
-.glass-tab-bar::before,
-.light .glass-tab-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: 
-    /* Top-Left Corner Bubble Reflection: Icy Blue + Soft Silver */
-    radial-gradient(ellipse 65px 36px at 6% 16%, rgba(186, 230, 253, 0.55) 0%, rgba(224, 231, 255, 0.28) 45%, transparent 75%),
-    /* Bottom-Left Corner Bubble Refraction: Subtle Cyan + Lavender */
-    radial-gradient(ellipse 60px 32px at 7% 84%, rgba(165, 243, 252, 0.38) 0%, rgba(238, 242, 255, 0.18) 50%, transparent 75%),
-    /* Top-Right Corner Bubble Reflection: Lavender + Silver Frost */
-    radial-gradient(ellipse 65px 36px at 94% 16%, rgba(224, 231, 255, 0.50) 0%, rgba(186, 230, 253, 0.28) 45%, transparent 75%),
-    /* Bottom-Right Corner Bubble Refraction: Icy Blue + Soft Cyan */
-    radial-gradient(ellipse 60px 32px at 93% 84%, rgba(165, 243, 252, 0.35) 0%, rgba(224, 231, 255, 0.16) 50%, transparent 75%),
-    /* Delicate Upper Rim Glossy Specular Ribbon */
-    linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 30%, transparent 65%);
-  z-index: 1;
-  transition: opacity 0.35s ease;
-}
-
-.dark .glass-tab-bar::before {
-  background: 
-    /* Top-Left Corner Bubble Reflection: Restrained Cyan + Deep Blue */
-    radial-gradient(ellipse 65px 36px at 6% 16%, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.14) 45%, transparent 75%),
-    /* Bottom-Left Corner Bubble Refraction: Violet / Deep Blue */
-    radial-gradient(ellipse 60px 32px at 7% 84%, rgba(139, 92, 246, 0.20) 0%, rgba(56, 189, 248, 0.10) 50%, transparent 75%),
-    /* Top-Right Corner Bubble Reflection: Violet + Cyan */
-    radial-gradient(ellipse 65px 36px at 94% 16%, rgba(168, 85, 247, 0.24) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 75%),
-    /* Bottom-Right Corner Bubble Refraction: Restrained Cyan */
-    radial-gradient(ellipse 60px 32px at 93% 84%, rgba(56, 189, 248, 0.22) 0%, rgba(99, 102, 241, 0.08) 50%, transparent 75%),
-    /* Delicate Upper Rim Glossy Specular Ribbon */
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.10) 30%, transparent 65%);
 }
 
 /* Clean Specular Rim Bevel (Uniform Full Coverage, Zero Graphical Artifacts) */
@@ -583,12 +533,12 @@ body {
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 14px 0 rgba(0, 0, 0, 0.45) !important;
 }
 
-/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock */
+/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Matching Header Glider) */
 #mobile-dock-glider {
   position: absolute;
   pointer-events: none;
   will-change: transform, width;
-  border-radius: 16px;
+  border-radius: 9999px;
   z-index: 0;
   transform: translateZ(0);
   transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
@@ -600,29 +550,25 @@ body {
 }
 
 .light #mobile-dock-glider {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.9) 100%) !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  background: rgba(11, 37, 69, 0.08) !important;
+  border: 1px solid rgba(11, 37, 69, 0.12) !important;
   box-shadow: 
-    0 4px 14px -1px rgba(11, 37, 69, 0.14),
-    0 1px 3px 0 rgba(11, 37, 69, 0.08),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 1.5px 0 rgba(11, 37, 69, 0.04) !important;
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.95), 
+    0 2px 8px -1px rgba(11, 37, 69, 0.10) !important;
 }
 
 .dark #mobile-dock-glider {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(19, 36, 64, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
   box-shadow: 
-    0 6px 20px -2px rgba(0, 0, 0, 0.65),
-    0 2px 6px 0 rgba(0, 0, 0, 0.4),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 1.5px 0 rgba(0, 0, 0, 0.35) !important;
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35), 
+    0 4px 14px 0 rgba(0, 0, 0, 0.45) !important;
 }
 
 .is-dragging #mobile-dock-glider {
   transform: translateZ(0) scale(0.985);
   box-shadow: 
-    0 8px 24px -2px rgba(11, 37, 69, 0.24),
+    0 8px 24px -2px rgba(11, 37, 69, 0.2),
     inset 0 1.5px 2px 0 rgba(255, 255, 255, 1) !important;
 }
 
@@ -632,7 +578,7 @@ body {
     inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.5) !important;
 }
 
-/* 🔍 Apple-Inspired Active Navigation Item Optical Magnification & Specular Glow */
+/* Active Navigation Item Optical Magnification & Clean Specular Glow */
 .mobile-tab-inner {
   transform-origin: center center;
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, filter 0.24s ease;
@@ -641,15 +587,15 @@ body {
 }
 
 .mobile-tab-btn.is-active .mobile-tab-inner {
-  transform: scale(1.085) translateZ(0);
+  transform: scale(1.08) translateZ(0);
 }
 
 .light .mobile-tab-btn.is-active .mobile-tab-inner {
-  filter: drop-shadow(0 1.5px 3.5px rgba(11, 37, 69, 0.16));
+  filter: drop-shadow(0 1px 2px rgba(11, 37, 69, 0.16));
 }
 
 .dark .mobile-tab-btn.is-active .mobile-tab-inner {
-  filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.28));
+  filter: drop-shadow(0 1px 4px rgba(56, 189, 248, 0.3));
 }
 
 /* ================================================================= */
