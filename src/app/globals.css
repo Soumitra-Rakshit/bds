@@ -105,11 +105,98 @@
   :root {
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
+
+    /* 🏛️ BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (LIGHT) */
+    --glass-canvas-bg: #f4f7fb;
+    --glass-grain-opacity: 0.038;
+
+    /* Level 1: Subtle (Inputs, Chips, Secondary Controls, Table Rows) */
+    --glass-subtle-bg: rgba(255, 255, 255, 0.68);
+    --glass-subtle-blur: 12px;
+    --glass-subtle-saturate: 160%;
+    --glass-subtle-border: rgba(15, 23, 42, 0.08);
+    --glass-subtle-shadow: 0 2px 8px -2px rgba(11, 37, 69, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+
+    /* Level 2: Standard (Content Cards, Tournament Cards, Notice Feed, Profile Cards) */
+    --glass-standard-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(244, 248, 255, 0.62) 100%);
+    --glass-standard-blur: 18px;
+    --glass-standard-saturate: 180%;
+    --glass-standard-border: rgba(255, 255, 255, 0.85);
+    --glass-standard-shadow: 
+      0 10px 30px -8px rgba(11, 37, 69, 0.08), 
+      0 2px 6px -1px rgba(11, 37, 69, 0.04), 
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95);
+    --glass-standard-hover-shadow: 
+      0 18px 40px -8px rgba(11, 37, 69, 0.13), 
+      0 4px 10px -2px rgba(11, 37, 69, 0.06), 
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 1);
+    --glass-standard-hover-border: rgba(19, 64, 116, 0.25);
+
+    /* Level 3: Elevated (Modals, Dialogs, Floating Islands, Drawers, Dropdowns) */
+    --glass-elevated-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 247, 255, 0.86) 100%);
+    --glass-elevated-blur: 26px;
+    --glass-elevated-saturate: 210%;
+    --glass-elevated-border: rgba(255, 255, 255, 0.95);
+    --glass-elevated-shadow: 
+      0 24px 54px -12px rgba(11, 37, 69, 0.16), 
+      0 8px 20px -4px rgba(11, 37, 69, 0.08), 
+      inset 0 2px 2.5px 0 rgba(255, 255, 255, 1);
+
+    /* Inputs, Selects & Form Fields */
+    --glass-input-bg: rgba(255, 255, 255, 0.72);
+    --glass-input-blur: 12px;
+    --glass-input-border: rgba(15, 23, 42, 0.12);
+    --glass-input-shadow: inset 0 1.5px 2px rgba(11, 37, 69, 0.04), 0 1px 2px rgba(255, 255, 255, 0.8);
+    --glass-input-focus-border: rgba(19, 64, 116, 0.5);
+    --glass-input-focus-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), inset 0 1.5px 2px rgba(11, 37, 69, 0.04);
   }
 
   .dark {
     --background: 222 47% 5%;
     --foreground: 210 40% 98%;
+
+    /* 🏛️ BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (DARK) */
+    --glass-canvas-bg: #071324;
+    --glass-grain-opacity: 0.024;
+
+    /* Level 1: Subtle */
+    --glass-subtle-bg: rgba(15, 23, 42, 0.5);
+    --glass-subtle-blur: 12px;
+    --glass-subtle-saturate: 160%;
+    --glass-subtle-border: rgba(255, 255, 255, 0.08);
+    --glass-subtle-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+
+    /* Level 2: Standard */
+    --glass-standard-bg: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(10, 18, 34, 0.58) 100%);
+    --glass-standard-blur: 18px;
+    --glass-standard-saturate: 180%;
+    --glass-standard-border: rgba(255, 255, 255, 0.14);
+    --glass-standard-shadow: 
+      0 12px 32px -6px rgba(0, 0, 0, 0.65), 
+      0 2px 6px 0 rgba(0, 0, 0, 0.4), 
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.12);
+    --glass-standard-hover-shadow: 
+      0 20px 45px -6px rgba(0, 0, 0, 0.85), 
+      0 4px 12px 0 rgba(0, 0, 0, 0.5), 
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.2);
+    --glass-standard-hover-border: rgba(255, 255, 255, 0.25);
+
+    /* Level 3: Elevated */
+    --glass-elevated-bg: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(8, 16, 32, 0.78) 100%);
+    --glass-elevated-blur: 26px;
+    --glass-elevated-saturate: 210%;
+    --glass-elevated-border: rgba(255, 255, 255, 0.22);
+    --glass-elevated-shadow: 
+      0 30px 60px -12px rgba(0, 0, 0, 0.9), 
+      inset 0 2px 2.5px 0 rgba(255, 255, 255, 0.25);
+
+    /* Inputs, Selects & Form Fields */
+    --glass-input-bg: rgba(15, 23, 42, 0.55);
+    --glass-input-blur: 12px;
+    --glass-input-border: rgba(255, 255, 255, 0.12);
+    --glass-input-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.4);
+    --glass-input-focus-border: rgba(56, 189, 248, 0.5);
+    --glass-input-focus-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), inset 0 1.5px 2px rgba(0, 0, 0, 0.4);
   }
 }
 
@@ -228,25 +315,20 @@ body {
     inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5) !important;
 }
 
-/* Prismatic Chromatic Dispersion Fringe around Rim */
+/* Clean Specular Rim Bevel (Uniform Full Coverage, Zero Graphical Artifacts) */
 .duds-pill-nav::after, .glass-tab-bar::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(115deg, 
-    rgba(255, 255, 255, 0.9) 0%, 
-    rgba(56, 189, 248, 0.65) 20%, 
-    transparent 38%, 
-    transparent 62%, 
-    rgba(244, 63, 94, 0.55) 82%, 
-    rgba(255, 255, 255, 0.9) 100%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  padding: 1.2px;
-  opacity: 0.88;
+  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.85);
+  opacity: 0.9;
+}
+
+.dark .duds-pill-nav::after, .dark .glass-tab-bar::after {
+  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.3);
+  opacity: 0.8;
 }
 
 /* Authentic Grainy Noise Texture & Frosted Scrim for Mobile Viewport */
@@ -531,35 +613,107 @@ body {
   filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.28));
 }
 
-/* Editorial Card Motion */
+/* ================================================================= */
+/* 💎 BDS GLOBAL FROSTED-GRAIN GLASS HIERARCHY (EXCLUDING NAVIGATION)*/
+/* ================================================================= */
+
+/* Level 1: Subtle Glass Surface (Chips, Inputs, Table Rows, Minor Badges) */
+.glass-surface-subtle {
+  background: var(--glass-subtle-bg) !important;
+  backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
+  border: 1px solid var(--glass-subtle-border) !important;
+  box-shadow: var(--glass-subtle-shadow) !important;
+}
+
+/* Level 2: Standard Glass Surface (Content Cards, Panels, Notice Feed, Tournament Cards) */
+.glass-surface-standard,
 .editorial-card {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, background-color 0.25s ease !important;
+  background: var(--glass-standard-bg) !important;
+  backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate)) !important;
+  border: 1px solid var(--glass-standard-border) !important;
+  box-shadow: var(--glass-standard-shadow) !important;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease !important;
   will-change: transform, box-shadow;
   backface-visibility: hidden;
   transform: translateZ(0);
 }
+
+/* Subtle fine grain texture pseudo-element on cards for genuine frosted-glass feel */
+.glass-surface-standard::before,
+.editorial-card::before,
+.glass-surface-elevated::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+  z-index: 1;
+}
+
+/* Card content stays cleanly above pseudo-element */
+.glass-surface-standard > *,
+.editorial-card > *,
+.glass-surface-elevated > * {
+  position: relative;
+  z-index: 2;
+}
+
+.glass-surface-standard:hover,
 .editorial-card:hover {
   transform: translateY(-2.5px) translateZ(0) !important;
+  box-shadow: var(--glass-standard-hover-shadow) !important;
+  border-color: var(--glass-standard-hover-border) !important;
 }
 
-.light .editorial-card {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(11, 37, 69, 0.1);
-  box-shadow: 0 4px 20px -2px rgba(11, 37, 69, 0.05);
-}
-.light .editorial-card:hover {
-  box-shadow: 0 14px 32px -6px rgba(11, 37, 69, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04) !important;
-  border-color: rgba(19, 64, 116, 0.25) !important;
+/* Level 3: Elevated Glass Surface (Modals, Dialogs, Floating Islands, Drawers, Dropdowns) */
+.glass-surface-elevated {
+  background: var(--glass-elevated-bg) !important;
+  backdrop-filter: blur(var(--glass-elevated-blur)) saturate(var(--glass-elevated-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-elevated-blur)) saturate(var(--glass-elevated-saturate)) !important;
+  border: 1px solid var(--glass-elevated-border) !important;
+  box-shadow: var(--glass-elevated-shadow) !important;
+  position: relative;
+  overflow: hidden;
 }
 
-.dark .editorial-card {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+/* Glass Inputs, Search Fields & Dropdowns */
+.glass-input {
+  background: var(--glass-input-bg) !important;
+  backdrop-filter: blur(var(--glass-input-blur)) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(var(--glass-input-blur)) saturate(160%) !important;
+  border: 1px solid var(--glass-input-border) !important;
+  box-shadow: var(--glass-input-shadow) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
-.dark .editorial-card:hover {
-  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.75), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.18) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
+
+.glass-input:focus {
+  border-color: var(--glass-input-focus-border) !important;
+  box-shadow: var(--glass-input-focus-shadow) !important;
+}
+
+/* Frosted Secondary Buttons */
+.glass-btn-secondary {
+  background: var(--glass-subtle-bg) !important;
+  backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
+  border: 1px solid var(--glass-subtle-border) !important;
+  box-shadow: var(--glass-subtle-shadow) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.glass-btn-secondary:hover {
+  background: var(--glass-standard-bg) !important;
+  border-color: var(--glass-standard-hover-border) !important;
+  transform: translateY(-1px);
+}
+
+.glass-btn-secondary:active {
+  transform: scale(0.97);
 }
 
 /* ================================================================= */

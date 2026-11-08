@@ -82,7 +82,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-[#0B172A] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
+      <div className="glass-surface-elevated rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -119,7 +119,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
             </div>
 
             {/* Reference Code Box */}
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+            <div className="p-4 rounded-2xl glass-surface-subtle text-center space-y-2">
               <div className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
                 Official Reference Code
               </div>
@@ -175,7 +175,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[#0B2545] dark:text-amber-200 flex items-center justify-between">
+            <div className="p-3 rounded-xl glass-surface-subtle text-[#0B2545] dark:text-amber-200 flex items-center justify-between border-l-4 border-l-amber-500">
               <div>
                 <span className="text-xs text-amber-600 dark:text-amber-400 uppercase font-bold block">Tournament</span>
                 <strong className="font-bold text-xs sm:text-sm">{tournamentTitle}</strong>
@@ -197,7 +197,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                     <select
                       name={field.name}
                       required={field.required}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
                     >
                       {field.options?.map((opt) => (
                         <option key={opt} value={opt}>
@@ -211,7 +211,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       required={field.required}
                       placeholder={field.placeholder}
                       rows={2}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
                     />
                   ) : (
                     <input
@@ -219,7 +219,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       type={field.type}
                       required={field.required}
                       placeholder={field.placeholder}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
                     />
                   )}
 
@@ -229,7 +229,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
               ))}
               {/* Optional Delegation Verification Document / Slip */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
+              <div className="p-3.5 rounded-2xl glass-surface-subtle space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
@@ -250,7 +250,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="flex-1 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm transition">
+                  <label className="flex-1 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-white/20 glass-surface-subtle hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm transition">
                     <FileUp className="w-4 h-4 text-emerald-500" />
                     <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
                       {attachmentMeta?.name ? attachmentMeta.name : "Select Image (PNG, JPG, WebP) or PDF"}

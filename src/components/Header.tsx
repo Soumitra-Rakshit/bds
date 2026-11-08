@@ -206,7 +206,7 @@ export default function Header() {
       >
         <div
           data-glass-state={glassState}
-          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 sm:px-6 lg:px-6 xl:px-8 py-2.5 sm:py-3 lg:py-3.5 xl:py-4 min-h-[62px] sm:min-h-[66px] lg:min-h-[76px] xl:min-h-[80px] flex items-center justify-between shadow-md relative"
+          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 sm:px-6 lg:px-7 xl:px-8 py-3 sm:py-3.5 lg:py-4 xl:py-4.5 min-h-[66px] sm:min-h-[72px] lg:min-h-[82px] xl:min-h-[88px] flex items-center justify-between shadow-md relative"
         >
           {/* Subtle Monochromatic Noise Texture with Dynamic Scroll Opacity */}
           <div

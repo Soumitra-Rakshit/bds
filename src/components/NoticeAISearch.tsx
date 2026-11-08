@@ -15,9 +15,8 @@ import {
   X,
   FileText,
   Calendar,
-  ExternalLink,
   Download,
-  ArrowRight,
+  ExternalLink,
   CornerDownLeft,
 } from "lucide-react";
 
@@ -25,6 +24,7 @@ interface NoticeAISearchProps {
   notices: NoticeItem[];
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  selectedYear?: string;
   onSelectNotice?: (notice: NoticeItem) => void;
 }
 
@@ -32,6 +32,7 @@ export default function NoticeAISearch({
   notices,
   searchQuery,
   onSearchChange,
+  selectedYear = "ALL",
   onSelectNotice,
 }: NoticeAISearchProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -66,7 +67,10 @@ export default function NoticeAISearch({
 
   // Handle Tab / ArrowRight key to accept predictive ghost text
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if ((e.key === "Tab" || (e.key === "ArrowRight" && inputRef.current?.selectionStart === searchQuery.length)) && predictedWord) {
+    if (
+      (e.key === "Tab" || (e.key === "ArrowRight" && inputRef.current?.selectionStart === searchQuery.length)) &&
+      predictedWord
+    ) {
       e.preventDefault();
       onSearchChange(predictedWord);
     } else if (e.key === "Escape") {
@@ -79,14 +83,14 @@ export default function NoticeAISearch({
     inputRef.current?.focus();
   };
 
-  // Helper for computing ghost completion suffix
+  // Compute ghost completion suffix
   const ghostSuffix =
     predictedWord && predictedWord.toLowerCase().startsWith(searchQuery.toLowerCase())
       ? predictedWord.slice(searchQuery.length)
       : "";
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-xl">
+    <div ref={containerRef} className="relative w-full sm:w-80 md:w-96 shrink-0">
       {/* Search Input Container */}
       <div className="relative flex items-center">
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
@@ -118,7 +122,7 @@ export default function NoticeAISearch({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search circulars by title, intent, or keywords..."
-            className="w-full min-h-[44px] pl-9 pr-16 py-2.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20 transition-all shadow-sm"
+            className="glass-input w-full min-h-[44px] pl-9 pr-16 py-2.5 rounded-full text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-sm"
           />
         </div>
 
@@ -142,9 +146,9 @@ export default function NoticeAISearch({
 
       {/* Predictive Dropdown Panel */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-white/95 dark:bg-[#071324]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-white/5 animate-fade-in">
+        <div className="glass-surface-elevated absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-100/60 dark:divide-white/5 animate-fade-in">
           {/* Section 1: Suggested Topics */}
-          <div className="p-3 sm:p-4 space-y-2">
+          <div className="p-3 sm:p-4 space-y-2 relative z-10">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -168,7 +172,7 @@ export default function NoticeAISearch({
                   key={idx}
                   type="button"
                   onClick={() => handleApplyHint(hint.targetQuery)}
-                  className="text-left px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-amber-500/10 hover:border-amber-500/30 dark:hover:bg-amber-400/10 text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 text-xs transition flex items-center gap-1.5 group"
+                  className="text-left px-3 py-1.5 rounded-xl glass-surface-subtle hover:border-amber-500/30 text-slate-700 dark:text-slate-200 text-xs transition flex items-center gap-1.5 group"
                 >
                   <span className="font-semibold group-hover:text-amber-600 dark:group-hover:text-amber-400">
                     {hint.text}
@@ -183,7 +187,7 @@ export default function NoticeAISearch({
 
           {/* Section 2: Live Matched Notices Preview */}
           {searchQuery.trim().length > 0 && (
-            <div className="p-3 sm:p-4 space-y-2 bg-slate-50/50 dark:bg-black/20">
+            <div className="p-3 sm:p-4 space-y-2 relative z-10">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-blue-500" />
@@ -215,7 +219,7 @@ export default function NoticeAISearch({
                           if (onSelectNotice) onSelectNotice(notice);
                           setIsOpen(false);
                         }}
-                        className="p-2.5 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200/60 dark:border-white/5 transition flex items-center justify-between gap-3 cursor-pointer group"
+                        className="p-2.5 rounded-xl glass-surface-subtle hover:border-blue-500/30 transition flex items-center justify-between gap-3 cursor-pointer group"
                       >
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center gap-2">
@@ -238,7 +242,7 @@ export default function NoticeAISearch({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
+                                className="p-1.5 rounded-lg glass-surface-subtle text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
                                 title="Download PDF"
                               >
                                 <Download className="w-3.5 h-3.5" />
@@ -249,7 +253,7 @@ export default function NoticeAISearch({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
+                                className="p-1.5 rounded-lg glass-surface-subtle text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
                                 title="Open Link"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
@@ -266,8 +270,8 @@ export default function NoticeAISearch({
           )}
 
           {/* Section 3: Footer tip */}
-          <div className="px-3.5 py-2.5 bg-slate-100/70 dark:bg-black/40 flex items-center justify-between text-xs text-slate-500">
-            <span>Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/10 font-mono text-xs">Tab ⇥</kbd> to accept predicted word</span>
+          <div className="px-3.5 py-2.5 glass-surface-subtle flex items-center justify-between text-xs text-slate-500 relative z-10">
+            <span>Press <kbd className="px-1.5 py-0.5 rounded glass-surface-subtle font-mono text-xs">Tab ⇥</kbd> to accept predicted word</span>
             <span>ESC to close</span>
           </div>
         </div>
