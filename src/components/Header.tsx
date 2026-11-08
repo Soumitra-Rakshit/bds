@@ -173,31 +173,23 @@ export default function Header() {
 
   return (
     <>
-      {/* 🍏 Dynamic Content Blur Near Header — Progressive Apple-Inspired Proximity Gradient */}
+      {/* 🍏 Dynamic Content Blur Near Header — Multi-Step Progressive Apple Blur */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed top-0 left-0 right-0 h-36 sm:h-44 md:hidden z-30 transition-opacity duration-350 ease-out ${
-          glassState === "top"
-            ? "opacity-0"
-            : glassState === "down"
-            ? "opacity-75"
-            : "opacity-100"
-        }`}
+        className="pointer-events-none fixed top-0 left-0 right-0 h-36 sm:h-44 md:hidden z-30 overflow-hidden"
       >
-        <div className="apple-proximity-blur-container absolute inset-0">
-          {/* Progressive Backdrop Blur Filter */}
-          <div className="absolute inset-0 apple-proximity-backdrop" />
-          
-          {/* Soft Liquid Glass Diffusion Tint Gradient */}
-          <div className="absolute inset-0 apple-proximity-tint" />
-          
-          {/* Monochromatic Grain Texture with Progressive Taper */}
-          <div
-            className={`absolute inset-0 bg-grainy-noise pointer-events-none transition-opacity duration-350 ${
-              glassState === "up" ? "opacity-25" : "opacity-10"
-            } [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]`}
-          />
-        </div>
+        {/* Step 1: Subtle initial softening (4px) entering at bottom of zone */}
+        <div className="absolute inset-0 apple-blur-step-1" />
+        {/* Step 2: Medium approach blur (10px) in upper 70% */}
+        <div className="absolute inset-0 apple-blur-step-2" />
+        {/* Step 3: Strong proximity blur (18px) approaching header */}
+        <div className="absolute inset-0 apple-blur-step-3" />
+        {/* Step 4: Full frosted blur (28px) right behind header */}
+        <div className="absolute inset-0 apple-blur-step-4" />
+        {/* Diffusion tint that melts content into canvas */}
+        <div className="absolute inset-0 apple-blur-tint" />
+        {/* Fine monochromatic grain */}
+        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
       </div>
 
       <header

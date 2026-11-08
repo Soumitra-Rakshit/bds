@@ -66,10 +66,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 1;
+        const insetX = 2;
         setGliderStyle({
           left: targetBtn.offsetLeft + insetX,
-          width: Math.max(targetBtn.offsetWidth - insetX * 2, 50),
+          width: Math.max(targetBtn.offsetWidth - insetX * 2, 48),
           opacity: 1,
         });
       } else {
@@ -214,8 +214,8 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
             }px)`,
             width: `${gliderStyle.width || 60}px`,
             opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
-            height: "46px",
-            top: "3px",
+            height: "50px",
+            top: "4px",
           }}
         />
 
