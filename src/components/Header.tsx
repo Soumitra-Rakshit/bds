@@ -17,9 +17,14 @@ export default function Header() {
   const [isDark, setIsDark] = useState(false);
   const glassState = useAppleGlassScroll({ topThreshold: 18, deltaThreshold: 8 });
   const [activeHref, setActiveHref] = useState<string>(pathname);
+  const [hoveredHref, setHoveredHref] = useState<string | null>(null);
   const [gliderStyle, setGliderStyle] = useState({ left: 0, top: 0, width: 0, height: 0, opacity: 0 });
+  const navContainerRef = React.useRef<HTMLElement>(null);
   const isManualNavRef = React.useRef(false);
   const manualNavTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const targetHref = hoveredHref || activeHref;
+  const isHovering = Boolean(hoveredHref && hoveredHref !== activeHref);
 
   useEffect(() => {
     const isDarkMode = document.documentElement.classList.contains("dark");
@@ -120,13 +125,17 @@ export default function Header() {
 
   useIsomorphicLayoutEffect(() => {
     const updateGlider = () => {
-      const activeBtn = document.querySelector(`[data-nav-href="${activeHref}"]`) as HTMLElement;
-      if (activeBtn && activeBtn.offsetWidth > 0) {
+      if (!navContainerRef.current) return;
+      const targetBtn = navContainerRef.current.querySelector(
+        `[data-nav-href="${targetHref}"]`
+      ) as HTMLElement;
+
+      if (targetBtn && targetBtn.offsetWidth > 0) {
         setGliderStyle({
-          left: activeBtn.offsetLeft,
-          top: activeBtn.offsetTop,
-          width: activeBtn.offsetWidth,
-          height: activeBtn.offsetHeight,
+          left: targetBtn.offsetLeft,
+          top: targetBtn.offsetTop,
+          width: targetBtn.offsetWidth,
+          height: targetBtn.offsetHeight,
           opacity: 1,
         });
       } else {
@@ -136,14 +145,22 @@ export default function Header() {
 
     updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
-    const timeoutId = setTimeout(updateGlider, 60);
+    const timeoutId = setTimeout(updateGlider, 50);
+
+    let ro: ResizeObserver | null = null;
+    if (navContainerRef.current && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(updateGlider);
+      ro.observe(navContainerRef.current);
+    }
     window.addEventListener("resize", updateGlider);
+
     return () => {
       cancelAnimationFrame(rafId);
       clearTimeout(timeoutId);
+      if (ro) ro.disconnect();
       window.removeEventListener("resize", updateGlider);
     };
-  }, [activeHref]);
+  }, [targetHref]);
 
   const handleNavClick = (href: string, e: React.MouseEvent) => {
     setActiveHref(href);
@@ -244,9 +261,15 @@ export default function Header() {
         {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
         <div className="hidden lg:flex items-center gap-1.5 xl:gap-3 shrink-0">
           {/* Navigation Links with Glider */}
-          <nav className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full">
+          <nav
+            ref={navContainerRef}
+            onMouseLeave={() => setHoveredHref(null)}
+            className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full"
+            aria-label="Desktop Navigation Menu"
+          >
             <div
               id="desktop-pill-glider"
+              className={isHovering ? "is-hovering" : ""}
               style={{
                 transform: `translateX(${gliderStyle.left}px)`,
                 top: `${gliderStyle.top}px`,
@@ -258,20 +281,35 @@ export default function Header() {
 
             {siteContent.navigation.map((item) => {
               const isActive = activeHref === item.href;
+              const isTarget = targetHref === item.href;
               return (
                 <Link
                   key={item.id}
                   href={item.href}
                   prefetch={true}
                   data-nav-href={item.href}
-                  onClick={(e) => handleNavClick(item.href, e)}
-                  className={`relative z-10 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
-                    isActive
-                      ? "text-[#0B2545] dark:text-white font-bold"
-                      : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
+                  onMouseEnter={() => setHoveredHref(item.href)}
+                  onFocus={() => setHoveredHref(item.href)}
+                  onBlur={() => setHoveredHref(null)}
+                  onClick={(e) => {
+                    handleNavClick(item.href, e);
+                    setHoveredHref(null);
+                  }}
+                  className={`desktop-nav-link relative z-10 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-full whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
+                    isActive ? "is-active font-extrabold" : ""
                   }`}
                 >
-                  {item.label}
+                  <span
+                    className={`desktop-nav-inner ${
+                      isActive
+                        ? "text-[#0B2545] dark:text-white font-extrabold"
+                        : isTarget
+                        ? "text-[#0B2545] dark:text-white"
+                        : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
