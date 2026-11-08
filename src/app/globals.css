@@ -260,22 +260,8 @@ body {
 }
 
 /* Light Mode Desktop Pill Nav */
-.light .duds-pill-nav, .duds-pill-nav {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(240, 246, 255, 0.28) 100%) !important;
-  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.75) !important;
-  box-shadow: 
-    0 20px 45px -15px rgba(11, 37, 69, 0.14),
-    0 0 0 1px rgba(255, 255, 255, 0.6),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1.5px 2px 0 rgba(11, 37, 69, 0.05),
-    inset 0 0 18px 0 rgba(255, 255, 255, 0.4),
-    0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
-}
-
-/* Light Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
-.light .glass-tab-bar, .glass-tab-bar {
+.light .duds-pill-nav,
+:root:not(.dark) .duds-pill-nav {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(240, 246, 255, 0.35) 100%) !important;
   backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
@@ -289,7 +275,24 @@ body {
     0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
 }
 
-/* Dark Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
+/* Light Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
+.light .glass-tab-bar, 
+:root:not(.dark) .glass-tab-bar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(240, 246, 255, 0.35) 100%) !important;
+  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow: 
+    0 20px 45px -15px rgba(11, 37, 69, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1.5px 2px 0 rgba(11, 37, 69, 0.05),
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.4),
+    0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
+}
+
+/* Dark Mode Desktop Header & Mobile Bottom Dock (Unified Dark Smoked Liquid Glass) */
+.dark .duds-pill-nav,
 .dark .glass-tab-bar {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(8, 14, 28, 0.55) !important;
   backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
@@ -532,15 +535,19 @@ body {
 }
 
 .light #desktop-pill-glider {
-  background: rgba(11, 37, 69, 0.09) !important;
-  border: 1px solid rgba(11, 37, 69, 0.14) !important;
-  box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.95), 0 2px 8px -1px rgba(11, 37, 69, 0.12) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 1), 
+    0 4px 12px -2px rgba(11, 37, 69, 0.14) !important;
 }
 
 .dark #desktop-pill-glider {
-  background: rgba(255, 255, 255, 0.16) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35), 0 4px 14px 0 rgba(0, 0, 0, 0.45) !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow: 
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.45), 
+    0 4px 14px 0 rgba(0, 0, 0, 0.40) !important;
 }
 
 /* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Matching Header Glider) */
