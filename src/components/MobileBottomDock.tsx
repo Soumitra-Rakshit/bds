@@ -66,10 +66,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 2;
+        const insetX = 1;
         setGliderStyle({
           left: targetBtn.offsetLeft + insetX,
-          width: Math.max(targetBtn.offsetWidth - insetX * 2, 44),
+          width: Math.max(targetBtn.offsetWidth - insetX * 2, 50),
           opacity: 1,
         });
       } else {
@@ -190,7 +190,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   return (
     <nav
-      className={`glass-tab-bar md:hidden z-50 px-2 py-1 shadow-2xl select-none ${
+      className={`glass-tab-bar md:hidden z-50 px-2.5 py-1.5 shadow-2xl select-none ${
         isDragging ? "is-dragging" : ""
       }`}
       aria-label="Mobile Navigation Dock"
@@ -203,7 +203,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
-        className="grid grid-cols-5 relative h-[52px] sm:h-[56px] items-center text-center cursor-grab active:cursor-grabbing"
+        className="grid grid-cols-5 relative h-[58px] sm:h-[62px] items-center text-center cursor-grab active:cursor-grabbing"
       >
         {/* 🍎 Sliding Fluid Convex Glider (Follows finger during drag or springs into place) */}
         <div
@@ -242,7 +242,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
                 />
               </div>
               <span
-                className={`text-[11px] tracking-tight leading-none ${
+                className={`text-[10px] sm:text-[10.5px] tracking-tight leading-tight whitespace-nowrap ${
                   isActive ? "font-extrabold" : "font-medium"
                 }`}
               >
@@ -261,7 +261,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
                 data-haptic="medium"
                 aria-label="Open Institutional Menu"
                 onClick={(e) => handleTabClick(tab, index, e)}
-                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[50px] transition-transform ${
+                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[54px] sm:h-[58px] transition-transform ${
                   isActive ? "is-active font-extrabold" : ""
                 }`}
               >
@@ -278,7 +278,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
               data-dock-id={tab.id}
               data-haptic="light"
               onClick={(e) => handleTabClick(tab, index, e)}
-              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[50px] transition-transform ${
+              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[54px] sm:h-[58px] transition-transform ${
                 isActive ? "is-active font-extrabold" : ""
               }`}
             >
