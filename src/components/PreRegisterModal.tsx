@@ -5,6 +5,7 @@ import { X, Trophy, Check, Copy, CheckCircle2, FileUp, Sparkles } from "lucide-r
 import { useCMS } from "@/context/CMSContext";
 import { submitRegistration, RegistrationRecord } from "@/lib/supabase";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
+import { haptics } from "@/lib/haptics";
 
 interface PreRegisterModalProps {
   isOpen: boolean;
@@ -54,15 +55,22 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
       status: "Pending Verification",
     };
 
-    await submitRegistration(newRecord);
-    setSubmitting(false);
-    setSubmittedRecord(newRecord);
+    try {
+      await submitRegistration(newRecord);
+      setSubmitting(false);
+      setSubmittedRecord(newRecord);
+      haptics.success();
+    } catch {
+      setSubmitting(false);
+      haptics.error();
+    }
   };
 
   const copyRefCode = () => {
     if (submittedRecord?.reference_code) {
       navigator.clipboard.writeText(submittedRecord.reference_code);
       setCopied(true);
+      haptics.success();
       setTimeout(() => setCopied(false), 2500);
     }
   };

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Calendar, FileText, BookOpen, Menu } from "lucide-react";
+import { haptics } from "@/lib/haptics";
 
 interface MobileBottomDockProps {
   onToggleDrawer: () => void;
@@ -163,9 +164,13 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
         {/* Tab 5: Menu Trigger */}
         <button
-          onClick={onToggleDrawer}
+          onClick={() => {
+            haptics.medium();
+            onToggleDrawer();
+          }}
           id="m-tab-menu"
           aria-label="Open Institutional Menu"
+          data-haptic="medium"
           className="mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
         >
           <Menu className="w-[19px] h-[19px] mb-0.5" strokeWidth={1.8} />

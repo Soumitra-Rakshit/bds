@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { siteContent } from "@/content/siteContent";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import { haptics } from "@/lib/haptics";
 import {
   Phone,
   Mail,
@@ -141,7 +142,10 @@ export default function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      haptics.error();
+      return;
+    }
 
     setIsSubmitting(true);
     setFieldErrors({});
@@ -178,8 +182,10 @@ export default function ContactPage() {
         targetEmail: data.targetEmail || "bddebaterssociety@gmail.com",
         mailtoUrl: data.mailtoUrl,
       });
+      haptics.success();
     } catch (err: any) {
       setFieldErrors({ form: err.message || "Failed to transmit message. Please check connection." });
+      haptics.error();
     } finally {
       setIsSubmitting(false);
     }

@@ -21,6 +21,7 @@ import {
 } from "@/content/siteContent";
 import { Users, CheckCircle, MapPin, Calendar, Trophy, Clock, X, Filter, Check, ExternalLink, ImageIcon, Globe, Radio, ArrowRight, Sparkles, AlertCircle, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
+import { haptics } from "@/lib/haptics";
 
 export default function TournamentsPage() {
   const { tournaments, circuitTournaments, addCircuitTournament, openPreRegisterModal } = useCMS();
@@ -256,6 +257,7 @@ export default function TournamentsPage() {
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors);
+      haptics.error();
       return;
     }
     setValidationErrors({});
@@ -295,6 +297,7 @@ export default function TournamentsPage() {
     });
 
     setSubmitted(true);
+    haptics.success();
   };
 
   return (

@@ -18,6 +18,7 @@ import {
   Search,
 } from "lucide-react";
 import { getAIPredictions, searchPublicKnowledge, PublicSearchResult } from "@/lib/publicAISearch";
+import { haptics } from "@/lib/haptics";
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -157,8 +158,12 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
             </div>
 
             <button
-              onClick={onClose}
+              onClick={() => {
+                haptics.light();
+                onClose();
+              }}
               aria-label="Close Menu"
+              data-haptic="light"
               className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 active:scale-95 transition shrink-0"
             >
               <X className="w-4 h-4" />
@@ -196,7 +201,11 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                 <button
                   key={word}
                   type="button"
-                  onClick={() => setSearchQuery(word)}
+                  data-haptic="selection"
+                  onClick={() => {
+                    haptics.selection();
+                    setSearchQuery(word);
+                  }}
                   className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/5 whitespace-nowrap shrink-0 transition"
                 >
                   {word}

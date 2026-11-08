@@ -8,6 +8,7 @@ import MobileBottomDock from "./MobileBottomDock";
 import MobileDrawer from "./MobileDrawer";
 import PreRegisterModal from "./PreRegisterModal";
 import RoutePreloader from "./RoutePreloader";
+import HapticsListener from "./HapticsListener";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal } from "@/context/PortalContext";
 import { recordTrafficHit } from "@/lib/trafficAnalytics";
@@ -67,6 +68,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   return (
     <div className="relative min-h-screen flex flex-col justify-between">
       <RoutePreloader />
+      <HapticsListener />
       <div>
         <Header />
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 lg:pt-20 pb-32 md:pb-24">

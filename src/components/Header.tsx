@@ -7,6 +7,7 @@ import { useCMS } from "@/context/CMSContext";
 import { siteContent } from "@/content/siteContent";
 import { Sun, Moon } from "lucide-react";
 import { useAppleGlassScroll } from "@/hooks/useAppleGlassScroll";
+import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
@@ -26,6 +27,7 @@ export default function Header() {
   }, []);
 
   const toggleTheme = () => {
+    haptics.medium();
     const html = document.documentElement;
     if (html.classList.contains("dark")) {
       html.classList.remove("dark");
@@ -192,11 +194,11 @@ export default function Header() {
 
       <header
         data-glass-state={glassState}
-        className="sticky top-2 sm:top-3.5 z-40 w-full max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 transition-all duration-300"
+        className="sticky top-2 sm:top-3 md:top-4 z-40 w-full max-w-7xl 2xl:max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 transition-all duration-300"
       >
         <div
           data-glass-state={glassState}
-          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full px-3.5 sm:px-6 py-2 sm:py-3.5 min-h-[54px] sm:min-h-[70px] flex items-center justify-between shadow-md relative overflow-hidden"
+          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 sm:px-6 lg:px-6 xl:px-8 py-2.5 sm:py-3 lg:py-3.5 xl:py-4 min-h-[62px] sm:min-h-[66px] lg:min-h-[76px] xl:min-h-[80px] flex items-center justify-between shadow-md relative"
         >
           {/* Subtle Monochromatic Noise Texture with Dynamic Scroll Opacity */}
           <div
@@ -206,7 +208,7 @@ export default function Header() {
 
           {/* Brand Left */}
         <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 xl:w-12 xl:h-12 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
             <svg
               className="w-4.5 h-4.5 sm:w-5 sm:h-5 lg:w-5.5 lg:h-5.5 text-amber-300"
               viewBox="0 0 24 24"
@@ -218,23 +220,23 @@ export default function Header() {
             </svg>
           </div>
           <div>
-            <div className="font-extrabold text-[13px] sm:text-[14.5px] lg:text-[15px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
+            <div className="font-extrabold text-[13px] sm:text-[14px] lg:text-[14.5px] xl:text-[15.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
               <span>{brand.shortName}</span>
               <span className="hidden sm:inline text-slate-400 text-xs font-normal">|</span>
-              <span className="hidden sm:inline text-xs sm:text-[13.5px] lg:text-[14px] font-bold text-[#0B2545] dark:text-slate-200 font-sans">
+              <span className="hidden sm:inline text-xs sm:text-[13px] lg:text-[13.5px] xl:text-[14px] font-bold text-[#0B2545] dark:text-slate-200 font-sans">
                 {brand.name}
               </span>
             </div>
-            <div className="text-xs sm:text-[13px] lg:text-[13.5px] text-rose-700 dark:text-rose-400 font-semibold tracking-wide font-editorial-bn leading-tight whitespace-nowrap mt-0.5">
+            <div className="text-xs sm:text-[12.5px] lg:text-[13px] xl:text-[13.5px] text-rose-700 dark:text-rose-400 font-semibold tracking-wide font-editorial-bn leading-tight whitespace-nowrap mt-0.5">
               {brand.sloganBn}
             </div>
           </div>
         </Link>
 
         {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
-        <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
+        <div className="hidden lg:flex items-center gap-1.5 xl:gap-3 shrink-0">
           {/* Navigation Links with Glider */}
-          <nav className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full">
+          <nav className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full">
             <div
               id="desktop-pill-glider"
               style={{
@@ -255,7 +257,7 @@ export default function Header() {
                   prefetch={true}
                   data-nav-href={item.href}
                   onClick={(e) => handleNavClick(item.href, e)}
-                  className={`relative z-10 px-2.5 xl:px-3.5 py-2 rounded-full whitespace-nowrap transition-colors duration-200 ${
+                  className={`relative z-10 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
                     isActive
                       ? "text-[#0B2545] dark:text-white font-bold"
                       : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
@@ -268,13 +270,13 @@ export default function Header() {
           </nav>
 
           {/* Subtle Vertical Divider between Nav and Theme Toggle */}
-          <div className="w-px h-5 xl:h-6 bg-slate-300/80 dark:bg-white/15 mx-0.5 shrink-0" />
+          <div className="w-px h-5 xl:h-6 bg-slate-300/80 dark:bg-white/15 mx-1 xl:mx-1.5 shrink-0" />
 
           {/* Theme Toggle (Desktop) */}
           <button
             onClick={toggleTheme}
             aria-label="Toggle Theme"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center bg-white/60 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/60 dark:border-white/10 active:scale-95 transition shrink-0"
+            className="w-9 h-9 xl:w-10 xl:h-10 rounded-full flex items-center justify-center bg-white/70 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/70 dark:border-white/10 active:scale-95 transition shrink-0"
           >
             {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
           </button>
