@@ -86,14 +86,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       <RoutePreloader />
       <HapticsListener />
-      <div>
-        <Header />
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 lg:pt-20 pb-32 md:pb-24">
-          <MobilePageTransition>
-            {children}
-          </MobilePageTransition>
-        </main>
-      </div>
+      
+      <Header />
+      
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 lg:pt-20 pb-32 md:pb-24 flex-1 w-full">
+        <MobilePageTransition>
+          {children}
+        </MobilePageTransition>
+      </main>
 
       <Footer />
 
