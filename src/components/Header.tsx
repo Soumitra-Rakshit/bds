@@ -236,7 +236,7 @@ export default function Header() {
         {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
         <div className="hidden lg:flex items-center gap-1.5 xl:gap-3 shrink-0">
           {/* Navigation Links with Glider */}
-          <nav className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full">
+          <nav className="desktop-nav relative flex items-center gap-1 xl:gap-1.5 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 px-1 py-1 rounded-full bg-slate-900/[0.035] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.08]">
             <div
               id="desktop-pill-glider"
               style={{
@@ -257,10 +257,10 @@ export default function Header() {
                   prefetch={true}
                   data-nav-href={item.href}
                   onClick={(e) => handleNavClick(item.href, e)}
-                  className={`relative z-10 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-full whitespace-nowrap transition-colors duration-200 ${
+                  className={`relative z-10 px-3.5 xl:px-4 py-1.5 xl:py-2 min-h-[34px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
                     isActive
-                      ? "text-[#0B2545] dark:text-white font-bold"
-                      : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white"
+                      ? "text-[#0B2545] dark:text-white font-extrabold tracking-tight"
+                      : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
                   }`}
                 >
                   {item.label}
