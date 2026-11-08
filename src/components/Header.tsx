@@ -15,7 +15,7 @@ export default function Header() {
   const pathname = usePathname();
   const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
-  const glassState = useAppleGlassScroll({ topThreshold: 18, deltaThreshold: 8 });
+  const glassState = useAppleGlassScroll({ topThreshold: 12, deltaThreshold: 6 });
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({ left: 0, top: 0, width: 0, height: 0, opacity: 0 });
   const isManualNavRef = React.useRef(false);
@@ -173,23 +173,23 @@ export default function Header() {
 
   return (
     <>
-      {/* 🍏 Dynamic Content Blur Near Header — Multi-Step Progressive Apple Blur */}
+      {/* 🍏 Dynamic Content Blur Near Header — Compact Spread & Only Active When Scrolling Starts */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 right-0 h-36 sm:h-44 md:hidden z-30 overflow-hidden"
+        className={`pointer-events-none fixed top-0 left-0 right-0 h-[80px] sm:h-[86px] md:hidden z-30 overflow-hidden transition-opacity duration-300 ease-out ${
+          glassState === "top" ? "opacity-0" : "opacity-100"
+        }`}
       >
-        {/* Step 1: Subtle initial softening (4px) entering at bottom of zone */}
+        {/* Step 1: Soft approach blur (6px) */}
         <div className="absolute inset-0 apple-blur-step-1" />
-        {/* Step 2: Medium approach blur (10px) in upper 70% */}
+        {/* Step 2: Medium proximity blur (14px) */}
         <div className="absolute inset-0 apple-blur-step-2" />
-        {/* Step 3: Strong proximity blur (18px) approaching header */}
+        {/* Step 3: Full frosted blur (26px) right behind header */}
         <div className="absolute inset-0 apple-blur-step-3" />
-        {/* Step 4: Full frosted blur (28px) right behind header */}
-        <div className="absolute inset-0 apple-blur-step-4" />
-        {/* Diffusion tint that melts content into canvas */}
+        {/* Diffusion tint that melts content smoothly into background */}
         <div className="absolute inset-0 apple-blur-tint" />
         {/* Fine monochromatic grain */}
-        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
+        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]" />
       </div>
 
       <header

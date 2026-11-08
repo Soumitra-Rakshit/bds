@@ -328,55 +328,46 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
 }
 
-/* Multi-Step Progressive Apple Proximity Blur (Active on Mobile, z-30) */
+/* Multi-Step Progressive Apple Proximity Blur (Compact Spread, z-30) */
 .apple-blur-step-1 {
-  backdrop-filter: blur(4px) saturate(150%);
-  -webkit-backdrop-filter: blur(4px) saturate(150%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, rgba(0, 0, 0, 0.6) 75%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, rgba(0, 0, 0, 0.6) 75%, transparent 100%);
+  backdrop-filter: blur(6px) saturate(160%);
+  -webkit-backdrop-filter: blur(6px) saturate(160%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
 }
 
 .apple-blur-step-2 {
-  backdrop-filter: blur(10px) saturate(175%);
-  -webkit-backdrop-filter: blur(10px) saturate(175%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0, 0, 0, 0.7) 62%, transparent 85%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, rgba(0, 0, 0, 0.7) 62%, transparent 85%);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 90%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 90%);
 }
 
 .apple-blur-step-3 {
-  backdrop-filter: blur(18px) saturate(200%);
-  -webkit-backdrop-filter: blur(18px) saturate(200%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgba(0, 0, 0, 0.8) 50%, transparent 70%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgba(0, 0, 0, 0.8) 50%, transparent 70%);
-}
-
-.apple-blur-step-4 {
-  backdrop-filter: blur(28px) saturate(220%);
-  -webkit-backdrop-filter: blur(28px) saturate(220%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 24%, rgba(0, 0, 0, 0.85) 42%, transparent 58%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 24%, rgba(0, 0, 0, 0.85) 42%, transparent 58%);
+  backdrop-filter: blur(26px) saturate(220%);
+  -webkit-backdrop-filter: blur(26px) saturate(220%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 80%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 80%);
 }
 
 .light .apple-blur-tint, .apple-blur-tint {
   background: linear-gradient(to bottom,
-    rgba(244, 247, 251, 0.90) 0%,
-    rgba(244, 247, 251, 0.68) 36%,
-    rgba(244, 247, 251, 0.22) 68%,
+    rgba(244, 247, 251, 0.85) 0%,
+    rgba(244, 247, 251, 0.50) 50%,
     transparent 100%
   );
-  mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
 }
 
 .dark .apple-blur-tint {
   background: linear-gradient(to bottom,
-    rgba(7, 19, 36, 0.92) 0%,
-    rgba(7, 19, 36, 0.70) 36%,
-    rgba(7, 19, 36, 0.25) 68%,
+    rgba(7, 19, 36, 0.88) 0%,
+    rgba(7, 19, 36, 0.55) 50%,
     transparent 100%
   );
-  mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
 }
 
 .mobile-frosted-scrim {
