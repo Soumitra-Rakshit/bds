@@ -21,16 +21,16 @@ export default function Footer() {
                 </svg>
               </div>
               <div>
-                <div className="text-lg font-black tracking-wider text-white font-editorial-en">
+                <div className="text-xl font-black tracking-wider text-white font-editorial-en">
                   {brand.shortName}
                 </div>
-                <div className="text-xs font-bold text-amber-400 font-editorial-bn leading-tight">
+                <div className="text-sm font-semibold text-amber-400 font-editorial-bn leading-tight mt-0.5">
                   {brand.sloganBn}
                 </div>
               </div>
             </div>
 
-            <p className="text-slate-300 text-xs leading-relaxed max-w-sm font-sans">
+            <p className="text-slate-300 text-sm leading-relaxed max-w-md font-sans">
               {brand.overview}
             </p>
 
@@ -66,8 +66,8 @@ export default function Footer() {
 
           {/* Col 2: Navigation */}
           <div className="md:col-span-2 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Explore</h4>
-            <ul className="space-y-2 text-xs text-slate-400">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 font-editorial-en">Explore</h4>
+            <ul className="space-y-2.5 text-sm text-slate-300">
               <li><Link href="/" prefetch={true} className="hover:text-amber-300 transition">Home</Link></li>
               <li><Link href="/#about" prefetch={true} className="hover:text-amber-300 transition">About BDS</Link></li>
               <li><Link href="/tournaments" prefetch={true} className="hover:text-amber-300 transition">Debate Calendar</Link></li>
@@ -79,8 +79,8 @@ export default function Footer() {
 
           {/* Col 3: Executive Panel & Contact */}
           <div className="md:col-span-5 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-editorial-en">Executive Panel</h4>
-            <div className="space-y-2.5 text-xs text-slate-300">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 font-editorial-en">Executive Panel</h4>
+            <div className="space-y-2.5 text-sm text-slate-300">
               <div className="flex items-center gap-2.5 text-slate-300">
                 <Globe className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>Digital Channels & Virtual Circuit (No Physical Office)</span>
@@ -88,33 +88,30 @@ export default function Footer() {
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
                 <div className="flex flex-wrap gap-x-2">
-                  <a href="tel:+8801407402144" className="hover:text-emerald-300 transition">01407402144</a>
+                  <a href="tel:+8801407402144" className="hover:text-emerald-300 transition font-medium">01407402144</a>
                   <span>•</span>
-                  <a href="tel:+8801534685138" className="hover:text-emerald-300 transition">01534685138</a>
+                  <a href="tel:+8801534685138" className="hover:text-emerald-300 transition font-medium">01534685138</a>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
-                <a href={`mailto:${contact.email}`} className="hover:underline break-all">{contact.email}</a>
+                <a href={`mailto:${contact.email}`} className="hover:underline break-all font-medium">{contact.email}</a>
               </div>
             </div>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
+        <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-[13px] text-slate-400">
           <div>
-            © {new Date().getFullYear()} {brand.name}. All rights reserved. <span className="font-editorial-bn font-bold text-amber-400">{brand.sloganBn}</span>
+            © {new Date().getFullYear()} {brand.name}. All rights reserved. <span className="font-editorial-bn font-bold text-amber-400 text-sm ml-1">{brand.sloganBn}</span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Link
-              href="/admin"
-              className="hover:text-white transition flex items-center gap-1.5 text-slate-400 hover:text-amber-400 font-semibold"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>BDS Executive Desk</span>
-            </Link>
+          <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
+            <span className="flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Zero-Trust Architecture</span>
+            </span>
             <span>•</span>
             <span>BST UTC+6</span>
           </div>

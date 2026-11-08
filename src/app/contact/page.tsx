@@ -220,10 +220,10 @@ export default function ContactPage() {
                   {/* Chairman */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
                     <div>
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                         Chairman
                       </span>
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200">
                         Zaman Apple
                       </span>
                     </div>
@@ -238,10 +238,10 @@ export default function ContactPage() {
                   {/* Deputy Chairman */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
                     <div>
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                         Deputy Chairman
                       </span>
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200">
                         Soumitra Rakshit
                       </span>
                     </div>
@@ -420,7 +420,7 @@ export default function ContactPage() {
                   } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20`}
                 />
                 {fieldErrors.fullName && (
-                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.fullName}</p>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.fullName}</p>
                 )}
               </div>
 
@@ -445,9 +445,9 @@ export default function ContactPage() {
                   } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20`}
                   />
                   {fieldErrors.email ? (
-                    <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.email}</p>
+                    <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.email}</p>
                   ) : (
-                    <p className="text-[10px] text-slate-500 mt-1">If provided, must be a valid non-disposable email.</p>
+                    <p className="text-xs text-slate-500 mt-1">If provided, must be a valid non-disposable email.</p>
                   )}
                 </div>
 
@@ -483,9 +483,9 @@ export default function ContactPage() {
                     />
                   </div>
                   {fieldErrors.phone ? (
-                    <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.phone}</p>
+                    <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.phone}</p>
                   ) : (
-                    <p className="text-[10px] text-slate-500 mt-1">Include country code if outside Bangladesh.</p>
+                    <p className="text-xs text-slate-500 mt-1">Include country code if outside Bangladesh.</p>
                   )}
                 </div>
               </div>
@@ -533,11 +533,11 @@ export default function ContactPage() {
                     } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-400 text-xs sm:text-sm`}
                   />
                   {fieldErrors.specifyYourQuery && (
-                    <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium">
+                    <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
                       {fieldErrors.specifyYourQuery}
                     </p>
                   )}
-                  <p className="text-[10.5px] text-amber-700 dark:text-amber-400">
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
                     Provide a specific topic label for inquiries outside the standard options.
                   </p>
                 </div>
@@ -564,7 +564,7 @@ export default function ContactPage() {
                   } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20 leading-relaxed min-h-[120px]`}
                 />
                 {fieldErrors.message && (
-                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.message}</p>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.message}</p>
                 )}
               </div>
 
@@ -582,7 +582,7 @@ export default function ContactPage() {
                   }}
                 />
                 {fieldErrors.turnstile && (
-                  <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium mt-1">
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1">
                     {fieldErrors.turnstile}
                   </p>
                 )}

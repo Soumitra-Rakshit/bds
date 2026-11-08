@@ -20,7 +20,7 @@ export default function LeadershipPage() {
     <div className="space-y-8 sm:space-y-10">
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-amber-500/20 w-fit mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider border border-amber-500/20 w-fit mb-2">
             Society Governance
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
@@ -58,18 +58,18 @@ export default function LeadershipPage() {
             </div>
 
             <div>
-              <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase tracking-wider">
                 {member.role}
               </span>
-              <h2 className="text-base font-bold mt-1.5 font-editorial-en">{member.name}</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">{member.institution}</p>
-              <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">
+              <h2 className="text-base sm:text-lg font-bold mt-1.5 font-editorial-en">{member.name}</h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">{member.institution}</p>
+              <div className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
                 Tenure: {member.tenure}
               </div>
             </div>
 
             {member.bio && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1 border-t border-slate-200 dark:border-slate-800">
+              <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed pt-2 border-t border-slate-200 dark:border-slate-800">
                 {member.bio}
               </p>
             )}

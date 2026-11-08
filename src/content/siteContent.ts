@@ -69,8 +69,8 @@ export const TOURNAMENT_FORMATS: TournamentFormat[] = [
 ];
 
 export const TOURNAMENT_FORMAT_META: Record<string, { short: string; full: string }> = {
-  AP: { short: "AP", full: "AP (Asian Parliamentary 3v3)" },
-  BP: { short: "BP", full: "BP (British Parliamentary 2v2)" },
+  AP: { short: "AP", full: "AP (Asian Parliamentary)" },
+  BP: { short: "BP", full: "BP (British Parliamentary)" },
   Traditionals: { short: "Traditionals", full: "Traditionals (Bangla Traditional Debate)" },
   Australs: { short: "Australs", full: "Australs (Australasian Parliamentary)" },
 };
@@ -403,7 +403,7 @@ export const siteContent = {
       status: "Pre-Registration Open",
       isSignature: true,
       description:
-        "Official Upcoming Event • Asian Parliamentary (3v3) • Unique auction-based team builder drafting • Uniting school, college, and open circuit debaters nationwide.",
+        "Official Upcoming Event • AP (Asian Parliamentary) • Unique auction-based team builder drafting • Uniting school, college, and open circuit debaters nationwide.",
     },
     {
       id: "bds-national-school-college-2026",
@@ -615,13 +615,13 @@ export const siteContent = {
     },
     {
       id: "res-2",
-      title: "Official Asian Parliamentary (AP 3v3) Debate Guidelines & Rulebook",
+      title: "Official Asian Parliamentary (AP) Debate Guidelines & Rulebook",
       category: "Debate Guidelines",
       format: "PDF",
       fileName: "Asian_Parliamentary_Debate_Guidelines_2026.pdf",
       fileUrl: "https://bds.org.bd/docs/ap-rulebook-2026.pdf",
       description:
-        "Standard 3v3 speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
+        "Official speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
       updatedAt: "Jan 2026",
     },
     {

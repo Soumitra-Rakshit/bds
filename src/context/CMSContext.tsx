@@ -177,6 +177,41 @@ export interface FormFieldConfig {
   helpText?: string;
 }
 
+export interface CloudIntegrations {
+  // Database: Supabase / PostgreSQL
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  supabaseServiceRoleKey: string;
+
+  // Cloudflare CDN & Security
+  cloudflareZoneId: string;
+  cloudflareApiToken: string;
+  turnstileSiteKey: string;
+  turnstileSecretKey: string;
+
+  // Storage: Cloudflare R2 / AWS S3
+  storageProvider: "cloudflare_r2" | "aws_s3" | "local";
+  storageAccountId: string;
+  storageAccessKeyId: string;
+  storageSecretAccessKey: string;
+  storageBucketName: string;
+  storagePublicBaseUrl: string;
+
+  // SMTP / Transactional Email
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpPass: string;
+  smtpSenderEmail: string;
+  smtpSenderName: string;
+  smtpSecure: boolean;
+
+  // Subdomain & Production Routing
+  publicDomain: string;
+  adminSubdomain: string;
+  enforceSubdomainIsolation: boolean;
+}
+
 export interface InquiryRecord {
   id: string;
   fullName: string;
@@ -269,9 +304,49 @@ interface CMSContextType {
 
   // Reset
   resetToDefaults: () => void;
+
+  // Cloud & Deployment Integrations Vault
+  integrations: CloudIntegrations;
+  updateIntegrations: (i: Partial<CloudIntegrations>) => void;
+
+  // Pre-Registration Modal State (Universal BDS Event Trigger)
+  isPreRegisterModalOpen: boolean;
+  preRegisterTournamentTitle: string;
+  openPreRegisterModal: (title?: string) => void;
+  closePreRegisterModal: () => void;
 }
 
 const STORAGE_KEY = "bds_cms_master_data_v3";
+
+export const initialIntegrations: CloudIntegrations = {
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://bds-pg-cluster.supabase.co",
+  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bds-anon-public-key",
+  supabaseServiceRoleKey: "",
+
+  cloudflareZoneId: "cf-zone-bds-org-bd",
+  cloudflareApiToken: "",
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "0x4AAAAAAAbdsTurnstileKey",
+  turnstileSecretKey: "",
+
+  storageProvider: "cloudflare_r2",
+  storageAccountId: "cf-acc-bds-bangladesh",
+  storageAccessKeyId: "",
+  storageSecretAccessKey: "",
+  storageBucketName: "bds-media-archives",
+  storagePublicBaseUrl: "https://media.bds.org.bd",
+
+  smtpHost: "smtp.mailgun.org",
+  smtpPort: 587,
+  smtpUser: "postmaster@bds.org.bd",
+  smtpPass: "",
+  smtpSenderEmail: "desk@bds.org.bd",
+  smtpSenderName: "Bangladesh Debaters Society Desk",
+  smtpSecure: true,
+
+  publicDomain: "bds.org.bd",
+  adminSubdomain: "desk.bds.org.bd",
+  enforceSubdomainIsolation: true,
+};
 
 const initialUsers: AdminUser[] = [
   {
@@ -468,12 +543,12 @@ const initialResources: ResourceItem[] = siteContent.resources || [
   },
   {
     id: "res-2",
-    title: "Official Asian Parliamentary (AP 3v3) Debate Guidelines & Rulebook",
+    title: "Official Asian Parliamentary (AP) Debate Guidelines & Rulebook",
     category: "Debate Guidelines",
     format: "PDF",
     fileName: "Asian_Parliamentary_Debate_Guidelines_2026.pdf",
     fileUrl: "https://bds.org.bd/docs/ap-rulebook-2026.pdf",
-    description: "Standard 3v3 speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
+    description: "Official speaker roles, points of information (POI), reply speech rules, and national adjudicator guidelines.",
     updatedAt: "Jan 2026",
   },
   {
@@ -519,6 +594,20 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AdminUser>(initialUsers[0]);
   const [formFields, setFormFields] = useState<FormFieldConfig[]>(initialFormFields);
   const [securityLogs, setSecurityLogs] = useState<SecurityLogItem[]>(initialSecurityLogs);
+  const [integrations, setIntegrations] = useState<CloudIntegrations>(initialIntegrations);
+
+  // Pre-Registration Modal State
+  const [isPreRegisterModalOpen, setIsPreRegisterModalOpen] = useState(false);
+  const [preRegisterTournamentTitle, setPreRegisterTournamentTitle] = useState("BDS Invitationals 2026");
+
+  const openPreRegisterModal = (title?: string) => {
+    if (title) setPreRegisterTournamentTitle(title);
+    setIsPreRegisterModalOpen(true);
+  };
+
+  const closePreRegisterModal = () => {
+    setIsPreRegisterModalOpen(false);
+  };
 
   // Initialize from LocalStorage
   useEffect(() => {
@@ -529,6 +618,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         if (parsed.brand) setBrand(parsed.brand);
         if (parsed.contact) setContact(parsed.contact);
         if (parsed.socials) setSocials(parsed.socials);
+        if (parsed.integrations) setIntegrations({ ...initialIntegrations, ...parsed.integrations });
         if (parsed.tournaments) {
           setTournaments(
             parsed.tournaments.map((t: TournamentItem) => ({
@@ -608,6 +698,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     currentUser?: AdminUser;
     formFields?: FormFieldConfig[];
     securityLogs?: SecurityLogItem[];
+    integrations?: CloudIntegrations;
   }) => {
     try {
       const current = {
@@ -623,6 +714,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         currentUser: data.currentUser || currentUser,
         formFields: data.formFields || formFields,
         securityLogs: data.securityLogs || securityLogs,
+        integrations: data.integrations || integrations,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
     } catch (e) {
@@ -1083,6 +1175,14 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     updateFormField(id, { enabled });
   };
 
+  const updateIntegrations = (i: Partial<CloudIntegrations>) => {
+    setIntegrations((prev) => {
+      const updated = { ...prev, ...i };
+      saveAll({ integrations: updated });
+      return updated;
+    });
+  };
+
   const resetToDefaults = () => {
     if (confirm("Reset all CMS content to original BDS defaults? This will restore original settings.")) {
       localStorage.removeItem(STORAGE_KEY);
@@ -1098,6 +1198,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(initialUsers[0]);
       setFormFields(initialFormFields);
       setSecurityLogs(initialSecurityLogs);
+      setIntegrations(initialIntegrations);
     }
   };
 
@@ -1116,6 +1217,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     currentUser,
     formFields,
     securityLogs,
+    integrations,
 
     updateBrand,
     updateContact,
@@ -1165,7 +1267,13 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     deleteFormField,
     toggleFormField,
 
+    updateIntegrations,
     resetToDefaults,
+
+    isPreRegisterModalOpen,
+    preRegisterTournamentTitle,
+    openPreRegisterModal,
+    closePreRegisterModal,
   }), [
     brand,
     contact,
@@ -1181,6 +1289,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     currentUser,
     formFields,
     securityLogs,
+    integrations,
+    isPreRegisterModalOpen,
+    preRegisterTournamentTitle,
   ]);
 
   return (

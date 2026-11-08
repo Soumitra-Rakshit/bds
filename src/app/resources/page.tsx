@@ -130,11 +130,11 @@ export default function ResourcesPage() {
                 {/* Header & Badges */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-[#0B2545]/10 text-[#0B2545] dark:bg-amber-400/10 dark:text-amber-300 border border-[#0B2545]/20 dark:border-amber-400/20 uppercase tracking-wide">
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#0B2545]/10 text-[#0B2545] dark:bg-amber-400/10 dark:text-amber-300 border border-[#0B2545]/20 dark:border-amber-400/20 uppercase tracking-wide">
                       {res.category}
                     </span>
 
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-white/10 uppercase">
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-white/10 uppercase">
                       {res.format || "PDF"}
                     </span>
                   </div>
@@ -144,7 +144,7 @@ export default function ResourcesPage() {
                   </h3>
 
                   {res.description && (
-                    <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
                       {res.description}
                     </p>
                   )}
@@ -152,7 +152,7 @@ export default function ResourcesPage() {
 
                 {/* Footer Action */}
                 <div className="pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between gap-3">
-                  <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate max-w-[200px] sm:max-w-[240px]">
+                  <div className="text-xs font-mono text-slate-400 dark:text-slate-500 truncate max-w-[200px] sm:max-w-[240px]">
                     {res.fileName || "Official Document"}
                   </div>
 
@@ -161,7 +161,7 @@ export default function ResourcesPage() {
                       href={res.fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-[#0B2545] dark:text-white text-xs font-bold transition shadow-sm shrink-0"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-[#0B2545] dark:text-white text-xs sm:text-sm font-bold transition shadow-sm shrink-0"
                     >
                       <span>Open Link</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -172,7 +172,7 @@ export default function ResourcesPage() {
                       download={res.fileName || true}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition shadow-sm shrink-0 active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs sm:text-sm font-bold transition shadow-sm shrink-0 active:scale-95"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download</span>

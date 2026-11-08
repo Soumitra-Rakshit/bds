@@ -41,8 +41,8 @@ export interface SearchResultItem {
 // Hidden AI Semantic Intent Dictionary (Domain Knowledge Graph for Bangladesh Debating Circuit)
 const SEMANTIC_INTENT_GRAPH: Record<string, string[]> = {
   // Debate Formats
-  ap: ["asian parliamentary", "3v3", "invitationals", "prime minister", "whips", "reply"],
-  bp: ["british parliamentary", "2v2", "worlds", "opening government", "closing opposition"],
+  ap: ["asian parliamentary", "invitationals", "prime minister", "whips", "reply"],
+  bp: ["british parliamentary", "worlds", "opening government", "closing opposition"],
   iv: ["inter-varsity", "varsity", "university", "inter varsity", "college", "campus"],
   ic: ["inter-club", "club", "institutional club", "society"],
   is: ["inter-school", "school", "secondary", "cadet"],
@@ -192,19 +192,18 @@ export function performAdminAISearch(
   (sources.notices || []).forEach((n) => {
     const titleScore = scoreText(n.title);
     const catScore = scoreText(n.category);
-    const refScore = scoreText(n.ref);
     const summaryScore = scoreText(n.summary);
 
-    const totalScore = Math.max(titleScore * 1.2, catScore, refScore, summaryScore * 0.7);
+    const totalScore = Math.max(titleScore * 1.2, catScore, summaryScore * 0.7);
 
     if (totalScore >= 20) {
       results.push({
         id: `notice-${n.id}`,
         title: n.title,
-        subtitle: `Ref: ${n.ref} • ${n.date} • ${n.category}`,
+        subtitle: `${n.date} • ${n.category || "Official Notice"}`,
         category: "notice",
         categoryLabel: "Notice / Gazette",
-        badge: n.category,
+        badge: n.category || "Notice",
         targetTab: "notices",
         score: totalScore,
         snippet: n.summary.slice(0, 110) + "...",
@@ -216,8 +215,8 @@ export function performAdminAISearch(
   (sources.registrations || []).forEach((r) => {
     const teamScore = scoreText(r.team_name);
     const instScore = scoreText(r.institution);
-    const contactScore = scoreText(r.contact_email);
-    const phoneScore = scoreText(r.contact_phone);
+    const contactScore = scoreText(r.leader_email);
+    const phoneScore = scoreText(r.leader_phone);
     const tourScore = scoreText(r.tournament_title);
     const statusScore = scoreText(r.status);
 
@@ -225,16 +224,16 @@ export function performAdminAISearch(
 
     if (totalScore >= 20) {
       results.push({
-        id: `reg-${r.id}`,
+        id: `reg-${r.id || r.reference_code}`,
         title: r.team_name,
-        subtitle: `${r.institution} • ${r.tournament_title}`,
+        subtitle: `${r.institution} • ${r.tournament_title || "BDS Invitationals"}`,
         category: "registration",
         categoryLabel: "Pre-Registration",
         badge: r.status,
         targetTab: "registrations",
         score: totalScore,
-        snippet: `Contact: ${r.contact_email} | Phone: ${r.contact_phone}`,
-        details: { Status: r.status, Trx: r.transaction_id },
+        snippet: `Contact: ${r.leader_email} | Phone: ${r.leader_phone}`,
+        details: { Status: r.status, Code: r.reference_code },
       });
     }
   });

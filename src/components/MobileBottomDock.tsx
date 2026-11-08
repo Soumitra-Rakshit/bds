@@ -23,10 +23,11 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     pulse?: boolean;
   }
 
+  // Home placed in the middle (Tab index 2 in 5-column layout: Calendar, Notices, Home, Resources, Menu)
   const tabs: TabItem[] = [
-    { id: "home", label: "Home", href: "/", icon: Home },
     { id: "tournaments", label: "Calendar", href: "/tournaments", icon: Calendar },
     { id: "notices", label: "Notices", href: "/notices", icon: FileText },
+    { id: "home", label: "Home", href: "/", icon: Home },
     { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
   ];
 
@@ -46,10 +47,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       }
 
       if (matchedTabEl && matchedTabEl.offsetWidth > 0) {
-        const insetX = 4;
+        const insetX = 2;
         setGliderStyle({
           left: matchedTabEl.offsetLeft + insetX,
-          width: Math.max(matchedTabEl.offsetWidth - insetX * 2, 36),
+          width: Math.max(matchedTabEl.offsetWidth - insetX * 2, 44),
           opacity: 1,
         });
       } else {
@@ -67,26 +68,28 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   return (
     <nav
-      className="glass-tab-bar md:hidden z-50 px-2 py-1 shadow-2xl"
+      className="glass-tab-bar md:hidden z-50 px-2.5 py-1.5 shadow-2xl"
       aria-label="Mobile Navigation Dock"
     >
       <div
         id="mobile-dock-container"
-        className="grid grid-cols-5 relative h-[44px] items-center text-center"
+        className="grid grid-cols-5 relative h-[52px] sm:h-[54px] items-center text-center"
       >
-        {/* Sliding Fluid Convex Glider */}
+        {/* Sliding Fluid Convex Glider (Covers whole icon and text properly) */}
         <div
           id="mobile-dock-glider"
           style={{
             transform: `translateX(${gliderStyle.left}px)`,
             width: `${gliderStyle.width}px`,
             opacity: gliderStyle.opacity,
-            height: "36px",
-            top: "4px",
+            height: "46px",
+            top: "3px",
+            borderRadius: "16px",
           }}
         />
 
-        {tabs.map((tab) => {
+        {/* Tab 1: Calendar */}
+        {tabs.slice(0, 2).map((tab) => {
           const isActive = checkIsActive(tab.href);
           const Icon = tab.icon;
           return (
@@ -95,30 +98,78 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
               href={tab.href}
               prefetch={true}
               data-dock-id={tab.id}
-              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[44px] transition-colors duration-200 active:scale-95 ${
+              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
                 isActive
                   ? "text-[#0B2545] dark:text-white font-extrabold"
                   : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
               }`}
             >
               {tab.pulse && (
-                <span className="absolute top-1 right-2.5 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
+                <span className="absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
               )}
-              <Icon className="w-[18px] h-[18px] mb-0.5" strokeWidth={isActive ? 2.2 : 1.8} />
-              <span className="text-[10px] tracking-tight leading-none">{tab.label}</span>
+              <Icon className="w-[19px] h-[19px] mb-0.5" strokeWidth={isActive ? 2.3 : 1.8} />
+              <span className="text-[11px] font-semibold tracking-tight leading-none">{tab.label}</span>
             </Link>
           );
         })}
 
-        {/* 5th Tab: Menu Trigger */}
+        {/* Tab 3: HOME IN THE EXACT MIDDLE */}
+        {(() => {
+          const homeTab = tabs[2];
+          const isActive = checkIsActive(homeTab.href);
+          const Icon = homeTab.icon;
+          return (
+            <Link
+              key={homeTab.id}
+              href={homeTab.href}
+              prefetch={true}
+              data-dock-id={homeTab.id}
+              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
+                isActive
+                  ? "text-[#0B2545] dark:text-white font-extrabold"
+                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
+              }`}
+            >
+              <div className="relative">
+                <Icon className="w-[20px] h-[20px] mb-0.5" strokeWidth={isActive ? 2.4 : 2} />
+              </div>
+              <span className="text-[11px] font-bold tracking-tight leading-none">{homeTab.label}</span>
+            </Link>
+          );
+        })()}
+
+        {/* Tab 4: Resources */}
+        {(() => {
+          const resTab = tabs[3];
+          const isActive = checkIsActive(resTab.href);
+          const Icon = resTab.icon;
+          return (
+            <Link
+              key={resTab.id}
+              href={resTab.href}
+              prefetch={true}
+              data-dock-id={resTab.id}
+              className={`mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] transition-colors duration-200 active:scale-95 ${
+                isActive
+                  ? "text-[#0B2545] dark:text-white font-extrabold"
+                  : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
+              }`}
+            >
+              <Icon className="w-[19px] h-[19px] mb-0.5" strokeWidth={isActive ? 2.3 : 1.8} />
+              <span className="text-[11px] font-semibold tracking-tight leading-none">{resTab.label}</span>
+            </Link>
+          );
+        })()}
+
+        {/* Tab 5: Menu Trigger */}
         <button
           onClick={onToggleDrawer}
           id="m-tab-menu"
           aria-label="Open Institutional Menu"
-          className="mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[44px] text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
+          className="mobile-tab-btn relative z-10 flex flex-col items-center justify-center h-[50px] text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white active:scale-95 font-medium"
         >
-          <Menu className="w-[18px] h-[18px] mb-0.5" strokeWidth={1.8} />
-          <span className="text-[10px] tracking-tight leading-none">Menu</span>
+          <Menu className="w-[19px] h-[19px] mb-0.5" strokeWidth={1.8} />
+          <span className="text-[11px] font-semibold tracking-tight leading-none">Menu</span>
         </button>
       </div>
     </nav>

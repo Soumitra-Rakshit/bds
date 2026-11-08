@@ -78,10 +78,10 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               Institutional Registration
             </div>
-            <h2 className="text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
+            <h2 className="text-lg sm:text-xl font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
               <Trophy className="w-5 h-5 text-amber-500" />
               <span>Pre-Register Team Delegation</span>
             </h2>
@@ -102,21 +102,21 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
             </div>
 
             <div className="text-center space-y-1">
-              <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
+              <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en">
                 Pre-Registration Received!
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 Your institutional delegation slot has been recorded for executive verification.
               </p>
             </div>
 
             {/* Reference Code Box */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-2">
-              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
+              <div className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
                 Official Reference Code
               </div>
               <div className="flex items-center justify-center gap-2">
-                <span className="font-mono text-lg font-bold text-[#0B2545] dark:text-amber-400 tracking-wider">
+                <span className="font-mono text-xl font-bold text-[#0B2545] dark:text-amber-400 tracking-wider">
                   {submittedRecord.reference_code}
                 </span>
                 <button
@@ -128,11 +128,11 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                   {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                 </button>
               </div>
-              {copied && <div className="text-[10px] text-emerald-600 font-semibold">Copied to clipboard!</div>}
+              {copied && <div className="text-xs text-emerald-600 font-semibold">Copied to clipboard!</div>}
             </div>
 
             {/* Delegation Summary */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5 border border-slate-200/80 dark:border-slate-700/50">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs sm:text-[13px] space-y-2 border border-slate-200/80 dark:border-slate-700/50">
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Tournament:</span>
                 <span className="font-semibold text-slate-900 dark:text-white">{tournamentTitle}</span>
@@ -151,7 +151,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               </div>
             </div>
 
-            <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-center text-slate-500 dark:text-slate-400 leading-relaxed">
               The BDS Executive Panel will contact team leader <strong>{submittedRecord.team_leader_name}</strong> at <strong>{submittedRecord.leader_email}</strong> with slot confirmation and briefing documents.
             </p>
 
@@ -160,28 +160,28 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 setSubmittedRecord(null);
                 onClose();
               }}
-              className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white font-bold text-xs shadow-md transition active:scale-95"
+              className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-95"
             >
               Done
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[#0B2545] dark:text-amber-200 flex items-center justify-between">
+          <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[#0B2545] dark:text-amber-200 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-amber-600 dark:text-amber-400 uppercase font-bold block">Tournament</span>
-                <strong className="font-bold">{tournamentTitle}</strong>
+                <span className="text-xs text-amber-600 dark:text-amber-400 uppercase font-bold block">Tournament</span>
+                <strong className="font-bold text-xs sm:text-sm">{tournamentTitle}</strong>
               </div>
-              <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
                 Pre-Reg Open
               </span>
             </div>
 
             {/* Dynamic Form Questions from CMS */}
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {registrationFields.map((field) => (
                 <div key={field.id}>
-                  <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                  <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
                     {field.label} {field.required && <span className="text-rose-500">*</span>}
                   </label>
 
@@ -189,7 +189,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                     <select
                       name={field.name}
                       required={field.required}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
                     >
                       {field.options?.map((opt) => (
                         <option key={opt} value={opt}>
@@ -203,7 +203,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       required={field.required}
                       placeholder={field.placeholder}
                       rows={2}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
                     />
                   ) : (
                     <input
@@ -211,19 +211,19 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       type={field.type}
                       required={field.required}
                       placeholder={field.placeholder}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm"
                     />
                   )}
 
                   {field.helpText && (
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{field.helpText}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{field.helpText}</p>
                   )}
                 </div>
               ))}
               {/* Optional Delegation Verification Document / Slip */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-1.5">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Delegation Verification / Payment Slip (Optional)</span>
                   </label>
@@ -234,7 +234,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                         setAttachmentUrl("");
                         setAttachmentMeta(null);
                       }}
-                      className="text-[10px] text-rose-500 hover:text-rose-600 font-bold"
+                      className="text-xs text-rose-500 hover:text-rose-600 font-bold"
                     >
                       ✕ Remove
                     </button>
@@ -242,7 +242,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="flex-1 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs transition">
+                  <label className="flex-1 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm transition">
                     <FileUp className="w-4 h-4 text-emerald-500" />
                     <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
                       {attachmentMeta?.name ? attachmentMeta.name : "Select Image (PNG, JPG, WebP) or PDF"}
@@ -279,7 +279,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
 
                 {attachmentMeta && (
-                  <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[10px] flex items-center justify-between">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                       {attachmentMeta.isCompressing ? (
@@ -292,7 +292,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       )}
                     </div>
                     {!attachmentMeta.isCompressing && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[9px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-xs">
                         -{attachmentMeta.percent}% (100% Lossless)
                       </span>
                     )}
@@ -305,7 +305,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md active:scale-95 transition disabled:opacity-50"
+                className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition disabled:opacity-50"
               >
                 {submitting ? "Submitting Delegation..." : "Submit Pre-Registration Delegation"}
               </button>

@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
+import { PortalProvider } from "@/context/PortalContext";
+import { CMSProvider } from "@/context/CMSContext";
 
 // Self-hosted offline-first fonts (Zero external Google Fonts requests)
 const inter = localFont({
@@ -116,7 +118,11 @@ export default function RootLayout({
     <html lang="en" className="light" suppressHydrationWarning>
       <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200`}>
         <SecurityGuard />
-        <ClientLayout>{children}</ClientLayout>
+        <CMSProvider>
+          <PortalProvider>
+            <ClientLayout>{children}</ClientLayout>
+          </PortalProvider>
+        </CMSProvider>
       </body>
     </html>
   );

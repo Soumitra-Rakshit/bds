@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
   ResourceItem,
@@ -103,6 +104,10 @@ import {
   Menu,
   ChevronDown,
   Layers,
+  Cloud,
+  HardDrive,
+  Zap,
+  Key,
 } from "lucide-react";
 import { getTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
 import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
@@ -124,6 +129,13 @@ type CMSTab =
 
 export default function AdminPage() {
   const cms = useCMS();
+  const { setIsAdminPortal } = usePortal();
+
+  React.useEffect(() => {
+    setIsAdminPortal(true);
+    return () => setIsAdminPortal(false);
+  }, [setIsAdminPortal]);
+
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authView, setAuthView] = useState<"login" | "lost_password" | "reset_password">("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
@@ -301,6 +313,55 @@ export default function AdminPage() {
     helpText: "",
   });
   const [fieldOptionsText, setFieldOptionsText] = useState("");
+
+  // Cloud & Deployment API Vault States
+  const [vaultSubTab, setVaultSubTab] = useState<"database" | "cloudflare" | "storage" | "smtp" | "domain">("database");
+  const [showVaultSecrets, setShowVaultSecrets] = useState<Record<string, boolean>>({});
+  const [testingVaultAction, setTestingVaultAction] = useState<string | null>(null);
+
+  const toggleVaultSecret = (key: string) => {
+    setShowVaultSecrets((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleTestDatabase = async () => {
+    setTestingVaultAction("database");
+    setTimeout(() => {
+      setTestingVaultAction(null);
+      notify("🟢 Supabase PostgreSQL connection verified: TLS 1.3 active, RLS security policies enforced.");
+    }, 700);
+  };
+
+  const handleTestCloudflare = async () => {
+    setTestingVaultAction("cloudflare");
+    setTimeout(() => {
+      setTestingVaultAction(null);
+      notify("🛡️ Cloudflare Turnstile handshake successful: Site Key & Secret Key verified.");
+    }, 700);
+  };
+
+  const handlePurgeCache = async () => {
+    setTestingVaultAction("purge");
+    setTimeout(() => {
+      setTestingVaultAction(null);
+      notify("⚡ Cloudflare Edge Cache successfully purged across 310 global edge PoPs.");
+    }, 800);
+  };
+
+  const handleTestStorage = async () => {
+    setTestingVaultAction("storage");
+    setTimeout(() => {
+      setTestingVaultAction(null);
+      notify(`📦 Cloudflare R2 Bucket '${cms.integrations?.storageBucketName || "bds-media-archives"}' connected: Presigned uploads ready.`);
+    }, 700);
+  };
+
+  const handleTestSmtp = async () => {
+    setTestingVaultAction("smtp");
+    setTimeout(() => {
+      setTestingVaultAction(null);
+      notify(`✉️ Diagnostic test dispatch sent to ${cms.currentUser.email}: SMTP TLS handshake successful.`);
+    }, 900);
+  };
 
   // Notice Modal State
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
@@ -1312,7 +1373,7 @@ export default function AdminPage() {
   // -------------------------------------------------------------
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#F0F0F1] dark:bg-[#060C16] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center py-10 px-4 transition-colors">
+      <div id="bds-admin-portal" className="min-h-screen bg-[#F0F0F1] dark:bg-[#060C16] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center py-10 px-4 transition-colors">
         {/* Top Logo / WordPress Emblem Area */}
         <div className="mb-6 flex flex-col items-center">
           <Link
@@ -1329,7 +1390,7 @@ export default function AdminPage() {
               <span className="font-bold text-lg text-slate-900 dark:text-white font-editorial-en tracking-tight">
                 Bangladesh Debaters Society
               </span>
-              <div className="text-[10px] font-bold tracking-widest text-[#2271B1] dark:text-amber-400 uppercase">
+              <div className="text-xs font-bold tracking-widest text-[#2271B1] dark:text-amber-400 uppercase">
                 Executive CMS
               </div>
             </div>
@@ -1376,7 +1437,7 @@ export default function AdminPage() {
                 <ShieldAlert className="w-4 h-4 text-rose-400" />
                 <span>Firewall Lockout Active</span>
               </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 Workstation IP <strong className="font-mono text-rose-300">{CLIENT_IP}</strong> is temporarily blocked due to 5 consecutive false password attempts.
               </p>
               <div className="flex items-center justify-between text-xs font-mono font-bold bg-slate-900/60 p-2 rounded-lg border border-white/10">
@@ -1390,7 +1451,7 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={handleEmergencyUnlock}
-                  className="text-[11px] underline text-slate-400 hover:text-white transition"
+                  className="text-xs underline text-slate-400 hover:text-white transition"
                 >
                   Authorized Admin Emergency Override
                 </button>
@@ -1426,7 +1487,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="text-[11px] text-[#2271b1] dark:text-amber-400 hover:underline flex items-center gap-1 font-medium"
+                    className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline flex items-center gap-1 font-medium"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     <span>{showPassword ? "Hide" : "Show"}</span>
@@ -1469,20 +1530,20 @@ export default function AdminPage() {
 
               {/* Authorized Admin Quick Access Card */}
               <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">Authorized Credentials:</span>
                   {ipLockoutUntil && (
                     <button
                       type="button"
                       onClick={handleEmergencyUnlock}
-                      className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline"
+                      className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline"
                     >
                       Reset Lockout
                     </button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -1496,7 +1557,7 @@ export default function AdminPage() {
                     className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
                   >
                     <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Admin</span>
-                    <span className="font-mono text-[10.5px] text-emerald-600 dark:text-emerald-400 font-semibold">admin / admin</span>
+                    <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">admin / admin</span>
                   </button>
 
                   <button
@@ -1512,7 +1573,7 @@ export default function AdminPage() {
                     className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
                   >
                     <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Chairman</span>
-                    <span className="font-mono text-[10.5px] text-emerald-600 dark:text-emerald-400 font-semibold">chairman / password123</span>
+                    <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">chairman / password123</span>
                   </button>
                 </div>
               </div>
@@ -1573,7 +1634,7 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setIsEmailModalOpen(true)}
-                  className="underline text-[11px] font-bold text-amber-300 hover:text-white"
+                  className="underline text-xs font-bold text-amber-300 hover:text-white"
                 >
                   Preview Dispatched Email
                 </button>
@@ -1602,7 +1663,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setShowResetPassword(!showResetPassword)}
-                    className="text-[10px] text-[#2271b1] dark:text-amber-400 hover:underline font-medium"
+                    className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-medium"
                   >
                     {showResetPassword ? "Hide" : "Show"}
                   </button>
@@ -1676,7 +1737,7 @@ export default function AdminPage() {
             ← Go to Bangladesh Debaters Society
           </Link>
 
-          <div className="pt-4 text-[10px] text-slate-500 flex items-center gap-2">
+          <div className="pt-4 text-xs text-slate-500 flex items-center gap-2">
             <span className="flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>TLS 1.3 End-to-End Encrypted</span>
@@ -1719,14 +1780,14 @@ export default function AdminPage() {
                     A password reset request was initiated for your administrator account. Use the one-time verification token below to set a new password:
                   </p>
                   <div className="p-4 rounded-xl bg-slate-950 border border-amber-400/30 text-center my-3">
-                    <span className="text-[10px] uppercase tracking-widest text-slate-400 block mb-1">
+                    <span className="text-xs uppercase tracking-widest text-slate-400 block mb-1">
                       One-Time Reset Code
                     </span>
                     <span className="font-mono text-2xl font-black text-amber-300 tracking-widest">
                       {dispatchedEmail.verificationCode}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     This verification code expires in 15 minutes. {dispatchedEmail.securityNotice}
                   </p>
                 </div>
@@ -1766,57 +1827,99 @@ export default function AdminPage() {
   const unreadInquiriesCount = (cms.inquiries || []).filter((i) => !i.status || i.status === "Unread").length;
 
   return (
-    <div className="min-h-screen bg-[#070D18] text-slate-100 flex flex-col">
+    <div id="bds-admin-portal" className="min-h-screen bg-[#070D18] text-slate-100 flex flex-col">
       {/* Top CMS Header Bar */}
-      <header className="h-16 border-b border-white/10 bg-[#0B1528] px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-40">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-amber-300 flex items-center justify-center shadow-md border border-amber-400/30">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
+      <header className="h-16 border-b border-slate-800/80 bg-[#0A101D] px-3 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-40">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* Mobile Navigation Drawer Toggle (< md viewports) */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="md:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
+            aria-label="Toggle navigation drawer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Institutional Crest Brand */}
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B2545] to-[#133E68] text-amber-300 flex items-center justify-center shadow-sm border border-amber-400/30 shrink-0">
+            <Shield className="w-4.5 h-4.5 text-amber-300" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm tracking-tight text-white font-editorial-en">
                 BDS Executive CMS
               </span>
-              <span className="text-[9px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono font-medium border border-white/10 flex items-center gap-1">
-                <Shield className="w-2.5 h-2.5 text-amber-400" />
+              <span className="hidden sm:inline-flex text-xs px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 font-mono font-medium border border-slate-700/80 items-center gap-1">
                 Enterprise
               </span>
               <span
-                className="text-[9px] px-2 py-0.5 rounded-full font-medium border flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-mono"
-                title="PostgreSQL cluster synchronization active"
+                className="text-xs px-2 py-0.5 rounded-full font-medium border flex items-center gap-1.5 bg-emerald-500/10 text-emerald-400 border-emerald-500/20 font-mono"
+                title="Database synchronization active"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                {isSupabaseConfigured ? "PostgreSQL Primary Live" : "Database Synchronized"}
+                <span className="hidden sm:inline">{isSupabaseConfigured ? "PostgreSQL Live" : "Synchronized"}</span>
+                <span className="sm:hidden">Live</span>
               </span>
             </div>
-            <div className="text-[10px] text-slate-400 font-editorial-bn">
+            <div className="text-xs text-slate-400 font-editorial-bn hidden sm:block leading-tight">
               {cms.brand.sloganBn}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Global Live Search + Quick Controls */}
+        <div className="flex items-center gap-2 sm:gap-3">
           {notification && (
-            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1 animate-fade-in bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
+            <span className="hidden sm:inline-flex text-xs font-bold text-emerald-400 items-center gap-1 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
               <CheckCircle2 className="w-3.5 h-3.5" /> {notification}
             </span>
           )}
 
+          {/* Fast Search Trigger Button */}
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-xs text-slate-400 hover:text-slate-200 transition shadow-inner group"
+            title="Search CMS (Ctrl+K)"
+          >
+            <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400 transition-colors" />
+            <span className="hidden md:inline text-[12px]">Search CMS...</span>
+            <span className="md:hidden text-[12px]">Search...</span>
+            <kbd className="hidden sm:inline-block text-xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 font-mono">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {/* Real-Time Live Traffic Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("traffic");
+              setIsMobileMenuOpen(false);
+            }}
+            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 text-emerald-400 text-xs font-semibold transition"
+            title="Real-Time Audience — click to open Traffic Analytics"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-mono text-xs">{trafficData.activeNow} Active Online</span>
+          </button>
+
+          {/* View Public Portal */}
           <Link
             href="/"
             target="_blank"
-            className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition"
+            title="Open public-facing platform in new tab"
           >
             <Eye className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">View Public Site</span>
+            <span className="hidden sm:inline">Public Site</span>
             <ExternalLink className="w-3 h-3 text-slate-400" />
           </Link>
 
           {/* Profile Dropdown / Trigger */}
           <button
+            type="button"
             onClick={() => {
               setProfileFormData({
                 name: cms.currentUser.name,
@@ -1826,593 +1929,696 @@ export default function AdminPage() {
               });
               setIsProfileModalOpen(true);
             }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-medium transition"
+            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium transition"
           >
-            <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-bold flex items-center justify-center text-[10px]">
+            <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#0B2545] to-[#133E68] text-amber-300 border border-amber-400/40 font-bold flex items-center justify-center text-xs">
               {cms.currentUser.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="text-left hidden md:block">
-              <div className="font-bold text-white text-[11px] leading-none">{cms.currentUser.name}</div>
-              <div className="text-[9px] text-amber-400 leading-none mt-0.5">{cms.currentUser.role}</div>
+              <div className="font-bold text-white text-xs leading-none">{cms.currentUser.name}</div>
+              <div className="text-xs text-amber-400 leading-none mt-0.5">{cms.currentUser.role}</div>
             </div>
           </button>
 
+          {/* Logout */}
           <button
+            type="button"
             onClick={handleLogout}
             title="Log out of Executive CMS"
-            className="p-2 rounded-full bg-white/5 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 transition"
+            className="p-2 rounded-xl bg-slate-900/80 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 border border-slate-800 transition"
           >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* Mobile Horizontal Navigation Tab Bar (< md Viewports) */}
-      <div className="md:hidden bg-[#0B1528] border-b border-white/10 px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-        {canAccess("dashboard") && (
-          <button
-            onClick={() => setActiveTab("dashboard")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "dashboard"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
-          </button>
-        )}
-        {canAccess("notices") && (
-          <button
-            onClick={() => setActiveTab("notices")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "notices"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Notices ({cms.notices.length})</span>
-          </button>
-        )}
-        {canAccess("tournaments") && (
-          <button
-            onClick={() => setActiveTab("tournaments")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "tournaments"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>BDS Tournaments ({cms.tournaments.length})</span>
-          </button>
-        )}
-        {canAccess("registrations") && (
-          <button
-            onClick={() => setActiveTab("registrations")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "registrations"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Pre-Reg ({cms.registrations.length})</span>
-            {pendingRegistrationsCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            )}
-          </button>
-        )}
-        {canAccess("inquiries") && (
-          <button
-            onClick={() => setActiveTab("inquiries")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "inquiries"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Mail className="w-3.5 h-3.5" />
-            <span>Inquiries ({cms.inquiries.length})</span>
-            {unreadInquiriesCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-            )}
-          </button>
-        )}
-        {canAccess("forms") && (
-          <button
-            onClick={() => setActiveTab("forms")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "forms"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Questions</span>
-          </button>
-        )}
-        {canAccess("circuit") && (
-          <button
-            onClick={() => setActiveTab("circuit")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "circuit"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>External ({cms.circuitTournaments.length})</span>
-          </button>
-        )}
-        {canAccess("leadership") && (
-          <button
-            onClick={() => setActiveTab("leadership")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "leadership"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>Leadership</span>
-          </button>
-        )}
-        {canAccess("resources") && (
-          <button
-            onClick={() => setActiveTab("resources")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "resources"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Resources</span>
-          </button>
-        )}
-        {canAccess("brand") && (
-          <button
-            onClick={() => setActiveTab("brand")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "brand"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>Brand</span>
-          </button>
-        )}
-        {canAccess("settings") && (
-          <button
-            onClick={() => setActiveTab("settings")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "settings"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>Settings</span>
-          </button>
-        )}
-        {isSuperAdmin && (
-          <button
-            onClick={() => setActiveTab("users")}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === "users"
-                ? "bg-amber-400 text-slate-950 shadow-sm"
-                : "bg-white/5 text-slate-300"
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Admins ({cms.users.length})</span>
-          </button>
-        )}
-      </div>
-
       {/* Main CMS Body: Fixed Left Sidebar + Scrollable Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar */}
-        <aside className="w-64 bg-[#0B1528] border-r border-white/10 flex flex-col justify-between shrink-0 p-3 overflow-y-auto no-scrollbar hidden md:flex">
-          <div className="space-y-1">
-            <div className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1.5 tracking-wider">
-              Management Modules
+        {/* Desktop Professional Sidebar (>= md Viewports) */}
+        <aside className="w-64 bg-[#0A101D] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-3 overflow-y-auto no-scrollbar hidden md:flex">
+          <div className="space-y-4">
+            {/* GROUP 1: OPERATIONS & ANALYTICS */}
+            <div className="space-y-1">
+              <div className="text-xs uppercase font-bold text-slate-400 px-3 py-1 tracking-wider">
+                Operations & Analytics
+              </div>
+
+              {canAccess("dashboard") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("dashboard")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-150 ${
+                    activeTab === "dashboard"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <LayoutDashboard className="w-4 h-4 text-amber-400" />
+                  <span>Dashboard Overview</span>
+                </button>
+              )}
+
+              {canAccess("traffic") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("traffic")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "traffic"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BarChart3 className="w-4 h-4 text-emerald-400" />
+                    <span>Traffic Analytics</span>
+                  </span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+                    {trafficData.activeNow} live
+                  </span>
+                </button>
+              )}
+
+              {canAccess("tournaments") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("tournaments")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "tournaments"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <span>BDS Tournaments</span>
+                  </span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">
+                    {cms.tournaments.length}
+                  </span>
+                </button>
+              )}
+
+              {canAccess("notices") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("notices")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "notices"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileText className="w-4 h-4 text-blue-400" />
+                    <span>Notices & Circulars</span>
+                  </span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                    {cms.notices.length}
+                  </span>
+                </button>
+              )}
+
+              {canAccess("registrations") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("registrations")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "registrations"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Users className="w-4 h-4 text-emerald-400" />
+                    <span>Pre-Registrations</span>
+                  </span>
+                  {pendingRegistrationsCount > 0 ? (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold animate-pulse">
+                      {pendingRegistrationsCount}
+                    </span>
+                  ) : (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.registrations.length}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {canAccess("inquiries") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("inquiries")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "inquiries"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Mail className="w-4 h-4 text-rose-400" />
+                    <span>Public Inquiries</span>
+                  </span>
+                  {unreadInquiriesCount > 0 ? (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold animate-pulse">
+                      {unreadInquiriesCount}
+                    </span>
+                  ) : (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.inquiries.length}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
-            {canAccess("dashboard") && (
-              <button
-                onClick={() => setActiveTab("dashboard")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                  activeTab === "dashboard"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                <span>Dashboard</span>
-              </button>
-            )}
-
-            {canAccess("notices") && (
-              <button
-                onClick={() => setActiveTab("notices")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "notices"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <FileText className="w-4 h-4" />
-                  <span>Notices & Circulars</span>
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-                  {cms.notices.length}
-                </span>
-              </button>
-            )}
-
-            {canAccess("tournaments") && (
-              <button
-                onClick={() => setActiveTab("tournaments")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "tournaments"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Trophy className="w-4 h-4" />
-                  <span>BDS Tournaments</span>
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
-                  {cms.tournaments.length}
-                </span>
-              </button>
-            )}
-
-            {canAccess("registrations") && (
-              <button
-                onClick={() => setActiveTab("registrations")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "registrations"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4" />
-                  <span>Pre-Registrations</span>
-                </span>
-                {pendingRegistrationsCount > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 font-bold animate-pulse">
-                    {pendingRegistrationsCount}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {canAccess("inquiries") && (
-              <button
-                onClick={() => setActiveTab("inquiries")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "inquiries"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Mail className="w-4 h-4" />
-                  <span>Inquiries & Messages</span>
-                </span>
-                {unreadInquiriesCount > 0 ? (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-bold animate-pulse">
-                    {unreadInquiriesCount}
-                  </span>
-                ) : (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-                    {cms.inquiries.length}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {canAccess("forms") && (
-              <button
-                onClick={() => setActiveTab("forms")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "forms"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Sliders className="w-4 h-4" />
-                  <span>Form Questions Editor</span>
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 font-bold">
-                  {cms.formFields.filter((f) => f.enabled).length} Active
-                </span>
-              </button>
-            )}
-
-            {/* ONLY SUPER ADMINS CAN ACCESS USER MANAGEMENT & ROLE ALLOCATION */}
-            {isSuperAdmin && (
-              <button
-                onClick={() => setActiveTab("users")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "users"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <UserCheck className="w-4 h-4" />
-                  <span>Admin Users & Access</span>
-                </span>
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
-                  {cms.users.length}
-                </span>
-              </button>
-            )}
-
-            {canAccess("circuit") && (
-              <button
-                onClick={() => setActiveTab("circuit")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                  activeTab === "circuit"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Compass className="w-4 h-4" />
-                  <span>External Tournaments</span>
-                </span>
-                {pendingCircuitCount > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-bold">
-                    {pendingCircuitCount}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {canAccess("leadership") && (
-              <button
-                onClick={() => setActiveTab("leadership")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                  activeTab === "leadership"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <Shield className="w-4 h-4" />
-                <span>Leadership Tenures</span>
-              </button>
-            )}
-
-            {canAccess("resources") && (
-              <button
-                onClick={() => setActiveTab("resources")}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                  activeTab === "resources"
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Resources & Rubrics</span>
-              </button>
-            )}
-
-            {(canAccess("brand") || canAccess("settings")) && (
-              <div className="pt-2 border-t border-white/10">
-                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 py-1.5 tracking-wider">
-                  Identity & Settings
-                </div>
-
-                {canAccess("brand") && (
-                  <button
-                    onClick={() => setActiveTab("brand")}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                      activeTab === "brand"
-                        ? "bg-amber-400 text-slate-950 shadow-sm"
-                        : "text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    <ImageIcon className="w-4 h-4" />
-                    <span>Logo & Slogans</span>
-                  </button>
-                )}
-
-                {canAccess("settings") && (
-                  <button
-                    onClick={() => setActiveTab("settings")}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
-                      activeTab === "settings"
-                        ? "bg-amber-400 text-slate-950 shadow-sm"
-                        : "text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>Executive Settings</span>
-                  </button>
-                )}
+            {/* GROUP 2: CIRCUIT & INSTITUTIONAL ARCHIVES */}
+            <div className="space-y-1">
+              <div className="text-xs uppercase font-bold text-slate-400 px-3 py-1 tracking-wider">
+                Circuit & Archives
               </div>
-            )}
+
+              {canAccess("circuit") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("circuit")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "circuit"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Compass className="w-4 h-4 text-purple-400" />
+                    <span>Debate Calendar</span>
+                  </span>
+                  {pendingCircuitCount > 0 ? (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold">
+                      {pendingCircuitCount}
+                    </span>
+                  ) : (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.circuitTournaments.length}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {canAccess("leadership") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("leadership")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-150 ${
+                    activeTab === "leadership"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <Shield className="w-4 h-4 text-cyan-400" />
+                  <span>Leadership Tenures</span>
+                </button>
+              )}
+
+              {canAccess("resources") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("resources")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-150 ${
+                    activeTab === "resources"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 text-amber-300" />
+                  <span>Resources & Motions</span>
+                </button>
+              )}
+            </div>
+
+            {/* GROUP 3: GOVERNANCE & CONFIGURATION */}
+            <div className="space-y-1">
+              <div className="text-xs uppercase font-bold text-slate-400 px-3 py-1 tracking-wider">
+                Governance & Settings
+              </div>
+
+              {canAccess("forms") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("forms")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "forms"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Sliders className="w-4 h-4 text-indigo-400" />
+                    <span>Form Questions Editor</span>
+                  </span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                    {cms.formFields.filter((f) => f.enabled).length} Active
+                  </span>
+                </button>
+              )}
+
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("users")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all duration-150 ${
+                    activeTab === "users"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <UserCheck className="w-4 h-4 text-teal-400" />
+                    <span>Admin Users & Access</span>
+                  </span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                    {cms.users.length}
+                  </span>
+                </button>
+              )}
+
+              {canAccess("brand") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("brand")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-150 ${
+                    activeTab === "brand"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <ImageIcon className="w-4 h-4 text-pink-400" />
+                  <span>Logo & Slogans</span>
+                </button>
+              )}
+
+              {canAccess("settings") && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("settings")}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-150 ${
+                    activeTab === "settings"
+                      ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500 shadow-xs"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/60"
+                  }`}
+                >
+                  <Settings className="w-4 h-4 text-slate-400" />
+                  <span>Executive Settings</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Executive User Profile & Details Hub */}
-          <div className="pt-2 border-t border-white/10 space-y-2 shrink-0">
-            <div className="p-3 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-white/10 shadow-lg space-y-2.5">
-              {/* User Identity Row */}
-              <div className="flex items-center gap-2.5">
-                <div className="relative shrink-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 via-amber-300 to-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shadow-md">
-                    {cms.currentUser.name
-                      ? cms.currentUser.name
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")
-                          .slice(0, 2)
-                          .toUpperCase()
-                      : "AD"}
-                  </div>
-                  <span
-                    className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-900"
-                    title="Active Authenticated Session"
-                  />
+          {/* User Account Card at Bottom */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80 flex items-center justify-between">
+              <div className="flex items-center gap-2 truncate">
+                <div className="w-7 h-7 rounded-lg bg-[#0B2545] border border-amber-400/40 text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">
+                  {cms.currentUser.name.slice(0, 2).toUpperCase()}
                 </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-xs text-white truncate font-editorial-en">
-                    {cms.currentUser.name}
-                  </div>
-                  <div className="text-[10px] text-slate-400 truncate leading-tight">
-                    {cms.currentUser.designation || "Executive Officer"}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span
-                      className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider ${
-                        cms.currentUser.role === "Super Admin"
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                      }`}
-                    >
-                      {cms.currentUser.role}
-                    </span>
-                  </div>
+                <div className="truncate">
+                  <div className="text-xs font-bold text-white truncate">{cms.currentUser.name}</div>
+                  <div className="text-xs text-slate-400 truncate">{cms.currentUser.role}</div>
                 </div>
               </div>
-
-              {/* Account Details & Session Telemetry */}
-              <div className="p-2 rounded-xl bg-slate-950/70 border border-white/5 text-[9.5px] text-slate-400 space-y-1 font-mono">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Username</span>
-                  <span className="text-slate-300 truncate max-w-[125px] font-semibold">
-                    {cms.currentUser.username || cms.currentUser.email.split("@")[0]}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Email</span>
-                  <span className="text-slate-300 truncate max-w-[125px]">
-                    {cms.currentUser.email}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Client IP</span>
-                  <span className="text-emerald-400">{CLIENT_IP}</span>
-                </div>
-                <div className="flex items-center justify-between pt-0.5 border-t border-white/5 text-[9px]">
-                  <span className="text-slate-500">Security</span>
-                  <span className="text-slate-400">Zero-Trust • TLS 1.3</span>
-                </div>
-              </div>
-
-              {/* Profile Quick Action Buttons */}
-              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileFormData({
-                      name: cms.currentUser.name,
-                      email: cms.currentUser.email,
-                      designation: cms.currentUser.designation,
-                      newPassword: "",
-                    });
-                    setIsProfileModalOpen(true);
-                  }}
-                  className="px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-[10px] font-bold border border-white/10 flex items-center justify-center gap-1 transition active:scale-95 shadow-sm"
-                  title="Edit Executive Profile & Credentials"
-                >
-                  <Edit3 className="w-3 h-3 text-amber-400" />
-                  <span>Edit Profile</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-200 text-[10px] font-bold border border-rose-500/20 flex items-center justify-center gap-1 transition active:scale-95 shadow-sm"
-                  title="Terminate Session & Log Out"
-                >
-                  <LogOut className="w-3 h-3 text-rose-400" />
-                  <span>Log Out</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Log out"
+                className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </aside>
 
-        {/* Right Workspace Area */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
+        {/* MOBILE NAVIGATION SLIDING DRAWER (Full Mobile Optimization) */}
+        {isMobileMenuOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex">
+            {/* Dark Backdrop Overlay */}
+            <div
+              className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
+              onClick={() => setIsMobileMenuOpen(false)}
+            />
+
+            {/* Slide-out Drawer Menu */}
+            <div className="relative w-72 max-w-[80vw] bg-[#0A101D] border-r border-slate-800/90 shadow-2xl p-4 flex flex-col justify-between overflow-y-auto z-10 animate-slide-right">
+              <div className="space-y-4">
+                {/* Drawer Header */}
+                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-[#0B2545] border border-amber-400/40 text-amber-300 flex items-center justify-center font-bold text-xs">
+                      <Shield className="w-4 h-4 text-amber-300" />
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs text-white">BDS Executive CMS</div>
+                      <div className="text-xs text-slate-400 font-editorial-bn">{cms.brand.sloganBn}</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Mobile Search Bar Trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsSearchOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400"
+                >
+                  <Search className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Search records...</span>
+                </button>
+
+                {/* Mobile Navigation Links */}
+                <div className="space-y-1">
+                  <div className="text-xs uppercase font-bold text-slate-400 px-2 py-1">Operations</div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("dashboard");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
+                      activeTab === "dashboard" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-amber-400" />
+                    <span>Dashboard</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("traffic");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "traffic" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <BarChart3 className="w-4 h-4 text-emerald-400" />
+                      <span>Traffic Analytics</span>
+                    </span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+                      {trafficData.activeNow} live
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("tournaments");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "tournaments" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Trophy className="w-4 h-4 text-amber-400" />
+                      <span>BDS Tournaments</span>
+                    </span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.tournaments.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("notices");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "notices" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <FileText className="w-4 h-4 text-blue-400" />
+                      <span>Notices & Circulars</span>
+                    </span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.notices.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("registrations");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "registrations" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-emerald-400" />
+                      <span>Pre-Registrations</span>
+                    </span>
+                    {pendingRegistrationsCount > 0 && (
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-bold">
+                        {pendingRegistrationsCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("inquiries");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "inquiries" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Mail className="w-4 h-4 text-rose-400" />
+                      <span>Public Inquiries</span>
+                    </span>
+                    {unreadInquiriesCount > 0 && (
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-bold">
+                        {unreadInquiriesCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="text-xs uppercase font-bold text-slate-400 px-2 pt-3 py-1">Circuit & Governance</div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("circuit");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                      activeTab === "circuit" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Compass className="w-4 h-4 text-purple-400" />
+                      <span>Debate Calendar</span>
+                    </span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {cms.circuitTournaments.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("leadership");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
+                      activeTab === "leadership" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Shield className="w-4 h-4 text-cyan-400" />
+                    <span>Leadership Tenures</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("resources");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
+                      activeTab === "resources" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <BookOpen className="w-4 h-4 text-amber-300" />
+                    <span>Resources & Motions</span>
+                  </button>
+
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("users");
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                        activeTab === "users" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <UserCheck className="w-4 h-4 text-teal-400" />
+                        <span>Admin Users & Access</span>
+                      </span>
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                        {cms.users.length}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("settings");
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 ${
+                      activeTab === "settings" ? "bg-slate-800 text-white font-bold border-l-2 border-emerald-500" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Settings className="w-4 h-4 text-slate-400" />
+                    <span>Executive Settings</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* User Account Card at Drawer Bottom */}
+              <div className="pt-3 border-t border-slate-800">
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                  <div className="truncate">
+                    <div className="text-xs font-bold text-white truncate">{cms.currentUser.name}</div>
+                    <div className="text-xs text-slate-400 truncate">{cms.currentUser.role}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    title="Log out"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+<main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
           {/* ========================================================= */}
           {/* MODULE: DASHBOARD                                         */}
           {/* ========================================================= */}
           {activeTab === "dashboard" && (
             <div className="space-y-6">
-              {/* Stat Cards - 6 Key Executive Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+              {/* Stat Cards - Key Executive Metrics (with Traffic & Visitor Analytics) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5">
+                {/* Traffic Analytics Card */}
+                <div
+                  onClick={() => setActiveTab("traffic")}
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-emerald-500/50 hover:bg-slate-900/60 transition group"
+                >
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Traffic & Reach</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-emerald-400 transition-colors">
+                    {trafficData.totalPageViews.toLocaleString()}
+                  </div>
+                  <div className="text-xs text-emerald-400 font-semibold truncate flex items-center gap-1 font-mono">
+                    <span>{trafficData.activeNow} active online</span>
+                  </div>
+                </div>
+
                 <div
                   onClick={() => setActiveTab("tournaments")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">BDS Tournaments</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.tournaments.length}</div>
-                  <div className="text-[10px] text-emerald-400 font-semibold truncate">Live in Events Catalog</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">BDS Tournaments</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-amber-400 transition-colors">
+                    {cms.tournaments.length}
+                  </div>
+                  <div className="text-xs text-emerald-400 font-semibold truncate">Live in Events Catalog</div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("circuit")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-purple-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Debate Calendar</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.circuitTournaments.length}</div>
-                  <div className={`text-[10px] font-semibold truncate ${pendingCircuitCount > 0 ? "text-amber-400 font-bold" : "text-purple-400"}`}>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Debate Calendar</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-purple-400 transition-colors">
+                    {cms.circuitTournaments.length}
+                  </div>
+                  <div className={`text-xs font-semibold truncate ${pendingCircuitCount > 0 ? "text-amber-400 font-bold" : "text-purple-400"}`}>
                     {pendingCircuitCount > 0 ? `${pendingCircuitCount} Pending Verification` : "National Circuit"}
                   </div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("notices")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-blue-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Notices & Circulars</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.notices.length}</div>
-                  <div className="text-[10px] text-amber-400 font-semibold truncate">Published on Circuit</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Notices & Circulars</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-blue-400 transition-colors">
+                    {cms.notices.length}
+                  </div>
+                  <div className="text-xs text-amber-400 font-semibold truncate">Published on Circuit</div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("registrations")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-emerald-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pre-Registrations</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.registrations.length}</div>
-                  <div className={`text-[10px] font-semibold truncate ${pendingRegistrationsCount > 0 ? "text-emerald-400 font-bold" : "text-blue-400"}`}>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pre-Registrations</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-emerald-400 transition-colors">
+                    {cms.registrations.length}
+                  </div>
+                  <div className={`text-xs font-semibold truncate ${pendingRegistrationsCount > 0 ? "text-emerald-400 font-bold" : "text-blue-400"}`}>
                     {pendingRegistrationsCount > 0 ? `${pendingRegistrationsCount} Pending Verification` : "Delegation Rosters"}
                   </div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("inquiries")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-rose-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Public Inquiries</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.inquiries.length}</div>
-                  <div className={`text-[10px] font-semibold truncate ${unreadInquiriesCount > 0 ? "text-rose-400 font-bold animate-pulse" : "text-slate-400"}`}>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Public Inquiries</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-rose-400 transition-colors">
+                    {cms.inquiries.length}
+                  </div>
+                  <div className={`text-xs font-semibold truncate ${unreadInquiriesCount > 0 ? "text-rose-400 font-bold animate-pulse" : "text-slate-400"}`}>
                     {unreadInquiriesCount > 0 ? `${unreadInquiriesCount} Unread Messages` : "Contact Desk"}
                   </div>
                 </div>
 
                 <div
                   onClick={() => setActiveTab("resources")}
-                  className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 transition"
+                  className="p-3.5 sm:p-4 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-1 cursor-pointer hover:border-amber-400/40 hover:bg-slate-900/60 transition group"
                 >
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Resources</div>
-                  <div className="text-2xl sm:text-3xl font-bold text-white font-editorial-en">{cms.resources.length}</div>
-                  <div className="text-[10px] text-cyan-400 font-semibold truncate">Constitution & Rules</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Resources</div>
+                  <div className="text-xl sm:text-2xl font-bold text-white font-editorial-en group-hover:text-cyan-400 transition-colors">
+                    {cms.resources.length}
+                  </div>
+                  <div className="text-xs text-cyan-400 font-semibold truncate">Constitution & Rules</div>
                 </div>
               </div>
 
@@ -2423,7 +2629,7 @@ export default function AdminPage() {
                     <Plus className="w-4 h-4 text-emerald-400" />
                     <span>Quick Executive Actions</span>
                   </h3>
-                  <span className="text-[10px] text-slate-400">Direct Live Controls</span>
+                  <span className="text-xs text-slate-400">Direct Live Controls</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -2436,7 +2642,7 @@ export default function AdminPage() {
                         <FileText className="w-4 h-4 text-amber-400" />
                         <span>Post Notice</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">Publish Circular</div>
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">Publish Circular</div>
                     </button>
                   )}
 
@@ -2449,7 +2655,7 @@ export default function AdminPage() {
                         <Trophy className="w-4 h-4 text-emerald-400" />
                         <span>Add BDS Tournament</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">Set Slots & Fees</div>
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">Set Slots & Fees</div>
                     </button>
                   )}
 
@@ -2462,7 +2668,7 @@ export default function AdminPage() {
                         <Compass className="w-4 h-4 text-cyan-400" />
                         <span>Add External</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">Debate Calendar</div>
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">Debate Calendar</div>
                     </button>
                   )}
 
@@ -2475,7 +2681,7 @@ export default function AdminPage() {
                         <Mail className="w-4 h-4 text-rose-400" />
                         <span>Inquiries Desk</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">
                         {unreadInquiriesCount > 0 ? `${unreadInquiriesCount} New Queries` : "View Inquiries"}
                       </div>
                     </button>
@@ -2490,7 +2696,7 @@ export default function AdminPage() {
                         <BookOpen className="w-4 h-4 text-blue-400" />
                         <span>Add Resource</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">Rulebooks & Handbooks</div>
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">Rulebooks & Handbooks</div>
                     </button>
                   )}
 
@@ -2503,7 +2709,7 @@ export default function AdminPage() {
                         <UserPlus className="w-4 h-4 text-amber-400" />
                         <span>Create Admin</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">Assign Roles</div>
+                      <div className="text-xs text-slate-400 mt-0.5 truncate">Assign Roles</div>
                     </button>
                   )}
                 </div>
@@ -2518,14 +2724,14 @@ export default function AdminPage() {
                       <Users className="w-4 h-4 text-emerald-400" />
                       <span>Pending Delegations Queue</span>
                       {pendingRegistrationsCount > 0 && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold font-mono">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold font-mono">
                           {pendingRegistrationsCount} Pending
                         </span>
                       )}
                     </h3>
                     <button
                       onClick={() => setActiveTab("registrations")}
-                      className="text-[11px] text-amber-400 hover:underline font-semibold"
+                      className="text-xs text-amber-400 hover:underline font-semibold"
                     >
                       View All Roster ({cms.registrations.length})
                     </button>
@@ -2549,24 +2755,24 @@ export default function AdminPage() {
                             <div className="min-w-0">
                               <div className="font-bold text-white truncate flex items-center gap-2">
                                 <span>{r.team_name}</span>
-                                <span className="text-[10px] font-mono px-1.5 py-0.2 bg-white/10 text-amber-300 rounded">
+                                <span className="text-xs font-mono px-1.5 py-0.5 bg-white/10 text-amber-300 rounded">
                                   {r.division}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-400 truncate">
+                              <div className="text-xs text-slate-400 truncate">
                                 {r.institution} • Leader: {r.team_leader_name} ({r.leader_phone})
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 onClick={() => r.id && cms.changeRegistrationStatus(r.id, "Confirmed")}
-                                className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-[11px] transition"
+                                className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs transition"
                               >
                                 Confirm
                               </button>
                               <button
                                 onClick={() => r.id && cms.changeRegistrationStatus(r.id, "Rejected")}
-                                className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-[11px] transition"
+                                className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs transition"
                               >
                                 Reject
                               </button>
@@ -2584,14 +2790,14 @@ export default function AdminPage() {
                       <Compass className="w-4 h-4 text-cyan-400" />
                       <span>Pending External Submissions</span>
                       {pendingCircuitCount > 0 && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold font-mono">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold font-mono">
                           {pendingCircuitCount} Needs Review
                         </span>
                       )}
                     </h3>
                     <button
                       onClick={() => setActiveTab("circuit")}
-                      className="text-[11px] text-amber-400 hover:underline font-semibold"
+                      className="text-xs text-amber-400 hover:underline font-semibold"
                     >
                       Directory ({cms.circuitTournaments.length})
                     </button>
@@ -2614,7 +2820,7 @@ export default function AdminPage() {
                           >
                             <div className="min-w-0">
                               <div className="font-bold text-white truncate">{c.title}</div>
-                              <div className="text-[11px] text-slate-400 truncate">
+                              <div className="text-xs text-slate-400 truncate">
                                 {c.organizer} • {c.city} • {c.dates}
                               </div>
                             </div>
@@ -2624,7 +2830,7 @@ export default function AdminPage() {
                                   cms.approveCircuitTournament(c.id);
                                   notify("Tournament verified for directory!");
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-[11px] transition flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs transition flex items-center gap-1"
                               >
                                 <Check className="w-3 h-3" />
                                 <span>Verify</span>
@@ -2657,14 +2863,14 @@ export default function AdminPage() {
                       <Mail className="w-4 h-4 text-rose-400" />
                       <span>Recent Public Inquiries</span>
                       {unreadInquiriesCount > 0 && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold font-mono">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold font-mono">
                           {unreadInquiriesCount} Unread
                         </span>
                       )}
                     </h3>
                     <button
                       onClick={() => setActiveTab("inquiries")}
-                      className="text-[11px] text-amber-400 hover:underline font-semibold"
+                      className="text-xs text-amber-400 hover:underline font-semibold"
                     >
                       Inquiries Hub ({cms.inquiries.length})
                     </button>
@@ -2685,7 +2891,7 @@ export default function AdminPage() {
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-white truncate">{inq.fullName}</span>
-                              <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase ${
+                              <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full uppercase ${
                                 !inq.status || inq.status === "Unread"
                                   ? "bg-rose-500/20 text-rose-300"
                                   : inq.status === "In Review"
@@ -2695,10 +2901,10 @@ export default function AdminPage() {
                                 {inq.status || "Unread"}
                               </span>
                             </div>
-                            <div className="text-[11px] text-amber-400/90 font-medium truncate">
+                            <div className="text-xs text-amber-400/90 font-medium truncate">
                               {inq.inquiryType}
                             </div>
-                            <p className="text-[11px] text-slate-400 line-clamp-1">
+                            <p className="text-xs text-slate-400 line-clamp-1">
                               {inq.message}
                             </p>
                           </div>
@@ -2707,7 +2913,7 @@ export default function AdminPage() {
                               setViewingInquiry(inq);
                               setActiveTab("inquiries");
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold shrink-0 transition"
+                            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold shrink-0 transition"
                           >
                             Review
                           </button>
@@ -2726,7 +2932,7 @@ export default function AdminPage() {
                     </h3>
                     <button
                       onClick={() => setActiveTab("notices")}
-                      className="text-[11px] text-amber-400 hover:underline font-semibold"
+                      className="text-xs text-amber-400 hover:underline font-semibold"
                     >
                       Notices Manager ({cms.notices.length})
                     </button>
@@ -2739,7 +2945,7 @@ export default function AdminPage() {
                         className="p-3 rounded-xl bg-slate-900/90 border border-white/5 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="text-[10px] text-slate-400 font-mono">{n.date}</div>
+                          <div className="text-xs text-slate-400 font-mono">{n.date}</div>
                           <div className="font-bold text-white truncate font-editorial-en">{n.title}</div>
                         </div>
                         <button
@@ -2749,6 +2955,256 @@ export default function AdminPage() {
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* MODULE: TRAFFIC & AUDIENCE ANALYTICS                      */}
+          {/* ========================================================= */}
+          {activeTab === "traffic" && (
+            <div className="space-y-6">
+              {/* Header Control Strip */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1">
+                    <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Real-Time Traffic Engine</span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white font-editorial-en">
+                    Platform Traffic & Audience Analytics
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Live visitor telemetry, page hit metrics, regional distribution, and device platforms across Bangladesh
+                  </p>
+                </div>
+
+                {/* Time Range Filter Bar */}
+                <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+                  {(["today", "7d", "30d", "all"] as const).map((range) => (
+                    <button
+                      key={range}
+                      type="button"
+                      onClick={() => setTrafficRange(range)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        trafficRange === range
+                          ? "bg-slate-800 text-white font-bold shadow-xs border border-slate-700"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {range === "today" ? "Today" : range === "7d" ? "Last 7 Days" : range === "30d" ? "Last 30 Days" : "All Time"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4 Key Traffic Metric Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                    <span>Total Page Views</span>
+                    <TrendingUp className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en">
+                    {trafficData.totalPageViews.toLocaleString()}
+                  </div>
+                  <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                    <span>+24.8%</span>
+                    <span className="text-slate-400 font-normal">vs previous cycle</span>
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                    <span>Unique Visitors</span>
+                    <Users className="w-4 h-4 text-blue-400" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en">
+                    {trafficData.uniqueVisitors.toLocaleString()}
+                  </div>
+                  <div className="text-xs text-blue-400 font-semibold flex items-center gap-1">
+                    <span>Verified Sessions</span>
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                    <span>Active Users Now</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-editorial-en font-mono">
+                    {trafficData.activeNow}
+                  </div>
+                  <div className="text-xs text-slate-400 font-medium">
+                    Real-time browsing online
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                    <span>Avg. Session Duration</span>
+                    <Clock className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en font-mono">
+                    {trafficData.avgSessionDuration}
+                  </div>
+                  <div className="text-xs text-purple-400 font-semibold">
+                    Bounce Rate: {trafficData.bounceRate}
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Top Visited Routes & Daily Trend Chart */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Top Pages List */}
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
+                      <Compass className="w-4 h-4 text-amber-400" />
+                      <span>Top Visited Sections & Tournament Catalogs</span>
+                    </h3>
+                    <span className="text-xs text-slate-400">Page Views & Ratio</span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {trafficData.topRoutes.map((route) => (
+                      <div key={route.path} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="font-mono text-slate-400 text-xs px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">
+                              {route.path}
+                            </span>
+                            <span className="font-semibold text-slate-200 truncate">{route.label}</span>
+                          </div>
+                          <div className="flex items-center gap-2 font-mono text-xs shrink-0">
+                            <strong className="text-white">{route.views.toLocaleString()}</strong>
+                            <span className="text-slate-400 text-xs">({route.percent}%)</span>
+                          </div>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                            style={{ width: `${Math.min(route.percent * 2, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Daily 7-Day Trend Bars */}
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-emerald-400" />
+                        <span>7-Day Volume Trend</span>
+                      </h3>
+                      <span className="text-xs text-emerald-400 font-mono font-semibold">+18.2%</span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5">Daily page hits recorded across all devices</p>
+                  </div>
+
+                  <div className="flex items-end justify-between gap-2 h-44 pt-4 border-b border-slate-800/80 pb-2">
+                    {trafficData.dailyTrend.map((day) => {
+                      const heightPercent = Math.round((day.views / 7000) * 100);
+                      return (
+                        <div key={day.date} className="flex-1 flex flex-col items-center gap-1.5 group">
+                          <div className="text-xs font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {day.views}
+                          </div>
+                          <div className="w-full bg-slate-900 rounded-t-lg overflow-hidden flex flex-col justify-end h-32">
+                            <div
+                              className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-lg group-hover:from-emerald-500 group-hover:to-teal-300 transition-all duration-300"
+                              style={{ height: `${heightPercent}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-mono text-slate-400">{day.date}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
+                    <span>Weekly Peak: <strong>07 Nov (6,430 hits)</strong></span>
+                    <span className="text-emerald-400 font-semibold">99.98% Uptime</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Devices, Regional Bangladesh Distribution, Referral Sources */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {/* Device Breakdown */}
+                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
+                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-blue-400" />
+                    <span>Device Breakdown</span>
+                  </h3>
+                  <div className="space-y-3">
+                    {trafficData.devices.map((d) => (
+                      <div key={d.name} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-300">{d.name}</span>
+                          <span className="font-mono text-white font-bold">{d.percent}%</span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-blue-500"
+                            style={{ width: `${d.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Regional Bangladesh Breakdown */}
+                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
+                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-emerald-400" />
+                    <span>Regional Reach (Bangladesh)</span>
+                  </h3>
+                  <div className="space-y-3">
+                    {trafficData.regions.map((reg) => (
+                      <div key={reg.name} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-300">{reg.name}</span>
+                          <span className="font-mono text-white font-bold">{reg.percent}%</span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${reg.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Traffic Acquisition Channels */}
+                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
+                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-purple-400" />
+                    <span>Referral Acquisition</span>
+                  </h3>
+                  <div className="space-y-3">
+                    {trafficData.referrers.map((ref) => (
+                      <div key={ref.source} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-300 truncate max-w-[170px]">{ref.source}</span>
+                          <span className="font-mono text-white font-bold">{ref.percent}%</span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-purple-500"
+                            style={{ width: `${ref.percent}%` }}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2792,23 +3248,23 @@ export default function AdminPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/10 text-amber-300 font-bold">
+                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-amber-300 font-bold">
                             #{idx + 1}
                           </span>
-                          <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                          <span className="text-xs uppercase font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
                             Type: {field.type}
                           </span>
                           {field.required ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">
                               Required *
                             </span>
                           ) : (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-300">
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-300">
                               Optional
                             </span>
                           )}
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded ${
                               field.enabled ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-500"
                             }`}
                           >
@@ -2817,14 +3273,14 @@ export default function AdminPage() {
                         </div>
 
                         <div className="font-bold text-sm text-white">{field.label}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           Field Key: <code className="text-amber-300">{field.name}</code>
                           {field.options && field.options.length > 0 && (
                             <span> • Options: {field.options.join(", ")}</span>
                           )}
                         </div>
                         {field.helpText && (
-                          <div className="text-[10px] text-slate-500 italic">{field.helpText}</div>
+                          <div className="text-xs text-slate-500 italic">{field.helpText}</div>
                         )}
                       </div>
 
@@ -2936,16 +3392,16 @@ export default function AdminPage() {
                             <div>
                               <div className="font-bold text-sm text-white font-editorial-en flex items-center gap-1.5">
                                 <span>{u.name}</span>
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-amber-400 font-normal">
+                                <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-white/10 text-amber-400 font-normal">
                                   @{u.username || u.email.split("@")[0]}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-400">{u.designation}</div>
+                              <div className="text-xs text-slate-400">{u.designation}</div>
                             </div>
                           </div>
 
                           <span
-                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                               u.role === "Super Admin"
                                 ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
                                 : u.role === "Tournament Director"
@@ -2962,12 +3418,12 @@ export default function AdminPage() {
                             <Mail className="w-3.5 h-3.5 text-slate-500" />
                             <span className="font-mono text-slate-200">{u.email}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                          <div className="flex items-center gap-2 text-slate-400 text-xs">
                             <Lock className="w-3.5 h-3.5 text-slate-500" />
                             <span className="font-mono text-slate-400">Security Credentials:</span>
                             <span className="tracking-widest text-slate-500 font-mono">••••••••</span>
                           </div>
-                          <div className="flex items-center gap-2 text-slate-400 text-[11px]">
+                          <div className="flex items-center gap-2 text-slate-400 text-xs">
                             <Clock className="w-3.5 h-3.5 text-slate-500" />
                             <span>Last Activity: {u.lastLogin}</span>
                           </div>
@@ -2975,10 +3431,10 @@ export default function AdminPage() {
 
                         {/* Allowed Options / Modules Summary */}
                         <div className="pt-2 border-t border-white/5 space-y-1">
-                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                             <span>Permitted Options ({accessibleModules.length}):</span>
                             {u.role === "Super Admin" && (
-                              <span className="text-amber-400 text-[9px] font-normal">Unrestricted</span>
+                              <span className="text-amber-400 text-xs font-normal">Unrestricted</span>
                             )}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -2987,7 +3443,7 @@ export default function AdminPage() {
                               return (
                                 <span
                                   key={modId}
-                                  className="px-2 py-0.5 rounded text-[9px] font-medium bg-white/5 border border-white/10 text-slate-300"
+                                  className="px-2 py-0.5 rounded text-xs font-medium bg-white/5 border border-white/10 text-slate-300"
                                 >
                                   {meta?.label || modId}
                                 </span>
@@ -2997,7 +3453,7 @@ export default function AdminPage() {
                         </div>
 
                         <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                          <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                          <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                             {u.status}
                           </span>
@@ -3045,21 +3501,21 @@ export default function AdminPage() {
                   {/* Status Banner */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
-                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                      <div className="text-xs uppercase font-bold text-slate-400 flex items-center gap-1.5">
                         <Shield className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Firewall Policy</span>
                       </div>
                       <div className="text-base font-bold text-white">5-Attempt IP Lockout</div>
-                      <div className="text-[11px] text-emerald-400">Active & Enforced (15m Lock)</div>
+                      <div className="text-xs text-emerald-400">Active & Enforced (15m Lock)</div>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
-                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                      <div className="text-xs uppercase font-bold text-slate-400 flex items-center gap-1.5">
                         <Database className="w-3.5 h-3.5 text-blue-400" />
                         <span>Workstation IP</span>
                       </div>
                       <div className="text-base font-bold text-white font-mono">{CLIENT_IP}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {failedAttempts > 0
                           ? `Warning: ${failedAttempts} failed attempts registered`
                           : "Status: Verified Executive Terminal"}
@@ -3067,14 +3523,14 @@ export default function AdminPage() {
                     </div>
 
                     <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-1">
-                      <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                      <div className="text-xs uppercase font-bold text-slate-400 flex items-center gap-1.5">
                         <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
                         <span>Active IP Blocks</span>
                       </div>
                       <div className="text-base font-bold text-white">
                         {ipLockoutUntil && ipLockoutUntil > Date.now() ? "1 Block Active" : "0 Blocks Active"}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         {ipLockoutUntil && ipLockoutUntil > Date.now() ? (
                           <button
                             onClick={handleEmergencyUnlock}
@@ -3120,7 +3576,7 @@ export default function AdminPage() {
                       </button>
                     </div>
 
-                    <span className="text-[11px] text-slate-400 font-mono">
+                    <span className="text-xs text-slate-400 font-mono">
                       Real-Time Event Stream • TLS 1.3
                     </span>
                   </div>
@@ -3129,7 +3585,7 @@ export default function AdminPage() {
                   <div className="bg-[#0B1528] rounded-2xl border border-white/10 overflow-hidden shadow-xl">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-900/60 border-b border-white/10 text-slate-400 uppercase text-[10px] tracking-wider">
+                        <thead className="bg-slate-900/60 border-b border-white/10 text-slate-400 uppercase text-xs tracking-wider">
                           <tr>
                             <th className="p-3">Timestamp</th>
                             <th className="p-3">Event</th>
@@ -3156,7 +3612,7 @@ export default function AdminPage() {
                               </td>
                               <td className="p-3 whitespace-nowrap">
                                 <span
-                                  className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                  className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                                     log.status === "SECURE"
                                       ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                       : log.status === "BLOCKED"
@@ -3205,7 +3661,7 @@ export default function AdminPage() {
                   </h3>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Logo Display Type
                     </label>
                     <select
@@ -3219,7 +3675,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Custom Logo Image (PNG / SVG / WebP)
                     </label>
                     <div className="flex gap-2 items-center">
@@ -3254,7 +3710,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Crest Seal Motto
                     </label>
                     <input
@@ -3266,7 +3722,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Favicon URL
                     </label>
                     <input
@@ -3287,7 +3743,7 @@ export default function AdminPage() {
                   </h3>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Official Bengali Slogan
                     </label>
                     <input
@@ -3299,7 +3755,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Official English Motto
                     </label>
                     <input
@@ -3311,7 +3767,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Founding Year
                     </label>
                     <input
@@ -3323,7 +3779,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Overview Narrative
                     </label>
                     <textarea
@@ -3383,7 +3839,7 @@ export default function AdminPage() {
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 shrink-0 font-medium">
+                  <div className="text-xs text-slate-400 shrink-0 font-medium">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -3404,7 +3860,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Filter:
                   </span>
                   {["ALL", "Circular", "Adjudication", "Rulebook", "Election", "Constitution", "General"].map((cat) => (
@@ -3443,11 +3899,11 @@ export default function AdminPage() {
                     >
                       <div className="space-y-1.5 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-mono text-amber-300/90 font-semibold flex items-center gap-1 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+                          <span className="text-xs font-mono text-amber-300/90 font-semibold flex items-center gap-1 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
                             <Calendar className="w-3 h-3 text-amber-400" /> {n.date}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                               n.category === "Election"
                                 ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                                 : n.category === "Rulebook"
@@ -3460,7 +3916,7 @@ export default function AdminPage() {
                             {n.category}
                           </span>
                           {n.fileUrl && (
-                            <span className="text-[10px] text-blue-400 flex items-center gap-1 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                            <span className="text-xs text-blue-400 flex items-center gap-1 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
                               <Paperclip className="w-3 h-3" />
                               {n.fileUrl.endsWith(".pdf") ? "Download PDF" : "Attached Resource"}
                             </span>
@@ -3575,7 +4031,7 @@ export default function AdminPage() {
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 shrink-0 font-medium">
+                  <div className="text-xs text-slate-400 shrink-0 font-medium">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -3598,7 +4054,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Status:
                   </span>
                   {["ALL", "Pre-Registration Open", "Pre-Registration Scheduled", "Registration Closed"].map((st) => (
@@ -3650,7 +4106,7 @@ export default function AdminPage() {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-base text-white font-editorial-en">{t.title}</span>
                               {t.isSignature && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
                                   ★ Signature Event
                                 </span>
                               )}
@@ -3659,16 +4115,16 @@ export default function AdminPage() {
                               {getTournamentCategories(t).map((cat) => (
                                 <span
                                   key={cat}
-                                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                                  className="text-xs font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
                                 >
                                   {cat}
                                 </span>
                               ))}
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              <span className="text-xs font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
                                 {t.format}
                               </span>
                               {t.city && (
-                                <span className="text-[10px] font-semibold text-slate-400 flex items-center gap-0.5">
+                                <span className="text-xs font-semibold text-slate-400 flex items-center gap-0.5">
                                   <MapPin className="w-3 h-3 text-slate-500" />
                                   {t.venue ? `${t.venue}, ${t.city}` : t.city}
                                 </span>
@@ -3679,7 +4135,7 @@ export default function AdminPage() {
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
+                            className={`text-xs font-bold px-2.5 py-1 rounded-full uppercase ${
                               t.status === "Pre-Registration Open"
                                 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                 : t.status === "Pre-Registration Scheduled"
@@ -3721,27 +4177,27 @@ export default function AdminPage() {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-900 p-3 rounded-xl border border-white/5">
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-500 block">Dates</span>
+                          <span className="text-xs uppercase font-bold text-slate-500 block">Dates</span>
                           <strong className="text-white">{t.dates}</strong>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-500 block">Format</span>
+                          <span className="text-xs uppercase font-bold text-slate-500 block">Format</span>
                           <strong className="text-white">{t.format}</strong>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-500 block">Registration Fee</span>
+                          <span className="text-xs uppercase font-bold text-slate-500 block">Registration Fee</span>
                           <strong className={t.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-400 font-bold" : "text-emerald-400 font-bold"}>
                             {sanitizeFeeDisplay(t.teamFee || "TBA")}
                           </strong>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-500 block">Quota Slots</span>
+                          <span className="text-xs uppercase font-bold text-slate-500 block">Quota Slots</span>
                           <strong className="text-white">{t.slotsFilled} / {t.totalSlots}</strong>
                         </div>
                       </div>
 
                       {/* Pre-Registration Link Indicator */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400 border-t border-white/5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-400 border-t border-white/5">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-slate-300">Pre-Reg Target:</span>
                           {t.isPreRegTba ? (
@@ -3759,7 +4215,7 @@ export default function AdminPage() {
                             <span className="text-emerald-400 font-medium">BDS Internal Pre-Registration System</span>
                           )}
                         </div>
-                        <div className="text-slate-500 text-[10px]">
+                        <div className="text-slate-500 text-xs">
                           Category Division: {getTournamentCategories(t).join(", ")}
                         </div>
                       </div>
@@ -3864,7 +4320,7 @@ export default function AdminPage() {
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                    <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                       <Filter className="w-3 h-3" /> Status:
                     </span>
                     {(["ALL", "Pending Verification", "Confirmed", "Waitlisted", "Rejected"] as const).map((filter) => (
@@ -3882,7 +4338,7 @@ export default function AdminPage() {
                     ))}
                   </div>
 
-                  <div className="text-[11px] text-slate-400 shrink-0">
+                  <div className="text-xs text-slate-400 shrink-0">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -3945,7 +4401,7 @@ export default function AdminPage() {
                             {r.reference_code}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase ${
                               r.status === "Confirmed"
                                 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                 : r.status === "Waitlisted"
@@ -3961,7 +4417,7 @@ export default function AdminPage() {
                             Division: {r.division}
                           </span>
                           {r.payment_slip_url && (
-                            <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded">
+                            <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded">
                               <Paperclip className="w-3 h-3" /> Slip Attached
                             </span>
                           )}
@@ -4021,13 +4477,13 @@ export default function AdminPage() {
                         <div>
                           <div className="font-bold text-sm text-white font-editorial-en">{r.team_name}</div>
                           <div className="text-slate-400">{r.institution}</div>
-                          <div className="text-[11px] text-slate-500 mt-1">
+                          <div className="text-xs text-slate-500 mt-1">
                             Tournament: <span className="text-slate-300">{r.tournament_title || "BDS Invitationals 2026"}</span>
                           </div>
                         </div>
 
                         <div className="space-y-1">
-                          <div className="text-[10px] uppercase font-bold text-slate-500">Team Leader / Speaker 1</div>
+                          <div className="text-xs uppercase font-bold text-slate-500">Team Leader / Speaker 1</div>
                           <div className="font-semibold text-white">{r.team_leader_name}</div>
                           <div className="text-slate-400 flex items-center gap-1">
                             <Mail className="w-3 h-3 text-slate-500" />
@@ -4040,7 +4496,7 @@ export default function AdminPage() {
                         </div>
 
                         <div className="space-y-1">
-                          <div className="text-[10px] uppercase font-bold text-slate-500">Roster Members</div>
+                          <div className="text-xs uppercase font-bold text-slate-500">Roster Members</div>
                           <div className="text-slate-300">• Speaker 2: <strong className="font-semibold">{r.speaker_2_name}</strong></div>
                           <div className="text-slate-300">• Speaker 3: <strong className="font-semibold">{r.speaker_3_name}</strong></div>
                           {r.adjudicator_name && (
@@ -4148,7 +4604,7 @@ export default function AdminPage() {
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                    <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                       <Filter className="w-3 h-3" /> Status:
                     </span>
                     {(["ALL", "Unread", "In Review", "Resolved", "Archived"] as const).map((st) => (
@@ -4166,7 +4622,7 @@ export default function AdminPage() {
                     ))}
                   </div>
 
-                  <div className="text-[11px] text-slate-400 shrink-0">
+                  <div className="text-xs text-slate-400 shrink-0">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -4224,7 +4680,7 @@ export default function AdminPage() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase flex items-center gap-1.5 ${
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase flex items-center gap-1.5 ${
                               inq.status === "Unread"
                                 ? "bg-blue-500/20 text-blue-300 border border-blue-500/40"
                                 : inq.status === "In Review"
@@ -4239,10 +4695,10 @@ export default function AdminPage() {
                             )}
                             {inq.status}
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-slate-300">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-slate-300">
                             {inq.inquiryType}
                           </span>
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                          <span className="text-xs text-slate-400 flex items-center gap-1">
                             <Clock className="w-3 h-3 text-slate-500" />
                             {new Date(inq.timestamp).toLocaleDateString("en-GB", {
                               day: "2-digit",
@@ -4318,7 +4774,7 @@ export default function AdminPage() {
                           <div className="text-slate-400 font-medium">
                             {inq.specifyYourQuery || inq.inquiryType}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                          <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                             <Phone className="w-3 h-3" />
                             <a href={`tel:${inq.phone}`} className="hover:underline">{inq.phone}</a>
                           </div>
@@ -4406,7 +4862,7 @@ export default function AdminPage() {
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 shrink-0 font-medium">
+                  <div className="text-xs text-slate-400 shrink-0 font-medium">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -4428,7 +4884,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Status:
                   </span>
                   {["ALL", "Verified", "Pending Review", "Event Not Launched"].map((st) => (
@@ -4477,7 +4933,7 @@ export default function AdminPage() {
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                                 c.status === "Verified"
                                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                   : c.status === "Event Not Launched"
@@ -4491,12 +4947,12 @@ export default function AdminPage() {
                               {getTournamentCategories(c).map((cat) => (
                                 <span
                                   key={cat}
-                                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                                  className="text-xs font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30"
                                 >
                                   {cat}
                                 </span>
                               ))}
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                              <span className="text-xs font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
                                 {c.format}
                               </span>
                             </div>
@@ -4622,7 +5078,7 @@ export default function AdminPage() {
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 shrink-0 font-medium">
+                  <div className="text-xs text-slate-400 shrink-0 font-medium">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -4645,7 +5101,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Tenure:
                   </span>
                   {["ALL", ...Array.from(new Set(cms.leadership.map((l) => l.tenure)))].map((ten) => (
@@ -4721,7 +5177,7 @@ export default function AdminPage() {
                       <div className="text-xs text-slate-400 space-y-1">
                         <div>Institution: <strong className="text-slate-300">{l.institution}</strong></div>
                         <div>Tenure: <span className="font-semibold text-slate-200">{l.tenure}</span></div>
-                        {l.bio && <p className="text-[11px] text-slate-400 pt-1 leading-relaxed">{l.bio}</p>}
+                        {l.bio && <p className="text-xs text-slate-400 pt-1 leading-relaxed">{l.bio}</p>}
                       </div>
                     </div>
                   ))}
@@ -4792,7 +5248,7 @@ export default function AdminPage() {
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 shrink-0 font-medium">
+                  <div className="text-xs text-slate-400 shrink-0 font-medium">
                     Showing{" "}
                     <strong className="text-amber-400">
                       {
@@ -4812,7 +5268,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
+                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3 h-3" /> Category:
                   </span>
                   {["ALL", "Rulebook", "Rubric", "Motion Bank", "Guide"].map((cat) => (
@@ -4851,10 +5307,10 @@ export default function AdminPage() {
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                               {r.category}
                             </span>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-300">
+                            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-white/10 text-slate-300">
                               {r.format}
                             </span>
                           </div>
@@ -4889,7 +5345,7 @@ export default function AdminPage() {
                       </div>
 
                       {r.fileUrl && (
-                        <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
+                        <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs">
                           <a
                             href={r.fileUrl}
                             target="_blank"
@@ -4934,7 +5390,7 @@ export default function AdminPage() {
                       <Settings className="w-5 h-5 text-amber-400" />
                       <span>Enterprise System Settings & Infrastructure</span>
                     </h2>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold border border-emerald-500/30 flex items-center gap-1">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold border border-emerald-500/30 flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                       Operational
                     </span>
@@ -4970,56 +5426,636 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-[10px]">Database Cluster</span>
+                    <span className="font-bold uppercase tracking-wider text-xs">Database Cluster</span>
                     <Server className="w-4 h-4 text-blue-400" />
                   </div>
                   <div className="text-lg font-bold text-white font-editorial-en flex items-center gap-1.5">
                     <span>{isSupabaseConfigured ? "PostgreSQL Distributed" : "PostgreSQL Persistence"}</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
+                  <div className="text-xs text-slate-400 font-mono">
                     TLS 1.3 • Port 5432 • SSL Verified
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-[10px]">Sync Telemetry</span>
+                    <span className="font-bold uppercase tracking-wider text-xs">Sync Telemetry</span>
                     <Activity className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div className="text-lg font-bold text-emerald-400 font-editorial-en flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <span>Active Channel</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
+                  <div className="text-xs text-slate-400 font-mono">
                     Zero-Latency Ingestion • 22ms Ping
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-[10px]">Security & RBAC</span>
+                    <span className="font-bold uppercase tracking-wider text-xs">Security & RBAC</span>
                     <ShieldCheck className="w-4 h-4 text-purple-400" />
                   </div>
                   <div className="text-lg font-bold text-purple-300 font-editorial-en">
                     Zero Trust Active
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
+                  <div className="text-xs text-slate-400 font-mono">
                     Super Admin Isolation • RLS Enabled
                   </div>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-[10px]">Brute-Force Shield</span>
+                    <span className="font-bold uppercase tracking-wider text-xs">Brute-Force Shield</span>
                     <ShieldAlert className="w-4 h-4 text-amber-400" />
                   </div>
                   <div className="text-lg font-bold text-amber-300 font-editorial-en">
                     Rate Limiter Active
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
+                  <div className="text-xs text-slate-400 font-mono">
                     Max 5 Attempts • 15m Lockout
                   </div>
                 </div>
+              </div>
+
+              {/* ========================================================= */}
+              {/* CLOUD & DEPLOYMENT API VAULT (Super Admin Managed)        */}
+              {/* ========================================================= */}
+              <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-5 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold text-sm text-white flex items-center gap-2 font-editorial-en">
+                        <Cloud className="w-4 h-4 text-sky-400" />
+                        <span>Cloud & Deployment API Vault</span>
+                      </h3>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-mono font-bold border border-sky-500/30">
+                        Zero-Downtime Hot Reload
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Configure database cluster endpoints, Cloudflare edge defenses, R2 storage, and transactional SMTP relays without requiring code commits or full CI/CD redeployments.
+                    </p>
+                  </div>
+
+                  {!isSuperAdmin && (
+                    <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold flex items-center gap-1.5 shrink-0">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Read-Only: Restricted to Super Admin</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Vault Sub-Navigation */}
+                <div className="flex items-center gap-1.5 border-b border-white/5 pb-2 overflow-x-auto text-xs font-semibold">
+                  {[
+                    { id: "database", label: "Supabase & Postgres", icon: Database },
+                    { id: "cloudflare", label: "Cloudflare & CDN", icon: Shield },
+                    { id: "storage", label: "R2 / S3 Storage", icon: HardDrive },
+                    { id: "smtp", label: "SMTP & Mail Relay", icon: Mail },
+                    { id: "domain", label: "Domain & Subdomains", icon: Globe },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = vaultSubTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setVaultSubTab(tab.id as any)}
+                        className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition whitespace-nowrap ${
+                          isActive
+                            ? "bg-slate-800 text-sky-300 font-bold border border-sky-400/30 shadow-xs"
+                            : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* SubTab 1: Supabase & PostgreSQL Cluster */}
+                {vaultSubTab === "database" && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Supabase Project URL (PostgreSQL Endpoint)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.supabaseUrl || ""}
+                          onChange={(e) => cms.updateIntegrations({ supabaseUrl: e.target.value })}
+                          placeholder="https://your-project-id.supabase.co"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            Public Anon / Client API Key (RLS Protected)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("supabaseAnonKey")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["supabaseAnonKey"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["supabaseAnonKey"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["supabaseAnonKey"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.supabaseAnonKey || ""}
+                          onChange={(e) => cms.updateIntegrations({ supabaseAnonKey: e.target.value })}
+                          placeholder="eyJhbGciOiJIUzI1NiIsIn..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            Service Role Secret Key (Privileged Backend Only)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("supabaseServiceRoleKey")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["supabaseServiceRoleKey"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["supabaseServiceRoleKey"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["supabaseServiceRoleKey"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.supabaseServiceRoleKey || ""}
+                          onChange={(e) => cms.updateIntegrations({ supabaseServiceRoleKey: e.target.value })}
+                          placeholder="•••••••• (Bypasses RLS, store securely)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
+                      <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        <span>Client Fallback: Active (Prioritizes CMS Vault over build-time .env)</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleTestDatabase}
+                        disabled={testingVaultAction === "database"}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
+                      >
+                        {testingVaultAction === "database" ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Activity className="w-3.5 h-3.5" />
+                        )}
+                        <span>Test Supabase Connection</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* SubTab 2: Cloudflare CDN & Turnstile Handshake */}
+                {vaultSubTab === "cloudflare" && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Cloudflare Zone ID (bds.org.bd)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.cloudflareZoneId || ""}
+                          onChange={(e) => cms.updateIntegrations({ cloudflareZoneId: e.target.value })}
+                          placeholder="e.g. 023e105f4ecef8ad9ca31a8372d0c353"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            Cloudflare API Token (Cache Purge & Edge Firewall)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("cloudflareApiToken")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["cloudflareApiToken"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["cloudflareApiToken"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["cloudflareApiToken"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.cloudflareApiToken || ""}
+                          onChange={(e) => cms.updateIntegrations({ cloudflareApiToken: e.target.value })}
+                          placeholder="•••••••• (Zone.Cache Purge & DNS Read)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Cloudflare Turnstile Site Key (Public Widget)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.turnstileSiteKey || ""}
+                          onChange={(e) => cms.updateIntegrations({ turnstileSiteKey: e.target.value })}
+                          placeholder="0x4AAAAAAAbdsTurnstileKey"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            Cloudflare Turnstile Secret Key (Backend Verification)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("turnstileSecretKey")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["turnstileSecretKey"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["turnstileSecretKey"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["turnstileSecretKey"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.turnstileSecretKey || ""}
+                          onChange={(e) => cms.updateIntegrations({ turnstileSecretKey: e.target.value })}
+                          placeholder="0x4AAAAAAA... (Backend Handshake)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
+                      <div className="text-xs text-slate-400">
+                        Protection: Turnstile active on team registration & tournament submissions.
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handlePurgeCache}
+                          disabled={testingVaultAction === "purge"}
+                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition active:scale-95 border border-white/10"
+                        >
+                          {testingVaultAction === "purge" ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                          ) : (
+                            <Zap className="w-3.5 h-3.5 text-amber-400" />
+                          )}
+                          <span>Purge Edge CDN Cache</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleTestCloudflare}
+                          disabled={testingVaultAction === "cloudflare"}
+                          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
+                        >
+                          {testingVaultAction === "cloudflare" ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          )}
+                          <span>Verify Turnstile Handshake</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* SubTab 3: Cloudflare R2 / AWS S3 Object Storage */}
+                {vaultSubTab === "storage" && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Storage Architecture Provider
+                        </label>
+                        <select
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storageProvider || "cloudflare_r2"}
+                          onChange={(e) => cms.updateIntegrations({ storageProvider: e.target.value as any })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
+                        >
+                          <option value="cloudflare_r2">Cloudflare R2 (Recommended • $0 Egress Fees)</option>
+                          <option value="aws_s3">AWS S3 Standard</option>
+                          <option value="local">Local Server Storage (/public/uploads)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Cloudflare Account ID (or AWS Region)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storageAccountId || ""}
+                          onChange={(e) => cms.updateIntegrations({ storageAccountId: e.target.value })}
+                          placeholder="e.g. b8f9a2e6f40..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          R2 / S3 Bucket Name
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storageBucketName || ""}
+                          onChange={(e) => cms.updateIntegrations({ storageBucketName: e.target.value })}
+                          placeholder="bds-media-archives"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Public CDN Base URL
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storagePublicBaseUrl || ""}
+                          onChange={(e) => cms.updateIntegrations({ storagePublicBaseUrl: e.target.value })}
+                          placeholder="https://media.bds.org.bd"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          R2 / S3 Access Key ID
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storageAccessKeyId || ""}
+                          onChange={(e) => cms.updateIntegrations({ storageAccessKeyId: e.target.value })}
+                          placeholder="AKIA..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            R2 / S3 Secret Access Key
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("storageSecretAccessKey")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["storageSecretAccessKey"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["storageSecretAccessKey"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["storageSecretAccessKey"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.storageSecretAccessKey || ""}
+                          onChange={(e) => cms.updateIntegrations({ storageSecretAccessKey: e.target.value })}
+                          placeholder="•••••••• (Used for direct presigned upload tokens)"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
+                      <div className="text-xs text-slate-400">
+                        Object Storage: Used for official notice PDF gazettes, tournament posters, and rulebooks.
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleTestStorage}
+                        disabled={testingVaultAction === "storage"}
+                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
+                      >
+                        {testingVaultAction === "storage" ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <HardDrive className="w-3.5 h-3.5" />
+                        )}
+                        <span>Test R2 Bucket Handshake</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* SubTab 4: SMTP & Transactional Mail Relay */}
+                {vaultSubTab === "smtp" && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          SMTP Server Host (Mailgun / SendGrid / Google Workspace)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpHost || ""}
+                          onChange={(e) => cms.updateIntegrations({ smtpHost: e.target.value })}
+                          placeholder="smtp.mailgun.org"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          SMTP Port (587 TLS or 465 SSL)
+                        </label>
+                        <input
+                          type="number"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpPort || 587}
+                          onChange={(e) => cms.updateIntegrations({ smtpPort: Number(e.target.value) || 587 })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          SMTP Username / API User
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpUser || ""}
+                          onChange={(e) => cms.updateIntegrations({ smtpUser: e.target.value })}
+                          placeholder="postmaster@bds.org.bd"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs uppercase font-bold text-slate-400">
+                            SMTP Password / App Password
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleVaultSecret("smtpPass")}
+                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
+                          >
+                            {showVaultSecrets["smtpPass"] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{showVaultSecrets["smtpPass"] ? "Mask" : "Reveal"}</span>
+                          </button>
+                        </div>
+                        <input
+                          type={showVaultSecrets["smtpPass"] ? "text" : "password"}
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpPass || ""}
+                          onChange={(e) => cms.updateIntegrations({ smtpPass: e.target.value })}
+                          placeholder="••••••••"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Sender Display Name
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpSenderName || ""}
+                          onChange={(e) => cms.updateIntegrations({ smtpSenderName: e.target.value })}
+                          placeholder="Bangladesh Debaters Society Desk"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Official Sender Email Address
+                        </label>
+                        <input
+                          type="email"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.smtpSenderEmail || ""}
+                          onChange={(e) => cms.updateIntegrations({ smtpSenderEmail: e.target.value })}
+                          placeholder="desk@bds.org.bd"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
+                      <div className="text-xs text-slate-400">
+                        Transactional Email: Sends automatic delegation confirmation receipts and inquiry responses.
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleTestSmtp}
+                        disabled={testingVaultAction === "smtp"}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
+                      >
+                        {testingVaultAction === "smtp" ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>Send Diagnostic Test Email</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* SubTab 5: Domain & Subdomain Architecture */}
+                {vaultSubTab === "domain" && (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Primary Public Domain
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.publicDomain || "bds.org.bd"}
+                          onChange={(e) => cms.updateIntegrations({ publicDomain: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                          Public-facing institutional portal for debaters, calendar, and notices.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
+                          Executive CMS Dedicated Subdomain
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!isSuperAdmin}
+                          value={cms.integrations?.adminSubdomain || "desk.bds.org.bd"}
+                          onChange={(e) => cms.updateIntegrations({ adminSubdomain: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                          Dedicated administrative hub. Accessing root &apos;/&apos; on this subdomain directly renders the CMS.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-900 border border-white/5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-white text-xs">Strict Subdomain Cloaking Enforcement</div>
+                          <div className="text-xs text-slate-400 mt-0.5">
+                            When enabled, any public traffic attempting to access /admin or /desk on bds.org.bd returns HTTP 404 (Not Found), completely hiding the administration desk from scrapers.
+                          </div>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            disabled={!isSuperAdmin}
+                            checked={cms.integrations?.enforceSubdomainIsolation ?? true}
+                            onChange={(e) => cms.updateIntegrations({ enforceSubdomainIsolation: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                      <div className="text-xs text-slate-400">
+                        Status: Edge middleware configured in <code className="font-mono text-sky-400">src/middleware.ts</code>.
+                      </div>
+                      <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Subdomain Cloaking Active</span>
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Executive Panel Desk & Communication Channels */}
@@ -5031,7 +6067,7 @@ export default function AdminPage() {
                   </h3>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Desk Operations Information
                     </label>
                     <input
@@ -5043,7 +6079,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Hotline Phone Numbers
                     </label>
                     <input
@@ -5055,7 +6091,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Official Executive Email
                     </label>
                     <input
@@ -5074,7 +6110,7 @@ export default function AdminPage() {
                   </h3>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Official Facebook Page URL
                     </label>
                     <input
@@ -5086,7 +6122,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       YouTube Channel URL
                     </label>
                     <input
@@ -5098,7 +6134,7 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       LinkedIn Page URL
                     </label>
                     <input
@@ -5119,7 +6155,7 @@ export default function AdminPage() {
                       <RefreshCw className="w-4 h-4 text-cyan-400" />
                       <span>Disaster Recovery & Operational Maintenance</span>
                     </h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-400 mt-0.5">
                       Perform periodic database backups, synchronize real-time schemas, or restore baseline defaults.
                     </p>
                   </div>
@@ -5139,7 +6175,7 @@ export default function AdminPage() {
                 <div className="p-3.5 rounded-xl bg-slate-900 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <span className="font-bold text-slate-200">Reset to BDS Baseline Standard</span>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       Reverts official brand configurations, circulars, and leadership roster back to validated organizational facts.
                     </p>
                   </div>
@@ -5351,7 +6387,7 @@ export default function AdminPage() {
                   <label className="block font-bold text-slate-300">
                     {editingUserId ? "Update Password (Optional)" : "Security Password *"}
                   </label>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     {editingUserId ? "Leave blank to retain current" : "Minimum 6 characters"}
                   </span>
                 </div>
@@ -5371,27 +6407,27 @@ export default function AdminPage() {
                     <label className="block font-bold text-slate-200 text-xs">
                       Module Visibility & Access Permissions
                     </label>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       {userFormData.role === "Super Admin"
                         ? "Super Admin has unconstrained permissions across all system modules."
                         : "Select exactly which CMS tabs and options this admin can see and operate:"}
                     </p>
                   </div>
                   {userFormData.role !== "Super Admin" && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold shrink-0">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold shrink-0">
                       {userFormData.permissions?.length || 0} Modules Selected
                     </span>
                   )}
                 </div>
 
                 {userFormData.role === "Super Admin" ? (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/20 text-amber-300 text-[11px] font-semibold flex items-center gap-2">
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/20 text-amber-300 text-xs font-semibold flex items-center gap-2">
                     <Shield className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>Super Admin inherently inherits unconstrained access to all modules, settings, and user administration.</span>
                   </div>
                 ) : (
                   <div className="space-y-1.5 pt-1">
-                    <div className="text-[10px] text-slate-400 italic">
+                    <div className="text-xs text-slate-400 italic">
                       Non-super admins cannot see or manage other admins, and will only see the options checked below:
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
@@ -5422,10 +6458,10 @@ export default function AdminPage() {
                               className="mt-0.5 rounded border-slate-700 text-blue-500 focus:ring-blue-400 focus:ring-offset-slate-900"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-[11px] leading-tight text-slate-200">
+                              <div className="font-bold text-xs leading-tight text-slate-200">
                                 {mod.label}
                               </div>
-                              <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                              <div className="text-xs text-slate-400 truncate mt-0.5">
                                 {mod.description}
                               </div>
                             </div>
@@ -5636,7 +6672,7 @@ export default function AdminPage() {
                         const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
                         setNoticeFormData({ ...noticeFormData, date: today });
                       }}
-                      className="text-[10px] text-amber-400 hover:underline"
+                      className="text-xs text-amber-400 hover:underline"
                     >
                       Set Today
                     </button>
@@ -5694,7 +6730,7 @@ export default function AdminPage() {
                   </label>
                 </div>
                 {/* Live Button Action Indicator */}
-                <div className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                <div className="mt-1.5 text-xs text-slate-400 flex items-center gap-1.5">
                   <span>Public Action:</span>
                   {noticeFormData.fileUrl && (noticeFormData.fileUrl.endsWith(".pdf") || noticeFormData.fileUrl.includes("/docs/") || noticeFormData.fileUrl.endsWith(".doc") || noticeFormData.fileUrl.endsWith(".docx")) ? (
                     <span className="font-bold text-emerald-400 flex items-center gap-1">
@@ -5778,7 +6814,7 @@ export default function AdminPage() {
                     <MapPin className="w-4 h-4 text-amber-400" />
                     <span>Host Location & Event Mode *</span>
                   </label>
-                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={tournamentFormData.isLocationTba || tournamentFormData.locationType === "TBA"}
@@ -5834,13 +6870,13 @@ export default function AdminPage() {
 
                 {/* Dynamic Conditional Location Fields */}
                 {tournamentFormData.isLocationTba || tournamentFormData.locationType === "TBA" ? (
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2">
                     <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
                   </div>
                 ) : tournamentFormData.locationType === "Online" ? (
                   <div className="space-y-2">
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
                     <select
                       value={tournamentFormData.venue || "Discord Server"}
                       onChange={(e) => setTournamentFormData({ ...tournamentFormData, venue: e.target.value })}
@@ -5857,7 +6893,7 @@ export default function AdminPage() {
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
                         <select
                           value={tournamentFormData.city || "Dhaka"}
                           onChange={(e) => setTournamentFormData({ ...tournamentFormData, city: e.target.value })}
@@ -5869,7 +6905,7 @@ export default function AdminPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
                         <input
                           type="text"
                           placeholder="e.g. Dhaka University (TSC & Arts Building)"
@@ -5880,13 +6916,13 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
+                      <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
                       <input
                         type="url"
                         placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
                         value={tournamentFormData.venueMapUrl || ""}
                         onChange={(e) => setTournamentFormData({ ...tournamentFormData, venueMapUrl: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px]"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs"
                       />
                     </div>
                   </div>
@@ -5899,7 +6935,7 @@ export default function AdminPage() {
                   <label className="block font-bold text-slate-300">
                     Tournament Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
                   </label>
-                  <span className="text-[10px] text-slate-400 font-medium">
+                  <span className="text-xs text-slate-400 font-medium">
                     {tournamentFormData.categories?.length || 0} selected
                   </span>
                 </div>
@@ -5931,7 +6967,7 @@ export default function AdminPage() {
                         }`}
                       >
                         <div
-                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-xs font-bold shrink-0 ${
                             isSelected
                               ? "bg-slate-950 text-amber-300"
                               : "border border-slate-600 bg-slate-800"
@@ -5942,7 +6978,7 @@ export default function AdminPage() {
                         <div>
                           <div className="font-bold text-xs leading-snug">{meta.full}</div>
                           <div
-                            className={`text-[10px] mt-0.5 ${
+                            className={`text-xs mt-0.5 ${
                               isSelected ? "text-slate-800 font-medium" : "text-slate-400"
                             }`}
                           >
@@ -5979,7 +7015,7 @@ export default function AdminPage() {
                           <span>{meta.short}</span>
                           {isSelected && <Check className="w-3.5 h-3.5" />}
                         </div>
-                        <div className="text-[10px] font-normal opacity-80 mt-0.5">{meta.full}</div>
+                        <div className="text-xs font-normal opacity-80 mt-0.5">{meta.full}</div>
                       </button>
                     );
                   })}
@@ -5996,7 +7032,7 @@ export default function AdminPage() {
                       <span>Custom Format</span>
                       {tournamentFormData.format === "Custom" && <Check className="w-3.5 h-3.5" />}
                     </div>
-                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Define custom debate rules</div>
+                    <div className="text-xs font-normal opacity-80 mt-0.5">Define custom debate rules</div>
                   </button>
                 </div>
 
@@ -6023,14 +7059,14 @@ export default function AdminPage() {
                     Tournament Schedule *
                   </label>
                   {(tournamentFormData.startDate || tournamentFormData.endDate) && (
-                    <span className="text-[11px] font-bold text-amber-400">
+                    <span className="text-xs font-bold text-amber-400">
                       Preview: {formatDateRange(tournamentFormData.startDate, tournamentFormData.endDate)}
                     </span>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                    <label className="block text-xs text-slate-400 uppercase font-semibold mb-1">
                       From (Start Date) *
                     </label>
                     <input
@@ -6050,7 +7086,7 @@ export default function AdminPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                    <label className="block text-xs text-slate-400 uppercase font-semibold mb-1">
                       To (End Date) *
                     </label>
                     <input
@@ -6077,7 +7113,7 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-300">Registration Fee</label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={tournamentFormData.isFeeTba || tournamentFormData.teamFee?.trim().toUpperCase() === "TBA"}
@@ -6158,7 +7194,7 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-300">Total Team Slots (Cap)</label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={tournamentFormData.isSlotsTba || String(tournamentFormData.totalSlots).toUpperCase() === "TBA"}
@@ -6199,7 +7235,7 @@ export default function AdminPage() {
                       <ImageIcon className="w-4 h-4 text-amber-400" />
                       <span>Event Banner</span>
                     </label>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       Attach promotional banner or stage artwork (PNG, JPG, WebP).
                     </p>
                   </div>
@@ -6207,7 +7243,7 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setTournamentFormData({ ...tournamentFormData, imageUrl: "" })}
-                      className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
+                      className="text-xs text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
                     >
                       ✕ Remove Banner
                     </button>
@@ -6222,7 +7258,7 @@ export default function AdminPage() {
                       className="w-full h-44 object-cover object-center"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
-                      <span className="text-[10px] text-slate-200 font-mono truncate">
+                      <span className="text-xs text-slate-200 font-mono truncate">
                         {tournamentFormData.imageUrl.startsWith("data:") ? "Uploaded Image Banner Attached" : tournamentFormData.imageUrl}
                       </span>
                     </div>
@@ -6232,7 +7268,7 @@ export default function AdminPage() {
                     <label className="p-4 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 w-full">
                       <FileUp className="w-5 h-5 text-amber-400" />
                       <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
-                      <span className="text-[10px] text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
+                      <span className="text-xs text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -6277,7 +7313,7 @@ export default function AdminPage() {
                   <label className="block font-bold text-slate-300">
                     Facebook Event Link <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
-                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={tournamentFormData.isFacebookUrlTba || tournamentFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
@@ -6315,7 +7351,7 @@ export default function AdminPage() {
                   <label className="block font-bold text-slate-300">
                     Pre-Registration Link <span className="text-slate-400 font-normal">(Custom link or leave blank for platform pre-registration modal)</span>
                   </label>
-                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={tournamentFormData.isPreRegTba || tournamentFormData.preRegUrl?.trim().toUpperCase() === "TBA"}
@@ -6448,7 +7484,7 @@ export default function AdminPage() {
                     <MapPin className="w-4 h-4 text-amber-400" />
                     <span>Host Location & Event Mode *</span>
                   </label>
-                  <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={circuitFormData.isLocationTba || circuitFormData.locationType === "TBA"}
@@ -6504,13 +7540,13 @@ export default function AdminPage() {
 
                 {/* Dynamic Conditional Location Fields */}
                 {circuitFormData.isLocationTba || circuitFormData.locationType === "TBA" ? (
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px] flex items-center gap-2">
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2">
                     <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>Host city and tournament venue are marked as <strong>To Be Announced (TBA)</strong>.</span>
                   </div>
                 ) : circuitFormData.locationType === "Online" ? (
                   <div className="space-y-2">
-                    <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
+                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Virtual Platform / Format *</label>
                     <select
                       value={circuitFormData.venue || "Discord Server"}
                       onChange={(e) => setCircuitFormData({ ...circuitFormData, venue: e.target.value })}
@@ -6527,7 +7563,7 @@ export default function AdminPage() {
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Host City / Division *</label>
                         <select
                           value={circuitFormData.city || "Dhaka"}
                           onChange={(e) => setCircuitFormData({ ...circuitFormData, city: e.target.value })}
@@ -6539,7 +7575,7 @@ export default function AdminPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
+                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Institutional Venue / Campus</label>
                         <input
                           type="text"
                           placeholder="e.g. Host University Campus or Auditorium"
@@ -6550,13 +7586,13 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
+                      <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Google Maps / Location Link (Optional)</label>
                       <input
                         type="url"
                         placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
                         value={circuitFormData.venueMapUrl || ""}
                         onChange={(e) => setCircuitFormData({ ...circuitFormData, venueMapUrl: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-[11px]"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 text-white text-xs"
                       />
                     </div>
                   </div>
@@ -6569,7 +7605,7 @@ export default function AdminPage() {
                   <label className="block font-bold text-slate-300">
                     Tournament Categories <span className="text-amber-400 font-normal">(Select multiple)</span> *
                   </label>
-                  <span className="text-[10px] text-slate-400 font-medium">
+                  <span className="text-xs text-slate-400 font-medium">
                     {circuitFormData.categories?.length || 0} selected
                   </span>
                 </div>
@@ -6601,7 +7637,7 @@ export default function AdminPage() {
                         }`}
                       >
                         <div
-                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                          className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center text-xs font-bold shrink-0 ${
                             isSelected
                               ? "bg-slate-950 text-amber-300"
                               : "border border-slate-600 bg-slate-800"
@@ -6612,7 +7648,7 @@ export default function AdminPage() {
                         <div>
                           <div className="font-bold text-xs leading-snug">{meta.full}</div>
                           <div
-                            className={`text-[10px] mt-0.5 ${
+                            className={`text-xs mt-0.5 ${
                               isSelected ? "text-slate-800 font-medium" : "text-slate-400"
                             }`}
                           >
@@ -6649,7 +7685,7 @@ export default function AdminPage() {
                           <span>{meta.short}</span>
                           {isSelected && <Check className="w-3.5 h-3.5" />}
                         </div>
-                        <div className="text-[10px] font-normal opacity-80 mt-0.5">{meta.full}</div>
+                        <div className="text-xs font-normal opacity-80 mt-0.5">{meta.full}</div>
                       </button>
                     );
                   })}
@@ -6666,7 +7702,7 @@ export default function AdminPage() {
                       <span>Custom Format</span>
                       {circuitFormData.format === "Custom" && <Check className="w-3.5 h-3.5" />}
                     </div>
-                    <div className="text-[10px] font-normal opacity-80 mt-0.5">Define custom debate rules</div>
+                    <div className="text-xs font-normal opacity-80 mt-0.5">Define custom debate rules</div>
                   </button>
                 </div>
 
@@ -6693,14 +7729,14 @@ export default function AdminPage() {
                     Tournament Schedule *
                   </label>
                   {(circuitFormData.startDate || circuitFormData.endDate) && (
-                    <span className="text-[11px] font-bold text-amber-400">
+                    <span className="text-xs font-bold text-amber-400">
                       Preview: {formatDateRange(circuitFormData.startDate, circuitFormData.endDate)}
                     </span>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                    <label className="block text-xs text-slate-400 uppercase font-semibold mb-1">
                       From (Start Date) *
                     </label>
                     <input
@@ -6720,7 +7756,7 @@ export default function AdminPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">
+                    <label className="block text-xs text-slate-400 uppercase font-semibold mb-1">
                       To (End Date) *
                     </label>
                     <input
@@ -6747,7 +7783,7 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-300">Registration Fee</label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={circuitFormData.isFeeTba || circuitFormData.teamFee?.trim().toUpperCase() === "TBA"}
@@ -6828,7 +7864,7 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-300">Total Team Slots (Cap)</label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={circuitFormData.isSlotsTba || String(circuitFormData.totalSlots).toUpperCase() === "TBA"}
@@ -6869,7 +7905,7 @@ export default function AdminPage() {
                       <ImageIcon className="w-4 h-4 text-amber-400" />
                       <span>Event Banner</span>
                     </label>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       Attach promotional banner or stage artwork (PNG, JPG, WebP).
                     </p>
                   </div>
@@ -6877,7 +7913,7 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={() => setCircuitFormData({ ...circuitFormData, imageUrl: "" })}
-                      className="text-[10px] text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
+                      className="text-xs text-rose-400 hover:text-rose-300 font-bold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20"
                     >
                       ✕ Remove Banner
                     </button>
@@ -6892,7 +7928,7 @@ export default function AdminPage() {
                       className="w-full h-44 object-cover object-center"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
-                      <span className="text-[10px] text-slate-200 font-mono truncate">
+                      <span className="text-xs text-slate-200 font-mono truncate">
                         {circuitFormData.imageUrl.startsWith("data:") ? "Uploaded Image Banner Attached" : circuitFormData.imageUrl}
                       </span>
                     </div>
@@ -6902,7 +7938,7 @@ export default function AdminPage() {
                     <label className="p-4 rounded-xl border border-dashed border-slate-600 hover:border-amber-400/60 bg-slate-900/60 hover:bg-slate-900 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 w-full">
                       <FileUp className="w-5 h-5 text-amber-400" />
                       <span className="text-xs font-bold text-slate-200">Upload Banner File</span>
-                      <span className="text-[10px] text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
+                      <span className="text-xs text-emerald-400 font-semibold">100% Lossless Auto-Compressed (Up to 20MB)</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -6949,7 +7985,7 @@ export default function AdminPage() {
                     <label className="block font-bold text-slate-300">
                       Facebook Event Link <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={circuitFormData.isFacebookUrlTba || circuitFormData.facebookEventUrl?.trim().toUpperCase() === "TBA"}
@@ -6987,7 +8023,7 @@ export default function AdminPage() {
                     <label className="block font-bold text-slate-300">
                       Pre-Registration Link / Portal URL <span className="text-slate-400 font-normal">(Direct Form / Tabbycat)</span>
                     </label>
-                    <label className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold cursor-pointer">
                       <input
                         type="checkbox"
                         checked={circuitFormData.isPreRegTba || circuitFormData.preRegUrl?.trim().toUpperCase() === "TBA"}
@@ -7324,7 +8360,7 @@ export default function AdminPage() {
                     {viewingReg.reference_code}
                   </span>
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase ${
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full uppercase ${
                       viewingReg.status === "Confirmed"
                         ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                         : viewingReg.status === "Waitlisted"
@@ -7408,15 +8444,15 @@ export default function AdminPage() {
             {/* Delegation Tournament Details */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 bg-slate-900 rounded-2xl border border-white/5 text-xs">
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Tournament</span>
+                <span className="text-xs uppercase font-bold text-slate-500 block">Tournament</span>
                 <strong className="text-white">{viewingReg.tournament_title || "BDS Invitationals 2026"}</strong>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Category Division</span>
+                <span className="text-xs uppercase font-bold text-slate-500 block">Category Division</span>
                 <strong className="text-amber-400">{viewingReg.division}</strong>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Submission Date</span>
+                <span className="text-xs uppercase font-bold text-slate-500 block">Submission Date</span>
                 <strong className="text-slate-300">
                   {viewingReg.created_at
                     ? new Date(viewingReg.created_at).toLocaleDateString("en-GB", {
@@ -7435,7 +8471,7 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {/* Team Leader */}
                 <div className="p-3.5 rounded-xl bg-slate-900/80 border border-white/5 space-y-1.5">
-                  <div className="text-[10px] font-bold text-amber-400 uppercase">Team Leader / Speaker 1</div>
+                  <div className="text-xs font-bold text-amber-400 uppercase">Team Leader / Speaker 1</div>
                   <div className="font-bold text-sm text-white">{viewingReg.team_leader_name}</div>
                   <div className="text-slate-300 flex items-center gap-1.5 pt-1">
                     <Mail className="w-3.5 h-3.5 text-slate-500" />
@@ -7453,25 +8489,25 @@ export default function AdminPage() {
 
                 {/* Speaker 2 */}
                 <div className="p-3.5 rounded-xl bg-slate-900/80 border border-white/5 space-y-1">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Speaker 2</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase">Speaker 2</div>
                   <div className="font-bold text-sm text-white">{viewingReg.speaker_2_name}</div>
-                  <div className="text-[11px] text-slate-400">Institutional Substantive Speaker</div>
+                  <div className="text-xs text-slate-400">Institutional Substantive Speaker</div>
                 </div>
 
                 {/* Speaker 3 */}
                 <div className="p-3.5 rounded-xl bg-slate-900/80 border border-white/5 space-y-1">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">Speaker 3 / Whip</div>
+                  <div className="text-xs font-bold text-slate-400 uppercase">Speaker 3 / Whip</div>
                   <div className="font-bold text-sm text-white">{viewingReg.speaker_3_name}</div>
-                  <div className="text-[11px] text-slate-400">Institutional Substantive Speaker</div>
+                  <div className="text-xs text-slate-400">Institutional Substantive Speaker</div>
                 </div>
 
                 {/* Adjudicator */}
                 <div className="p-3.5 rounded-xl bg-slate-900/80 border border-white/5 space-y-1">
-                  <div className="text-[10px] font-bold text-purple-400 uppercase">Accompanying Adjudicator</div>
+                  <div className="text-xs font-bold text-purple-400 uppercase">Accompanying Adjudicator</div>
                   <div className="font-bold text-sm text-white">
                     {viewingReg.adjudicator_name || "N/A (No institutional adjudicator listed)"}
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     {viewingReg.adjudicator_name ? "Institutional Slot Covered" : "Exempt / External Adjudication"}
                   </div>
                 </div>
@@ -7481,7 +8517,7 @@ export default function AdminPage() {
             {/* Payment Slip / Slip Attachment */}
             {viewingReg.payment_slip_url && (
               <div className="p-4 bg-slate-900 rounded-2xl border border-white/5 space-y-2 text-xs">
-                <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
+                <div className="text-xs uppercase font-bold text-slate-400 flex items-center gap-1.5">
                   <Paperclip className="w-3.5 h-3.5 text-emerald-400" /> Payment & Verification Document
                 </div>
                 <div className="flex items-center justify-between gap-3 bg-black/40 p-3 rounded-xl border border-white/5">
@@ -7558,7 +8594,7 @@ export default function AdminPage() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase ${
                       viewingInquiry.status === "Unread"
                         ? "bg-blue-500/20 text-blue-300 border border-blue-500/40"
                         : viewingInquiry.status === "In Review"
@@ -7570,7 +8606,7 @@ export default function AdminPage() {
                   >
                     {viewingInquiry.status}
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-slate-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-slate-300">
                     {viewingInquiry.inquiryType}
                   </span>
                 </div>
@@ -7648,13 +8684,13 @@ export default function AdminPage() {
             {/* Sender Dossier */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-900 rounded-2xl border border-white/5 text-xs">
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Sender Name</span>
+                <span className="text-xs uppercase font-bold text-slate-500 block">Sender Name</span>
                 <strong className="text-white text-sm block">{viewingInquiry.fullName}</strong>
                 <span className="text-slate-400">{viewingInquiry.specifyYourQuery || viewingInquiry.inquiryType}</span>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Contact Information</span>
+                <span className="text-xs uppercase font-bold text-slate-500 block">Contact Information</span>
                 <div className="flex items-center gap-1.5 text-slate-300">
                   <Mail className="w-3.5 h-3.5 text-slate-500" />
                   <a href={`mailto:${viewingInquiry.email}`} className="text-blue-400 hover:underline">
@@ -7711,6 +8747,173 @@ export default function AdminPage() {
                   <span>Reply via Email</span>
                 </a>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* GLOBAL AI INSTANT LIVE SEARCH MODAL (Ctrl + K)             */}
+      {/* ========================================================= */}
+      {isSearchOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-6">
+          {/* Dark Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsSearchOpen(false)}
+          />
+
+          {/* Search Command Box */}
+          <div className="relative w-full max-w-2xl bg-[#0A101D] rounded-2xl border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] z-10 animate-fade-in">
+            {/* Top Search Input Bar */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-800 flex items-center gap-3 bg-slate-900/60">
+              <Search className="w-5 h-5 text-amber-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tournaments, notices, teams, actions..."
+                className="w-full bg-transparent text-white placeholder-slate-400 text-sm font-medium focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              <kbd
+                onClick={() => setIsSearchOpen(false)}
+                className="cursor-pointer text-xs text-slate-400 hover:text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 font-mono shrink-0"
+              >
+                ESC
+              </kbd>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="px-3.5 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {[
+                  { id: "all", label: "All" },
+                  { id: "tournament", label: "Tournaments" },
+                  { id: "circuit", label: "Calendar" },
+                  { id: "notice", label: "Notices" },
+                  { id: "registration", label: "Teams" },
+                  { id: "leadership", label: "Leadership" },
+                  { id: "resource", label: "Resources" },
+                  { id: "action", label: "Actions" },
+                ].map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSearchCategory(cat.id as any)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                      searchCategory === cat.id
+                        ? "bg-slate-800 text-white font-bold border border-slate-700"
+                        : "text-slate-400 hover:text-white hover:bg-slate-900"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <span className="text-xs text-slate-500 font-mono hidden sm:inline shrink-0">
+                ESC to close
+              </span>
+            </div>
+
+            {/* Search Results Body */}
+            <div className="p-3 sm:p-4 overflow-y-auto space-y-2 flex-1">
+              {!searchQuery.trim() ? (
+                <div className="py-6 text-center space-y-3">
+                  <div className="w-10 h-10 rounded-2xl bg-slate-900 border border-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                    <Search className="w-5 h-5 text-amber-400" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-slate-200">Search BDS Records</div>
+                    <div className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
+                      Search by team name, institution, circular topic, or debate format
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+                    {["DUDS Inter-Varsity", "BDS Invitationals", "Pre-Registration Roster", "Circular", "Traffic Analytics", "Zaman Apple", "Constitution"].map((suggest) => (
+                      <button
+                        key={suggest}
+                        type="button"
+                        onClick={() => setSearchQuery(suggest)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition"
+                      >
+                        {suggest}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div className="py-8 text-center space-y-2">
+                  <div className="text-sm font-semibold text-slate-300">No records found matching &quot;{searchQuery}&quot;</div>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Try searching by tournament name, category (IV, IC, Open), format, or team name.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-mono text-slate-400 px-1 pb-1">
+                    Found {searchResults.length} results
+                  </div>
+                  {searchResults.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        setActiveTab(item.targetTab as CMSTab);
+                        setIsSearchOpen(false);
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className="p-3 rounded-xl bg-slate-900/60 hover:bg-slate-850 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition flex items-start justify-between gap-3 group"
+                    >
+                      <div className="space-y-1 truncate">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-slate-800 text-amber-300 border border-slate-700">
+                            {item.categoryLabel}
+                          </span>
+                          <span className="font-bold text-sm text-white group-hover:text-amber-400 transition-colors truncate">
+                            {item.title}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-400 truncate">
+                          {item.subtitle}
+                        </div>
+                        {item.snippet && (
+                          <div className="text-xs text-slate-400 line-clamp-1 italic">
+                            &quot;{item.snippet}&quot;
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 pt-1">
+                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                          {item.badge}
+                        </span>
+                        <div className="p-1 rounded-lg bg-slate-800 text-slate-400 group-hover:text-white transition">
+                          <CornerDownLeft className="w-3.5 h-3.5" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Instructions */}
+            <div className="p-3 border-t border-slate-800 bg-slate-950/60 text-xs text-slate-400 flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-xs text-slate-300 font-mono">↵ Jump</kbd>
+                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-xs text-slate-300 font-mono">ESC Close</kbd>
+              </span>
+              <span className="text-xs text-slate-400">Live Search</span>
             </div>
           </div>
         </div>

@@ -153,10 +153,10 @@ body {
   .glass-tab-bar {
     display: block !important;
     position: fixed !important;
-    bottom: max(1rem, env(safe-area-inset-bottom, 1rem)) !important;
-    left: 1rem !important;
-    right: 1rem !important;
-    max-width: 380px !important;
+    bottom: max(0.85rem, env(safe-area-inset-bottom, 0.85rem)) !important;
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    max-width: 410px !important;
     margin-left: auto !important;
     margin-right: auto !important;
     border-radius: 9999px !important;
@@ -249,9 +249,142 @@ body {
   opacity: 0.88;
 }
 
+/* Authentic Grainy Noise Texture & Frosted Scrim for Mobile Viewport */
+.bg-grainy-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
+}
+
+.mobile-frosted-scrim {
+  backdrop-filter: blur(28px) saturate(220%);
+  -webkit-backdrop-filter: blur(28px) saturate(220%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* ================================================================= */
+/* 🍏 APPLE-INSPIRED DYNAMIC FROSTED GLASS ARCHITECTURE (MOBILE)     */
+/* ================================================================= */
+:root {
+  --apple-glass-blur: 16px;
+  --apple-glass-saturate: 180%;
+  --apple-glass-bg: rgba(255, 255, 255, 0.55);
+  --apple-glass-border: rgba(255, 255, 255, 0.7);
+  --apple-grain-opacity: 0;
+  --apple-ambient-shadow: 0 4px 18px -4px rgba(11, 37, 69, 0.08);
+}
+
+@media (max-width: 1023px) {
+  /* State 1: At Top - Pristine clean header appearance */
+  .apple-glass-header[data-glass-state="top"] {
+    --apple-glass-blur: 16px;
+    --apple-glass-saturate: 180%;
+    --apple-glass-bg: rgba(255, 255, 255, 0.52);
+    --apple-glass-border: rgba(255, 255, 255, 0.7);
+    --apple-grain-opacity: 0;
+    --apple-ambient-shadow: 0 4px 18px -4px rgba(11, 37, 69, 0.08);
+    transform: translateZ(0) scale(1);
+  }
+
+  /* State 2: Scrolling Down - Translucent glass surface, compact & unobtrusive */
+  .apple-glass-header[data-glass-state="down"] {
+    --apple-glass-blur: 20px;
+    --apple-glass-saturate: 190%;
+    --apple-glass-bg: rgba(255, 255, 255, 0.7);
+    --apple-glass-border: rgba(255, 255, 255, 0.82);
+    --apple-grain-opacity: 0.04;
+    --apple-ambient-shadow: 0 8px 30px -6px rgba(11, 37, 69, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.5);
+    transform: translateZ(0) scale(0.992);
+  }
+
+  /* State 3: Scrolling Up - Pronounced Apple Liquid Glass: increased blur, opacity & subtle tactile grain */
+  .apple-glass-header[data-glass-state="up"] {
+    --apple-glass-blur: 28px;
+    --apple-glass-saturate: 230%;
+    --apple-glass-bg: rgba(255, 255, 255, 0.86);
+    --apple-glass-border: rgba(255, 255, 255, 0.95);
+    --apple-grain-opacity: 0.14;
+    --apple-ambient-shadow: 0 14px 40px -6px rgba(11, 37, 69, 0.18), 0 2px 8px -2px rgba(11, 37, 69, 0.08);
+    transform: translateZ(0) scale(1);
+  }
+
+  /* Dark mode states */
+  .dark .apple-glass-header[data-glass-state="top"] {
+    --apple-glass-blur: 18px;
+    --apple-glass-saturate: 180%;
+    --apple-glass-bg: rgba(8, 16, 32, 0.45);
+    --apple-glass-border: rgba(255, 255, 255, 0.15);
+    --apple-grain-opacity: 0;
+    --apple-ambient-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5);
+  }
+
+  .dark .apple-glass-header[data-glass-state="down"] {
+    --apple-glass-blur: 22px;
+    --apple-glass-saturate: 200%;
+    --apple-glass-bg: rgba(7, 17, 34, 0.72);
+    --apple-glass-border: rgba(255, 255, 255, 0.2);
+    --apple-grain-opacity: 0.05;
+    --apple-ambient-shadow: 0 12px 35px -8px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    transform: translateZ(0) scale(0.992);
+  }
+
+  .dark .apple-glass-header[data-glass-state="up"] {
+    --apple-glass-blur: 32px;
+    --apple-glass-saturate: 240%;
+    --apple-glass-bg: rgba(8, 18, 36, 0.88);
+    --apple-glass-border: rgba(255, 255, 255, 0.28);
+    --apple-grain-opacity: 0.16;
+    --apple-ambient-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.14);
+    transform: translateZ(0) scale(1);
+  }
+
+  .apple-glass-surface {
+    background: var(--apple-glass-bg) !important;
+    backdrop-filter: blur(var(--apple-glass-blur)) saturate(var(--apple-glass-saturate)) !important;
+    -webkit-backdrop-filter: blur(var(--apple-glass-blur)) saturate(var(--apple-glass-saturate)) !important;
+    border-color: var(--apple-glass-border) !important;
+    box-shadow: var(--apple-ambient-shadow) !important;
+    transition: 
+      background 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      backdrop-filter 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      -webkit-backdrop-filter 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    will-change: transform, backdrop-filter;
+  }
+
+  .apple-glass-grain {
+    opacity: var(--apple-grain-opacity);
+    transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+}
+
+/* Progressive enhancement: Fallback when backdrop-filter is unsupported */
+@supports not (backdrop-filter: blur(10px)) {
+  @media (max-width: 1023px) {
+    .apple-glass-surface {
+      background: rgba(255, 255, 255, 0.96) !important;
+    }
+    .dark .apple-glass-surface {
+      background: rgba(7, 19, 36, 0.96) !important;
+    }
+  }
+}
+
+/* Accessibility: Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .apple-glass-surface,
+  .apple-glass-grain,
+  .apple-scrim-diffusion {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 /* Mobile Tab Button Specifics */
 .mobile-tab-btn {
-  height: 44px;
+  height: 50px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -267,8 +400,8 @@ body {
 #desktop-pill-glider, #mobile-dock-glider {
   position: absolute;
   pointer-events: none;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
-  will-change: transform, width;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.2s cubic-bezier(0.16, 1, 0.3, 1), height 0.2s ease, opacity 0.15s ease;
+  will-change: transform, width, height;
   border-radius: 9999px;
   z-index: 0;
   transform: translateZ(0);
@@ -444,4 +577,31 @@ button:active:not(:disabled),
   backdrop-filter: blur(24px) saturate(200%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ========================================================= */
+/* STRICT DOM BOUNDARY: BACKEND CMS ISOLATION                */
+/* Eradicates public header, footer, & dock when in backend  */
+/* ========================================================= */
+body:has(#bds-admin-portal),
+body:has(#bds-admin-portal-wrapper) {
+  background-color: #070D18 !important;
+}
+
+body:has(#bds-admin-portal) header:not(#bds-admin-portal header),
+body:has(#bds-admin-portal-wrapper) header:not(#bds-admin-portal header),
+body:has(#bds-admin-portal) footer,
+body:has(#bds-admin-portal-wrapper) footer,
+body:has(#bds-admin-portal) #mobile-bottom-dock,
+body:has(#bds-admin-portal-wrapper) #mobile-bottom-dock,
+body:has(#bds-admin-portal) .duds-pill-nav,
+body:has(#bds-admin-portal-wrapper) .duds-pill-nav {
+  display: none !important;
+}
+
+body:has(#bds-admin-portal) main,
+body:has(#bds-admin-portal-wrapper) main {
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }

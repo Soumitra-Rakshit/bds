@@ -134,7 +134,7 @@ export default function NoticesPage() {
                       <span className="text-base sm:text-lg font-black text-[#0B2545] dark:text-amber-400 leading-none">
                         {day}
                       </span>
-                      <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5 leading-none">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mt-0.5 leading-none">
                         {month}
                       </span>
                     </div>
@@ -142,7 +142,7 @@ export default function NoticesPage() {
                     {/* Metadata & Title (Zero tags / categories) */}
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                           {notice.date || year}
                         </span>
                       </div>
@@ -161,7 +161,7 @@ export default function NoticesPage() {
                         download
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full md:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap"
+                        className="w-full md:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap"
                       >
                         <span>Download PDF</span>
                         <Download className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export default function NoticesPage() {
                         href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
                         target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
                         rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
-                        className="w-full md:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap"
+                        className="w-full md:w-auto py-2 px-4 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap"
                       >
                         <span>See the Notice</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -201,17 +201,17 @@ export default function NoticesPage() {
                   className="editorial-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition hover:-translate-y-1 hover:shadow-lg border border-slate-200/80 dark:border-white/10 group"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
                       <span>{notice.date}</span>
                     </div>
 
-                    <h2 className="text-base font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-blue-600 dark:group-hover:text-amber-300 transition">
+                    <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-blue-600 dark:group-hover:text-amber-300 transition">
                       {notice.title}
                     </h2>
 
                     {notice.summary && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
                         {notice.summary}
                       </p>
                     )}
