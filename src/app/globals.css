@@ -315,6 +315,45 @@ body {
     inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5) !important;
 }
 
+/* ================================================================= */
+/* 🫧 PRESTIGE CORNER BUBBLE REFLECTIONS FOR LIQUID GLASS DOCK        */
+/* ================================================================= */
+.glass-tab-bar::before,
+.light .glass-tab-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: 
+    /* Top-Left Corner Bubble Reflection: Icy Blue + Soft Silver */
+    radial-gradient(ellipse 65px 36px at 6% 16%, rgba(186, 230, 253, 0.55) 0%, rgba(224, 231, 255, 0.28) 45%, transparent 75%),
+    /* Bottom-Left Corner Bubble Refraction: Subtle Cyan + Lavender */
+    radial-gradient(ellipse 60px 32px at 7% 84%, rgba(165, 243, 252, 0.38) 0%, rgba(238, 242, 255, 0.18) 50%, transparent 75%),
+    /* Top-Right Corner Bubble Reflection: Lavender + Silver Frost */
+    radial-gradient(ellipse 65px 36px at 94% 16%, rgba(224, 231, 255, 0.50) 0%, rgba(186, 230, 253, 0.28) 45%, transparent 75%),
+    /* Bottom-Right Corner Bubble Refraction: Icy Blue + Soft Cyan */
+    radial-gradient(ellipse 60px 32px at 93% 84%, rgba(165, 243, 252, 0.35) 0%, rgba(224, 231, 255, 0.16) 50%, transparent 75%),
+    /* Delicate Upper Rim Glossy Specular Ribbon */
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 30%, transparent 65%);
+  z-index: 1;
+  transition: opacity 0.35s ease;
+}
+
+.dark .glass-tab-bar::before {
+  background: 
+    /* Top-Left Corner Bubble Reflection: Restrained Cyan + Deep Blue */
+    radial-gradient(ellipse 65px 36px at 6% 16%, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.14) 45%, transparent 75%),
+    /* Bottom-Left Corner Bubble Refraction: Violet / Deep Blue */
+    radial-gradient(ellipse 60px 32px at 7% 84%, rgba(139, 92, 246, 0.20) 0%, rgba(56, 189, 248, 0.10) 50%, transparent 75%),
+    /* Top-Right Corner Bubble Reflection: Violet + Cyan */
+    radial-gradient(ellipse 65px 36px at 94% 16%, rgba(168, 85, 247, 0.24) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 75%),
+    /* Bottom-Right Corner Bubble Refraction: Restrained Cyan */
+    radial-gradient(ellipse 60px 32px at 93% 84%, rgba(56, 189, 248, 0.22) 0%, rgba(99, 102, 241, 0.08) 50%, transparent 75%),
+    /* Delicate Upper Rim Glossy Specular Ribbon */
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.10) 30%, transparent 65%);
+}
+
 /* Clean Specular Rim Bevel (Uniform Full Coverage, Zero Graphical Artifacts) */
 .duds-pill-nav::after, .glass-tab-bar::after {
   content: '';
