@@ -49,6 +49,39 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [pathname, isAdmin]);
 
+  // Adaptive Favicon Synchronization: dynamically swaps favicon based on browser/OS color scheme & in-app theme
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const updateFavicon = () => {
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const isDarkMode = document.documentElement.classList.contains("dark") || prefersDark;
+      const faviconHref = isDarkMode ? "/favicon-dark.png" : "/favicon-light.png";
+
+      let link = document.querySelector<HTMLLinkElement>("link[data-dynamic-favicon='true']");
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        link.setAttribute("data-dynamic-favicon", "true");
+        document.head.appendChild(link);
+      }
+      link.href = faviconHref;
+    };
+
+    updateFavicon();
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    mediaQuery.addEventListener("change", updateFavicon);
+
+    const observer = new MutationObserver(() => updateFavicon());
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    return () => {
+      mediaQuery.removeEventListener("change", updateFavicon);
+      observer.disconnect();
+    };
+  }, []);
+
   const {
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
