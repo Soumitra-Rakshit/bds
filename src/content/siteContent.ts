@@ -308,6 +308,10 @@ export const siteContent = {
     tagline: "The constitutional apex debating forum of Bangladesh since 1991",
     overview:
       "Uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide. Dedicated to cultivating an articulate, critical, and democratic generation through logic, debate, and rational discourse.",
+    logoLight: "/bds-logo-light-trimmed.png",
+    logoDark: "/bds-logo-dark-trimmed.png",
+    logoFullLight: "/bds-logo-light.png",
+    logoFullDark: "/bds-logo-dark.png",
   },
 
   // Social & Official Channels

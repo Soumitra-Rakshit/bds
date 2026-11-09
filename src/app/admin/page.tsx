@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -1381,10 +1382,14 @@ export default function AdminPage() {
             className="group flex flex-col items-center gap-2.5 transition active:scale-95"
             title="Return to Bangladesh Debaters Society Portal"
           >
-            <div className="w-16 h-16 rounded-full bg-[#0B2545] border-2 border-amber-400 text-amber-300 flex items-center justify-center shadow-xl group-hover:scale-105 transition">
-              <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+            <div className="w-16 h-16 rounded-full bg-[#0B2545] border-2 border-amber-400 text-amber-300 flex items-center justify-center shadow-xl group-hover:scale-105 transition p-1">
+              <Image
+                src="/bds-logo-dark-trimmed.png"
+                alt="BDS Official Emblem"
+                width={56}
+                height={56}
+                className="w-full h-full object-contain filter drop-shadow-md"
+              />
             </div>
             <div className="text-center">
               <span className="font-bold text-lg text-slate-900 dark:text-white font-editorial-en tracking-tight">
@@ -1842,8 +1847,14 @@ export default function AdminPage() {
           </button>
 
           {/* Institutional Crest Brand */}
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B2545] to-[#133E68] text-amber-300 flex items-center justify-center shadow-sm border border-amber-400/30 shrink-0">
-            <Shield className="w-4.5 h-4.5 text-amber-300" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B2545] to-[#133E68] flex items-center justify-center shadow-sm border border-amber-400/30 shrink-0 p-0.5">
+            <Image
+              src="/bds-logo-dark-trimmed.png"
+              alt="BDS Emblem"
+              width={32}
+              height={32}
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -3659,6 +3670,39 @@ export default function AdminPage() {
                     <span className="w-2 h-2 rounded-full bg-amber-400" />
                     Institutional Logo & Crest
                   </h3>
+
+                  {/* Official BDS Logos Live Preview (Adaptive Dual Themes) */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="p-3 rounded-xl bg-white border border-slate-300 text-center flex flex-col items-center justify-between gap-2 shadow-xs">
+                      <div className="w-16 h-16 flex items-center justify-center p-1">
+                        <Image
+                          src="/bds-logo-light-trimmed.png"
+                          alt="BDS Light Mode Logo"
+                          width={64}
+                          height={64}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">
+                        Light Mode Logo
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-[#071324] border border-white/15 text-center flex flex-col items-center justify-between gap-2 shadow-xs">
+                      <div className="w-16 h-16 flex items-center justify-center p-1">
+                        <Image
+                          src="/bds-logo-dark-trimmed.png"
+                          alt="BDS Dark Mode Logo"
+                          width={64}
+                          height={64}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="text-[10px] font-bold text-amber-300 uppercase tracking-wider">
+                        Dark Mode Logo
+                      </div>
+                    </div>
+                  </div>
 
                   <div>
                     <label className="block text-xs uppercase font-bold text-slate-400 mb-1">

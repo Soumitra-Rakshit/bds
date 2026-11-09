@@ -1,0 +1,82 @@
+"use client";
+
+import React from "react";
+import Image from "next/image";
+
+interface BDSBrandLogoProps {
+  className?: string;
+  size?: number;
+  variant?: "trimmed" | "full";
+  priority?: boolean;
+  forceTheme?: "light" | "dark";
+}
+
+/**
+ * Official Bangladesh Debaters Society (BDS) Brand Logo
+ * Dynamically adapts between:
+ * - Light Mode: Dark navy BDS lettering over white map outline, green watercolor wash, and red sun
+ * - Dark Mode: Ice-blue/white BDS lettering over dark navy map outline, green watercolor wash, and red sun
+ */
+export default function BDSBrandLogo({
+  className = "w-10 h-10 sm:w-11 sm:h-11",
+  size = 48,
+  variant = "trimmed",
+  priority = false,
+  forceTheme,
+}: BDSBrandLogoProps) {
+  const lightSrc = variant === "full" ? "/bds-logo-light.png" : "/bds-logo-light-trimmed.png";
+  const darkSrc = variant === "full" ? "/bds-logo-dark.png" : "/bds-logo-dark-trimmed.png";
+
+  if (forceTheme === "light") {
+    return (
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+        <Image
+          src={lightSrc}
+          alt="Bangladesh Debaters Society Logo"
+          width={size}
+          height={size}
+          className="w-full h-full object-contain filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
+          priority={priority}
+        />
+      </div>
+    );
+  }
+
+  if (forceTheme === "dark") {
+    return (
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+        <Image
+          src={darkSrc}
+          alt="Bangladesh Debaters Society Logo"
+          width={size}
+          height={size}
+          className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+          priority={priority}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+      {/* Light Mode Logo (Dark Navy BDS text on Light/White backgrounds) */}
+      <Image
+        src={lightSrc}
+        alt="Bangladesh Debaters Society Logo"
+        width={size}
+        height={size}
+        className="w-full h-full object-contain dark:hidden filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
+        priority={priority}
+      />
+      {/* Dark Mode Logo (White/Ice-Blue BDS text on Dark backgrounds) */}
+      <Image
+        src={darkSrc}
+        alt="Bangladesh Debaters Society Logo"
+        width={size}
+        height={size}
+        className="w-full h-full object-contain hidden dark:block filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+        priority={priority}
+      />
+    </div>
+  );
+}

@@ -27,6 +27,10 @@ export interface SiteBrand {
   tagline: string;
   overview: string;
   logoUrl?: string;
+  logoLightUrl?: string;
+  logoDarkUrl?: string;
+  logoFullLightUrl?: string;
+  logoFullDarkUrl?: string;
   logoType?: "svg" | "image";
   crestMotto?: string;
   faviconUrl?: string;

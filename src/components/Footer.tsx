@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
 import { MapPin, Phone, Mail, Lock, Globe } from "lucide-react";
+import BDSBrandLogo from "./BDSBrandLogo";
 
 export default function Footer() {
   const { brand, contact, socials } = useCMS();
@@ -15,11 +16,10 @@ export default function Footer() {
           {/* Col 1: Identity */}
           <div className="md:col-span-5 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#0B2545] via-[#134074] to-[#1E3A8A] flex items-center justify-center text-white shadow-md border border-amber-400/50 shrink-0">
-                <svg className="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                </svg>
-              </div>
+              <BDSBrandLogo
+                className="w-11 h-11 sm:w-12 sm:h-12"
+                size={48}
+              />
               <div>
                 <div className="text-xl font-black tracking-wider text-[#0B2545] dark:text-white font-editorial-en">
                   {brand.shortName}

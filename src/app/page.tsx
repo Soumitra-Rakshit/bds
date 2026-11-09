@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories, sanitizeFeeDisplay } from "@/content/siteContent";
 import {
@@ -159,10 +160,15 @@ export default function HomePage() {
               <div className="w-20 h-0.5 bg-[#C59B27]/60 mx-auto mt-1" />
             </div>
 
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#134074] to-[#0B2545] flex items-center justify-center border-2 border-[#C59B27] text-white shadow-inner my-2">
-              <svg className="w-12 h-12 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
+            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#134074]/60 to-[#0B2545]/80 flex items-center justify-center border-2 border-[#C59B27] shadow-inner my-2 p-1.5 relative overflow-hidden backdrop-blur-xs">
+              <Image
+                src="/bds-logo-dark-trimmed.png"
+                alt="Bangladesh Debaters Society Crest"
+                width={88}
+                height={88}
+                className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
+                priority
+              />
             </div>
 
             <div className="w-full text-center pb-2">

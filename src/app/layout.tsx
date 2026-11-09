@@ -99,6 +99,15 @@ export const metadata: Metadata = {
   title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
   description:
     "The constitutional apex debating forum of Bangladesh since 1991 — uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide.",
+  icons: {
+    icon: [
+      { url: "/icon.png", sizes: "192x192", type: "image/png" },
+      { url: "/bds-logo-light-trimmed.png", type: "image/png" }
+    ],
+    apple: [
+      { url: "/apple-icon.png", sizes: "180x180", type: "image/png" }
+    ]
+  },
   openGraph: {
     title: "Bangladesh Debaters Society",
     description: "বিতর্ক হোক সবার জন্য উন্মুক্ত • Debate Open For All",
@@ -106,6 +115,14 @@ export const metadata: Metadata = {
     siteName: "Bangladesh Debaters Society",
     locale: "en_BD",
     type: "website",
+    images: [
+      {
+        url: "/bds-logo.png",
+        width: 1024,
+        height: 1024,
+        alt: "Bangladesh Debaters Society (BDS)"
+      }
+    ]
   },
 };
 

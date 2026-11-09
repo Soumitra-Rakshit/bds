@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
+import BDSBrandLogo from "./BDSBrandLogo";
 import {
   X,
   Trophy,
@@ -139,11 +140,10 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-white/10">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/30 shrink-0">
-                <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                </svg>
-              </div>
+              <BDSBrandLogo
+                className="w-10 h-10"
+                size={40}
+              />
               <div>
                 <div className="font-extrabold text-[13.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight font-editorial-en flex items-center gap-1.5">
                   <span>BDS Directory</span>

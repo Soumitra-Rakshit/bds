@@ -8,6 +8,7 @@ import { siteContent } from "@/content/siteContent";
 import { Sun, Moon } from "lucide-react";
 import { useAppleGlassScroll } from "@/hooks/useAppleGlassScroll";
 import { haptics } from "@/lib/haptics";
+import BDSBrandLogo from "./BDSBrandLogo";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
@@ -206,19 +207,13 @@ export default function Header() {
             aria-hidden="true"
           />
 
-          {/* Brand Left */}
+          {/* Brand Left with Dynamic Light/Dark Official BDS Logo */}
         <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 xl:w-12 xl:h-12 rounded-xl bg-gradient-to-tr from-[#0B2545] to-[#134074] flex items-center justify-center text-amber-300 shadow-md border border-amber-400/40 shrink-0 group-hover:scale-105 transition-transform">
-            <svg
-              className="w-4.5 h-4.5 sm:w-5 sm:h-5 lg:w-5.5 lg:h-5.5 text-amber-300"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
-          </div>
+          <BDSBrandLogo
+            className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 xl:w-12 xl:h-12 group-hover:scale-105 transition-transform"
+            size={48}
+            priority
+          />
           <div>
             <div className="font-extrabold text-[13px] sm:text-[14px] lg:text-[14.5px] xl:text-[15.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
               <span>{brand.shortName}</span>
