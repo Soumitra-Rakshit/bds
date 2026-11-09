@@ -35,12 +35,13 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Active index (0 to 4) derived from current URL
+  // Secondary pages opened via Menu (/events, /leadership, /contact) highlight Menu (4)
   const getActiveIndexFromPath = (path: string): number => {
     if (path === "/") return 2; // Home in the center
     if (path.startsWith("/tournaments")) return 0;
     if (path.startsWith("/notices")) return 1;
     if (path.startsWith("/resources")) return 3;
-    return 2;
+    return 4; // Secondary pages in Menu drawer
   };
 
   const activeIndex = getActiveIndexFromPath(pathname);
@@ -66,10 +67,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 1;
+        const insetX = 2;
         setGliderStyle({
           left: targetBtn.offsetLeft + insetX,
-          width: Math.max(targetBtn.offsetWidth - insetX * 2, 54),
+          width: Math.max(targetBtn.offsetWidth - insetX * 2, 48),
           opacity: 1,
         });
       } else {
@@ -87,7 +88,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     };
   }, [activeIndex, isDragging]);
 
-  // Pointer Down: Start Drag-to-Select interaction
+  // Pointer Down: Start tracking interaction without prematurely capturing clicks
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return; // Only primary mouse/touch
     if (!containerRef.current) return;
@@ -97,12 +98,8 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     hasDragged.current = false;
 
     const tabWidth = rect.width / 5;
-    const currentX = activeIndex * tabWidth + 1;
+    const currentX = activeIndex * tabWidth + 2;
     initialGliderX.current = currentX;
-
-    try {
-      containerRef.current.setPointerCapture(e.pointerId);
-    } catch {}
 
     setIsDragging(true);
     setDragTranslateX(currentX);
@@ -110,21 +107,28 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     previewIndexRef.current = activeIndex;
   };
 
-  // Pointer Move: 1:1 fluid tracking with finger + haptic boundary tick
+  // Pointer Move: Only capture pointer once intentional drag is confirmed (> 6px)
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!isDragging || !containerRef.current) return;
 
     const deltaX = e.clientX - pointerStartX.current;
     if (Math.abs(deltaX) > 6) {
-      hasDragged.current = true;
+      if (!hasDragged.current) {
+        hasDragged.current = true;
+        try {
+          containerRef.current.setPointerCapture(e.pointerId);
+        } catch {}
+      }
     }
+
+    if (!hasDragged.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
     const tabWidth = rect.width / 5;
-    const maxLeft = rect.width - tabWidth - 1;
+    const maxLeft = rect.width - tabWidth - 2;
 
     // Direct real-time horizontal tracking
-    const newX = Math.max(1, Math.min(maxLeft, initialGliderX.current + deltaX));
+    const newX = Math.max(2, Math.min(maxLeft, initialGliderX.current + deltaX));
     setDragTranslateX(newX);
 
     // Calculate nearest tab based on finger center
@@ -134,7 +138,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     if (closestIndex !== previewIndexRef.current) {
       previewIndexRef.current = closestIndex;
       setPreviewIndex(closestIndex);
-      haptics.selection(); // Subtle Apple-like tactile tick across tabs
+      haptics.selection();
     }
   };
 
@@ -160,7 +164,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
         suppressClickRef.current = false;
       }, 200);
 
-      haptics.light(); // Tactile confirmation on snap
+      haptics.light();
 
       if (targetTab.isDrawerTrigger) {
         onToggleDrawer();
@@ -170,7 +174,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     }
   };
 
-  // Tap handler (for normal clicks without dragging)
+  // Tap handler (for normal clicks and taps without dragging)
   const handleTabClick = (tab: DockTab, index: number, e: React.MouseEvent) => {
     if (suppressClickRef.current) {
       e.preventDefault();
@@ -183,14 +187,18 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       onToggleDrawer();
     } else {
       haptics.light();
+      router.push(tab.href);
     }
   };
 
   const currentSelection = isDragging ? previewIndex : activeIndex;
 
+  // Symmetrical full-pill convex glider curve (complete rounded capsule on all sides)
+  const gliderRadius = "9999px";
+
   return (
     <nav
-      className={`glass-tab-bar md:hidden z-50 px-1.5 py-1 shadow-2xl select-none ${
+      className={`glass-tab-bar lg:hidden z-50 px-1.5 py-1 shadow-2xl select-none ${
         isDragging ? "is-dragging" : ""
       }`}
       aria-label="Mobile Navigation Dock"
@@ -203,7 +211,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
-        className="grid grid-cols-5 relative h-[62px] sm:h-[66px] items-center text-center cursor-grab active:cursor-grabbing"
+        className="grid grid-cols-5 relative h-[60px] items-center text-center cursor-grab active:cursor-grabbing"
       >
         {/* 🍎 Sliding Fluid Convex Glider (Follows finger during drag or springs into place) */}
         <div
@@ -214,8 +222,9 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
             }px)`,
             width: `${gliderStyle.width || 60}px`,
             opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
-            height: "54px",
+            height: "52px",
             top: "4px",
+            borderRadius: gliderRadius,
           }}
         />
 
@@ -228,7 +237,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
             <div
               className={`mobile-tab-inner relative z-10 flex flex-col items-center justify-center pointer-events-none transition-colors duration-200 ${
                 isActive
-                  ? "text-[#0B2545] dark:text-white"
+                  ? "text-[#293581] dark:text-white"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -237,12 +246,12 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
               )}
               <div className="relative">
                 <Icon
-                  className="w-[19px] h-[19px] mb-1"
-                  strokeWidth={isActive ? 2.3 : 1.8}
+                  className="w-[18px] h-[18px] mb-1"
+                  strokeWidth={isActive ? 2.2 : 1.8}
                 />
               </div>
               <span
-                className={`text-[9.5px] sm:text-[10px] tracking-tight leading-none whitespace-nowrap ${
+                className={`text-[10px] tracking-tight leading-none whitespace-nowrap ${
                   isActive ? "font-bold" : "font-medium"
                 }`}
               >
@@ -261,7 +270,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
                 data-haptic="medium"
                 aria-label="Open Institutional Menu"
                 onClick={(e) => handleTabClick(tab, index, e)}
-                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[56px] sm:h-[60px] transition-transform ${
+                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[52px] transition-transform ${
                   isActive ? "is-active font-bold" : ""
                 }`}
               >
@@ -278,9 +287,9 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
               data-dock-id={tab.id}
               data-haptic="light"
               onClick={(e) => handleTabClick(tab, index, e)}
-              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[56px] sm:h-[60px] transition-transform ${
-                  isActive ? "is-active font-bold" : ""
-                }`}
+              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[52px] transition-transform ${
+                isActive ? "is-active font-bold" : ""
+              }`}
             >
               {content}
             </Link>

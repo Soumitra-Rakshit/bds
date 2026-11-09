@@ -192,20 +192,20 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 px-2 sm:px-4">
+    <div className="space-y-8 sm:space-y-10">
       {/* 1. Contact Us – Clean Header Section */}
-      <div className="border-b border-slate-200/80 dark:border-white/10 pb-5 sm:pb-6 space-y-1.5 sm:space-y-2">
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
+      <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
           Contact Us
         </h1>
-        <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
           Official executive contacts, club affiliation inquiries, and debate circuit coordination.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
         {/* 2. Official Contact Information (Streamlined, Executive Panel) */}
-        <div className="lg:col-span-5 editorial-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 space-y-5 sm:space-y-6 text-[#0B2545] dark:text-white self-start lg:sticky lg:top-28">
+        <div className="lg:col-span-5 editorial-card rounded-3xl p-6 sm:p-7 space-y-5 sm:space-y-6 text-[#0B2545] dark:text-white self-start lg:sticky lg:top-24">
           <div>
             <h2 className="font-bold text-base sm:text-lg font-editorial-en text-slate-900 dark:text-white">
               Official Executive Contacts
@@ -329,7 +329,7 @@ export default function ContactPage() {
         </div>
 
         {/* 3. Submit Your Message – Clean Form with Anti-Spam Security */}
-        <div className="lg:col-span-7 editorial-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 space-y-5 sm:space-y-6 text-[#0B2545] dark:text-white">
+        <div className="lg:col-span-7 editorial-card rounded-3xl p-6 sm:p-7 space-y-5 sm:space-y-6 text-[#0B2545] dark:text-white">
           <div>
             <h2 className="font-bold text-base sm:text-lg font-editorial-en text-slate-900 dark:text-white">
               Submit Your Message
@@ -598,7 +598,7 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto min-h-[44px] px-8 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] font-bold text-xs sm:text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-8 rounded-full btn-bds-primary font-bold text-xs sm:text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? (
                   <>

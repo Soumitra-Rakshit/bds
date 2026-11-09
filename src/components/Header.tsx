@@ -177,7 +177,7 @@ export default function Header() {
       {/* 🍏 Dynamic Content Blur Near Header — Compact Spread & Only Active When Scrolling Starts */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed top-0 left-0 right-0 h-[80px] sm:h-[86px] md:hidden z-30 overflow-hidden transition-opacity duration-300 ease-out ${
+        className={`pointer-events-none fixed top-0 left-0 right-0 h-[76px] sm:h-[82px] lg:hidden z-30 overflow-hidden transition-opacity duration-300 ease-out ${
           glassState === "top" ? "opacity-0" : "opacity-100"
         }`}
       >
@@ -195,11 +195,11 @@ export default function Header() {
 
       <header
         data-glass-state={glassState}
-        className="sticky top-2 sm:top-3 md:top-4 z-40 w-full max-w-7xl 2xl:max-w-[1400px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 transition-all duration-300"
+        className="sticky top-2 sm:top-3 md:top-4 z-40 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-300"
       >
         <div
           data-glass-state={glassState}
-          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 sm:px-6 lg:px-7 xl:px-8 py-3 sm:py-3.5 lg:py-4 xl:py-4.5 min-h-[66px] sm:min-h-[72px] lg:min-h-[82px] xl:min-h-[88px] flex items-center justify-between shadow-md relative"
+          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 sm:px-6 lg:px-7 py-2.5 sm:py-3 lg:py-3.5 min-h-[60px] sm:min-h-[68px] lg:min-h-[72px] flex items-center justify-between shadow-md relative"
         >
           {/* Subtle Monochromatic Noise Texture with Dynamic Scroll Opacity */}
           <div
@@ -208,86 +208,86 @@ export default function Header() {
           />
 
           {/* Brand Left with Dynamic Light/Dark Official BDS Logo */}
-        <Link href="/" prefetch={true} className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
-          {/* Static Dignified Header Logo (No Float) with Exact Optical Proportions */}
-          <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
-            <BDSBrandLogo
-              className="h-10 sm:h-11 lg:h-11.5 xl:h-12 w-auto aspect-[565/728]"
-              size={56}
-              priority
-            />
-          </div>
-          <div className="flex flex-col justify-center">
-            <div className="font-bold text-[11.5px] xs:text-[12.5px] sm:text-[13.5px] md:text-[14px] lg:text-[14.5px] xl:text-[15px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight">
-              <span>{brand.name}</span>
+          <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group shrink-0 min-w-0">
+            {/* Static Dignified Header Logo (No Float) with Exact Optical Proportions */}
+            <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
+              <BDSBrandLogo
+                className="h-9 sm:h-10 lg:h-11 w-auto aspect-[565/728]"
+                size={52}
+                priority
+              />
             </div>
-            <div className="text-[10px] xs:text-[10.5px] sm:text-[11px] lg:text-[11.5px] xl:text-[12px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
-              {brand.sloganBn}
+            <div className="flex flex-col justify-center min-w-0">
+              <div className="font-bold text-[12px] sm:text-[13.5px] md:text-[14px] lg:text-[14.5px] xl:text-[15px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
+                <span>{brand.name}</span>
+              </div>
+              <div className="text-[10.5px] sm:text-[11px] lg:text-[11.5px] xl:text-[12px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
+                {brand.sloganBn}
+              </div>
             </div>
+          </Link>
+
+          {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
+          <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
+            {/* Navigation Links with Glider */}
+            <nav className="desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[13.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05] border border-slate-900/[0.06] dark:border-white/[0.08]">
+              <div
+                id="desktop-pill-glider"
+                style={{
+                  transform: `translateX(${gliderStyle.left}px)`,
+                  top: `${gliderStyle.top}px`,
+                  width: `${gliderStyle.width}px`,
+                  height: `${gliderStyle.height}px`,
+                  opacity: gliderStyle.opacity,
+                }}
+              />
+
+              {siteContent.navigation.map((item) => {
+                const isActive = activeHref === item.href;
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    prefetch={true}
+                    data-nav-href={item.href}
+                    onClick={(e) => handleNavClick(item.href, e)}
+                    className={`relative z-10 px-3.5 xl:px-4 py-1.5 min-h-[36px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
+                      isActive
+                        ? "text-[#293581] dark:text-white font-bold tracking-tight"
+                        : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Subtle Vertical Divider between Nav and Theme Toggle */}
+            <div className="w-px h-6 bg-slate-300/80 dark:bg-white/15 mx-0.5 xl:mx-1 shrink-0" />
+
+            {/* Theme Toggle (Desktop) */}
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle Theme"
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 active:scale-95 transition shrink-0 cursor-pointer"
+            >
+              {isDark ? <Moon className="w-4 h-4 text-[#96CCDE]" /> : <Sun className="w-4 h-4 text-[#4374DA]" />}
+            </button>
           </div>
-        </Link>
 
-        {/* Right Section: Desktop Navigation Links + Dark Mode Toggle */}
-        <div className="hidden lg:flex items-center gap-1.5 xl:gap-3 shrink-0">
-          {/* Navigation Links with Glider */}
-          <nav className="desktop-nav relative flex items-center gap-1 xl:gap-1.5 text-[12.5px] xl:text-[13.5px] 2xl:text-[14px] font-semibold text-slate-700 dark:text-slate-200 px-1 py-1 rounded-full bg-slate-900/[0.035] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.08]">
-            <div
-              id="desktop-pill-glider"
-              style={{
-                transform: `translateX(${gliderStyle.left}px)`,
-                top: `${gliderStyle.top}px`,
-                width: `${gliderStyle.width}px`,
-                height: `${gliderStyle.height}px`,
-                opacity: gliderStyle.opacity,
-              }}
-            />
-
-            {siteContent.navigation.map((item) => {
-              const isActive = activeHref === item.href;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  prefetch={true}
-                  data-nav-href={item.href}
-                  onClick={(e) => handleNavClick(item.href, e)}
-                  className={`relative z-10 px-3.5 xl:px-4 py-1.5 xl:py-2 min-h-[34px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
-                    isActive
-                      ? "text-[#293581] dark:text-white font-extrabold tracking-tight"
-                      : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Subtle Vertical Divider between Nav and Theme Toggle */}
-          <div className="w-px h-5 xl:h-6 bg-slate-300/80 dark:bg-white/15 mx-1 xl:mx-1.5 shrink-0" />
-
-          {/* Theme Toggle (Desktop) */}
-          <button
-            onClick={toggleTheme}
-            aria-label="Toggle Theme"
-            className="w-9 h-9 xl:w-10 xl:h-10 rounded-full flex items-center justify-center bg-white/70 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/70 dark:border-white/10 active:scale-95 transition shrink-0"
-          >
-            {isDark ? <Moon className="w-4 h-4 text-[#96CCDE]" /> : <Sun className="w-4 h-4 text-[#4374DA]" />}
-          </button>
+          {/* Theme Toggle (Mobile Only) */}
+          <div className="flex lg:hidden items-center shrink-0">
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle Theme"
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 active:scale-95 transition shrink-0 cursor-pointer"
+            >
+              {isDark ? <Moon className="w-4 h-4 text-[#96CCDE]" /> : <Sun className="w-4 h-4 text-[#4374DA]" />}
+            </button>
+          </div>
         </div>
-
-        {/* Theme Toggle (Mobile Only) */}
-        <div className="flex lg:hidden items-center shrink-0">
-          <button
-            onClick={toggleTheme}
-            aria-label="Toggle Theme"
-            className="w-10 h-10 rounded-full flex items-center justify-center bg-white/70 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/60 dark:border-white/10 active:scale-95 transition shrink-0"
-          >
-            {isDark ? <Moon className="w-4.5 h-4.5 text-[#96CCDE]" /> : <Sun className="w-4.5 h-4.5 text-[#4374DA]" />}
-          </button>
-        </div>
-      </div>
-    </header>
-  </>
+      </header>
+    </>
   );
 }

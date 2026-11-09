@@ -77,68 +77,74 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
     });
   }, [searchQuery, tournaments, circuitTournaments, notices, leadership, resources]);
 
-  if (!isOpen) return null;
-
   // Secondary destinations NOT present on mobile bottom dock
-  // Direct, clean page names and functional details (no custom/poetic marketing labels)
   const secondaryPages = [
     {
       id: "events",
-      title: "Events",
-      subtitle: "Official BDS tournaments, invitationals & championships",
+      title: "BDS Tournaments",
+      subtitle: "Official BDS championships, invitationals & flagships",
       href: "/events",
-      badge: "Apex",
+      badge: "Official",
       icon: Trophy,
-      color: "from-amber-500/20 to-orange-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30",
+      color: "bg-[#4374DA]/10 text-[#4374DA] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border-[#4374DA]/25",
     },
     {
       id: "leadership",
-      title: "Leadership",
-      subtitle: "Executive committee members, presidential tenures & advisory board",
+      title: "Executive Tenures",
+      subtitle: "Executive committee members & presidential tenures",
       href: "/leadership",
       icon: Users,
-      color: "from-blue-500/20 to-indigo-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30",
+      color: "bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300 border-indigo-500/25",
     },
     {
       id: "about",
-      title: "About",
-      subtitle: "Constitution, organizational charter & 35-year institutional history",
+      title: "About BDS",
+      subtitle: "Constitution, charter & 35-year institutional history",
       href: "/#about",
       icon: Shield,
-      color: "from-emerald-500/20 to-teal-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+      color: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/25",
     },
     {
       id: "submit",
       title: "Submit Tournament",
-      subtitle: "Register external club tournaments to the debate calendar",
+      subtitle: "Register external club tournaments to the calendar",
       href: "/tournaments#submit",
       badge: "Circuit",
       icon: PlusCircle,
-      color: "from-purple-500/20 to-pink-500/20 text-purple-600 dark:text-purple-400 border-purple-500/30",
+      color: "bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-300 border-purple-500/25",
     },
     {
       id: "contact",
-      title: "Contact",
+      title: "Contact Us",
       subtitle: "Direct executive desk contacts, emails & inquiries",
       href: "/contact",
       icon: Headphones,
-      color: "from-cyan-500/20 to-sky-500/20 text-cyan-600 dark:text-cyan-400 border-cyan-500/30",
+      color: "bg-cyan-500/10 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-300 border-cyan-500/25",
     },
   ];
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-black/60 dark:bg-black/80 backdrop-blur-md md:hidden smooth-backdrop"
+      aria-hidden={!isOpen}
+      className={`fixed inset-0 z-[90] bg-black/60 dark:bg-black/80 lg:hidden transition-all duration-300 ease-out ${
+        isOpen
+          ? "opacity-100 backdrop-blur-md pointer-events-auto visible"
+          : "opacity-0 backdrop-blur-none pointer-events-none invisible"
+      }`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#080E1E]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
+      <div
+        className={`absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#080E1E]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
         
         {/* Top Content */}
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-white/10">
+          <div className="flex items-center justify-between pb-3.5 border-b border-slate-200/80 dark:border-white/10">
             <div className="flex items-center gap-2.5">
               <BDSBrandLogo
                 className="w-10 h-10"
@@ -147,11 +153,11 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
               <div>
                 <div className="font-extrabold text-[13.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight font-editorial-en flex items-center gap-1.5">
                   <span>BDS Directory</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-sans font-semibold border border-amber-500/20">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#4374DA]/10 text-[#4374DA] dark:text-[#96CCDE] font-sans font-semibold border border-[#4374DA]/20">
                     Est. {brand.foundingYear}
                   </span>
                 </div>
-                <div className="text-[11.5px] text-rose-700 dark:text-rose-400 font-editorial-bn font-semibold leading-tight mt-0.5">
+                <div className="text-[11.5px] text-rose-600 dark:text-rose-400 font-editorial-bn font-semibold leading-tight mt-0.5">
                   {brand.sloganBn}
                 </div>
               </div>
@@ -164,37 +170,37 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
               }}
               aria-label="Close Menu"
               data-haptic="light"
-              className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 active:scale-95 transition shrink-0"
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 active:scale-95 transition shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* AI Semantic Instant Search Bar */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tournaments, notices, rules..."
-                className="w-full pl-8 pr-7 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4374DA]"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
             {/* AI Word Prediction / Autocomplete Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <span className="text-[9.5px] font-bold text-slate-400 uppercase shrink-0 flex items-center gap-0.5">
-                <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+              <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-[#4374DA] dark:text-[#96CCDE]" />
                 Predict:
               </span>
               {predictiveWords.map((word) => (
@@ -206,7 +212,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                     haptics.selection();
                     setSearchQuery(word);
                   }}
-                  className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/5 whitespace-nowrap shrink-0 transition"
+                  className="text-[10.5px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 whitespace-nowrap shrink-0 transition"
                 >
                   {word}
                 </button>
@@ -216,38 +222,38 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
 
           {/* Live Search Results View (Shown when searching) */}
           {searchQuery.trim() ? (
-            <div className="space-y-1.5 pt-1 animate-fade-in">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
-                <span>AI Search Matches</span>
+            <div className="space-y-2 pt-1 animate-fade-in">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
+                <span>Search Matches</span>
                 <span>{searchResults.length} found</span>
               </div>
 
               {searchResults.length > 0 ? (
-                <div className="space-y-1 max-h-[58vh] overflow-y-auto no-scrollbar">
+                <div className="space-y-1.5 max-h-[58vh] overflow-y-auto no-scrollbar">
                   {searchResults.map((res) => (
                     <Link
                       key={res.id}
                       href={res.href}
                       prefetch={true}
                       onClick={onClose}
-                      className="block p-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/5 hover:bg-blue-50/60 dark:hover:bg-white/[0.08] transition active:scale-[0.98]"
+                      className="block p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:bg-blue-50/60 dark:hover:bg-white/[0.08] transition active:scale-[0.98]"
                     >
-                      <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-[#0B2545] dark:text-white truncate">
                           {res.title}
                         </span>
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
+                        <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
                           {res.category}
                         </span>
                       </div>
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                         {res.subtitle}
                       </p>
                     </Link>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 text-xs text-slate-400">
+                <div className="text-center py-8 text-xs text-slate-400">
                   No direct matches found. Tap a suggested word above to explore.
                 </div>
               )}
@@ -264,7 +270,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                       <span>Live Ongoing Tournament</span>
                     </div>
                     {ongoingTournament.format && (
-                      <span className="text-[10px] font-semibold text-amber-300 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
+                      <span className="text-[10px] font-semibold text-[#96CCDE] bg-[#4374DA]/20 px-2 py-0.5 rounded-full border border-[#96CCDE]/30">
                         {ongoingTournament.format}
                       </span>
                     )}
@@ -274,8 +280,8 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                     {ongoingTournament.title}
                   </div>
 
-                  <div className="flex items-center gap-2 text-[11px] text-slate-300 mb-2.5">
-                    <Calendar className="w-3 h-3 text-amber-400 shrink-0" />
+                  <div className="flex items-center gap-2 text-[11px] text-slate-300 mb-3">
+                    <Calendar className="w-3.5 h-3.5 text-[#96CCDE] shrink-0" />
                     <span className="truncate">{ongoingTournament.dates || "Currently In Progress"}</span>
                   </div>
 
@@ -284,7 +290,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                       href="/events"
                       prefetch={true}
                       onClick={onClose}
-                      className="flex-1 py-1.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs flex items-center justify-center gap-1 transition"
+                      className="flex-1 min-h-[38px] py-1.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs flex items-center justify-center gap-1 transition"
                     >
                       <span>Details</span>
                       <ArrowRight className="w-3 h-3" />
@@ -294,19 +300,19 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                         onClose();
                         onOpenRegisterModal(ongoingTournament.title);
                       }}
-                      className="flex-1 py-1.5 px-3 rounded-xl btn-bds-primary text-xs flex items-center justify-center gap-1 font-bold"
+                      className="flex-1 min-h-[38px] py-1.5 px-3 rounded-xl btn-bds-primary text-xs flex items-center justify-center gap-1 font-bold"
                     >
-                      <Sparkles className="w-3 h-3 text-slate-950" />
+                      <Sparkles className="w-3 h-3 text-white" />
                       <span>Pre-Register</span>
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Standard Page Destinations (Clean Page Names & Functional Subtitles) */}
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 pt-0.5">
-                  Page Navigation
+              {/* Standard Page Destinations */}
+              <div className="space-y-2">
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1 pt-0.5">
+                  Institutional Directory
                 </div>
 
                 {secondaryPages.map((page, index) => {
@@ -318,29 +324,29 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                       prefetch={true}
                       onClick={onClose}
                       style={{ animationDelay: `${index * 40}ms` }}
-                      className="group w-full text-left p-2.5 rounded-2xl bg-slate-50/70 hover:bg-slate-100 dark:bg-white/[0.03] dark:hover:bg-white/[0.08] border border-slate-200/60 dark:border-white/5 flex items-center justify-between transition-all duration-200 active:scale-[0.98]"
+                      className="group w-full text-left p-3 rounded-2xl bg-slate-50/80 hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-slate-200/70 dark:border-white/10 flex items-center justify-between transition-all duration-200 active:scale-[0.98]"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8.5 h-8.5 rounded-xl bg-gradient-to-br ${page.color} flex items-center justify-center border shadow-xs shrink-0 group-hover:scale-105 transition-transform`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-10 h-10 rounded-xl ${page.color} flex items-center justify-center border shadow-xs shrink-0 group-hover:scale-105 transition-transform`}>
                           <Icon className="w-4 h-4" />
                         </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs sm:text-[13px] font-bold text-[#0B2545] dark:text-white group-hover:text-blue-600 dark:group-hover:text-amber-400 transition-colors">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs sm:text-[13px] font-bold text-[#0B2545] dark:text-white group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
                               {page.title}
                             </span>
                             {page.badge && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-500/30 uppercase tracking-wider">
+                              <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] font-bold border border-[#4374DA]/20 uppercase tracking-wider">
                                 {page.badge}
                               </span>
                             )}
                           </div>
-                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1 mt-0.5 font-sans">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1 mt-0.5 font-sans">
                             {page.subtitle}
                           </div>
                         </div>
                       </div>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-1" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
                     </Link>
                   );
                 })}
@@ -349,8 +355,21 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
           )}
         </div>
 
-        {/* Bottom space - Pre-register team button cleanly removed as requested */}
-        <div className="py-1" />
+        {/* Bottom Primary CTA as required by Institutional Command Hub spec */}
+        <div className="pt-4 mt-4 border-t border-slate-200/80 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              const targetTitle = ongoingTournament?.title || tournaments?.[0]?.title || "BDS Invitationals 2026";
+              onClose();
+              onOpenRegisterModal(targetTitle);
+            }}
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-xl btn-bds-primary font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
+          >
+            <Trophy className="w-4 h-4" />
+            <span>Pre-Register Team Delegation</span>
+          </button>
+        </div>
 
       </div>
     </div>

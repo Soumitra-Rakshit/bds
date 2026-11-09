@@ -90,27 +90,13 @@ export default function NoticeAISearch({
       : "";
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-80 md:w-96 shrink-0">
+    <div ref={containerRef} className="relative w-full max-w-full sm:w-80 md:w-96 shrink-0">
       {/* Search Input Container */}
       <div className="relative flex items-center">
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
 
         <div className="relative w-full">
-          {/* Ghost Text Overlay for Predictive Word Completion */}
-          {ghostSuffix && isOpen && (
-            <div
-              aria-hidden="true"
-              className="absolute left-9 top-1/2 -translate-y-1/2 pointer-events-none text-xs sm:text-sm text-slate-400/50 dark:text-slate-500 font-normal whitespace-pre overflow-hidden pr-12 select-none"
-            >
-              <span className="invisible">{searchQuery}</span>
-              <span className="text-amber-500/70 dark:text-amber-400/70 font-semibold">{ghostSuffix}</span>
-              <span className="hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono">
-                Tab ⇥
-              </span>
-            </div>
-          )}
-
-          {/* Actual User Input */}
+          {/* Actual User Input (text-base on mobile prevents auto-zoom viewport clipping) */}
           <input
             ref={inputRef}
             type="text"
@@ -122,7 +108,7 @@ export default function NoticeAISearch({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search circulars by title, intent, or keywords..."
-            className="glass-input w-full min-h-[44px] pl-9 pr-16 py-2.5 rounded-full text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-sm"
+            className="glass-input w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-full text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-sm"
           />
         </div>
 
@@ -144,9 +130,9 @@ export default function NoticeAISearch({
         </div>
       </div>
 
-      {/* Predictive Dropdown Panel */}
+      {/* Predictive Dropdown Panel (Strictly Absolute Floating Overlay Over Content) */}
       {isOpen && (
-        <div className="glass-surface-elevated absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl shadow-2xl overflow-hidden divide-y divide-slate-100/60 dark:divide-white/5 animate-fade-in">
+        <div className="glass-surface-elevated !absolute top-full left-0 right-0 sm:left-auto sm:right-0 w-full sm:w-[420px] max-w-[calc(100vw-2rem)] mt-2 z-[100] rounded-2xl shadow-2xl max-h-[70vh] overflow-y-auto no-scrollbar divide-y divide-slate-100/60 dark:divide-white/5 animate-fade-in">
           {/* Section 1: Suggested Topics */}
           <div className="p-3 sm:p-4 space-y-2 relative z-10">
             <div className="flex items-center justify-between">

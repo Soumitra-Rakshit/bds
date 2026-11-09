@@ -96,11 +96,18 @@ const notoSerifBengali = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
+  title: {
+    default: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
+    template: "%s | Bangladesh Debaters Society",
+  },
   description:
     "The constitutional apex debating forum of Bangladesh since 1991 — uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide.",
   icons: {
     icon: [
+      {
+        url: "/favicon.ico",
+        sizes: "any",
+      },
       {
         url: "/favicon-light-32x32.png",
         sizes: "32x32",
@@ -126,9 +133,10 @@ export const metadata: Metadata = {
         media: "(prefers-color-scheme: dark)",
       },
     ],
+    shortcut: "/favicon.ico",
     apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }
-    ]
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     title: "Bangladesh Debaters Society",

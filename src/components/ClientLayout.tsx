@@ -49,6 +49,41 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [pathname, isAdmin]);
 
+  // Dynamic Browser Tab Title Synchronization
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const PAGE_TITLES: Record<string, string> = {
+      "/": "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
+      "/events": "BDS Tournaments | Bangladesh Debaters Society",
+      "/tournaments": "Debate Calendar | Bangladesh Debaters Society",
+      "/notices": "Notices & Circulars | Bangladesh Debaters Society",
+      "/resources": "Resources & Motions | Bangladesh Debaters Society",
+      "/leadership": "Executive Leadership | Bangladesh Debaters Society",
+      "/contact": "Contact Us | Bangladesh Debaters Society",
+      "/admin": "Admin Desk | Bangladesh Debaters Society",
+    };
+
+    const cleanPath = pathname.split("?")[0].replace(/\/$/, "") || "/";
+    const matchedTitle =
+      PAGE_TITLES[cleanPath] ||
+      (cleanPath.startsWith("/events")
+        ? "BDS Tournaments | Bangladesh Debaters Society"
+        : cleanPath.startsWith("/tournaments")
+        ? "Debate Calendar | Bangladesh Debaters Society"
+        : cleanPath.startsWith("/notices")
+        ? "Notices & Circulars | Bangladesh Debaters Society"
+        : cleanPath.startsWith("/resources")
+        ? "Resources & Motions | Bangladesh Debaters Society"
+        : cleanPath.startsWith("/leadership")
+        ? "Executive Leadership | Bangladesh Debaters Society"
+        : cleanPath.startsWith("/contact")
+        ? "Contact Us | Bangladesh Debaters Society"
+        : "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত");
+
+    document.title = matchedTitle;
+  }, [pathname]);
+
   // Adaptive Favicon Synchronization: dynamically swaps favicon based on browser/OS color scheme & in-app theme
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -122,7 +157,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       
       <Header />
       
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 lg:pt-20 pb-32 md:pb-24 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 lg:pt-12 pb-32 md:pb-24 flex-1 w-full">
         <MobilePageTransition>
           {children}
         </MobilePageTransition>

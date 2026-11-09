@@ -6,10 +6,10 @@ import { Home } from "lucide-react";
 export default function NotFound() {
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-      <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mb-6">
+      <div className="w-16 h-16 rounded-2xl bg-[#4374DA]/10 border border-[#4374DA]/20 text-[#293581] dark:text-[#96CCDE] flex items-center justify-center mb-6">
         <span className="text-2xl font-bold font-editorial-en">404</span>
       </div>
-      <h1 className="text-2xl sm:text-3xl font-bold font-editorial-en text-slate-900 dark:text-white mb-2">
+      <h1 className="text-2xl sm:text-3xl font-bold font-editorial-en text-[#0B2545] dark:text-white mb-2">
         Page Not Found
       </h1>
       <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mb-8 font-editorial-bn">
@@ -17,7 +17,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B2545] text-white hover:bg-[#133E68] text-xs font-semibold shadow-md active:scale-95 transition"
+        className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full btn-bds-primary text-xs sm:text-sm font-bold shadow-md active:scale-95 transition"
       >
         <Home className="w-4 h-4" />
         <span>Return to Homepage</span>

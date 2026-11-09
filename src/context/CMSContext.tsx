@@ -343,7 +343,7 @@ export const initialIntegrations: CloudIntegrations = {
   smtpPort: 587,
   smtpUser: "postmaster@bds.org.bd",
   smtpPass: "",
-  smtpSenderEmail: "desk@bds.org.bd",
+  smtpSenderEmail: "bddebaterssociety@gmail.com",
   smtpSenderName: "Bangladesh Debaters Society Desk",
   smtpSecure: true,
 

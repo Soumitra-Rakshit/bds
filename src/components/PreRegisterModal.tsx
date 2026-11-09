@@ -82,22 +82,22 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-surface-elevated rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
+      <div className="glass-surface-elevated rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between pb-3.5 border-b border-slate-200/80 dark:border-white/10">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               Institutional Registration
             </div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-1.5">
-              <Trophy className="w-5 h-5 text-amber-500" />
+            <h2 className="text-lg sm:text-xl font-bold text-[#0B2545] dark:text-white font-editorial-en flex items-center gap-2 mt-0.5">
+              <Trophy className="w-5 h-5 text-[#4374DA] dark:text-[#96CCDE]" />
               <span>Pre-Register Team Delegation</span>
             </h2>
           </div>
           <button
             onClick={onClose}
             aria-label="Close Pre-Registration"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
+            className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -124,13 +124,13 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 Official Reference Code
               </div>
               <div className="flex items-center justify-center gap-2">
-                <span className="font-mono text-xl font-bold text-[#0B2545] dark:text-amber-400 tracking-wider">
+                <span className="font-mono text-xl font-bold text-[#293581] dark:text-[#96CCDE] tracking-wider">
                   {submittedRecord.reference_code}
                 </span>
                 <button
                   type="button"
                   onClick={copyRefCode}
-                  className="p-1.5 rounded-lg bg-white dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition"
+                  className="p-2 rounded-lg bg-white dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition cursor-pointer"
                   title="Copy Reference Code"
                 >
                   {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
@@ -140,22 +140,22 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
             </div>
 
             {/* Delegation Summary */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs sm:text-[13px] space-y-2 border border-slate-200/80 dark:border-slate-700/50">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-xs sm:text-[13px] space-y-2 border border-slate-200/80 dark:border-slate-700/50">
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Tournament:</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{tournamentTitle}</span>
+                <span className="font-semibold text-slate-900 dark:text-white text-right">{tournamentTitle}</span>
               </div>
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Team:</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{submittedRecord.team_name}</span>
+                <span className="font-semibold text-slate-900 dark:text-white text-right">{submittedRecord.team_name}</span>
               </div>
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Institution:</span>
-                <span className="font-semibold text-slate-900 dark:text-white">{submittedRecord.institution}</span>
+                <span className="font-semibold text-slate-900 dark:text-white text-right">{submittedRecord.institution}</span>
               </div>
               <div className="flex justify-between text-slate-500 dark:text-slate-400">
                 <span>Division:</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">{submittedRecord.division}</span>
+                <span className="font-bold text-[#4374DA] dark:text-[#96CCDE] text-right">{submittedRecord.division}</span>
               </div>
             </div>
 
@@ -168,19 +168,19 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 setSubmittedRecord(null);
                 onClose();
               }}
-              className="w-full py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm"
+              className="w-full min-h-[44px] py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm cursor-pointer"
             >
               Done
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
-            <div className="p-3 rounded-xl glass-surface-subtle text-[#0B2545] dark:text-amber-200 flex items-center justify-between border-l-4 border-l-amber-500">
-              <div>
-                <span className="text-xs text-amber-600 dark:text-amber-400 uppercase font-bold block">Tournament</span>
-                <strong className="font-bold text-xs sm:text-sm">{tournamentTitle}</strong>
+            <div className="p-3.5 rounded-2xl glass-surface-subtle text-[#0B2545] dark:text-white flex items-center justify-between gap-3 border-l-4 border-l-[#4374DA] dark:border-l-[#96CCDE]">
+              <div className="min-w-0">
+                <span className="text-xs text-[#4374DA] dark:text-[#96CCDE] uppercase font-bold block">Tournament</span>
+                <strong className="font-bold text-xs sm:text-sm truncate block">{tournamentTitle}</strong>
               </div>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wider shrink-0">
                 Pre-Reg Open
               </span>
             </div>
@@ -197,10 +197,10 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                     <select
                       name={field.name}
                       required={field.required}
-                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none cursor-pointer"
                     >
                       {field.options?.map((opt) => (
-                        <option key={opt} value={opt}>
+                        <option key={opt} value={opt} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
                           {opt}
                         </option>
                       ))}
@@ -211,7 +211,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       required={field.required}
                       placeholder={field.placeholder}
                       rows={2}
-                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none"
                     />
                   ) : (
                     <input
@@ -219,7 +219,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                       type={field.type}
                       required={field.required}
                       placeholder={field.placeholder}
-                      className="glass-input w-full px-3 py-2 rounded-xl text-slate-900 dark:text-white text-sm"
+                      className="glass-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none"
                     />
                   )}
 
@@ -229,7 +229,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
               ))}
               {/* Optional Delegation Verification Document / Slip */}
-              <div className="p-3.5 rounded-2xl glass-surface-subtle space-y-2">
+              <div className="p-3.5 rounded-2xl glass-surface-subtle space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
@@ -250,8 +250,8 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="flex-1 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-white/20 glass-surface-subtle hover:border-emerald-500 cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm transition">
-                    <FileUp className="w-4 h-4 text-emerald-500" />
+                  <label className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-white/20 glass-surface-subtle hover:border-[#4374DA] cursor-pointer flex items-center justify-center gap-2 text-xs sm:text-sm transition">
+                    <FileUp className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE]" />
                     <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
                       {attachmentMeta?.name ? attachmentMeta.name : "Select Image (PNG, JPG, WebP) or PDF"}
                     </span>
@@ -313,7 +313,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm disabled:opacity-50"
+                className="w-full min-h-[44px] py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? "Submitting Delegation..." : "Submit Pre-Registration Delegation"}
               </button>
