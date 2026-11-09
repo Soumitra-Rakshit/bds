@@ -133,7 +133,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#172243]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
+      <div className="absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#080E1E]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
         
         {/* Top Content */}
         <div className="space-y-3.5">

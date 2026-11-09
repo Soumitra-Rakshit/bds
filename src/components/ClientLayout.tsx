@@ -106,12 +106,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none -z-10 overflow-hidden"
       >
-        <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#172243] transition-colors duration-300" />
+        <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
         
         {/* 🎨 BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
-        <div className="absolute -top-[20%] -left-[10%] w-[65vw] h-[65vw] max-w-[850px] max-h-[850px] rounded-full bg-[#4374DA]/[0.08] dark:bg-[#4374DA]/[0.12] blur-[100px]" />
-        <div className="absolute top-[35%] -right-[15%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] rounded-full bg-[#96CCDE]/[0.12] dark:bg-[#96CCDE]/[0.08] blur-[90px]" />
-        <div className="absolute -bottom-[15%] left-[20%] w-[70vw] h-[70vw] max-w-[900px] max-h-[900px] rounded-full bg-[#D1E8E7]/[0.22] dark:bg-[#293581]/[0.24] blur-[120px]" />
+        <div className="absolute -top-[20%] -left-[10%] w-[65vw] h-[65vw] max-w-[850px] max-h-[850px] rounded-full bg-[#4374DA]/[0.08] dark:bg-[#293581]/[0.07] blur-[140px]" />
+        <div className="absolute top-[35%] -right-[15%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] rounded-full bg-[#96CCDE]/[0.12] dark:bg-[#4374DA]/[0.04] blur-[130px]" />
+        <div className="absolute -bottom-[15%] left-[20%] w-[70vw] h-[70vw] max-w-[900px] max-h-[900px] rounded-full bg-[#D1E8E7]/[0.22] dark:bg-[#0D182E]/[0.12] blur-[150px]" />
         
         {/* Subtle Ambient Grain Texture across page canvas */}
         <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />

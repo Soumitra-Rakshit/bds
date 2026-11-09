@@ -633,7 +633,7 @@ export default function TournamentsPage() {
 
       {/* Empty State */}
       {filteredTournaments.length === 0 && (
-        <div className="text-center py-16 bg-white dark:bg-[#172243] rounded-3xl border border-slate-200 dark:border-white/10 p-8 space-y-3">
+        <div className="text-center py-16 bg-white dark:bg-[#0B1426] rounded-3xl border border-slate-200 dark:border-white/10 p-8 space-y-3">
           <Calendar className="w-10 h-10 text-slate-400 mx-auto" />
           <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
             No Tournaments Found
@@ -659,7 +659,7 @@ export default function TournamentsPage() {
             if (e.target === e.currentTarget) setShowMobileFilter(false);
           }}
         >
-          <div className="bg-white dark:bg-[#172243] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
+          <div className="bg-white dark:bg-[#0B1426] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-[#96CCDE]" />
