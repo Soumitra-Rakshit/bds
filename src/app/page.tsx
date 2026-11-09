@@ -186,7 +186,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             {/* Featured Notice (Notice #1) */}
             {displayedNotices[0] && (
-              <div className="md:col-span-5 editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 border-l-4 border-l-amber-500">
+              <div className="md:col-span-5 editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 border-l-4 border-l-[#4374DA] dark:border-l-[#96CCDE] group hover:border-[#4374DA]/40 transition">
                 <div className="space-y-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -195,25 +195,28 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en leading-snug">
-                    {displayedNotices[0].title}
-                  </h3>
+                  <Link href="/notices" className="block group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
+                    <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en leading-snug">
+                      {displayedNotices[0].title}
+                    </h3>
+                  </Link>
 
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {displayedNotices[0].summary}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between">
-                  <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">
-                    ● Latest Circular
+                <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Latest Circular</span>
                   </span>
                   <Link
                     href="/notices"
-                    className="text-xs sm:text-sm font-bold text-[#4374DA] dark:text-[#96CCDE] hover:underline flex items-center gap-1"
+                    className="h-9 px-4 rounded-xl btn-bds-primary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition shadow-xs whitespace-nowrap"
                   >
                     <span>Read Notice</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </div>
               </div>
@@ -222,9 +225,10 @@ export default function HomePage() {
             {/* Remaining 4 Notices (Notice #2 to #5) */}
             <div className="md:col-span-7 space-y-2.5">
               {displayedNotices.slice(1, 5).map((notice) => (
-                <div
+                <Link
                   key={notice.id}
-                  className="editorial-card rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:-translate-y-0.5 transition"
+                  href="/notices"
+                  className="editorial-card rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:-translate-y-0.5 hover:border-[#4374DA]/40 transition group cursor-pointer block"
                 >
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -233,7 +237,7 @@ export default function HomePage() {
                         <span>{notice.date}</span>
                       </span>
                     </div>
-                    <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white font-editorial-en truncate">
+                    <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white font-editorial-en truncate group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
                       {notice.title}
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-1">
@@ -241,14 +245,13 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <Link
-                    href="/notices"
-                    className="shrink-0 text-xs sm:text-sm font-bold text-[#4374DA] dark:text-[#96CCDE] hover:underline flex items-center gap-1 self-end sm:self-center"
-                  >
-                    <span>View</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+                  <div className="shrink-0 self-end sm:self-center">
+                    <span className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 group-hover:bg-[#4374DA] group-hover:text-white group-hover:border-[#4374DA] transition-all duration-200 shadow-xs whitespace-nowrap">
+                      <span>View Notice</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </Link>
               ))}
             </div>
           </div>
@@ -399,7 +402,7 @@ export default function HomePage() {
               </div>
 
               {/* Direct Action Links */}
-              <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center gap-2">
+              <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2 w-full">
                 {(() => {
                   const isBds = tournament.source === "bds";
                   const isBdsPreRegOpen = isBds && tournament.status === "Pre-Registration Open";
@@ -413,10 +416,10 @@ export default function HomePage() {
                         <button
                           type="button"
                           onClick={() => openPreRegisterModal(tournament.title)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-xs cursor-pointer"
+                          className="flex-1 h-10 min-h-[40px] px-3 rounded-xl btn-bds-primary font-bold text-xs sm:text-[12.5px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
                         >
                           <span>Pre-Register Team</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       )}
 
@@ -426,10 +429,10 @@ export default function HomePage() {
                           href={tournament.preRegUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-xs"
+                          className="flex-1 h-10 min-h-[40px] px-3 rounded-xl btn-bds-primary font-bold text-xs sm:text-[12.5px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
                         >
                           <span>Pre-Register Team</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                         </a>
                       )}
 
@@ -442,23 +445,23 @@ export default function HomePage() {
                           href={tournament.facebookEventUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`py-2 px-3 rounded-xl text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+                          className={`h-10 min-h-[40px] px-3 rounded-xl text-xs sm:text-[12.5px] font-bold flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition ${
                             hasPreReg
-                              ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
-                              : "w-full btn-bds-primary text-xs sm:text-sm py-2.5"
+                              ? "flex-1 border border-slate-300/80 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200"
+                              : "w-full btn-bds-primary shadow-xs"
                           }`}
                         >
                           <span>See the Event</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                         </a>
                       ) : (
                         <div
-                          className={`py-2 px-3 rounded-xl text-xs sm:text-[13px] font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                          className={`h-10 min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center justify-center text-center gap-1.5 whitespace-nowrap border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
                             hasPreReg ? "flex-1" : "w-full"
                           }`}
                           title="Official event announcement link will be published soon"
                         >
-                          <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                          <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                           <span>Event Not Launched</span>
                         </div>
                       )}

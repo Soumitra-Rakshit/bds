@@ -621,7 +621,7 @@ export default function TournamentsPage() {
             </div>
 
             {/* Direct Action Links: Pre-Register Team & See the Event */}
-            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2">
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center gap-2 w-full">
               {(() => {
                 const isBds = Boolean((tournament as any).isBds || tournament.organizer === "Bangladesh Debaters Society");
                 const isBdsPreRegOpen = isBds && tournament.status === "Pre-Registration Open";
@@ -635,10 +635,10 @@ export default function TournamentsPage() {
                       <button
                         type="button"
                         onClick={() => openPreRegisterModal(tournament.title)}
-                        className="flex-1 py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-xs cursor-pointer"
+                        className="flex-1 h-10 min-h-[40px] px-3 rounded-xl btn-bds-primary font-bold text-xs sm:text-[12.5px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
                       >
                         <span>Pre-Register Team</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </button>
                     )}
 
@@ -648,10 +648,10 @@ export default function TournamentsPage() {
                         href={tournament.preRegUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 transition active:scale-[0.98] shadow-xs"
+                        className="flex-1 h-10 min-h-[40px] px-3 rounded-xl btn-bds-primary font-bold text-xs sm:text-[12.5px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
                       >
                         <span>Pre-Register Team</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </a>
                     )}
 
@@ -664,23 +664,23 @@ export default function TournamentsPage() {
                         href={tournament.facebookEventUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+                        className={`h-10 min-h-[40px] px-3 rounded-xl text-xs sm:text-[12.5px] font-bold flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition ${
                           hasPreReg
-                            ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
+                            ? "flex-1 border border-slate-300/80 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200"
                             : "w-full btn-bds-primary shadow-xs"
                         }`}
                       >
                         <span>See the Event</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                       </a>
                     ) : (
                       <div
-                        className={`py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                        className={`h-10 min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center justify-center text-center gap-1.5 whitespace-nowrap border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
                           hasPreReg ? "flex-1" : "w-full"
                         }`}
                         title="Official event announcement link will be published soon"
                       >
-                        <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                        <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                         <span>Event Not Launched</span>
                       </div>
                     )}
