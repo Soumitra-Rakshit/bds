@@ -208,21 +208,19 @@ export default function Header() {
           />
 
           {/* Brand Left with Dynamic Light/Dark Official BDS Logo */}
-        <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-          <BDSBrandLogo
-            className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 xl:w-12 xl:h-12 group-hover:scale-105 transition-transform"
-            size={48}
-            priority
-          />
+        <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
+          <div className="animate-logo-float group-hover:scale-105 transition-transform duration-300 shrink-0">
+            <BDSBrandLogo
+              className="w-10 h-10 xs:w-11 xs:h-11 sm:w-12 sm:h-12 lg:w-13 lg:h-13 xl:w-14 xl:h-14"
+              size={60}
+              priority
+            />
+          </div>
           <div>
-            <div className="font-extrabold text-[13px] sm:text-[14px] lg:text-[14.5px] xl:text-[15.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight flex items-center gap-1.5 font-editorial-en">
-              <span>{brand.shortName}</span>
-              <span className="hidden sm:inline text-slate-400 text-xs font-normal">|</span>
-              <span className="hidden sm:inline text-xs sm:text-[13px] lg:text-[13.5px] xl:text-[14px] font-bold text-[#0B2545] dark:text-slate-200 font-sans">
-                {brand.name}
-              </span>
+            <div className="font-extrabold text-[12.5px] xs:text-[13.5px] sm:text-[15px] md:text-[15.5px] lg:text-[16px] xl:text-[17.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight font-editorial-en">
+              <span>{brand.name}</span>
             </div>
-            <div className="text-xs sm:text-[12.5px] lg:text-[13px] xl:text-[13.5px] text-rose-700 dark:text-rose-400 font-semibold tracking-wide font-editorial-bn leading-tight whitespace-nowrap mt-0.5">
+            <div className="text-[10.5px] xs:text-[11.5px] sm:text-[12px] lg:text-[13px] xl:text-[13.5px] text-rose-700 dark:text-rose-400 font-semibold tracking-wide font-editorial-bn leading-tight whitespace-nowrap mt-0.5">
               {brand.sloganBn}
             </div>
           </div>

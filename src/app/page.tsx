@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import BDSBrandLogo from "@/components/BDSBrandLogo";
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories, sanitizeFeeDisplay } from "@/content/siteContent";
 import {
@@ -146,39 +146,20 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Right Column: Dignified Static BDS Crest */}
-        <div className="hero-crest-container lg:col-span-5 hidden lg:flex flex-col items-center justify-center text-center select-none">
-          <div className="text-2xl font-black text-[#0B2545] dark:text-amber-300 font-editorial-bn tracking-wider mb-3">
-            {brand.sloganBn}
-          </div>
-
-          <div className="relative w-64 h-76 rounded-2xl bg-gradient-to-b from-[#0F284E] via-[#0B2142] to-[#07162C] p-3 border-4 border-[#C59B27] shadow-2xl flex flex-col items-center justify-between">
-            <div className="w-full text-center pt-2">
-              <div className="text-xs font-bold tracking-widest uppercase text-amber-300 font-editorial-bn">
-                জ্ঞানই আলো • যুক্তিই শক্তি
-              </div>
-              <div className="w-20 h-0.5 bg-[#C59B27]/60 mx-auto mt-1" />
-            </div>
-
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#134074]/60 to-[#0B2545]/80 flex items-center justify-center border-2 border-[#C59B27] shadow-inner my-2 p-1.5 relative overflow-hidden backdrop-blur-xs">
-              <Image
-                src="/bds-logo-dark-trimmed.png"
-                alt="Bangladesh Debaters Society Crest"
-                width={88}
-                height={88}
-                className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
-                priority
-              />
-            </div>
-
-            <div className="w-full text-center pb-2">
-              <div className="text-xs font-bold text-amber-200 font-editorial-en tracking-wider">
-                {brand.name.toUpperCase()}
-              </div>
-              <div className="text-[10px] text-slate-300 font-sans tracking-widest mt-0.5 uppercase">
-                Est. {brand.foundingYear}
-              </div>
-            </div>
+        {/* Right Column: Living Official BDS Emblem (DUDS-Inspired Floating Crest) */}
+        <div className="hero-crest-container lg:col-span-5 hidden md:flex flex-col items-center justify-center text-center select-none relative my-4 lg:my-0">
+          {/* Subtle Ambient Radial Glow behind the floating crest */}
+          <div
+            className="absolute w-72 h-72 sm:w-80 sm:h-80 rounded-full bg-gradient-to-tr from-rose-500/10 via-emerald-500/10 to-amber-500/10 blur-3xl pointer-events-none -z-10"
+            aria-hidden="true"
+          />
+          <div className="animate-hero-logo-float transition-transform duration-700 hover:scale-105 flex flex-col items-center">
+            <BDSBrandLogo
+              className="w-64 h-64 sm:w-72 sm:h-72 lg:w-80 lg:h-80 xl:w-96 xl:h-96"
+              size={384}
+              variant="trimmed"
+              priority
+            />
           </div>
         </div>
       </section>

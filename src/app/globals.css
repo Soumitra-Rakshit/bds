@@ -977,3 +977,37 @@ body:has(#bds-admin-portal-wrapper) main {
   padding: 0 !important;
   margin: 0 !important;
 }
+
+/* ========================================================= */
+/* 🕊️ DUDS-INSPIRED SMOOTH LIVING LOGO LEVITATION           */
+/* ========================================================= */
+@keyframes smoothLogoFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3.5px) rotate(0.35deg);
+  }
+}
+
+.animate-logo-float {
+  animation: smoothLogoFloat 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes smoothHeroLogoFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.16));
+  }
+  50% {
+    transform: translateY(-9px) scale(1.018);
+    filter: drop-shadow(0 22px 36px rgba(0, 0, 0, 0.28));
+  }
+}
+
+.animate-hero-logo-float {
+  animation: smoothHeroLogoFloat 5.2s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
