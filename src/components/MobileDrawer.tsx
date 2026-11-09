@@ -133,7 +133,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#071324]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
+      <div className="absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#172243]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar smooth-drawer-entrance">
         
         {/* Top Content */}
         <div className="space-y-3.5">
@@ -294,7 +294,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
                         onClose();
                         onOpenRegisterModal(ongoingTournament.title);
                       }}
-                      className="flex-1 py-1.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 shadow-sm active:scale-95 transition"
+                      className="flex-1 py-1.5 px-3 rounded-xl btn-bds-primary text-xs flex items-center justify-center gap-1 font-bold"
                     >
                       <Sparkles className="w-3 h-3 text-slate-950" />
                       <span>Pre-Register</span>

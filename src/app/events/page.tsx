@@ -205,7 +205,7 @@ export default function EventsPage() {
                     className={`py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
                       isPreRegOpen
                         ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
-                        : "w-full bg-[#0B2545] hover:bg-[#133E68] text-white shadow-xs"
+                        : "w-full btn-bds-primary text-xs sm:text-[13px] py-2"
                     }`}
                   >
                     <span>See the Event</span>
@@ -240,7 +240,7 @@ export default function EventsPage() {
 
         <Link
           href="/tournaments"
-          className="h-10 px-5 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs font-bold transition flex items-center justify-center gap-2 shrink-0 active:scale-95 shadow-sm"
+          className="h-10 px-5 rounded-full btn-bds-primary text-xs font-bold flex items-center justify-center gap-2 shrink-0"
         >
           <span>Browse Debate Calendar</span>
           <ArrowRight className="w-3.5 h-3.5" />

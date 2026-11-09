@@ -11,11 +11,13 @@ const config: Config = {
     extend: {
       colors: {
         bds: {
-          navy: "#0B2545",
-          deep: "#071324",
-          blue: "#134074",
-          accent: "#B45309",
-          gold: "#E8B84B",
+          navy: "#172243",    // Deep Midnight Navy Canvas
+          royal: "#293581",   // Deep Institutional Royal Blue
+          blue: "#4374DA",    // Vibrant Action & Interactive Debating Blue
+          ice: "#96CCDE",     // Soft Sky / Ice Blue Glass Accent
+          pearl: "#D1E8E7",   // Frosted Pearl Seafoam Tint
+          accent: "#4374DA",
+          gold: "#96CCDE",
         },
       },
       fontFamily: {

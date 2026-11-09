@@ -253,8 +253,8 @@ export default function Header() {
                   onClick={(e) => handleNavClick(item.href, e)}
                   className={`relative z-10 px-3.5 xl:px-4 py-1.5 xl:py-2 min-h-[34px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
                     isActive
-                      ? "text-[#0B2545] dark:text-white font-extrabold tracking-tight"
-                      : "text-slate-600 dark:text-slate-300 hover:text-[#0B2545] dark:hover:text-white font-medium"
+                      ? "text-[#293581] dark:text-white font-extrabold tracking-tight"
+                      : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
                   }`}
                 >
                   {item.label}
@@ -272,7 +272,7 @@ export default function Header() {
             aria-label="Toggle Theme"
             className="w-9 h-9 xl:w-10 xl:h-10 rounded-full flex items-center justify-center bg-white/70 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/70 dark:border-white/10 active:scale-95 transition shrink-0"
           >
-            {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
+            {isDark ? <Moon className="w-4 h-4 text-[#96CCDE]" /> : <Sun className="w-4 h-4 text-[#4374DA]" />}
           </button>
         </div>
 
@@ -283,7 +283,7 @@ export default function Header() {
             aria-label="Toggle Theme"
             className="w-10 h-10 rounded-full flex items-center justify-center bg-white/70 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/60 dark:border-white/10 active:scale-95 transition shrink-0"
           >
-            {isDark ? <Moon className="w-4.5 h-4.5 text-cyan-400" /> : <Sun className="w-4.5 h-4.5 text-amber-500" />}
+            {isDark ? <Moon className="w-4.5 h-4.5 text-[#96CCDE]" /> : <Sun className="w-4.5 h-4.5 text-[#4374DA]" />}
           </button>
         </div>
       </div>

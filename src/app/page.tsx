@@ -119,7 +119,7 @@ export default function HomePage() {
             <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight text-[#0B2545] dark:text-white font-editorial-en">
               Find your voice.
             </h1>
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight text-[#B45309] dark:text-[#E8B84B] font-editorial-en">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight text-[#4374DA] dark:text-[#96CCDE] font-editorial-en">
               Then use it well.
             </h1>
           </div>
@@ -129,8 +129,8 @@ export default function HomePage() {
           </p>
 
           {/* Slogan Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[#B45309] dark:text-[#E8B84B]">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D1E8E7]/35 dark:bg-[#4374DA]/20 border border-[#96CCDE]/50 dark:border-[#4374DA]/40 text-[#293581] dark:text-[#96CCDE]">
+            <span className="w-2 h-2 rounded-full bg-[#4374DA] animate-pulse" />
             <span className="text-xs sm:text-sm font-bold font-editorial-bn">{brand.sloganBn}</span>
           </div>
 
@@ -138,7 +138,7 @@ export default function HomePage() {
           <div className="pt-2 flex flex-wrap items-center gap-4">
             <Link
               href="/#about"
-              className="h-11 px-7 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-2 active:scale-95"
+              className="h-11 px-7 rounded-full btn-bds-primary text-xs sm:text-sm font-bold flex items-center gap-2"
             >
               <span>Discover the Society</span>
               <ArrowRight className="w-4 h-4" />
@@ -150,7 +150,7 @@ export default function HomePage() {
         <div className="hero-crest-container lg:col-span-5 hidden md:flex flex-col items-center justify-center text-center select-none relative my-4 lg:my-0">
           {/* Subtle Ambient Radial Glow behind the floating crest */}
           <div
-            className="absolute w-72 h-72 sm:w-80 sm:h-80 rounded-full bg-gradient-to-tr from-rose-500/10 via-emerald-500/10 to-amber-500/10 blur-3xl pointer-events-none -z-10"
+            className="absolute w-72 h-72 sm:w-80 sm:h-80 rounded-full bg-gradient-to-tr from-[#293581]/25 via-[#4374DA]/20 to-[#96CCDE]/20 blur-3xl pointer-events-none -z-10"
             aria-hidden="true"
           />
           <div className="animate-hero-logo-float transition-transform duration-700 hover:scale-105 flex flex-col items-center">
@@ -175,7 +175,7 @@ export default function HomePage() {
             </div>
             <Link
               href="/notices"
-              className="text-xs font-bold text-[#0B2545] dark:text-amber-400 hover:underline shrink-0 flex items-center gap-1"
+              className="text-xs font-bold text-[#4374DA] dark:text-[#96CCDE] hover:underline shrink-0 flex items-center gap-1"
             >
               <span>View All Notices ({notices.length})</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -210,7 +210,7 @@ export default function HomePage() {
                   </span>
                   <Link
                     href="/notices"
-                    className="text-xs sm:text-sm font-bold text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1"
+                    className="text-xs sm:text-sm font-bold text-[#4374DA] dark:text-[#96CCDE] hover:underline flex items-center gap-1"
                   >
                     <span>Read Notice</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -243,7 +243,7 @@ export default function HomePage() {
 
                   <Link
                     href="/notices"
-                    className="shrink-0 text-xs sm:text-sm font-bold text-[#0B2545] dark:text-amber-400 hover:underline flex items-center gap-1 self-end sm:self-center"
+                    className="shrink-0 text-xs sm:text-sm font-bold text-[#4374DA] dark:text-[#96CCDE] hover:underline flex items-center gap-1 self-end sm:self-center"
                   >
                     <span>View</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -345,7 +345,7 @@ export default function HomePage() {
 
                 {/* Title & Host */}
                 <div>
-                  <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors line-clamp-2">
+                  <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en group-hover:text-amber-600 dark:group-hover:text-[#96CCDE] transition-colors line-clamp-2">
                     {tournament.title}
                   </h3>
                   <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
@@ -445,7 +445,7 @@ export default function HomePage() {
                           className={`py-2 px-3 rounded-xl text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
                             hasPreReg
                               ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
-                              : "w-full bg-[#0B2545] hover:bg-[#133E68] text-white shadow-xs"
+                              : "w-full btn-bds-primary text-xs sm:text-sm py-2.5"
                           }`}
                         >
                           <span>See the Event</span>
@@ -531,11 +531,11 @@ export default function HomePage() {
         {/* Milestone Stats */}
         <div className="p-6 rounded-3xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 grid grid-cols-2 md:grid-cols-4 gap-6 text-center shadow-sm">
           <div>
-            <div className="text-3xl font-black text-[#0B2545] dark:text-amber-300 font-editorial-en">64</div>
+            <div className="text-3xl font-black text-[#293581] dark:text-[#96CCDE] font-editorial-en">64</div>
             <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bold uppercase mt-1">Districts Connected</div>
           </div>
           <div>
-            <div className="text-3xl font-black text-[#134074] dark:text-cyan-300 font-editorial-en">120+</div>
+            <div className="text-3xl font-black text-[#4374DA] dark:text-[#D1E8E7] font-editorial-en">120+</div>
             <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bold uppercase mt-1">Affiliated Clubs</div>
           </div>
           <div>
@@ -564,7 +564,7 @@ export default function HomePage() {
               <div className="text-xs text-slate-500">National Circuit Schedules & Pre-Reg</div>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-[#96CCDE] group-hover:translate-x-1 transition" />
         </Link>
 
         <Link
@@ -580,7 +580,7 @@ export default function HomePage() {
               <div className="text-xs text-slate-500">Official Executive Council Orders</div>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-[#96CCDE] group-hover:translate-x-1 transition" />
         </Link>
 
         <Link
@@ -596,7 +596,7 @@ export default function HomePage() {
               <div className="text-xs text-slate-500">Rulebooks, Motions Archive & Guides</div>
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-amber-400 group-hover:translate-x-1 transition" />
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B2545] dark:group-hover:text-[#96CCDE] group-hover:translate-x-1 transition" />
         </Link>
       </section>
     </div>

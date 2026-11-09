@@ -316,7 +316,7 @@ export default function TournamentsPage() {
 
           <button
             onClick={() => setShowSubmitModal(true)}
-            className="h-10 px-5 rounded-full bg-[#0B2545] hover:bg-[#134074] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0B2545] text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 shrink-0"
+            className="h-10 px-5 rounded-full btn-bds-primary text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 shrink-0"
           >
             <span>Submit Tournament</span>
           </button>
@@ -346,7 +346,7 @@ export default function TournamentsPage() {
             onClick={() => setShowMobileFilter(true)}
             className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition shrink-0 ${
               activeFilterCount > 0
-                ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                ? "btn-bds-primary shadow-xs"
                 : "bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10"
             }`}
           >
@@ -377,7 +377,7 @@ export default function TournamentsPage() {
                 onClick={() => setSelectedCat(cat)}
                 className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-[#0B2545] shadow-xs"
+                    ? "btn-bds-primary shadow-xs"
                     : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
                 }`}
               >
@@ -539,7 +539,7 @@ export default function TournamentsPage() {
                       ? "text-emerald-600 dark:text-emerald-400"
                       : tournament.status === "Event Not Launched" || tournament.status === "Registration Closed"
                       ? "text-purple-600 dark:text-purple-400"
-                      : "text-amber-600 dark:text-amber-400"
+                      : "text-amber-600 dark:text-[#96CCDE]"
                   }`}
                 >
                   {tournament.status === "Verified" || tournament.status === "Pre-Registration Open" ? (
@@ -660,7 +660,7 @@ export default function TournamentsPage() {
                         className={`py-2 px-3.5 rounded-xl text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 active:scale-[0.98] ${
                           hasPreReg
                             ? "flex-1 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
-                            : "w-full bg-[#0B2545] hover:bg-[#133E68] text-white shadow-xs"
+                            : "w-full btn-bds-primary shadow-xs"
                         }`}
                       >
                         <span>See the Event</span>
@@ -697,7 +697,7 @@ export default function TournamentsPage() {
           </p>
           <button
             onClick={clearAllFilters}
-            className="px-4 py-2 rounded-xl bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs transition inline-flex items-center gap-1.5 shadow-xs"
+            className="px-4 py-2 rounded-xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs transition inline-flex items-center gap-1.5 shadow-xs"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset All Filters</span>
@@ -716,7 +716,7 @@ export default function TournamentsPage() {
           <div className="bg-white dark:bg-[#0B172A] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-amber-400" />
+                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-[#96CCDE]" />
                 <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
                   Filter Tournaments
                 </h3>
@@ -786,7 +786,7 @@ export default function TournamentsPage() {
                       onClick={() => setSelectedLocation(loc.value)}
                       className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
                         isSelected
-                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                          ? "btn-bds-primary shadow-xs"
                           : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
                       }`}
                     >
@@ -812,7 +812,7 @@ export default function TournamentsPage() {
                       onClick={() => setSelectedFormat(fmt.value)}
                       className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
                         isSelected
-                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs"
+                          ? "btn-bds-primary shadow-xs"
                           : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
                       }`}
                     >
@@ -838,7 +838,7 @@ export default function TournamentsPage() {
                       onClick={() => setSelectedCat(cat)}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                         isSelected
-                          ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-xs font-bold"
+                          ? "btn-bds-primary shadow-xs font-bold"
                           : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
                       }`}
                     >
@@ -864,7 +864,7 @@ export default function TournamentsPage() {
               <button
                 type="button"
                 onClick={() => setShowMobileFilter(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-4 rounded-xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
               >
                 <span>Show {filteredTournaments.length} Tournaments</span>
               </button>
@@ -1021,7 +1021,7 @@ export default function TournamentsPage() {
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-blue-500" /> In-Person Venue & City Details
                         </span>
-                        <label className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <label className="flex items-center gap-1 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isLocationTba}
@@ -1125,14 +1125,14 @@ export default function TournamentsPage() {
                             }}
                             className={`w-full p-2.5 rounded-xl text-left border transition flex items-start gap-3 ${
                               isSelected
-                                ? "bg-[#0B2545] text-white border-[#0B2545] dark:bg-amber-400 dark:text-[#0B2545] dark:border-amber-300 shadow-sm"
+                                ? "btn-bds-primary shadow-sm"
                                 : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400"
                             }`}
                           >
                             <div
                               className={`w-4.5 h-4.5 rounded mt-0.5 flex items-center justify-center text-xs font-bold shrink-0 ${
                                 isSelected
-                                  ? "bg-white text-[#0B2545] dark:bg-[#0B2545] dark:text-amber-400"
+                                  ? "bg-white text-[#0B2545] dark:bg-[#0B2545] dark:text-[#96CCDE]"
                                   : "border border-slate-400"
                               }`}
                             >
@@ -1243,7 +1243,7 @@ export default function TournamentsPage() {
                         Tournament Schedule <span className="text-rose-500 font-bold">*</span>
                       </label>
                       {(modalStartDate || modalEndDate) && (
-                        <span className="text-xs font-bold text-blue-600 dark:text-amber-400">
+                        <span className="text-xs font-bold text-blue-600 dark:text-[#96CCDE]">
                           Preview: {formatDateRange(modalStartDate, modalEndDate)}
                         </span>
                       )}
@@ -1301,7 +1301,7 @@ export default function TournamentsPage() {
                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
                           Registration Fee {!isFeeTBA && <span className="text-rose-500 font-bold">*</span>}
                         </label>
-                        <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isFeeTBA}
@@ -1358,7 +1358,7 @@ export default function TournamentsPage() {
                           )}
                         </div>
                       ) : (
-                        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-xs sm:text-sm">
+                        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-[#96CCDE] font-bold text-xs sm:text-sm">
                           Registration Fee marked as TBA (To Be Announced)
                         </div>
                       )}
@@ -1369,7 +1369,7 @@ export default function TournamentsPage() {
                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
                           Total Team Slots <span className="text-rose-500 font-bold">*</span>
                         </label>
-                        <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                        <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isSlotsTba}
@@ -1421,7 +1421,7 @@ export default function TournamentsPage() {
                       <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
                         Pre-Registration Link / Portal URL
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
                         <input
                           type="checkbox"
                           checked={isPreRegTba}
@@ -1451,9 +1451,9 @@ export default function TournamentsPage() {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
-                        Facebook Event Link <span className="text-blue-600 dark:text-amber-400 font-normal">(Debaters direct here via 'See the Event')</span>
+                        Facebook Event Link <span className="text-blue-600 dark:text-[#96CCDE] font-normal">(Debaters direct here via 'See the Event')</span>
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-semibold cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
                         <input
                           type="checkbox"
                           checked={isFacebookUrlTba}
@@ -1581,7 +1581,7 @@ export default function TournamentsPage() {
                   <div className="pt-4 pb-2">
                     <button
                       type="submit"
-                      className="w-full py-3 rounded-2xl bg-[#0B2545] hover:bg-[#133E68] text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-98 transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 rounded-2xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-98 transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       Submit Tournament
                     </button>

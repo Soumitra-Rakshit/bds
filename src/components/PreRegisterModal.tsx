@@ -168,7 +168,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
                 setSubmittedRecord(null);
                 onClose();
               }}
-              className="w-full py-2.5 rounded-full bg-[#0B2545] hover:bg-[#133E68] text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-95"
+              className="w-full py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm"
             >
               Done
             </button>
@@ -313,7 +313,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition disabled:opacity-50"
+                className="w-full py-2.5 rounded-full btn-bds-primary font-bold text-xs sm:text-sm disabled:opacity-50"
               >
                 {submitting ? "Submitting Delegation..." : "Submit Pre-Registration Delegation"}
               </button>

@@ -156,7 +156,7 @@
     --foreground: 210 40% 98%;
 
     /* 🏛️ BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (DARK) */
-    --glass-canvas-bg: #071324;
+    --glass-canvas-bg: #172243;
     --glass-grain-opacity: 0.024;
 
     /* Level 1: Subtle */
@@ -167,7 +167,7 @@
     --glass-subtle-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
 
     /* Level 2: Standard */
-    --glass-standard-bg: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(10, 18, 34, 0.58) 100%);
+    --glass-standard-bg: linear-gradient(135deg, rgba(23, 34, 67, 0.78) 0%, rgba(41, 53, 129, 0.52) 100%);
     --glass-standard-blur: 18px;
     --glass-standard-saturate: 180%;
     --glass-standard-border: rgba(255, 255, 255, 0.14);
@@ -182,7 +182,7 @@
     --glass-standard-hover-border: rgba(255, 255, 255, 0.25);
 
     /* Level 3: Elevated */
-    --glass-elevated-bg: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(8, 16, 32, 0.78) 100%);
+    --glass-elevated-bg: linear-gradient(135deg, rgba(23, 34, 67, 0.92) 0%, rgba(41, 53, 129, 0.75) 100%);
     --glass-elevated-blur: 26px;
     --glass-elevated-saturate: 210%;
     --glass-elevated-border: rgba(255, 255, 255, 0.22);
@@ -536,11 +536,11 @@ body {
 }
 
 .dark #desktop-pill-glider {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  background: linear-gradient(180deg, rgba(67, 116, 218, 0.32) 0%, rgba(41, 53, 129, 0.28) 100%) !important;
+  border: 1px solid rgba(150, 204, 222, 0.38) !important;
   box-shadow: 
-    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.45), 
-    0 4px 14px 0 rgba(0, 0, 0, 0.40) !important;
+    inset 0 1px 1.5px 0 rgba(209, 232, 231, 0.40), 
+    0 4px 14px 0 rgba(23, 34, 67, 0.50) !important;
 }
 
 /* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Matching Header Glider) */
@@ -568,11 +568,11 @@ body {
 }
 
 .dark #mobile-dock-glider {
-  background: rgba(255, 255, 255, 0.18) !important;
-  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  background: linear-gradient(180deg, rgba(67, 116, 218, 0.32) 0%, rgba(41, 53, 129, 0.26) 100%) !important;
+  border: 1px solid rgba(150, 204, 222, 0.36) !important;
   box-shadow: 
-    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.45), 
-    0 4px 14px 0 rgba(0, 0, 0, 0.40) !important;
+    inset 0 1px 1.5px 0 rgba(209, 232, 231, 0.40), 
+    0 4px 14px 0 rgba(23, 34, 67, 0.60) !important;
 }
 
 .is-dragging #mobile-dock-glider {
@@ -1011,3 +1011,52 @@ body:has(#bds-admin-portal-wrapper) main {
   will-change: transform, filter;
 }
 
+
+/* ================================================================= */
+/* 🏛️ BDS VERIFIED ORG COLOR PALETTE BUTTONS & LIQUID-GLASS CHIPS   */
+/* Theme Hexes: #172243 (Navy), #293581 (Royal), #4374DA (Action),   */
+/*              #96CCDE (Ice), #D1E8E7 (Pearl Mint)                 */
+/* ================================================================= */
+.btn-bds-primary {
+  background: linear-gradient(135deg, #4374DA 0%, #293581 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 4px 14px -2px rgba(67, 116, 218, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.45) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.btn-bds-primary:hover {
+  background: linear-gradient(135deg, #3768CB 0%, #1E2869 100%) !important;
+  box-shadow: 0 6px 20px -2px rgba(67, 116, 218, 0.48), inset 0 1px 1.5px rgba(255, 255, 255, 0.55) !important;
+  transform: translateY(-1px);
+}
+
+.btn-bds-primary:active {
+  transform: scale(0.96);
+}
+
+.btn-bds-secondary {
+  background: rgba(209, 232, 231, 0.22) !important;
+  color: #293581 !important;
+  border: 1px solid rgba(150, 204, 222, 0.45) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.dark .btn-bds-secondary {
+  background: rgba(67, 116, 218, 0.16) !important;
+  color: #96CCDE !important;
+  border: 1px solid rgba(150, 204, 222, 0.28) !important;
+}
+
+.btn-bds-secondary:hover {
+  background: rgba(150, 204, 222, 0.35) !important;
+  border-color: rgba(67, 116, 218, 0.5) !important;
+  transform: translateY(-1px);
+}
+
+.dark .btn-bds-secondary:hover {
+  background: rgba(67, 116, 218, 0.26) !important;
+  border-color: rgba(150, 204, 222, 0.45) !important;
+}

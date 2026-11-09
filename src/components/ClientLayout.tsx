@@ -106,12 +106,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none -z-10 overflow-hidden"
       >
-        <div className="absolute inset-0 bg-[#f4f7fb] dark:bg-[#071324] transition-colors duration-300" />
+        <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#172243] transition-colors duration-300" />
         
-        {/* Soft Radial Ambient Color Glows */}
-        <div className="absolute -top-[20%] -left-[10%] w-[65vw] h-[65vw] max-w-[850px] max-h-[850px] rounded-full bg-sky-400/[0.07] dark:bg-sky-500/[0.05] blur-[90px]" />
-        <div className="absolute top-[35%] -right-[15%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] rounded-full bg-amber-400/[0.05] dark:bg-amber-500/[0.035] blur-[100px]" />
-        <div className="absolute -bottom-[15%] left-[20%] w-[70vw] h-[70vw] max-w-[900px] max-h-[900px] rounded-full bg-rose-400/[0.035] dark:bg-indigo-500/[0.045] blur-[110px]" />
+        {/* 🎨 BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
+        <div className="absolute -top-[20%] -left-[10%] w-[65vw] h-[65vw] max-w-[850px] max-h-[850px] rounded-full bg-[#4374DA]/[0.08] dark:bg-[#4374DA]/[0.12] blur-[100px]" />
+        <div className="absolute top-[35%] -right-[15%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] rounded-full bg-[#96CCDE]/[0.12] dark:bg-[#96CCDE]/[0.08] blur-[90px]" />
+        <div className="absolute -bottom-[15%] left-[20%] w-[70vw] h-[70vw] max-w-[900px] max-h-[900px] rounded-full bg-[#D1E8E7]/[0.22] dark:bg-[#293581]/[0.24] blur-[120px]" />
         
         {/* Subtle Ambient Grain Texture across page canvas */}
         <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />
