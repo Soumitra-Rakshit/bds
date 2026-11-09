@@ -208,19 +208,20 @@ export default function Header() {
           />
 
           {/* Brand Left with Dynamic Light/Dark Official BDS Logo */}
-        <Link href="/" prefetch={true} className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0">
-          <div className="animate-logo-float group-hover:scale-105 transition-transform duration-300 shrink-0">
+        <Link href="/" prefetch={true} className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+          {/* Static Dignified Header Logo (No Float) with Exact Optical Proportions */}
+          <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
             <BDSBrandLogo
-              className="w-10 h-10 xs:w-11 xs:h-11 sm:w-12 sm:h-12 lg:w-13 lg:h-13 xl:w-14 xl:h-14"
-              size={60}
+              className="h-10 sm:h-11 lg:h-11.5 xl:h-12 w-auto aspect-[565/728]"
+              size={56}
               priority
             />
           </div>
-          <div>
-            <div className="font-extrabold text-[12.5px] xs:text-[13.5px] sm:text-[15px] md:text-[15.5px] lg:text-[16px] xl:text-[17.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight font-editorial-en">
+          <div className="flex flex-col justify-center">
+            <div className="font-bold text-[11.5px] xs:text-[12.5px] sm:text-[13.5px] md:text-[14px] lg:text-[14.5px] xl:text-[15px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight">
               <span>{brand.name}</span>
             </div>
-            <div className="text-[10.5px] xs:text-[11.5px] sm:text-[12px] lg:text-[13px] xl:text-[13.5px] text-rose-700 dark:text-rose-400 font-semibold tracking-wide font-editorial-bn leading-tight whitespace-nowrap mt-0.5">
+            <div className="text-[10px] xs:text-[10.5px] sm:text-[11px] lg:text-[11.5px] xl:text-[12px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
               {brand.sloganBn}
             </div>
           </div>
