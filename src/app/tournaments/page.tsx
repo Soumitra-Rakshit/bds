@@ -26,9 +26,28 @@ import { haptics } from "@/lib/haptics";
 export default function TournamentsPage() {
   const { tournaments, circuitTournaments, addCircuitTournament, openPreRegisterModal } = useCMS();
   const [mounted, setMounted] = useState(false);
-  const [selectedCat, setSelectedCat] = useState<string>("all");
-  const [selectedLocation, setSelectedLocation] = useState<string>("all");
-  const [selectedFormat, setSelectedFormat] = useState<string>("all");
+  const [selectedCats, setSelectedCats] = useState<string[]>(["all"]);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>(["all"]);
+  const [selectedFormats, setSelectedFormats] = useState<string[]>(["all"]);
+
+  // Multi-select toggle handler supporting "all" vs specific multi-item selection
+  const toggleMultiFilter = (
+    current: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    val: string
+  ) => {
+    if (val === "all") {
+      setter(["all"]);
+      return;
+    }
+    let next = current.filter((x) => x !== "all");
+    if (next.includes(val)) {
+      next = next.filter((x) => x !== val);
+    } else {
+      next = [...next, val];
+    }
+    setter(next.length === 0 ? ["all"] : next);
+  };
   const [startDateFilter, setStartDateFilter] = useState<string>("");
   const [endDateFilter, setEndDateFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -172,28 +191,30 @@ export default function TournamentsPage() {
         if (itemStart && itemStart > endDateFilter) return false;
       }
 
-      // 1. Category Filter
-      if (selectedCat !== "all") {
+      // 1. Categories Multi-Filter
+      if (!selectedCats.includes("all") && selectedCats.length > 0) {
         const cats = getTournamentCategories(t);
-        const matchCat = cats.includes(selectedCat as any) || t.category?.includes(selectedCat);
-        if (!matchCat) return false;
+        const matchAnyCat = selectedCats.some(
+          (sc) => cats.includes(sc as any) || t.category?.includes(sc)
+        );
+        if (!matchAnyCat) return false;
       }
 
-      // 2. Event Type Filter
-      if (selectedLocation !== "all") {
+      // 2. Event Type Multi-Filter
+      if (!selectedLocations.includes("all") && selectedLocations.length > 0) {
         const loc = t.locationType || (t.city?.toLowerCase().includes("online") ? "Online" : "Offline");
-        if (selectedLocation === "Online") {
-          if (loc !== "Online" && !t.city?.toLowerCase().includes("online")) return false;
-        } else if (selectedLocation === "Offline") {
-          if (loc !== "Offline") return false;
-        } else if (selectedLocation === "Hybrid") {
-          if (loc !== "Hybrid") return false;
-        }
+        const matchAnyLoc = selectedLocations.some((sl) => {
+          if (sl === "Online") return loc === "Online" || t.city?.toLowerCase().includes("online");
+          if (sl === "Offline") return loc === "Offline";
+          if (sl === "Hybrid") return loc === "Hybrid";
+          return false;
+        });
+        if (!matchAnyLoc) return false;
       }
 
-      // 3. Format Filter
-      if (selectedFormat !== "all") {
-        if (t.format !== selectedFormat) return false;
+      // 3. Format Multi-Filter
+      if (!selectedFormats.includes("all") && selectedFormats.length > 0) {
+        if (!selectedFormats.includes(t.format)) return false;
       }
 
       // 4. Search Query Filter
@@ -208,21 +229,21 @@ export default function TournamentsPage() {
 
       return true;
     });
-  }, [allTournaments, startDateFilter, endDateFilter, selectedCat, selectedLocation, selectedFormat, searchQuery]);
+  }, [allTournaments, startDateFilter, endDateFilter, selectedCats, selectedLocations, selectedFormats, searchQuery]);
 
   const activeFilterCount =
     (startDateFilter || endDateFilter ? 1 : 0) +
-    (selectedCat !== "all" ? 1 : 0) +
-    (selectedLocation !== "all" ? 1 : 0) +
-    (selectedFormat !== "all" ? 1 : 0) +
+    (!selectedCats.includes("all") ? selectedCats.length : 0) +
+    (!selectedLocations.includes("all") ? selectedLocations.length : 0) +
+    (!selectedFormats.includes("all") ? selectedFormats.length : 0) +
     (searchQuery.trim() ? 1 : 0);
 
   const clearAllFilters = () => {
     setStartDateFilter("");
     setEndDateFilter("");
-    setSelectedCat("all");
-    setSelectedLocation("all");
-    setSelectedFormat("all");
+    setSelectedCats(["all"]);
+    setSelectedLocations(["all"]);
+    setSelectedFormats(["all"]);
     setSearchQuery("");
   };
 
@@ -373,50 +394,62 @@ export default function TournamentsPage() {
                 )}
               </button>
 
-              {/* Active Category Chip */}
-              {selectedCat !== "all" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
-                  <span>Category: {selectedCat}</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCat("all")}
-                    className="hover:text-rose-500 transition p-0.5"
-                    aria-label="Remove category filter"
+              {/* Active Category Chips */}
+              {!selectedCats.includes("all") &&
+                selectedCats.map((cat) => (
+                  <span
+                    key={cat}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )}
+                    <span>{cat}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMultiFilter(selectedCats, setSelectedCats, cat)}
+                      className="hover:text-rose-500 transition p-0.5"
+                      aria-label={`Remove ${cat} category filter`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
 
-              {/* Active Event Type Chip */}
-              {selectedLocation !== "all" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
-                  <span>Type: {selectedLocation}</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedLocation("all")}
-                    className="hover:text-rose-500 transition p-0.5"
-                    aria-label="Remove event type filter"
+              {/* Active Event Type Chips */}
+              {!selectedLocations.includes("all") &&
+                selectedLocations.map((loc) => (
+                  <span
+                    key={loc}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )}
+                    <span>{loc}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMultiFilter(selectedLocations, setSelectedLocations, loc)}
+                      className="hover:text-rose-500 transition p-0.5"
+                      aria-label={`Remove ${loc} filter`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
 
-              {/* Active Format Chip */}
-              {selectedFormat !== "all" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
-                  <span>Format: {selectedFormat}</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFormat("all")}
-                    className="hover:text-rose-500 transition p-0.5"
-                    aria-label="Remove format filter"
+              {/* Active Format Chips */}
+              {!selectedFormats.includes("all") &&
+                selectedFormats.map((fmt) => (
+                  <span
+                    key={fmt}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )}
+                    <span>{fmt}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMultiFilter(selectedFormats, setSelectedFormats, fmt)}
+                      className="hover:text-rose-500 transition p-0.5"
+                      aria-label={`Remove ${fmt} filter`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
 
               {/* Active Date Range Chip */}
               {(startDateFilter || endDateFilter) && (
@@ -745,78 +778,108 @@ export default function TournamentsPage() {
               </div>
             </div>
 
-            {/* Filter 2: Event Type (Replaces Location & Mode) */}
+            {/* Filter 2: Event Type (Multiple Selective) */}
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Event Type
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  Event Type
+                </label>
+                <span className="text-[10px] text-slate-400 font-medium">Select multiple</span>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {eventTypes.map((loc) => {
-                  const isSelected = selectedLocation === loc.value;
+                  const isSelected =
+                    loc.value === "all"
+                      ? selectedLocations.includes("all") || selectedLocations.length === 0
+                      : !selectedLocations.includes("all") && selectedLocations.includes(loc.value);
+
                   return (
                     <button
                       key={loc.value}
                       type="button"
-                      onClick={() => setSelectedLocation(loc.value)}
-                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
+                      onClick={() => toggleMultiFilter(selectedLocations, setSelectedLocations, loc.value)}
+                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition flex items-center justify-between ${
                         isSelected
-                          ? "btn-bds-primary shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                          ? "btn-bds-primary shadow-xs font-bold"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
                       }`}
                     >
-                      {loc.label}
+                      <span>{loc.label}</span>
+                      {isSelected && loc.value !== "all" && (
+                        <Check className="w-3.5 h-3.5 text-white shrink-0 ml-1" />
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Filter 2: Debate Format */}
+            {/* Filter 3: Debate Format (Multiple Selective) */}
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Debate Format
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  Debate Format
+                </label>
+                <span className="text-[10px] text-slate-400 font-medium">Select multiple</span>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {formats.map((fmt) => {
-                  const isSelected = selectedFormat === fmt.value;
+                  const isSelected =
+                    fmt.value === "all"
+                      ? selectedFormats.includes("all") || selectedFormats.length === 0
+                      : !selectedFormats.includes("all") && selectedFormats.includes(fmt.value);
+
                   return (
                     <button
                       key={fmt.value}
                       type="button"
-                      onClick={() => setSelectedFormat(fmt.value)}
-                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition ${
+                      onClick={() => toggleMultiFilter(selectedFormats, setSelectedFormats, fmt.value)}
+                      className={`p-2.5 rounded-xl text-xs font-semibold text-left border transition flex items-center justify-between ${
                         isSelected
-                          ? "btn-bds-primary shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                          ? "btn-bds-primary shadow-xs font-bold"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
                       }`}
                     >
-                      {fmt.label}
+                      <span>{fmt.label}</span>
+                      {isSelected && fmt.value !== "all" && (
+                        <Check className="w-3.5 h-3.5 text-white shrink-0 ml-1" />
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Filter 3: Category */}
+            {/* Filter 4: Category (Multiple Selective) */}
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Circuit Category
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  Circuit Category
+                </label>
+                <span className="text-[10px] text-slate-400 font-medium">Select multiple</span>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {categories.map((cat) => {
-                  const isSelected = selectedCat === cat;
+                  const isSelected =
+                    cat === "all"
+                      ? selectedCats.includes("all") || selectedCats.length === 0
+                      : !selectedCats.includes("all") && selectedCats.includes(cat);
+
                   return (
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => setSelectedCat(cat)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                      onClick={() => toggleMultiFilter(selectedCats, setSelectedCats, cat)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 ${
                         isSelected
                           ? "btn-bds-primary shadow-xs font-bold"
-                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                          : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
                       }`}
                     >
-                      {cat === "all" ? "All Categories" : cat}
+                      <span>{cat === "all" ? "All Categories" : cat}</span>
+                      {isSelected && cat !== "all" && (
+                        <Check className="w-3 h-3 text-white" />
+                      )}
                     </button>
                   );
                 })}
