@@ -322,180 +322,126 @@ export default function TournamentsPage() {
           </button>
         </div>
 
-        {/* Mobile Search and Filter Trigger Bar (< sm) */}
-        <div className="flex sm:hidden items-center gap-2 pt-2">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tournaments..."
-              className="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545] dark:focus:ring-amber-400"
-            />
-            {searchQuery && (
+        {/* 🎯 UNIFIED FILTER & SEARCH BAR (Combined into One Menu with Search on Right) */}
+        <div className="pt-3 border-t border-slate-200/80 dark:border-white/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Left: Filter Trigger Menu Button + Active Filter Chips */}
+            <div className="flex items-center gap-2 flex-wrap">
               <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-          <button
-            onClick={() => setShowMobileFilter(true)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition shrink-0 ${
-              activeFilterCount > 0
-                ? "btn-bds-primary shadow-xs"
-                : "bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10"
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Filters</span>
-            {activeFilterCount > 0 && (
-              <span className={`w-4.5 h-4.5 rounded-full text-xs font-bold flex items-center justify-center ${
-                selectedLocation !== "all" || selectedFormat !== "all"
-                  ? "bg-amber-400 text-slate-950 dark:bg-[#0B2545] dark:text-amber-300"
-                  : "bg-blue-600 text-white"
-              }`}>
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Category Filter Pills (Horizontal on both Mobile & Desktop) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar pt-1">
-          <span className="hidden sm:flex text-xs font-bold text-slate-500 uppercase shrink-0 items-center gap-1.5 mr-1">
-            <Filter className="w-3.5 h-3.5 text-blue-500" /> Categories:
-          </span>
-          {categories.map((cat) => {
-            const isSelected = selectedCat === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCat(cat)}
-                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                  isSelected
-                    ? "btn-bds-primary shadow-xs"
-                    : "bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300"
+                type="button"
+                onClick={() => setShowMobileFilter(true)}
+                className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2 border transition-all duration-200 active:scale-95 shadow-sm ${
+                  activeFilterCount > 0
+                    ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
+                    : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
                 }`}
               >
-                {cat === "all" ? "All Categories" : cat}
+                <SlidersHorizontal className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE]" />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center bg-white text-[#293581] shadow-xs">
+                    {activeFilterCount}
+                  </span>
+                )}
               </button>
-            );
-          })}
-        </div>
 
-        {/* Desktop Secondary Filter Bar (Date Range, Event Type, Format & Search) */}
-        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-white/5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 1. Date Range Picker (Placed at first!) */}
-            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 p-1 px-2.5 rounded-xl border border-slate-200 dark:border-white/10">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase flex items-center gap-1 shrink-0">
-                <Calendar className="w-3.5 h-3.5 text-blue-500" /> Dates:
-              </span>
-              <input
-                type="date"
-                value={startDateFilter}
-                onChange={(e) => setStartDateFilter(e.target.value)}
-                className="bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-0.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                title="From Date"
-                aria-label="Filter From Date"
-              />
-              <span className="text-slate-400 text-xs font-medium">to</span>
-              <input
-                type="date"
-                value={endDateFilter}
-                onChange={(e) => setEndDateFilter(e.target.value)}
-                className="bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-0.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
-                title="To Date"
-                aria-label="Filter To Date"
-              />
+              {/* Active Category Chip */}
+              {selectedCat !== "all" && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
+                  <span>Category: {selectedCat}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCat("all")}
+                    className="hover:text-rose-500 transition p-0.5"
+                    aria-label="Remove category filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+
+              {/* Active Event Type Chip */}
+              {selectedLocation !== "all" && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
+                  <span>Type: {selectedLocation}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLocation("all")}
+                    className="hover:text-rose-500 transition p-0.5"
+                    aria-label="Remove event type filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+
+              {/* Active Format Chip */}
+              {selectedFormat !== "all" && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
+                  <span>Format: {selectedFormat}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFormat("all")}
+                    className="hover:text-rose-500 transition p-0.5"
+                    aria-label="Remove format filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+
+              {/* Active Date Range Chip */}
               {(startDateFilter || endDateFilter) && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] border border-[#4374DA]/30">
+                  <span>Dates: {startDateFilter || 'Any'} → {endDateFilter || 'Any'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartDateFilter("");
+                      setEndDateFilter("");
+                    }}
+                    className="hover:text-rose-500 transition p-0.5"
+                    aria-label="Clear dates filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+
+              {/* Reset All Filters Button */}
+              {activeFilterCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setStartDateFilter("");
-                    setEndDateFilter("");
-                  }}
-                  className="p-1 text-slate-400 hover:text-rose-500 transition"
-                  title="Clear dates"
+                  onClick={clearAllFilters}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition flex items-center gap-1"
                 >
-                  <X className="w-3 h-3" />
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset All</span>
                 </button>
               )}
             </div>
 
-            {/* 2. Event Type Filter (Replaces Location & Mode) */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-400 px-2 uppercase flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5 text-cyan-500" /> Event Type:
-              </span>
-              {eventTypes.map((loc) => (
+            {/* Right: Search Input Bar */}
+            <div className="relative w-full sm:w-72 lg:w-80 shrink-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title, host, city..."
+                className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-md text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4374DA] shadow-xs transition"
+              />
+              {searchQuery && (
                 <button
-                  key={loc.value}
-                  onClick={() => setSelectedLocation(loc.value)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                    selectedLocation === loc.value
-                      ? "bg-white dark:bg-slate-800 text-[#0B2545] dark:text-amber-300 shadow-xs font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white transition"
+                  aria-label="Clear search query"
                 >
-                  {loc.label}
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ))}
+              )}
             </div>
-
-            {/* 3. Format Filter */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-400 px-2 uppercase flex items-center gap-1">
-                <Trophy className="w-3.5 h-3.5 text-amber-500" /> Format:
-              </span>
-              {formats.map((fmt) => (
-                <button
-                  key={fmt.value}
-                  onClick={() => setSelectedFormat(fmt.value)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                    selectedFormat === fmt.value
-                      ? "bg-white dark:bg-slate-800 text-[#0B2545] dark:text-amber-300 shadow-xs font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  {fmt.label}
-                </button>
-              ))}
-            </div>
-
-            {activeFilterCount > 0 && (
-              <button
-                onClick={clearAllFilters}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Reset</span>
-              </button>
-            )}
-          </div>
-
-          {/* Desktop Search Bar */}
-          <div className="relative w-64 shrink-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title, host, city..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0B2545] dark:focus:ring-amber-400"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -687,7 +633,7 @@ export default function TournamentsPage() {
 
       {/* Empty State */}
       {filteredTournaments.length === 0 && (
-        <div className="text-center py-16 bg-white dark:bg-[#0B172A] rounded-3xl border border-slate-200 dark:border-white/10 p-8 space-y-3">
+        <div className="text-center py-16 bg-white dark:bg-[#172243] rounded-3xl border border-slate-200 dark:border-white/10 p-8 space-y-3">
           <Calendar className="w-10 h-10 text-slate-400 mx-auto" />
           <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
             No Tournaments Found
@@ -697,7 +643,7 @@ export default function TournamentsPage() {
           </p>
           <button
             onClick={clearAllFilters}
-            className="px-4 py-2 rounded-xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs transition inline-flex items-center gap-1.5 shadow-xs"
+            className="px-4 py-2 rounded-xl btn-bds-primary  font-bold text-xs transition inline-flex items-center gap-1.5 shadow-xs"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset All Filters</span>
@@ -713,7 +659,7 @@ export default function TournamentsPage() {
             if (e.target === e.currentTarget) setShowMobileFilter(false);
           }}
         >
-          <div className="bg-white dark:bg-[#0B172A] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
+          <div className="bg-white dark:bg-[#172243] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-[#96CCDE]" />
@@ -864,7 +810,7 @@ export default function TournamentsPage() {
               <button
                 type="button"
                 onClick={() => setShowMobileFilter(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-4 rounded-xl btn-bds-primary  text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5"
               >
                 <span>Show {filteredTournaments.length} Tournaments</span>
               </button>
@@ -1003,7 +949,7 @@ export default function TournamentsPage() {
                             }}
                             className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center ${
                               modalLocationType === mode
-                                ? "bg-[#0B2545] text-white dark:bg-amber-400 dark:text-slate-950 shadow-sm"
+                                ? "bg-[#0B2545] text-white  shadow-sm"
                                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             }`}
                           >
@@ -1581,7 +1527,7 @@ export default function TournamentsPage() {
                   <div className="pt-4 pb-2">
                     <button
                       type="submit"
-                      className="w-full py-3 rounded-2xl btn-bds-primary dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 font-bold text-xs shadow-md active:scale-98 transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 rounded-2xl btn-bds-primary  font-bold text-xs shadow-md active:scale-98 transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       Submit Tournament
                     </button>
