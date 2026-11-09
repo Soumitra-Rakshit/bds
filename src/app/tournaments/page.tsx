@@ -36,9 +36,37 @@ export default function TournamentsPage() {
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  // Dynamic random tournament placeholder pool
+  const tournamentTitlesPool = React.useMemo(() => {
+    const list = [
+      ...(tournaments || []).map((t) => t.title),
+      ...(circuitTournaments || []).map((t) => t.title),
+      "BDS Invitationals 2026",
+      "DUDS National Debate Championship",
+      "IBA National IV 2026",
+      "Notre Dame National Debate Fest",
+      "BUET Inter-University Debate",
+      "JU National Parliamentary Championship",
+      "BUP Inter-Club AP Debate",
+      "CU National Debate Festival",
+    ].filter(Boolean);
+    return Array.from(new Set(list));
+  }, [tournaments, circuitTournaments]);
+
+  const [randomPlaceholder, setRandomPlaceholder] = useState<string>("Search tournaments...");
+
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (tournamentTitlesPool.length > 0) {
+      const pickRandom = () => {
+        const randomTitle = tournamentTitlesPool[Math.floor(Math.random() * tournamentTitlesPool.length)];
+        setRandomPlaceholder(`Search "${randomTitle}"...`);
+      };
+      pickRandom();
+      const interval = setInterval(pickRandom, 4200);
+      return () => clearInterval(interval);
+    }
+  }, [tournamentTitlesPool]);
 
   // Unified tournament calendar: BDS tournaments and external circuit tournaments merged equally
   const allTournaments = React.useMemo(() => {
@@ -421,21 +449,21 @@ export default function TournamentsPage() {
               )}
             </div>
 
-            {/* Right: Search Input Bar */}
+            {/* Right: Search Input Bar (Visible Icon + Dynamic Random Tournament Placeholder) */}
             <div className="relative w-full sm:w-72 lg:w-80 shrink-0">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, host, city..."
-                className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-md text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4374DA] shadow-xs transition"
+                placeholder={randomPlaceholder}
+                className="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-md text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#4374DA] shadow-xs transition"
               />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white transition"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-white transition z-10"
                   aria-label="Clear search query"
                 >
                   <X className="w-3.5 h-3.5" />
