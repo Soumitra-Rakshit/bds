@@ -60,8 +60,8 @@ export default function Footer() {
           <div className="lg:col-span-5 space-y-3.5">
             <div className="flex items-center gap-3.5">
               <BDSBrandLogo
-                className="w-13 h-13 sm:w-14 sm:h-14 shrink-0 aspect-[565/728]"
-                size={56}
+                className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 aspect-[565/728]"
+                size={64}
                 forceTheme="dark"
                 priority
               />
