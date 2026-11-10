@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories, sanitizeFeeDisplay } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
+import { haptics } from "@/lib/haptics";
 import {
   Calendar,
   MapPin,
@@ -65,26 +66,59 @@ export default function EventsPage() {
 
           {/* Controls: Segmented Upcoming/Past Capsule + Format Filter side-by-side */}
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            {/* 📅 Segmented Upcoming / Past Toggle: Aside Filter, same min-h-[44px] size & liquid glass aesthetics */}
-            <div className="inline-flex items-center p-1 rounded-full min-h-[44px] glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs">
+            {/* 📅 Segmented Upcoming / Past Toggle: Premium Sliding Liquid Pill with Haptics */}
+            <div 
+              role="radiogroup" 
+              aria-label="Events Timeline Filter"
+              className="relative inline-flex items-center p-1 rounded-full min-h-[44px] bg-slate-200/60 dark:bg-white/[0.05] border border-slate-300/80 dark:border-white/10 shadow-inner backdrop-blur-md"
+            >
+              {/* 🌊 Sliding Fluid Glider Pill */}
+              <div
+                className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none block dark:hidden"
+                style={{
+                  transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
+                  background: "linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(240, 246, 255, 0.92) 100%)",
+                  boxShadow: "0 2px 8px -1px rgba(11, 37, 69, 0.16), 0 1px 3px 0 rgba(0, 0, 0, 0.08), inset 0 1px 1px 0 #FFFFFF",
+                  border: "1px solid rgba(255, 255, 255, 0.9)"
+                }}
+              />
+              <div
+                className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none hidden dark:block"
+                style={{
+                  transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
+                  background: "rgba(255, 255, 255, 0.12)",
+                  boxShadow: "0 2px 8px 0 rgba(0, 0, 0, 0.35), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15)",
+                  border: "1px solid rgba(255, 255, 255, 0.14)"
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setTimelineFilter("upcoming")}
-                className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer ${
+                role="radio"
+                aria-checked={timelineFilter === "upcoming"}
+                onClick={() => {
+                  setTimelineFilter("upcoming");
+                  haptics.light();
+                }}
+                className={`relative z-10 min-h-[36px] w-[90px] sm:w-[100px] flex items-center justify-center rounded-full text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer select-none active:scale-95 ${
                   timelineFilter === "upcoming"
-                    ? "btn-bds-primary shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-white"
+                    ? "text-[#293581] dark:text-white font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
                 }`}
               >
                 Upcoming
               </button>
               <button
                 type="button"
-                onClick={() => setTimelineFilter("past")}
-                className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer ${
+                role="radio"
+                aria-checked={timelineFilter === "past"}
+                onClick={() => {
+                  setTimelineFilter("past");
+                  haptics.light();
+                }}
+                className={`relative z-10 min-h-[36px] w-[90px] sm:w-[100px] flex items-center justify-center rounded-full text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer select-none active:scale-95 ${
                   timelineFilter === "past"
-                    ? "btn-bds-primary shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-white"
+                    ? "text-[#293581] dark:text-white font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
                 }`}
               >
                 Past

@@ -13,13 +13,31 @@ export default function Footer() {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (typeof window !== "undefined") {
-        setShowTopBtn(window.scrollY > 250);
+      if (typeof window === "undefined") return;
+
+      const isMobile = window.innerWidth < 1024;
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const winHeight = window.innerHeight;
+      const distanceToBottom = docHeight - (scrollY + winHeight);
+
+      if (isMobile) {
+        // Mobile: ONLY appear when user reaches near the bottom of the page (within 450px of bottom or in footer)
+        setShowTopBtn(distanceToBottom <= 450 && scrollY > 300);
+      } else {
+        // Desktop: appear when scrolled down
+        setShowTopBtn(scrollY > 400);
       }
     };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll, { passive: true });
     handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
   }, []);
 
   const scrollToTop = () => {
@@ -142,18 +160,18 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Floating Animated Scroll-To-Top Button (Overlapping with spring entrance animation, positioned cleanly above mobile dock) */}
+      {/* Floating Animated Scroll-To-Top Button (Liquid Glass, smooth physical spring animation, positioned cleanly above mobile dock) */}
       <button
         type="button"
         onClick={scrollToTop}
         aria-label="Scroll to top"
-        className={`fixed bottom-[92px] lg:bottom-7 right-4 lg:right-8 z-40 w-11 h-11 rounded-full bg-[#1E285F]/95 hover:bg-[#4374DA] text-white border border-white/30 shadow-[0_10px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl flex items-center justify-center transition-all duration-300 cubic-bezier(0.16,1,0.3,1) cursor-pointer active:scale-90 hover:scale-110 group ${
+        className={`fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom,0.75rem))+74px)] lg:bottom-8 right-4 sm:right-6 lg:right-8 z-40 w-11 h-11 rounded-full bg-gradient-to-b from-[#293581]/90 to-[#0B2545]/95 hover:from-[#4374DA] hover:to-[#293581] text-white border border-white/40 dark:border-white/20 shadow-[0_12px_32px_rgba(11,37,69,0.35),0_4px_12px_rgba(0,0,0,0.25)] backdrop-blur-2xl flex items-center justify-center cursor-pointer active:scale-90 hover:scale-110 group transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           showTopBtn
             ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 scale-75 translate-y-6 pointer-events-none"
+            : "opacity-0 scale-50 translate-y-8 pointer-events-none"
         }`}
       >
-        <ArrowUp className="w-4 h-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
+        <ArrowUp className="w-4 h-4 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-1 group-active:translate-y-0.5" strokeWidth={2.4} />
       </button>
     </footer>
   );

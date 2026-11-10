@@ -193,8 +193,8 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   const currentSelection = isDragging ? previewIndex : activeIndex;
 
-  // Symmetrical full-pill convex glider curve (complete rounded capsule on all sides)
-  const gliderRadius = "9999px";
+  // Premium rounded corner rectangle (squircle aesthetic covering both icon and text)
+  const gliderRadius = "14px";
 
   return (
     <nav
@@ -213,7 +213,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
         onPointerCancel={handlePointerUpOrCancel}
         className="grid grid-cols-5 relative h-[60px] items-center text-center cursor-grab active:cursor-grabbing"
       >
-        {/* 🍎 Sliding Fluid Convex Glider (Follows finger during drag or springs into place) */}
+        {/* 🍎 Sliding Fluid Rounded-Rectangle Glider (Follows finger during drag or springs into place) */}
         <div
           id="mobile-dock-glider"
           style={{
@@ -222,8 +222,8 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
             }px)`,
             width: `${gliderStyle.width || 60}px`,
             opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
-            height: "52px",
-            top: "4px",
+            height: "50px",
+            top: "5px",
             borderRadius: gliderRadius,
           }}
         />

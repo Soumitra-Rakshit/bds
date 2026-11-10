@@ -57,7 +57,7 @@ export default function ResourcesPage() {
       {/* 2. Filter Pills and AI Predictive Search */}
       <div className="relative z-20 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         {/* Dynamic Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2 px-1">
+        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-2 px-1">
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
             return (
@@ -65,10 +65,10 @@ export default function ResourcesPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCat(cat)}
-                className={`resource-tag-btn min-h-[40px] px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[40px] px-5 py-2 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer active:scale-95 ${
                   isSelected
-                    ? "btn-bds-primary font-bold shadow-none dark:shadow-sm"
-                    : "glass-surface-subtle hover:border-[#4374DA]/40 text-slate-700 dark:text-slate-200 shadow-none dark:shadow-none"
+                    ? "btn-bds-primary text-white font-bold shadow-md shadow-[#293581]/25 ring-2 ring-[#4374DA]/40 scale-[1.02]"
+                    : "bg-white dark:bg-white/[0.06] hover:bg-white/90 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/15 shadow-xs hover:shadow-sm"
                 }`}
               >
                 {cat === "ALL" ? "All Categories" : cat}
@@ -144,7 +144,7 @@ export default function ResourcesPage() {
                 {/* Footer Action */}
                 <div className="pt-4 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-3">
                   <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate max-w-[200px] sm:max-w-[240px]">
-                    {res.fileName || "Official Document"}
+                    {res.fileName || ""}
                   </div>
 
                   {isExternalLink ? (

@@ -35,28 +35,28 @@ export const TOURNAMENT_CATEGORIES: TournamentCategory[] = [
 export const TOURNAMENT_CATEGORY_META: Record<TournamentCategory, { short: string; full: string; description: string }> = {
   Open: {
     short: "Open",
-    full: "Open (Open to All / Club & Institution)",
-    description: "Open to school, college, university, and club debaters nationwide",
+    full: "Open",
+    description: "",
   },
   IC: {
     short: "IC",
     full: "IC (Inter Club)",
-    description: "Exclusively for registered debating clubs",
+    description: "",
   },
   "ISC (Open)": {
     short: "ISC (Open)",
-    full: "ISC (Open) (Inter School & College - Open)",
-    description: "Open circuit for school and college debaters",
+    full: "ISC (Open)",
+    description: "",
   },
   "ISC (Institutional)": {
     short: "ISC (Institutional)",
-    full: "ISC (Institutional) (Inter School & College - Institutional)",
-    description: "Strict institutional representation from schools and colleges",
+    full: "ISC (Institutional)",
+    description: "",
   },
   IV: {
     short: "IV",
     full: "IV (Inter-Versity)",
-    description: "Exclusively for university debating teams",
+    description: "",
   },
 };
 
@@ -69,10 +69,10 @@ export const TOURNAMENT_FORMATS: TournamentFormat[] = [
 ];
 
 export const TOURNAMENT_FORMAT_META: Record<string, { short: string; full: string }> = {
-  AP: { short: "AP", full: "AP (Asian Parliamentary)" },
-  BP: { short: "BP", full: "BP (British Parliamentary)" },
-  Traditionals: { short: "Traditionals", full: "Traditionals (Bangla Traditional Debate)" },
-  Australs: { short: "Australs", full: "Australs (Australasian Parliamentary)" },
+  AP: { short: "AP", full: "Asian Parliamentary" },
+  BP: { short: "BP", full: "British Parliamentary" },
+  Traditionals: { short: "Traditionals", full: "Bangla Traditional Debate" },
+  Australs: { short: "Australs", full: "Australasian Parliamentary" },
 };
 
 export function formatDateRange(start?: string, end?: string): string {
@@ -196,11 +196,7 @@ export function formatFeeString(amount?: number | string | null, currency: strin
   if (isNaN(num)) return "TBA";
   const formattedNum = num.toLocaleString("en-US");
   const trimmedNote = note?.trim() ? ` ${note.trim()}` : "";
-  const curr = currency?.trim().toUpperCase() || "BDT";
-  if (curr === "USD") {
-    return `$${formattedNum} USD${trimmedNote}`;
-  }
-  return `${curr} ${formattedNum}${trimmedNote}`;
+  return `৳ ${formattedNum} BDT${trimmedNote}`;
 }
 
 export function sanitizeFeeDisplay(feeStr?: string): string {

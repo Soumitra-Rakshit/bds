@@ -88,31 +88,61 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const updateFavicon = () => {
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const isDarkMode = document.documentElement.classList.contains("dark") || prefersDark;
-      const faviconHref = isDarkMode ? "/favicon-dark.png" : "/favicon-light.png";
+    const setFavicon = () => {
+      const isDark =
+        document.documentElement.classList.contains("dark") ||
+        (!document.documentElement.classList.contains("light") &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-      let link = document.querySelector<HTMLLinkElement>("link[data-dynamic-favicon='true']");
-      if (!link) {
-        link = document.createElement("link");
-        link.rel = "icon";
-        link.setAttribute("data-dynamic-favicon", "true");
-        document.head.appendChild(link);
-      }
-      link.href = faviconHref;
+      const lightFavicon = "/favicon-light-32x32.png";
+      const darkFavicon = "/favicon-dark-32x32.png";
+      const selectedIcon = isDark ? darkFavicon : lightFavicon;
+
+      // 1. Remove ALL existing icon links in head to force browser cache reset & tab re-paint
+      const oldIcons = document.querySelectorAll(
+        "link[rel*='icon'], link[rel='apple-touch-icon'], link[rel='shortcut icon']"
+      );
+      oldIcons.forEach((el) => el.remove());
+
+      // 2. Append fresh icon link tags with cache-busting timestamp
+      const version = Date.now();
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      link.sizes = "32x32";
+      link.href = `${selectedIcon}?v=${version}`;
+      document.head.appendChild(link);
+
+      const shortcutLink = document.createElement("link");
+      shortcutLink.rel = "shortcut icon";
+      shortcutLink.type = "image/png";
+      shortcutLink.href = `${selectedIcon}?v=${version}`;
+      document.head.appendChild(shortcutLink);
+
+      const appleLink = document.createElement("link");
+      appleLink.rel = "apple-touch-icon";
+      appleLink.href = isDark ? `/favicon-dark.png?v=${version}` : `/apple-touch-icon.png?v=${version}`;
+      document.head.appendChild(appleLink);
     };
 
-    updateFavicon();
+    setFavicon();
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    mediaQuery.addEventListener("change", updateFavicon);
+    const handleMediaChange = () => setFavicon();
+    mediaQuery.addEventListener("change", handleMediaChange);
 
-    const observer = new MutationObserver(() => updateFavicon());
+    const observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.attributeName === "class") {
+          setFavicon();
+          break;
+        }
+      }
+    });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
     return () => {
-      mediaQuery.removeEventListener("change", updateFavicon);
+      mediaQuery.removeEventListener("change", handleMediaChange);
       observer.disconnect();
     };
   }, []);

@@ -105,10 +105,6 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/favicon.ico",
-        sizes: "any",
-      },
-      {
         url: "/favicon-light-32x32.png",
         sizes: "32x32",
         type: "image/png",
@@ -132,8 +128,12 @@ export const metadata: Metadata = {
         type: "image/png",
         media: "(prefers-color-scheme: dark)",
       },
+      {
+        url: "/favicon.ico",
+        sizes: "any",
+      },
     ],
-    shortcut: "/favicon.ico",
+    shortcut: "/favicon-light-32x32.png",
     apple: [
       { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
