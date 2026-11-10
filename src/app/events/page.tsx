@@ -70,14 +70,14 @@ export default function EventsPage() {
             <div 
               role="radiogroup" 
               aria-label="Events Timeline Filter"
-              className="relative inline-flex items-center p-1 rounded-full min-h-[44px] bg-slate-200/60 dark:bg-white/[0.05] border border-slate-300/80 dark:border-white/10 shadow-inner backdrop-blur-md"
+              className="relative inline-flex items-center p-1 rounded-full min-h-[44px] glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs"
             >
               {/* 🌊 Sliding Fluid Glider Pill */}
               <div
                 className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none block dark:hidden"
                 style={{
                   transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
-                  background: "linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(240, 246, 255, 0.92) 100%)",
+                  background: "linear-gradient(135deg, #FFFFFF 0%, #F0F4FF 100%)",
                   boxShadow: "0 2px 8px -1px rgba(11, 37, 69, 0.16), 0 1px 3px 0 rgba(0, 0, 0, 0.08), inset 0 1px 1px 0 #FFFFFF",
                   border: "1px solid rgba(255, 255, 255, 0.9)"
                 }}
@@ -86,7 +86,7 @@ export default function EventsPage() {
                 className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none hidden dark:block"
                 style={{
                   transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
-                  background: "rgba(255, 255, 255, 0.12)",
+                  background: "linear-gradient(180deg, rgba(67, 116, 218, 0.28) 0%, rgba(20, 29, 58, 0.5) 100%)",
                   boxShadow: "0 2px 8px 0 rgba(0, 0, 0, 0.35), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15)",
                   border: "1px solid rgba(255, 255, 255, 0.14)"
                 }}

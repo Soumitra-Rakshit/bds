@@ -620,7 +620,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed.brand) setBrand(parsed.brand);
-        if (parsed.contact) setContact(parsed.contact);
+        if (parsed.contact) setContact({ ...parsed.contact, email: "bddebaterssociety@gmail.com" });
         if (parsed.socials) setSocials(parsed.socials);
         if (parsed.integrations) setIntegrations({ ...initialIntegrations, ...parsed.integrations });
         if (parsed.tournaments) {

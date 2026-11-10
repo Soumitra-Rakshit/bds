@@ -67,7 +67,7 @@ export default function ResourcesPage() {
                 onClick={() => setSelectedCat(cat)}
                 className={`min-h-[40px] px-5 py-2 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer active:scale-95 ${
                   isSelected
-                    ? "btn-bds-primary text-white font-bold shadow-md shadow-[#293581]/25 ring-2 ring-[#4374DA]/40 scale-[1.02]"
+                    ? "btn-bds-primary text-white font-bold shadow-sm scale-[1.01]"
                     : "bg-white dark:bg-white/[0.06] hover:bg-white/90 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/15 shadow-xs hover:shadow-sm"
                 }`}
               >

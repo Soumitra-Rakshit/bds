@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
@@ -16,11 +16,9 @@ import { recordTrafficHit } from "@/lib/trafficAnalytics";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { isAdminPortal } = usePortal();
 
   // Multi-tier backend verification: context flag, path, search param, or subdomain host
-  const isSubdomainParam = searchParams.get("subdomain") === "desk";
   const [isClientSubdomain, setIsClientSubdomain] = useState(false);
 
   useEffect(() => {
@@ -33,14 +31,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       const hasParam = window.location.search.includes("subdomain=desk");
       setIsClientSubdomain(isSub || hasParam);
     }
-  }, [pathname, searchParams]);
+  }, [pathname]);
 
   const isAdmin =
     isAdminPortal ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/desk") ||
     pathname.startsWith("/admin-cloaked") ||
-    isSubdomainParam ||
     isClientSubdomain;
 
   useEffect(() => {

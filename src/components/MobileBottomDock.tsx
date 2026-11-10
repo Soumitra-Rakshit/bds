@@ -67,10 +67,12 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 2;
+        const insetX = 4;
+        const rectWidth = targetBtn.offsetWidth - insetX * 2;
+        const rectLeft = targetBtn.offsetLeft + insetX;
         setGliderStyle({
-          left: targetBtn.offsetLeft + insetX,
-          width: Math.max(targetBtn.offsetWidth - insetX * 2, 48),
+          left: rectLeft,
+          width: rectWidth,
           opacity: 1,
         });
       } else {
@@ -98,7 +100,9 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     hasDragged.current = false;
 
     const tabWidth = rect.width / 5;
-    const currentX = activeIndex * tabWidth + 2;
+    const insetX = 4;
+    const rectWidth = tabWidth - insetX * 2;
+    const currentX = activeIndex * tabWidth + insetX;
     initialGliderX.current = currentX;
 
     setIsDragging(true);
@@ -125,14 +129,16 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
     const rect = containerRef.current.getBoundingClientRect();
     const tabWidth = rect.width / 5;
-    const maxLeft = rect.width - tabWidth - 2;
+    const insetX = 4;
+    const rectWidth = tabWidth - insetX * 2;
+    const maxLeft = rect.width - tabWidth + insetX;
 
     // Direct real-time horizontal tracking
-    const newX = Math.max(2, Math.min(maxLeft, initialGliderX.current + deltaX));
+    const newX = Math.max(insetX, Math.min(maxLeft, initialGliderX.current + deltaX));
     setDragTranslateX(newX);
 
     // Calculate nearest tab based on finger center
-    const gliderCenter = newX + tabWidth / 2;
+    const gliderCenter = newX + rectWidth / 2;
     const closestIndex = Math.max(0, Math.min(4, Math.floor(gliderCenter / tabWidth)));
 
     if (closestIndex !== previewIndexRef.current) {

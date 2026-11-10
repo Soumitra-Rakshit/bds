@@ -333,6 +333,16 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
 }
 
+/* ⚡ 144Hz Butter-Smooth Unified Mobile Frosted Scrim */
+.mobile-frosted-scrim {
+  backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
+  transform: translateZ(0);
+  will-change: opacity;
+}
+
 /* Multi-Step Progressive Apple Proximity Blur (Compact Spread, z-30) */
 .apple-blur-step-1 {
   backdrop-filter: blur(6px) saturate(160%);
@@ -553,7 +563,7 @@ body {
   position: absolute;
   pointer-events: none;
   will-change: transform, width, height;
-  border-radius: 14px !important;
+  border-radius: 9999px !important;
   z-index: 0;
   transform: translateZ(0);
   transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;

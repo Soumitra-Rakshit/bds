@@ -174,22 +174,15 @@ export default function Header() {
 
   return (
     <>
-      {/* 🍏 Dynamic Content Blur Near Header — Compact Spread & Only Active When Scrolling Starts */}
+      {/* 🍏 High-Performance 144Hz Butter-Smooth Dynamic Content Blur Near Header */}
       <div
         aria-hidden="true"
         className={`pointer-events-none fixed top-0 left-0 right-0 h-[76px] sm:h-[82px] lg:hidden z-30 overflow-hidden transition-opacity duration-300 ease-out ${
           glassState === "top" ? "opacity-0" : "opacity-100"
         }`}
       >
-        {/* Step 1: Soft approach blur (6px) */}
-        <div className="absolute inset-0 apple-blur-step-1" />
-        {/* Step 2: Medium proximity blur (14px) */}
-        <div className="absolute inset-0 apple-blur-step-2" />
-        {/* Step 3: Full frosted blur (26px) right behind header */}
-        <div className="absolute inset-0 apple-blur-step-3" />
-        {/* Diffusion tint that melts content smoothly into background */}
+        <div className="absolute inset-0 mobile-frosted-scrim" />
         <div className="absolute inset-0 apple-blur-tint" />
-        {/* Fine monochromatic grain */}
         <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]" />
       </div>
 

@@ -115,14 +115,14 @@ export default function NoticesPage() {
                 >
                   {/* Left: Date Tile + Title & Summary */}
                   <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
-                    {/* Calendar Date Tile (Properly boxed rounded rectangle) */}
-                    <div className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-2xl bg-[#4374DA]/10 dark:bg-[#4374DA]/20 border border-[#4374DA]/25 flex flex-col items-center justify-center shrink-0 shadow-xs group-hover:border-[#4374DA]/50 transition select-none">
-                      <span className="text-lg font-black text-[#293581] dark:text-[#96CCDE] leading-none tracking-tight">
-                        {day}
-                      </span>
-                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 leading-none mt-1">
+                    {/* Dual-Tier Calendar Date Box (Properly boxed, non-clipping) */}
+                    <div className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-2xl bg-white dark:bg-[#0E1A34] border border-slate-200/90 dark:border-white/15 overflow-hidden flex flex-col items-center shrink-0 shadow-xs group-hover:border-[#4374DA]/50 transition select-none">
+                      <div className="w-full bg-[#4374DA] text-white text-[10px] font-black uppercase tracking-wider py-0.5 text-center leading-none">
                         {month}
-                      </span>
+                      </div>
+                      <div className="w-full flex-1 flex items-center justify-center font-black text-lg text-[#0B2545] dark:text-white leading-none tracking-tight">
+                        {day}
+                      </div>
                     </div>
 
                     {/* Metadata, Title & Summary */}
