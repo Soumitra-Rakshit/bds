@@ -174,16 +174,16 @@ export default function Header() {
 
   return (
     <>
-      {/* 🍏 High-Performance 144Hz Butter-Smooth Dynamic Content Blur Near Header */}
+      {/* 🍏 High-Performance 144Hz Butter-Smooth Dynamic Content Blur Near Header (Edge-to-Edge Full Coverage Across All Screen Sizes) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed top-0 left-0 right-0 h-[76px] sm:h-[82px] lg:hidden z-30 overflow-hidden transition-opacity duration-300 ease-out ${
+        className={`pointer-events-none fixed top-0 left-0 right-0 h-[80px] sm:h-[88px] lg:h-[94px] z-30 overflow-hidden transition-opacity duration-300 ease-out ${
           glassState === "top" ? "opacity-0" : "opacity-100"
         }`}
       >
-        <div className="absolute inset-0 mobile-frosted-scrim" />
+        <div className="absolute inset-0 mobile-frosted-scrim backdrop-blur-md" />
         <div className="absolute inset-0 apple-blur-tint" />
-        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]" />
+        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]" />
       </div>
 
       <header

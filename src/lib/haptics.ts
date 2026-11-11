@@ -1,9 +1,9 @@
 /**
  * Bangladesh Debaters Society (BDS) Digital Platform
- * Production-Ready Haptic Feedback System (Browser Vibration API)
+ * Silent Haptic Feedback System (Browser Vibration API Only - Zero Sound)
  *
- * Implements subtle, natural tactile feedback for mobile browsers with graceful
- * fallback on unsupported platforms (iOS Safari, desktop).
+ * Implements subtle, silent physical tactile feedback on supported devices.
+ * Completely silent with zero audio generation.
  */
 
 let lastVibrateTime = 0;
@@ -24,7 +24,7 @@ export function isHapticsSupported(): boolean {
 /**
  * Executes a vibration pattern safely with anti-spam interval protection.
  */
-function triggerVibration(pattern: number | number[], minInterval = 40): boolean {
+function triggerVibration(pattern: number | number[], minInterval = 30): boolean {
   if (!isHapticsSupported()) return false;
 
   const now = Date.now();
@@ -36,41 +36,51 @@ function triggerVibration(pattern: number | number[], minInterval = 40): boolean
     lastVibrateTime = now;
     return navigator.vibrate(pattern);
   } catch {
-    // Graceful silent fallback for any restricted execution context
+    // Graceful silent fallback
     return false;
   }
 }
 
 export const haptics = {
   /**
-   * Light (15–20ms): Normal button taps, tabs, navigation links.
+   * Light (14ms): Subtle physical tap vibration (Silent).
    */
-  light: (): boolean => triggerVibration(18, 40),
+  light: (): boolean => triggerVibration(14, 30),
 
   /**
-   * Medium (30–40ms): Important actions, primary buttons, drawer triggers.
+   * Medium (26ms): Action vibration (Silent).
    */
-  medium: (): boolean => triggerVibration(35, 60),
+  medium: (): boolean => triggerVibration(26, 45),
 
   /**
-   * Selection (10ms): Dropdowns, toggles, radio inputs, and quick chips.
+   * Selection (8ms): Quick chip / toggle vibration (Silent).
    */
-  selection: (): boolean => triggerVibration(10, 30),
+  selection: (): boolean => triggerVibration(8, 25),
 
   /**
-   * Success ([30, 40, 30]ms): Successful form submissions, copy-to-clipboard, confirmations.
+   * Clock Dial Tick (8ms): Ratchet detent vibration on pull (Silent).
    */
-  success: (): boolean => triggerVibration([30, 40, 30], 120),
+  clockTick: (step?: number): boolean => triggerVibration(8, 20),
 
   /**
-   * Error ([50, 60, 50]ms): Validation errors, failed submissions, alert triggers.
+   * Ratchet Lock (Double pulse): Threshold lock vibration (Silent).
    */
-  error: (): boolean => triggerVibration([50, 60, 50], 150),
+  ratchetLock: (): boolean => triggerVibration([10, 20, 14], 50),
 
   /**
-   * Custom vibration pattern with custom throttle interval.
+   * Success ([20, 30, 20]ms): Success confirmation vibration (Silent).
    */
-  vibrate: (pattern: number | number[], minInterval = 40): boolean =>
+  success: (): boolean => triggerVibration([20, 30, 20], 90),
+
+  /**
+   * Error ([40, 50, 40]ms): Alert vibration (Silent).
+   */
+  error: (): boolean => triggerVibration([40, 50, 40], 120),
+
+  /**
+   * Custom silent vibration pattern.
+   */
+  vibrate: (pattern: number | number[], minInterval = 30): boolean =>
     triggerVibration(pattern, minInterval),
 };
 

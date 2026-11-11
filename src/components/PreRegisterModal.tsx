@@ -77,12 +77,14 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-[95] bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 smooth-backdrop transition-opacity duration-300"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar border-t sm:border border-white/60 dark:border-white/15 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]">
+      <div className="smooth-modal glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar border-t sm:border border-white/60 dark:border-white/15 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]">
         {/* Tactile Mobile Grab / Pull Handle */}
         <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-white/20 mx-auto -mt-1 mb-2 sm:hidden shrink-0" />
         {/* Header */}

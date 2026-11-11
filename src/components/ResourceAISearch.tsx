@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { ResourceItem } from "@/content/siteContent";
+import { haptics } from "@/lib/haptics";
 import {
   predictResourceWord,
   getResourceAIHints,
@@ -78,6 +79,7 @@ export default function ResourceAISearch({
   };
 
   const handleApplyHint = (targetQuery: string) => {
+    haptics.selection();
     onSearchChange(targetQuery);
     inputRef.current?.focus();
   };
@@ -117,10 +119,11 @@ export default function ResourceAISearch({
             <button
               type="button"
               onClick={() => {
+                haptics.light();
                 onSearchChange("");
                 inputRef.current?.focus();
               }}
-              className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white transition"
+              className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-white transition cursor-pointer"
               title="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -142,8 +145,11 @@ export default function ResourceAISearch({
               {ghostSuffix && (
                 <button
                   type="button"
-                  onClick={() => onSearchChange(predictedWord)}
-                  className="text-xs text-amber-600 dark:text-amber-400 font-bold hover:underline flex items-center gap-1"
+                  onClick={() => {
+                    haptics.selection();
+                    onSearchChange(predictedWord);
+                  }}
+                  className="text-xs text-amber-600 dark:text-amber-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>Complete: &ldquo;{predictedWord}&rdquo;</span>
                   <CornerDownLeft className="w-3 h-3" />

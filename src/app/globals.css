@@ -118,19 +118,20 @@
     --glass-subtle-shadow: 0 2px 8px -2px rgba(11, 37, 69, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.9);
 
     /* Level 2: Standard (Content Cards, Tournament Cards, Notice Feed, Profile Cards) */
-    --glass-standard-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(244, 248, 255, 0.62) 100%);
-    --glass-standard-blur: 18px;
-    --glass-standard-saturate: 180%;
-    --glass-standard-border: rgba(255, 255, 255, 0.85);
+    --glass-standard-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 248, 255, 0.72) 100%);
+    --glass-standard-blur: 20px;
+    --glass-standard-saturate: 190%;
+    --glass-standard-border: rgba(255, 255, 255, 0.9);
     --glass-standard-shadow: 
-      0 10px 30px -8px rgba(11, 37, 69, 0.08), 
-      0 2px 6px -1px rgba(11, 37, 69, 0.04), 
+      0 12px 30px -6px rgba(11, 37, 69, 0.13), 
+      0 4px 10px -2px rgba(11, 37, 69, 0.07), 
+      0 1px 3px 0 rgba(11, 37, 69, 0.04),
       inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95);
     --glass-standard-hover-shadow: 
-      0 18px 40px -8px rgba(11, 37, 69, 0.13), 
-      0 4px 10px -2px rgba(11, 37, 69, 0.06), 
+      0 18px 42px -6px rgba(11, 37, 69, 0.18), 
+      0 6px 14px -2px rgba(11, 37, 69, 0.09), 
       inset 0 1.5px 2px 0 rgba(255, 255, 255, 1);
-    --glass-standard-hover-border: rgba(19, 64, 116, 0.25);
+    --glass-standard-hover-border: rgba(67, 116, 218, 0.35);
 
     /* Level 3: Elevated (Modals, Dialogs, Floating Islands, Drawers, Dropdowns) */
     --glass-elevated-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 247, 255, 0.86) 100%);
@@ -167,19 +168,19 @@
     --glass-subtle-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08);
 
     /* Level 2: Standard */
-    --glass-standard-bg: linear-gradient(135deg, rgba(12, 22, 45, 0.75) 0%, rgba(8, 15, 32, 0.65) 100%);
-    --glass-standard-blur: 18px;
-    --glass-standard-saturate: 180%;
-    --glass-standard-border: rgba(255, 255, 255, 0.14);
+    --glass-standard-bg: linear-gradient(135deg, rgba(12, 22, 45, 0.78) 0%, rgba(8, 15, 32, 0.68) 100%);
+    --glass-standard-blur: 20px;
+    --glass-standard-saturate: 190%;
+    --glass-standard-border: rgba(255, 255, 255, 0.16);
     --glass-standard-shadow: 
-      0 12px 32px -6px rgba(0, 0, 0, 0.65), 
-      0 2px 6px 0 rgba(0, 0, 0, 0.4), 
-      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.12);
-    --glass-standard-hover-shadow: 
-      0 20px 45px -6px rgba(0, 0, 0, 0.85), 
+      0 16px 38px -6px rgba(0, 0, 0, 0.75), 
       0 4px 12px 0 rgba(0, 0, 0, 0.5), 
-      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.2);
-    --glass-standard-hover-border: rgba(255, 255, 255, 0.25);
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.14);
+    --glass-standard-hover-shadow: 
+      0 22px 48px -6px rgba(0, 0, 0, 0.9), 
+      0 6px 16px 0 rgba(0, 0, 0, 0.6), 
+      inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.22);
+    --glass-standard-hover-border: rgba(150, 204, 222, 0.35);
 
     /* Level 3: Elevated */
     --glass-elevated-bg: linear-gradient(135deg, rgba(14, 26, 52, 0.90) 0%, rgba(9, 17, 36, 0.85) 100%);
@@ -203,6 +204,10 @@
 html {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+}
+
+section[id] {
+  scroll-margin-top: 5.5rem;
 }
 
 * {
@@ -636,24 +641,24 @@ body {
 
 /* Level 1: Subtle Glass Surface (Chips, Inputs, Table Rows, Minor Badges) */
 .glass-surface-subtle {
-  background: var(--glass-subtle-bg) !important;
-  backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate)) !important;
-  border: 1px solid var(--glass-subtle-border) !important;
-  box-shadow: var(--glass-subtle-shadow) !important;
+  background: var(--glass-subtle-bg);
+  backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-subtle-blur)) saturate(var(--glass-subtle-saturate));
+  border: 1px solid var(--glass-subtle-border);
+  box-shadow: var(--glass-subtle-shadow);
 }
 
 /* Level 2: Standard Glass Surface (Content Cards, Panels, Notice Feed, Tournament Cards) */
 .glass-surface-standard,
 .editorial-card {
-  background: var(--glass-standard-bg) !important;
-  backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate)) !important;
-  border: 1px solid var(--glass-standard-border) !important;
-  box-shadow: var(--glass-standard-shadow) !important;
+  background: var(--glass-standard-bg);
+  backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-standard-blur)) saturate(var(--glass-standard-saturate));
+  border: 1px solid var(--glass-standard-border);
+  box-shadow: var(--glass-standard-shadow);
   position: relative;
   overflow: hidden;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease !important;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
   will-change: transform, box-shadow;
   backface-visibility: hidden;
   transform: translateZ(0);
@@ -801,10 +806,6 @@ body {
   transform: translateY(-1px);
 }
 
-.glass-btn-secondary:active {
-  transform: scale(0.97);
-}
-
 /* ================================================================= */
 /* 🎭 SILKY-SMOOTH REFLOW & TRANSITION ARCHITECTURE                  */
 /* ================================================================= */
@@ -827,117 +828,127 @@ body {
 }
 
 /* ================================================================= */
-/* 📱 NATIVE APP-LIKE MOBILE PAGE-TO-PAGE ROUTE TRANSITIONS          */
+/* 📱 BUTTER-SMOOTH 120HZ VIEW TRANSITIONS                           */
 /* ================================================================= */
 
-/* Forward: Incoming slides in from right (10px -> 0), scales 0.99 -> 1, fades 0 -> 1 */
-@keyframes mobileRouteEnterForward {
+@keyframes bdsSmoothPageGlide {
   0% {
-    opacity: 0;
-    transform: translate3d(10px, 0, 0) scale(0.99);
+    opacity: 0.65;
+    transform: translate3d(0, 6px, 0);
   }
   100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-/* Forward: Outgoing slides gently left (0 -> -8px), fades 1 -> 0 */
-@keyframes mobileRouteExitForward {
-  0% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
-  100% {
-    opacity: 0;
-    transform: translate3d(-8px, 0, 0) scale(0.995);
-  }
 }
 
-/* Backward: Incoming slides in from left (-10px -> 0), scales 0.99 -> 1, fades 0 -> 1 */
-@keyframes mobileRouteEnterBackward {
-  0% {
-    opacity: 0;
-    transform: translate3d(-10px, 0, 0) scale(0.99);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-/* Backward: Outgoing slides gently right (0 -> 8px), fades 1 -> 0 */
-@keyframes mobileRouteExitBackward {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(8px, 0, 0) scale(0.995);
-  }
-}
-
-/* Applied exclusively to mobile/tablet viewports (< 1024px) */
-@media (max-width: 1023px) {
-  .mobile-route-container {
-    position: relative;
-    width: 100%;
-    min-height: calc(100vh - 160px);
-  }
-
-  .mobile-route-enter-forward {
-    animation: mobileRouteEnterForward 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    transform: translateZ(0);
-  }
-
-  .mobile-route-exit-forward {
-    animation: mobileRouteExitForward 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    transform: translateZ(0);
-  }
-
-  .mobile-route-enter-backward {
-    animation: mobileRouteEnterBackward 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    transform: translateZ(0);
-  }
-
-  .mobile-route-exit-backward {
-    animation: mobileRouteExitBackward 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    transform: translateZ(0);
-  }
-}
-
-/* Desktop viewports (>= 1024px): Transitions remain unchanged / instant */
-@media (min-width: 1024px) {
-  .mobile-route-container,
-  .mobile-route-enter-forward,
-  .mobile-route-enter-backward,
-  .mobile-route-exit-forward,
-  .mobile-route-exit-backward {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-    position: static !important;
-  }
+.bds-page-enter {
+  animation: bdsSmoothPageGlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* Accessibility: Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  .mobile-route-enter-forward,
-  .mobile-route-enter-backward,
-  .mobile-route-exit-forward,
-  .mobile-route-exit-backward {
+  .bds-page-enter {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+}
+
+/* ================================================================= */
+/* 🎭 BDS HERO KINETIC TYPOGRAPHY CINEMATIC OPTICAL MOTION BLUR      */
+/* ================================================================= */
+@keyframes bdsKineticWordEnter {
+  0% {
+    transform: translate3d(0, 32px, 0) scale(0.96);
+    opacity: 0;
+    filter: blur(16px);
+  }
+  30% {
+    opacity: 0.55;
+    filter: blur(9px);
+  }
+  65% {
+    opacity: 0.9;
+    filter: blur(3px);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bdsKineticWordExit {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  30% {
+    opacity: 0.65;
+    filter: blur(5px);
+  }
+  65% {
+    opacity: 0.25;
+    filter: blur(11px);
+  }
+  100% {
+    transform: translate3d(0, -32px, 0) scale(1.04);
+    opacity: 0;
+    filter: blur(18px);
+  }
+}
+
+@keyframes bdsKineticWordFadeEnter {
+  0% {
+    opacity: 0;
+    filter: blur(14px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bdsKineticWordFadeExit {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(14px);
+  }
+}
+
+.bds-kinetic-word-enter {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+  animation: bdsKineticWordEnter 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--word-idx, 0) * 75ms + 40ms);
+}
+
+.bds-kinetic-word-exit {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+  animation: bdsKineticWordExit 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--word-idx, 0) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bds-kinetic-word-enter {
+    animation: bdsKineticWordFadeEnter 500ms ease both !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .bds-kinetic-word-exit {
+    animation: bdsKineticWordFadeExit 400ms ease both !important;
+    transform: none !important;
+    filter: none !important;
   }
 }
 
@@ -1006,11 +1017,17 @@ body {
   animation: smoothBackdropFadeIn 0.25s ease-out forwards;
 }
 
-/* Universal Smooth Button Active Clicks (Subtle & Fluid, Zero Layout Jump) */
-button:active:not(:disabled),
-.btn-tactile:active {
-  transform: scale(0.975) !important;
-  transition: transform 0.08s ease !important;
+/* Clean Native Touch Optimization (Zero 300ms Delay, Stable Layout - No Tap Shrinking) */
+button,
+[role="button"],
+a.btn,
+.btn-tactile,
+.glass-btn-secondary,
+.mobile-tab-btn,
+.mobile-debate-pill,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Fluid Hover Dynamics for Interactive Cards & Elements */
@@ -1024,7 +1041,7 @@ button:active:not(:disabled),
 }
 
 .fluid-hover-card:active {
-  transform: translateY(-1px) scale(0.99) translateZ(0) !important;
+  transform: translateY(-1px) translateZ(0) !important;
 }
 
 /* ShuttleTV Clear Water-Drop / Fluid Liquid-Glass Modal Styling */
@@ -1273,6 +1290,55 @@ body:has(#bds-admin-portal-wrapper) main {
   animation: banglaWordFloat 8.2s ease-in-out 0.8s infinite;
 }
 
+/* ================================================================= */
+/* 🗺️ BDS CARTOGRAPHIC BANGLADESH MAP & ARCHITECTURE ANIMATIONS       */
+/* ================================================================= */
+@keyframes bdsMapCurrentDrift {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -120;
+  }
+}
+
+.animate-bds-flow-line {
+  animation: bdsMapCurrentDrift 16s linear infinite;
+}
+
+@keyframes bdsMapRadarPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0.12;
+  }
+  100% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+}
+
+.animate-bds-map-beacon {
+  animation: bdsMapRadarPulse 3.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes bdsArchSubtleFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-bds-arch-float {
+  animation: bdsArchSubtleFloat 8s ease-in-out infinite;
+}
+
 .word-evade-glide {
   transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out, color 0.2s ease;
   will-change: transform, opacity;
@@ -1351,10 +1417,6 @@ body:has(#bds-admin-portal-wrapper) main {
   background: linear-gradient(180deg, rgba(67, 116, 218, 0.55) 0%, rgba(27, 39, 78, 0.95) 100%) !important;
   border-color: rgba(150, 204, 222, 0.42) !important;
   box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.6), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.3) !important;
-}
-
-.btn-bds-primary:active {
-  transform: scale(0.96);
 }
 
 .btn-bds-secondary {
@@ -1451,12 +1513,189 @@ body:has(#bds-admin-portal-wrapper) main {
 }
 
 .mobile-debate-pill:active {
-  transform: scale(0.93);
   background: rgba(67, 116, 218, 0.16);
 }
 
 .dark .mobile-debate-pill:active {
   background: rgba(67, 116, 218, 0.3);
 }
+
+/* ================================================================= */
+/* 🧵 BDS "সুতা" (THREAD) & MAP BACKGROUND ANIMATIONS                */
+/* ================================================================= */
+@keyframes sutaPulseFlow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -406; }
+}
+
+@keyframes sutaPulseFlowReverse {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 406; }
+}
+
+@keyframes sutaCompassRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.animate-suta-flow {
+  animation: sutaPulseFlow 12s linear infinite;
+}
+
+.animate-suta-flow-fast {
+  animation: sutaPulseFlow 8s linear infinite;
+}
+
+.animate-suta-compass {
+  animation: sutaCompassRotate 180s linear infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-suta-flow,
+  .animate-suta-flow-fast,
+  .animate-suta-compass {
+    animation: none !important;
+  }
+}
+
+/* ================================================================= */
+/* 🌊 RADIATING LOGO WATER RIPPLES & CONCENTRIC CIRCLE PULSES        */
+/* ================================================================= */
+@keyframes waterRipplePulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.animate-water-ripple-1 {
+  animation: waterRipplePulse 4.8s cubic-bezier(0.18, 0.85, 0.35, 1) infinite;
+  animation-delay: 0s;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.animate-water-ripple-2 {
+  animation: waterRipplePulse 4.8s cubic-bezier(0.18, 0.85, 0.35, 1) infinite;
+  animation-delay: 1.2s;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.animate-water-ripple-3 {
+  animation: waterRipplePulse 4.8s cubic-bezier(0.18, 0.85, 0.35, 1) infinite;
+  animation-delay: 2.4s;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.animate-water-ripple-4 {
+  animation: waterRipplePulse 4.8s cubic-bezier(0.18, 0.85, 0.35, 1) infinite;
+  animation-delay: 3.6s;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+/* ================================================================= */
+/* 📜 HERO DENSE DEBATE STREAM MARQUEES (LEFT-TO-RIGHT & REVERSE)    */
+/* ================================================================= */
+@keyframes heroStreamLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes heroStreamRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-hero-stream-left {
+  display: flex;
+  width: max-content;
+  animation: heroStreamLeft 90s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-left-fast {
+  display: flex;
+  width: max-content;
+  animation: heroStreamLeft 75s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-left-slow {
+  display: flex;
+  width: max-content;
+  animation: heroStreamLeft 110s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-left-steady {
+  display: flex;
+  width: max-content;
+  animation: heroStreamLeft 130s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-right {
+  display: flex;
+  width: max-content;
+  animation: heroStreamRight 96s linear infinite;
+  will-change: transform;
+}
+
+.animate-hero-stream-right-slow {
+  display: flex;
+  width: max-content;
+  animation: heroStreamRight 115s linear infinite;
+  will-change: transform;
+}
+
+@keyframes bdsSubtleDown {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.animate-bds-down {
+  animation: bdsSubtleDown 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-water-ripple-1,
+  .animate-water-ripple-2,
+  .animate-water-ripple-3,
+  .animate-water-ripple-4,
+  .animate-hero-stream-left,
+  .animate-hero-stream-left-fast,
+  .animate-hero-stream-left-slow,
+  .animate-hero-stream-left-steady,
+  .animate-hero-stream-right,
+  .animate-hero-stream-right-slow,
+  .animate-bds-down {
+    animation: none !important;
+  }
+}
+
+
 
 

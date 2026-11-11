@@ -10,6 +10,7 @@ import PreRegisterModal from "./PreRegisterModal";
 import RoutePreloader from "./RoutePreloader";
 import HapticsListener from "./HapticsListener";
 import MobilePageTransition from "./MobilePageTransition";
+import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal } from "@/context/PortalContext";
 import { recordTrafficHit } from "@/lib/trafficAnalytics";
@@ -184,11 +185,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       
       <Header />
       
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 lg:pt-14 pb-4 sm:pb-6 lg:pb-8 flex-1 w-full">
-        <MobilePageTransition>
-          {children}
-        </MobilePageTransition>
-      </main>
+      <PullToRefresh>
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3 lg:pt-4 pb-4 sm:pb-6 lg:pb-8 flex-1 w-full">
+          <MobilePageTransition>
+            {children}
+          </MobilePageTransition>
+        </main>
+      </PullToRefresh>
 
       <Footer />
 
