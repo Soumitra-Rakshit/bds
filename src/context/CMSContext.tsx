@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
 import {
   siteContent,
   TournamentItem,
@@ -230,6 +230,10 @@ export interface InquiryRecord {
   status: "Unread" | "In Review" | "Resolved" | "Archived";
 }
 
+export type SyncState = "idle" | "saving" | "saved" | "error" | "unauthorized";
+
+const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "resources", "formFields"] as const;
+
 interface CMSContextType {
   // Data
   brand: SiteBrand;
@@ -305,6 +309,10 @@ interface CMSContextType {
   updateFormField: (id: string, f: Partial<FormFieldConfig>) => void;
   deleteFormField: (id: string) => void;
   toggleFormField: (id: string, enabled: boolean) => void;
+
+  // Live sync with the server (published content)
+  syncState: SyncState;
+  syncNow: () => void;
 
   // Reset
   resetToDefaults: () => void;
@@ -613,73 +621,132 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     setIsPreRegisterModalOpen(false);
   };
 
-  // Initialize from LocalStorage
+  // Apply a stored / server snapshot onto React state (same normalisation for both sources)
+  const applyData = (parsed: any, authoritative = false) => {
+      if (parsed.brand) setBrand(parsed.brand);
+      if (parsed.contact) setContact({ ...parsed.contact, email: "bddebaterssociety@gmail.com" });
+      if (parsed.socials) setSocials(parsed.socials);
+      if (parsed.integrations) setIntegrations({ ...initialIntegrations, ...parsed.integrations });
+      if (parsed.tournaments) {
+        setTournaments(
+          parsed.tournaments.map((t: TournamentItem) => ({
+            ...t,
+            teamFee: sanitizeFeeDisplay(t.teamFee),
+            categories: getTournamentCategories(t),
+            format: t.format || "AP",
+          }))
+        );
+      }
+      if (parsed.circuitTournaments) {
+        setCircuitTournaments(
+          parsed.circuitTournaments.map((c: CircuitTournamentItem) => {
+            const hasEventLink = Boolean(
+              c.facebookEventUrl &&
+              !c.isFacebookUrlTba &&
+              c.facebookEventUrl.trim() !== "" &&
+              c.facebookEventUrl.trim().toUpperCase() !== "TBA"
+            );
+            return {
+              ...c,
+              title: c.title?.replace(/Inter-Varsity/gi, "Inter-Versity") || c.title,
+              description: c.description?.replace(/inter-varsity/gi, "inter-versity") || c.description,
+              teamFee: sanitizeFeeDisplay(c.teamFee),
+              categories: getTournamentCategories(c),
+              format: c.format || "AP",
+              status: (c.status === "Pending Review" ? "Pending Review" : hasEventLink ? "Verified" : "Event Not Launched") as CircuitTournamentItem["status"],
+            };
+          })
+        );
+      }
+      if (parsed.notices && Array.isArray(parsed.notices)) {
+        if (authoritative || parsed.notices.length >= 5) {
+          setNotices(parsed.notices);
+        } else {
+          const existingIds = new Set(parsed.notices.map((n: NoticeItem) => n.id));
+          const merged = [
+            ...parsed.notices,
+            ...siteContent.notices.filter((n) => !existingIds.has(n.id)),
+          ];
+          setNotices(merged);
+        }
+      }
+      if (parsed.leadership) setLeadership(parsed.leadership);
+      if (parsed.resources && Array.isArray(parsed.resources)) {
+        setResources(
+          parsed.resources.map((r: ResourceItem) => ({
+            ...r,
+            category: r.category === "Official Documents" ? "Directives & Policies" : r.category,
+          }))
+        );
+      }
+      if (parsed.users) setUsers(parsed.users);
+      if (parsed.currentUser) setCurrentUser(parsed.currentUser);
+      if (parsed.formFields) setFormFields(parsed.formFields);
+      if (parsed.securityLogs) setSecurityLogs(parsed.securityLogs);
+  };
+
+  const latestRef = useRef<Record<string, any>>({});
+  const lastVersionRef = useRef(0);
+  const canEditRef = useRef(false);
+  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPushRef = useRef(false);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const syncRef = useRef<() => void>(() => {});
+  const [syncState, setSyncState] = useState<SyncState>("idle");
+
+  if (!pendingPushRef.current) {
+    latestRef.current = {
+      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, resources,
+      users, currentUser, formFields, securityLogs, integrations,
+    };
+  }
+
+  const syncFromServer = async () => {
+    try {
+      const res = await fetch("/api/cms", { cache: "no-store" });
+      if (!res.ok) return;
+      const j = await res.json();
+      canEditRef.current = Boolean(j.canEdit);
+
+      if (j.data && j.version !== lastVersionRef.current && !pendingPushRef.current) {
+        lastVersionRef.current = j.version;
+        applyData(j.data, true);
+        latestRef.current = { ...latestRef.current, ...j.data };
+        if (!j.canEdit) {
+          // Visitors: keep a local copy for a flash-free first paint
+          try {
+            const prev = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, ...j.data }));
+          } catch {}
+        }
+      }
+
+      if (j.canEdit) {
+        const subs: CircuitTournamentItem[] = Array.isArray(j.submissions) ? j.submissions : [];
+        if (subs.length > 0) {
+          const known = new Set((latestRef.current.circuitTournaments as CircuitTournamentItem[]).map((c) => c.id));
+          const fresh = subs.filter((x) => !known.has(x.id));
+          if (fresh.length > 0) {
+            const updated = [...fresh, ...(latestRef.current.circuitTournaments as CircuitTournamentItem[])];
+            setCircuitTournaments(updated);
+            saveAll({ circuitTournaments: updated });
+          }
+        } else if (!j.data) {
+          // First run against an empty server store: publish what this browser already has
+          saveAll({});
+        }
+      }
+    } catch {
+      /* offline: stay on cached content */
+    }
+  };
+  syncRef.current = syncFromServer;
+
+  // Initialize from LocalStorage, then follow the server
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.brand) setBrand(parsed.brand);
-        if (parsed.contact) setContact({ ...parsed.contact, email: "bddebaterssociety@gmail.com" });
-        if (parsed.socials) setSocials(parsed.socials);
-        if (parsed.integrations) setIntegrations({ ...initialIntegrations, ...parsed.integrations });
-        if (parsed.tournaments) {
-          setTournaments(
-            parsed.tournaments.map((t: TournamentItem) => ({
-              ...t,
-              teamFee: sanitizeFeeDisplay(t.teamFee),
-              categories: getTournamentCategories(t),
-              format: t.format || "AP",
-            }))
-          );
-        }
-        if (parsed.circuitTournaments) {
-          setCircuitTournaments(
-            parsed.circuitTournaments.map((c: CircuitTournamentItem) => {
-              const hasEventLink = Boolean(
-                c.facebookEventUrl &&
-                !c.isFacebookUrlTba &&
-                c.facebookEventUrl.trim() !== "" &&
-                c.facebookEventUrl.trim().toUpperCase() !== "TBA"
-              );
-              return {
-                ...c,
-                title: c.title?.replace(/Inter-Varsity/gi, "Inter-Versity") || c.title,
-                description: c.description?.replace(/inter-varsity/gi, "inter-versity") || c.description,
-                teamFee: sanitizeFeeDisplay(c.teamFee),
-                categories: getTournamentCategories(c),
-                format: c.format || "AP",
-                status: (hasEventLink ? "Verified" : "Event Not Launched") as "Verified" | "Event Not Launched",
-              };
-            })
-          );
-        }
-        if (parsed.notices && Array.isArray(parsed.notices)) {
-          if (parsed.notices.length >= 5) {
-            setNotices(parsed.notices);
-          } else {
-            const existingIds = new Set(parsed.notices.map((n: NoticeItem) => n.id));
-            const merged = [
-              ...parsed.notices,
-              ...siteContent.notices.filter((n) => !existingIds.has(n.id)),
-            ];
-            setNotices(merged);
-          }
-        }
-        if (parsed.leadership) setLeadership(parsed.leadership);
-        if (parsed.resources && Array.isArray(parsed.resources)) {
-          setResources(
-            parsed.resources.map((r: ResourceItem) => ({
-              ...r,
-              category: r.category === "Official Documents" ? "Directives & Policies" : r.category,
-            }))
-          );
-        }
-        if (parsed.users) setUsers(parsed.users);
-        if (parsed.currentUser) setCurrentUser(parsed.currentUser);
-        if (parsed.formFields) setFormFields(parsed.formFields);
-        if (parsed.securityLogs) setSecurityLogs(parsed.securityLogs);
-      }
+      if (stored) applyData(JSON.parse(stored));
     } catch (e) {
       console.warn("Could not load stored CMS data:", e);
     }
@@ -687,7 +754,62 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     // Load registrations & inquiries
     getRegistrations().then(setRegistrations);
     refreshInquiries();
+
+    // Live sync: instant across tabs of this browser, polling across devices
+    try {
+      channelRef.current = new BroadcastChannel("bds-cms");
+      channelRef.current.onmessage = () => syncRef.current();
+    } catch {}
+    const tick = () => { if (document.visibilityState === "visible") syncRef.current(); };
+    syncRef.current();
+    const interval = setInterval(tick, 4000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+      channelRef.current?.close();
+    };
   }, []);
+
+  const schedulePush = () => {
+    if (!canEditRef.current) {
+      setSyncState("unauthorized");
+      return;
+    }
+    pendingPushRef.current = true;
+    setSyncState("saving");
+    if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+    pushTimerRef.current = setTimeout(async () => {
+      const payload: Record<string, unknown> = {};
+      for (const k of PUBLIC_SYNC_KEYS) payload[k] = latestRef.current[k];
+      try {
+        const res = await fetch("/api/cms", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: payload }),
+        });
+        if (res.status === 401) {
+          canEditRef.current = false;
+          setSyncState("unauthorized");
+        } else {
+          const j = await res.json();
+          if (j.success) {
+            lastVersionRef.current = j.version;
+            setSyncState("saved");
+            try { channelRef.current?.postMessage("changed"); } catch {}
+          } else {
+            setSyncState("error");
+          }
+        }
+      } catch {
+        setSyncState("error");
+      } finally {
+        pendingPushRef.current = false;
+      }
+    }, 500);
+  };
 
   const saveAll = (data: {
     brand?: SiteBrand;
@@ -705,22 +827,25 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     integrations?: CloudIntegrations;
   }) => {
     try {
+      const base = latestRef.current;
       const current = {
-        brand: data.brand || brand,
-        contact: data.contact || contact,
-        socials: data.socials || socials,
-        tournaments: data.tournaments || tournaments,
-        circuitTournaments: data.circuitTournaments || circuitTournaments,
-        notices: data.notices || notices,
-        leadership: data.leadership || leadership,
-        resources: data.resources || resources,
-        users: data.users || users,
-        currentUser: data.currentUser || currentUser,
-        formFields: data.formFields || formFields,
-        securityLogs: data.securityLogs || securityLogs,
-        integrations: data.integrations || integrations,
+        brand: data.brand || base.brand,
+        contact: data.contact || base.contact,
+        socials: data.socials || base.socials,
+        tournaments: data.tournaments || base.tournaments,
+        circuitTournaments: data.circuitTournaments || base.circuitTournaments,
+        notices: data.notices || base.notices,
+        leadership: data.leadership || base.leadership,
+        resources: data.resources || base.resources,
+        users: data.users || base.users,
+        currentUser: data.currentUser || base.currentUser,
+        formFields: data.formFields || base.formFields,
+        securityLogs: data.securityLogs || base.securityLogs,
+        integrations: data.integrations || base.integrations,
       };
+      latestRef.current = current;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+      schedulePush();
     } catch (e) {
       console.warn("Failed to persist CMS data to localStorage:", e);
     }
@@ -812,7 +937,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       c.facebookEventUrl.trim() !== "" &&
       c.facebookEventUrl.trim().toUpperCase() !== "TBA"
     );
-    const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
+    const isPending = c.status === "Pending Review";
+    const effectiveStatus: CircuitTournamentItem["status"] = isPending ? "Pending Review" : hasEventLink ? "Verified" : "Event Not Launched";
     const newCircuit: CircuitTournamentItem = {
       ...c,
       teamFee: sanitizeFeeDisplay(c.teamFee),
@@ -825,11 +951,25 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       imageUrl: c.imageUrl || "/images/bds-default-cover.jpg",
       status: effectiveStatus,
     };
-    setCircuitTournaments((prev) => {
-      const updated = [newCircuit, ...prev];
-      saveAll({ circuitTournaments: updated });
-      return updated;
-    });
+    const addLocal = () =>
+      setCircuitTournaments((prev) => {
+        const updated = [newCircuit, ...prev];
+        saveAll({ circuitTournaments: updated });
+        return updated;
+      });
+    if (isPending) {
+      // Public submissions go to the server approval queue, never straight onto the calendar
+      const { id: _drop, ...item } = newCircuit;
+      fetch("/api/cms/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item }),
+      })
+        .then((r) => { if (!r.ok) addLocal(); })
+        .catch(addLocal);
+      return;
+    }
+    addLocal();
   };
 
   const updateCircuitTournament = (id: string, c: Partial<CircuitTournamentItem>) => {
@@ -845,7 +985,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           merged.facebookEventUrl.trim() !== "" &&
           merged.facebookEventUrl.trim().toUpperCase() !== "TBA"
         );
-        const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
+        const effectiveStatus: CircuitTournamentItem["status"] =
+          merged.status === "Pending Review" ? "Pending Review" : hasEventLink ? "Verified" : "Event Not Launched";
         return {
           ...merged,
           teamFee: sanitizeFeeDisplay(merged.teamFee),
@@ -1275,12 +1416,15 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
     updateIntegrations,
     resetToDefaults,
+    syncState,
+    syncNow: () => syncRef.current(),
 
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
     openPreRegisterModal,
     closePreRegisterModal,
   }), [
+    syncState,
     brand,
     contact,
     socials,
