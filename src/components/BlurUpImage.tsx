@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Trophy, Image as ImageIcon } from "lucide-react";
 
 // In-memory cache of already resolved image URLs to prevent blur flicker on cached assets
 const loadedImagesCache = new Set<string>();
+
+export const DEFAULT_TOURNAMENT_COVER = "/images/bds-default-cover.jpg";
 
 interface BlurUpImageProps {
   src?: string | null;
@@ -22,37 +23,38 @@ export default function BlurUpImage({
   alt,
   className = "w-full h-full object-cover",
   containerClassName = "relative w-full h-full overflow-hidden bg-slate-100 dark:bg-slate-900",
-  fallbackText,
-  fallbackIcon,
   priority = false,
   onLoad,
 }: BlurUpImageProps) {
+  const effectiveSrc = src && src.trim() !== "" ? src : DEFAULT_TOURNAMENT_COVER;
   const imgRef = useRef<HTMLImageElement>(null);
   const mountTimeRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : Date.now());
 
   // Check synchronously if already cached
-  const isPreloaded = Boolean(src && loadedImagesCache.has(src));
+  const isPreloaded = Boolean(effectiveSrc && loadedImagesCache.has(effectiveSrc));
   const [isLoaded, setIsLoaded] = useState<boolean>(isPreloaded);
   const [shouldAnimate, setShouldAnimate] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
 
+  const finalSrc = hasError ? DEFAULT_TOURNAMENT_COVER : effectiveSrc;
+
   // Synchronous cache detection: if image was already cached or instantly completed in DOM
   useEffect(() => {
-    if (!src) return;
-    if (loadedImagesCache.has(src)) {
+    if (!finalSrc) return;
+    if (loadedImagesCache.has(finalSrc)) {
       setIsLoaded(true);
       setShouldAnimate(false);
       return;
     }
     if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
-      loadedImagesCache.add(src);
+      loadedImagesCache.add(finalSrc);
       setIsLoaded(true);
       setShouldAnimate(false);
     }
-  }, [src]);
+  }, [finalSrc]);
 
   const handleImageLoad = () => {
-    if (src) loadedImagesCache.add(src);
+    if (finalSrc) loadedImagesCache.add(finalSrc);
 
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     const duration = now - mountTimeRef.current;
@@ -69,25 +71,6 @@ export default function BlurUpImage({
     if (onLoad) onLoad();
   };
 
-  // If no source provided or failed to load
-  if (!src || hasError) {
-    return (
-      <div
-        className={`${containerClassName} flex flex-col items-center justify-center p-4 text-center select-none bg-gradient-to-br from-slate-100 via-slate-200 to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 border border-slate-200/80 dark:border-white/10`}
-      >
-        <div className="w-10 h-10 rounded-2xl bg-white/80 dark:bg-white/10 shadow-sm flex items-center justify-center text-[#4374DA] dark:text-[#96CCDE] mb-2">
-          {fallbackIcon || <Trophy className="w-5 h-5" />}
-        </div>
-        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 font-editorial-en line-clamp-1 max-w-[85%]">
-          {fallbackText || alt}
-        </span>
-        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
-          Official Tournament Poster
-        </span>
-      </div>
-    );
-  }
-
   return (
     <div className={`blur-up-container ${containerClassName}`}>
       {/* ⚡ Perceived Performance: Left-to-Right Shimmer (Only rendered during actual network loading) */}
@@ -98,15 +81,17 @@ export default function BlurUpImage({
         />
       )}
 
-      {/* 🌊 Progressive Blur-Up Image (Zero blur flicker if already cached/loaded) */}
+      {/* 🌊 Progressive Blur-Up Image (Falls back to Official BDS Default Cover if missing/error) */}
       <img
         ref={imgRef}
-        src={src}
+        src={finalSrc}
         alt={alt}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         onLoad={handleImageLoad}
-        onError={() => setHasError(true)}
+        onError={() => {
+          if (!hasError) setHasError(true);
+        }}
         className={`transition-all duration-500 ${
           isLoaded
             ? shouldAnimate

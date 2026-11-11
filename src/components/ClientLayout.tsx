@@ -162,7 +162,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between">
+    <div className="relative min-h-screen flex flex-col justify-between overflow-x-clip">
       {/* 🌌 Ambient Glass Canvas Background Mesh (eliminates flat #FFFFFF, provides optical depth behind cards) */}
       <div
         aria-hidden="true"
@@ -184,7 +184,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       
       <Header />
       
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 lg:pt-12 pb-32 md:pb-24 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 lg:pt-14 pb-4 sm:pb-6 lg:pb-8 flex-1 w-full">
         <MobilePageTransition>
           {children}
         </MobilePageTransition>

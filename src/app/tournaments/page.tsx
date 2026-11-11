@@ -91,9 +91,7 @@ export default function TournamentsPage() {
   const openSubmitModal = () => {
     setIsSubmitModalRendered(true);
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        setIsSubmitModalOpen(true);
-      });
+      setIsSubmitModalOpen(true);
     });
   };
 
@@ -102,7 +100,7 @@ export default function TournamentsPage() {
     setTimeout(() => {
       setIsSubmitModalRendered(false);
       resetForm();
-    }, 320);
+    }, 280);
   };
 
   useEffect(() => {
@@ -623,10 +621,10 @@ export default function TournamentsPage() {
             className="editorial-card rounded-3xl p-5 sm:p-6 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
           >
             <div className="space-y-4">
-              {tournament.imageUrl ? (
+              {true ? (
                 <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900">
                   <BlurUpImage
-                    src={tournament.imageUrl}
+                    src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
                     alt={tournament.title}
                     fallbackText={tournament.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -1075,22 +1073,22 @@ export default function TournamentsPage() {
       {mounted && isSubmitModalRendered && createPortal(
         <div
           aria-hidden={!isSubmitModalOpen}
-          className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-280 ease-out ${
             isSubmitModalOpen
-              ? "opacity-100 backdrop-blur-md pointer-events-auto visible"
-              : "opacity-0 backdrop-blur-none pointer-events-none invisible"
+              ? "opacity-100 backdrop-blur-sm sm:backdrop-blur-md pointer-events-auto visible"
+              : "opacity-0 pointer-events-none invisible"
           }`}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeSubmitModal();
           }}
         >
           <div
-            className={`glass-surface-elevated apple-glass-surface bg-white dark:bg-[#080E1E] backdrop-blur-2xl rounded-t-[28px] sm:rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col border-t sm:border border-white/60 dark:border-white/15 transition-all duration-320 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+            className={`glass-surface-elevated bg-white dark:bg-[#080E1E] sm:backdrop-blur-2xl rounded-t-[28px] sm:rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col border-t sm:border border-white/60 dark:border-white/15 transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
               isSubmitModalOpen
-                ? "translate-y-0 scale-100 opacity-100"
-                : "translate-y-full sm:translate-y-8 sm:scale-95 opacity-0"
+                ? "translate-y-0 opacity-100"
+                : "translate-y-full sm:translate-y-6 opacity-0 sm:opacity-100"
             }`}
-            style={{ willChange: "transform, opacity" }}
+            style={{ willChange: "transform" }}
           >
             {/* Tactile Mobile Grab / Pull Handle */}
             <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mt-2.5 mb-1 sm:hidden shrink-0" />

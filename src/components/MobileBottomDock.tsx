@@ -67,7 +67,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 4;
+        const insetX = 1;
         const rectWidth = targetBtn.offsetWidth - insetX * 2;
         const rectLeft = targetBtn.offsetLeft + insetX;
         setGliderStyle({
@@ -100,7 +100,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
     hasDragged.current = false;
 
     const tabWidth = rect.width / 5;
-    const insetX = 4;
+    const insetX = 1;
     const rectWidth = tabWidth - insetX * 2;
     const currentX = activeIndex * tabWidth + insetX;
     initialGliderX.current = currentX;
@@ -129,7 +129,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
     const rect = containerRef.current.getBoundingClientRect();
     const tabWidth = rect.width / 5;
-    const insetX = 4;
+    const insetX = 1;
     const rectWidth = tabWidth - insetX * 2;
     const maxLeft = rect.width - tabWidth + insetX;
 
@@ -199,12 +199,12 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   const currentSelection = isDragging ? previewIndex : activeIndex;
 
-  // Premium rounded corner rectangle (squircle aesthetic covering both icon and text)
-  const gliderRadius = "14px";
+  // Premium rounded corner rectangle (rectangular capsule covering both icon and text)
+  const gliderRadius = "16px";
 
   return (
     <nav
-      className={`glass-tab-bar lg:hidden z-50 px-1.5 py-1 shadow-2xl select-none ${
+      className={`glass-tab-bar lg:hidden z-50 px-1 py-1 shadow-2xl select-none ${
         isDragging ? "is-dragging" : ""
       }`}
       aria-label="Mobile Navigation Dock"
@@ -217,19 +217,19 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
-        className="grid grid-cols-5 relative h-[60px] items-center text-center cursor-grab active:cursor-grabbing"
+        className="grid grid-cols-5 relative h-[58px] items-center text-center cursor-grab active:cursor-grabbing"
       >
-        {/* 🍎 Sliding Fluid Rounded-Rectangle Glider (Follows finger during drag or springs into place) */}
+        {/* 🍎 Sliding Fluid Rectangular Glider (Follows finger during drag or springs into place) */}
         <div
           id="mobile-dock-glider"
           style={{
             transform: `translateX(${
               dragTranslateX !== null ? dragTranslateX : gliderStyle.left
             }px)`,
-            width: `${gliderStyle.width || 60}px`,
+            width: `${gliderStyle.width || 68}px`,
             opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
-            height: "50px",
-            top: "5px",
+            height: "46px",
+            top: "6px",
             borderRadius: gliderRadius,
           }}
         />

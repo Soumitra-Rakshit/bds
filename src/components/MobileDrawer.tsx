@@ -99,7 +99,7 @@ export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: M
     {
       id: "about",
       title: "About BDS",
-      subtitle: "Constitution, charter & 35-year institutional history",
+      subtitle: "Mission, debating pillars & institutional identity",
       href: "/#about",
       icon: Shield,
       color: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/25",

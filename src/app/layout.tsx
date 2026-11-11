@@ -101,7 +101,7 @@ export const metadata: Metadata = {
     template: "%s | Bangladesh Debaters Society",
   },
   description:
-    "The constitutional apex debating forum of Bangladesh since 1991 — uniting over 15,000 debaters across 120+ affiliated institutional clubs and 64 districts nationwide.",
+    "Where ideas collide, understanding begins. Since 2026, the Bangladesh Debaters Society (BDS) has been building a nationwide culture of critical inquiry, articulate expression, and meaningful discourse.",
   icons: {
     icon: [
       {

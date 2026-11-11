@@ -320,7 +320,7 @@ interface CMSContextType {
   closePreRegisterModal: () => void;
 }
 
-const STORAGE_KEY = "bds_cms_master_data_v3";
+const STORAGE_KEY = "bds_cms_master_data_v5";
 
 export const initialIntegrations: CloudIntegrations = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://bds-pg-cluster.supabase.co",
@@ -362,7 +362,7 @@ const initialUsers: AdminUser[] = [
     designation: "Chairman, Bangladesh Debaters Society",
     status: "Active",
     lastLogin: "Today, 05:30 AM",
-    createdAt: "1991-10-15",
+    createdAt: "2026-01-01",
   },
   {
     id: "usr-2",
@@ -765,6 +765,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       format: t.format || "AP",
       organizer: t.organizer || "Bangladesh Debaters Society",
       city: t.city || "Dhaka",
+      imageUrl: t.imageUrl || "/images/bds-default-cover.jpg",
     };
     setTournaments((prev) => {
       const updated = [newTournament, ...prev];
@@ -821,6 +822,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       dates,
       format: c.format || "AP",
       city: c.city || "Dhaka",
+      imageUrl: c.imageUrl || "/images/bds-default-cover.jpg",
       status: effectiveStatus,
     };
     setCircuitTournaments((prev) => {

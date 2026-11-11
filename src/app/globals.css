@@ -558,12 +558,12 @@ body {
     0 4px 14px 0 rgba(0, 0, 0, 0.50) !important;
 }
 
-/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Matching Header Glider) */
+/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Rectangular Capsule Glider) */
 #mobile-dock-glider {
   position: absolute;
   pointer-events: none;
   will-change: transform, width, height;
-  border-radius: 9999px !important;
+  border-radius: 16px !important;
   z-index: 0;
   transform: translateZ(0);
   transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
@@ -884,7 +884,6 @@ body {
     position: relative;
     width: 100%;
     min-height: calc(100vh - 160px);
-    overflow-x: hidden;
   }
 
   .mobile-route-enter-forward {
@@ -1014,6 +1013,20 @@ button:active:not(:disabled),
   transition: transform 0.08s ease !important;
 }
 
+/* Fluid Hover Dynamics for Interactive Cards & Elements */
+.fluid-hover-card {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease !important;
+  will-change: transform, box-shadow;
+}
+
+.fluid-hover-card:hover {
+  transform: translateY(-4px) translateZ(0) !important;
+}
+
+.fluid-hover-card:active {
+  transform: translateY(-1px) scale(0.99) translateZ(0) !important;
+}
+
 /* ShuttleTV Clear Water-Drop / Fluid Liquid-Glass Modal Styling */
 .water-drop-glass {
   background: rgba(255, 255, 255, 0.88) !important;
@@ -1103,6 +1116,208 @@ body:has(#bds-admin-portal-wrapper) main {
 .animate-hero-logo-float {
   animation: smoothHeroLogoFloat 5.2s ease-in-out infinite;
   will-change: transform, filter;
+}
+
+@keyframes heroOrbitClockwise {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes heroOrbitCounterClockwise {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes heroFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes heroFloatDelayed {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes heroAuroraPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1) translate(0px, 0px);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.08) translate(8px, -8px);
+  }
+}
+
+@keyframes soundwavePulse {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-orbit-cw {
+  animation: heroOrbitClockwise 42s linear infinite;
+}
+
+.animate-orbit-ccw {
+  animation: heroOrbitCounterClockwise 54s linear infinite;
+}
+
+.animate-float-chip-1 {
+  animation: heroFloatSlow 4.6s ease-in-out infinite;
+}
+
+.animate-float-chip-2 {
+  animation: heroFloatDelayed 5.4s ease-in-out infinite;
+}
+
+.animate-float-chip-3 {
+  animation: heroFloatSlow 6s ease-in-out 1.2s infinite;
+}
+
+@keyframes bengalWaveDrift {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(-18px) translateY(2px);
+  }
+}
+
+@keyframes bengalBirdGlide {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  50% {
+    transform: translate(-6px, -5px) rotate(-2deg);
+  }
+}
+
+@keyframes bengalBoatSail {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateX(14px) translateY(-3px) rotate(1.5deg);
+  }
+}
+
+@keyframes banglaWordFloat {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(-8px) translateX(4px);
+    opacity: 1;
+  }
+}
+
+@keyframes banglaStreamDrift {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+.animate-bengal-wave {
+  animation: bengalWaveDrift 9s ease-in-out infinite;
+}
+
+.animate-bengal-wave-reverse {
+  animation: bengalWaveDrift 12s ease-in-out reverse infinite;
+}
+
+.animate-bengal-birds {
+  animation: bengalBirdGlide 6.5s ease-in-out infinite;
+}
+
+.animate-bengal-boat {
+  animation: bengalBoatSail 11s ease-in-out infinite;
+}
+
+.animate-bangla-word-1 {
+  animation: banglaWordFloat 6s ease-in-out infinite;
+}
+
+.animate-bangla-word-2 {
+  animation: banglaWordFloat 7.5s ease-in-out 1.4s infinite;
+}
+
+.animate-bangla-word-3 {
+  animation: banglaWordFloat 6.8s ease-in-out 2.6s infinite;
+}
+
+.animate-bangla-word-4 {
+  animation: banglaWordFloat 8.2s ease-in-out 0.8s infinite;
+}
+
+.word-evade-glide {
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out, color 0.2s ease;
+  will-change: transform, opacity;
+}
+
+.animate-bangla-stream {
+  animation: banglaStreamDrift 14s ease-in-out infinite;
+}
+
+.animate-bangla-stream-reverse {
+  animation: banglaStreamDrift 16s ease-in-out reverse infinite;
+}
+
+@keyframes clickRippleWave {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes tokenPopIn {
+  0% {
+    transform: scale(0.92) translateY(3px);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-click-ripple {
+  animation: clickRippleWave 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-token-pop {
+  animation: tokenPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-aurora-pulse {
+  animation: heroAuroraPulse 8s ease-in-out infinite;
 }
 
 
@@ -1202,4 +1417,46 @@ body:has(#bds-admin-portal-wrapper) main {
 .dark .resource-tag-btn.glass-surface-subtle {
   box-shadow: var(--glass-subtle-shadow) !important;
 }
+
+/* ================================================================= */
+/* 📱 MOBILE & TABLET INTERACTIVE BANGLA DEBATE TOKENS               */
+/* ================================================================= */
+.mobile-debate-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.8rem;
+  border-radius: 9999px;
+  font-family: var(--font-kalpurush), 'Noto Serif Bengali', serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(67, 116, 218, 0.22);
+  color: #0B2545;
+  box-shadow: 0 2px 6px -1px rgba(11, 37, 69, 0.05);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .mobile-debate-pill {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(150, 204, 222, 0.24);
+  color: #96CCDE;
+  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.4);
+}
+
+.mobile-debate-pill:active {
+  transform: scale(0.93);
+  background: rgba(67, 116, 218, 0.16);
+}
+
+.dark .mobile-debate-pill:active {
+  background: rgba(67, 116, 218, 0.3);
+}
+
 

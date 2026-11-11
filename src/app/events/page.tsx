@@ -161,10 +161,10 @@ export default function EventsPage() {
             >
               <div className="space-y-4">
                 {/* Visual Banner */}
-                {tournament.imageUrl ? (
+                {true ? (
                   <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900 shadow-sm">
                     <BlurUpImage
-                      src={tournament.imageUrl}
+                      src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
                       alt={tournament.title}
                       fallbackText={tournament.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

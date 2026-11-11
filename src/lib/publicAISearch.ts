@@ -183,7 +183,7 @@ export function searchPublicKnowledge(
     {
       id: "core-about",
       title: "About BDS",
-      subtitle: "Constitutional charter, 35-year institutional legacy & mission",
+      subtitle: "Where ideas collide, understanding begins — BDS mission & vision",
       category: "About",
       categoryLabel: "Organization",
       badge: "About",
