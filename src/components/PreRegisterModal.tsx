@@ -40,6 +40,24 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
     const formData = new FormData(e.currentTarget);
     const refCode = `BDS-INV26-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const standardKeys = new Set([
+      "teamName",
+      "institution",
+      "division",
+      "teamLeaderName",
+      "leaderEmail",
+      "leaderPhone",
+      "speaker2Name",
+      "speaker3Name",
+      "adjudicatorName",
+    ]);
+    const customAnswers: Record<string, string> = {};
+    formData.forEach((val, key) => {
+      if (!standardKeys.has(key) && typeof val === "string" && val.trim() !== "") {
+        customAnswers[key] = val.trim();
+      }
+    });
+
     const newRecord: Omit<RegistrationRecord, "id" | "created_at"> = {
       reference_code: refCode,
       tournament_title: tournamentTitle,
@@ -52,6 +70,8 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
       speaker_2_name: String(formData.get("speaker2Name") || ""),
       speaker_3_name: String(formData.get("speaker3Name") || ""),
       adjudicator_name: String(formData.get("adjudicatorName") || ""),
+      payment_slip_url: attachmentUrl || undefined,
+      custom_answers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
       status: "Pending Verification",
     };
 
@@ -67,11 +87,39 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
   };
 
   const copyRefCode = () => {
-    if (submittedRecord?.reference_code) {
-      navigator.clipboard.writeText(submittedRecord.reference_code);
+    const code = submittedRecord?.reference_code;
+    if (!code) return;
+    const markCopied = () => {
       setCopied(true);
       haptics.success();
       setTimeout(() => setCopied(false), 2500);
+    };
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(markCopied).catch(() => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = code;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          markCopied();
+        } catch {}
+      });
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        markCopied();
+      } catch {}
     }
   };
 
@@ -84,7 +132,7 @@ export default function PreRegisterModal({ isOpen, tournamentTitle, onClose }: P
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="smooth-modal glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar border-t sm:border border-white/60 dark:border-white/15 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]">
+      <div className="smooth-modal glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] max-h-[90dvh] overflow-y-auto overscroll-contain no-scrollbar border-t sm:border border-white/60 dark:border-white/15 transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]">
         {/* Tactile Mobile Grab / Pull Handle */}
         <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-white/20 mx-auto -mt-1 mb-2 sm:hidden shrink-0" />
         {/* Header */}

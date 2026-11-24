@@ -58,7 +58,7 @@ export default function Footer() {
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
-      className="mt-4 sm:mt-6 lg:mt-8 border-t border-slate-200/80 dark:border-white/10 bg-slate-900 text-white pt-8 pb-32 sm:pb-36 lg:pb-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-colors duration-200 group/footer"
+      className="bds-cv-auto mt-4 sm:mt-6 lg:mt-8 border-t border-slate-200/80 dark:border-white/10 bg-slate-900 text-white pt-8 pb-32 sm:pb-36 lg:pb-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-colors duration-200 group/footer"
     >
       {/* Interactive Mouse Radial Glow Spotlight */}
       <div

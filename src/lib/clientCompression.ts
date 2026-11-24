@@ -3,6 +3,8 @@
  * Provides effortless client pre-compression, metrics calculation, and upload pipelines.
  */
 
+import { secureFetch } from "@/lib/securityClient";
+
 export interface CompressionResult {
   success: boolean;
   url?: string;
@@ -39,7 +41,7 @@ export async function uploadWithLosslessCompression(
   formData.append("folder", folder);
 
   try {
-    const res = await fetch("/api/upload", {
+    const res = await secureFetch("/api/upload", {
       method: "POST",
       body: formData,
     });
@@ -107,7 +109,7 @@ export async function compressToDataUrl(file: File): Promise<CompressionResult> 
     const formData = new FormData();
     formData.append("file", file);
 
-    const res = await fetch("/api/compress", {
+    const res = await secureFetch("/api/compress", {
       method: "POST",
       body: formData,
     });

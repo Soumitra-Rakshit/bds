@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
@@ -10,23 +10,8 @@ import { CMSProvider } from "@/context/CMSContext";
 const inter = localFont({
   src: [
     {
-      path: "../fonts/Inter-400.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Inter-500.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Inter-600.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Inter-700.woff2",
-      weight: "700",
+      path: "../fonts/Inter-Variable.woff2",
+      weight: "100 900",
       style: "normal",
     },
   ],
@@ -71,6 +56,7 @@ const kalpurush = localFont({
   ],
   variable: "--font-kalpurush",
   display: "swap",
+  preload: false,
 });
 
 const notoSerifBengali = localFont({
@@ -93,15 +79,35 @@ const notoSerifBengali = localFont({
   ],
   variable: "--font-noto-bengali",
   display: "swap",
+  preload: false,
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#080E1E" },
+  ],
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd"),
   title: {
     default: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
     template: "%s | Bangladesh Debaters Society",
   },
   description:
     "Where ideas collide, understanding begins. Since 2026, the Bangladesh Debaters Society (BDS) has been building a nationwide culture of critical inquiry, articulate expression, and meaningful discourse.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "BDS",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   icons: {
     icon: [
       {
@@ -162,14 +168,36 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="light" suppressHydrationWarning>
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200`}>
+    <html lang="en" className="light" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head />
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen min-h-[100dvh] transition-colors duration-200`}>
         <SecurityGuard />
         <CMSProvider>
           <PortalProvider>
             <ClientLayout>{children}</ClientLayout>
           </PortalProvider>
         </CMSProvider>
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              prefetch: [
+                {
+                  where: {
+                    and: [
+                      { href_matches: "/*" },
+                      { not: { href_matches: "/admin*" } },
+                      { not: { href_matches: "/desk*" } },
+                      { not: { href_matches: "/api/*" } },
+                      { not: { href_matches: "/uploads/*" } },
+                    ],
+                  },
+                  eagerness: "moderate",
+                },
+              ],
+            }),
+          }}
+        />
       </body>
     </html>
   );

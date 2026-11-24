@@ -1,14 +1,15 @@
 [
   {
-    "id": "inq_1794084273567_u57eb",
-    "fullName": "TEST",
-    "email": "",
-    "phone": "",
-    "inquiryType": "Tabulation & Tournament Results",
-    "specifyYourQuery": "",
-    "subject": "[BDS Query] Tabulation & Tournament Results — TEST",
-    "message": "TEST THIS MESSAGE",
     "clientIp": "::1",
+    "email": "",
+    "fullName": "TEST",
+    "id": "inq_1794084273567_u57eb",
+    "inquiryType": "Tabulation & Tournament Results",
+    "message": "TEST THIS MESSAGE",
+    "phone": "",
+    "specifyYourQuery": "",
+    "status": "Resolved",
+    "subject": "[BDS Query] Tabulation & Tournament Results — TEST",
     "timestamp": "2026-11-07T20:44:33.568Z"
   }
 ]

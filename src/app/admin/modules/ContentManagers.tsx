@@ -2,12 +2,15 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
+import { TrashSection } from "./TrashManager";
 import {
   NoticeItem,
   ResourceItem,
   TournamentItem,
   CircuitTournamentItem,
+  LeadershipMember,
   TournamentCategory,
   TOURNAMENT_CATEGORIES,
   TOURNAMENT_CATEGORY_META,
@@ -171,9 +174,11 @@ const NOTICE_CATEGORIES = ["General", "Tournament", "Administrative", "Result", 
 
 export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
   const cms = useCMS();
+  const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<NoticeItem, "id" | "date">; iso: string } | null>(null);
+  const trashCount = cms.trash.filter((t) => t.entityType === "notice").length;
 
   const open = (n?: NoticeItem) => {
     setErr("");
@@ -275,6 +280,18 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
         <h1 className="wp-h1">Notices</h1>
         <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
       </div>
+      <Views
+        views={[
+          { id: "all", label: "All", count: cms.notices.length },
+          { id: "trash", label: "Trash", count: trashCount },
+        ]}
+        current={view}
+        onChange={(v) => setView(v as "all" | "trash")}
+      />
+      {view === "trash" ? (
+        <TrashSection entityType="notice" notify={notify} />
+      ) : (
+        <div className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
         <input type="search" placeholder="Search notices" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -295,13 +312,13 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                     type="button"
                     className="wp-danger"
                     onClick={() => {
-                      if (confirm(`Delete “${n.title}”? It disappears from the site immediately.`)) {
+                      if (confirm(`Move “${n.title}” to Trash?`)) {
                         cms.deleteNotice(n.id);
-                        notify("Notice deleted.");
+                        notify(`Notice moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                       }
                     }}
                   >
-                    Delete
+                    Move to Trash
                   </button>
                   <span> | </span>
                   <Link href="/notices" target="_blank">View</Link>
@@ -317,6 +334,8 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
           )}
         </tbody>
       </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -329,10 +348,12 @@ const RESOURCE_CATEGORIES = ["Constitution", "Debate Guidelines", "Directives & 
 
 export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
   const cms = useCMS();
+  const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<ResourceItem, "id" | "updatedAt"> } | null>(null);
+  const trashCount = cms.trash.filter((t) => t.entityType === "resource").length;
 
   const open = (r?: ResourceItem) => {
     setErr("");
@@ -441,6 +462,18 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
         <h1 className="wp-h1">Resources</h1>
         <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
       </div>
+      <Views
+        views={[
+          { id: "all", label: "All", count: cms.resources.length },
+          { id: "trash", label: "Trash", count: trashCount },
+        ]}
+        current={view}
+        onChange={(v) => setView(v as "all" | "trash")}
+      />
+      {view === "trash" ? (
+        <TrashSection entityType="resource" notify={notify} />
+      ) : (
+        <div className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
           <option value="all">All categories</option>
@@ -463,13 +496,13 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                     type="button"
                     className="wp-danger"
                     onClick={() => {
-                      if (confirm(`Delete “${r.title}”? It disappears from the site immediately.`)) {
+                      if (confirm(`Move “${r.title}” to Trash?`)) {
                         cms.deleteResource(r.id);
-                        notify("Resource deleted.");
+                        notify(`Resource moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                       }
                     }}
                   >
-                    Delete
+                    Move to Trash
                   </button>
                   <span> | </span>
                   {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open file</a> : <span className="wp-muted">No file</span>}
@@ -483,6 +516,8 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
           {list.length === 0 && <tr><td colSpan={4} className="wp-empty">{q || cat !== "all" ? "No resources match." : "No resources yet. Use Add New to upload one."}</td></tr>}
         </tbody>
       </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -630,9 +665,11 @@ function toPayload(f: EventForm, kind: Kind) {
 
 function statusLabel(kind: Kind, s: string) {
   if (kind === "circuit") {
-    if (s === "Pending Review") return "Awaiting approval";
-    if (s === "Verified") return "Published";
-    if (s === "Event Not Launched") return "Published · no event link yet";
+    if (s === "Pending Review") return "Pending Review (Awaiting Approval)";
+    if (s === "Verified") return "Verified (Approved)";
+    if (s === "Event Not Launched") return "Event Not Launched";
+    if (s === "Pre-Registration Open") return "Pre-Reg Open";
+    if (s === "Registration Closed") return "Reg Closed";
   }
   return s;
 }
@@ -641,7 +678,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   const cms = useCMS();
   const isBds = kind === "bds";
   const items = (isBds ? cms.tournaments : cms.circuitTournaments) as (TournamentItem | CircuitTournamentItem)[];
-  const noun = isBds ? "tournament" : "event";
+  const noun = isBds ? "tournament" : "external tournament";
 
   const [view, setView] = useState("all");
   const [q, setQ] = useState("");
@@ -655,6 +692,8 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   useAutoNew(autoNew, () => open());
 
   const pending = !isBds ? (items as CircuitTournamentItem[]).filter((c) => c.status === "Pending Review") : [];
+  const trashEntityType = isBds ? "tournament" : "circuit";
+  const trashCount = cms.trash.filter((t) => t.entityType === trashEntityType).length;
 
   const views = isBds
     ? [
@@ -662,16 +701,24 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
         { id: "Pre-Registration Open", label: "Open", count: items.filter((i) => i.status === "Pre-Registration Open").length },
         { id: "Pre-Registration Scheduled", label: "Scheduled", count: items.filter((i) => i.status === "Pre-Registration Scheduled").length },
         { id: "Registration Closed", label: "Closed", count: items.filter((i) => i.status === "Registration Closed").length },
+        { id: "trash", label: "Trash", count: trashCount },
       ]
     : [
         { id: "all", label: "All", count: items.length },
-        { id: "Pending Review", label: "Awaiting approval", count: pending.length },
-        { id: "published", label: "Published", count: items.length - pending.length },
+        { id: "Pending Review", label: "Pending Approval", count: pending.length },
+        { id: "Verified", label: "Approved / Verified", count: items.filter((i) => i.status === "Verified").length },
+        { id: "Event Not Launched", label: "Event Not Launched", count: items.filter((i) => i.status === "Event Not Launched").length },
+        { id: "trash", label: "Trash", count: trashCount },
       ];
 
   const list = items.filter((i) => {
     const s = q.trim().toLowerCase();
-    const inView = view === "all" || (view === "published" ? i.status !== "Pending Review" : i.status === view);
+    const inView =
+      view === "all"
+        ? true
+        : view === "published"
+        ? i.status !== "Pending Review"
+        : i.status === view;
     return inView && (!s || i.title.toLowerCase().includes(s) || (i.organizer || "").toLowerCase().includes(s) || (i.city || "").toLowerCase().includes(s));
   });
 
@@ -694,23 +741,28 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
       else cms.addTournament(payload as Omit<TournamentItem, "id">);
       notify(editor.id ? "Tournament updated. Live on the site." : "Tournament published. Live on the site.");
     } else if (editor.id) {
-      cms.updateCircuitTournament(editor.id, payload as Partial<CircuitTournamentItem>);
+      const finalStatus = approve ? "Verified" : (payload as CircuitTournamentItem).status;
+      cms.updateCircuitTournament(editor.id, { ...payload, status: finalStatus } as Partial<CircuitTournamentItem>);
       if (approve) cms.approveCircuitTournament(editor.id);
-      notify(approve ? "Approved. The event is now on the public calendar." : "Event updated. Live on the site.");
+      notify(approve ? "Approved! External tournament is now live on directory." : "External tournament updated. Live on directory.");
     } else {
-      cms.addCircuitTournament({ ...(payload as Omit<CircuitTournamentItem, "id">), status: "Verified" });
-      notify("Event published. Live on the site.");
+      cms.addCircuitTournament({ ...(payload as Omit<CircuitTournamentItem, "id">), status: approve ? "Verified" : (payload as CircuitTournamentItem).status || "Verified" });
+      notify("External tournament published. Live on directory.");
     }
     setEditor(null);
   };
 
   const remove = (it: TournamentItem | CircuitTournamentItem) => {
     const rejecting = !isBds && it.status === "Pending Review";
-    const ask = rejecting ? `Reject and delete the submission “${it.title}”?` : `Delete “${it.title}”? It disappears from the site immediately.`;
+    const ask = rejecting ? `Reject and move “${it.title}” to Trash?` : `Move “${it.title}” to Trash?`;
     if (!confirm(ask)) return;
     if (isBds) cms.deleteTournament(it.id);
     else cms.deleteCircuitTournament(it.id);
-    notify(rejecting ? "Submission rejected." : `${isBds ? "Tournament" : "Event"} deleted.`);
+    notify(
+      rejecting
+        ? `Submission moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`
+        : `${isBds ? "Tournament" : "External tournament"} moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`
+    );
   };
 
   const duplicate = (it: TournamentItem) => {
@@ -724,7 +776,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
     const f = editor.form;
     const set = (patch: Partial<EventForm>) => setEditor({ ...editor, form: { ...f, ...patch } });
     const original = editor.id ? items.find((i) => i.id === editor.id) : undefined;
-    const isPending = !isBds && original?.status === "Pending Review";
+    const isPending = !isBds && (original?.status === "Pending Review" || f.status === "Pending Review");
     const physical = f.locationType === "Offline" || f.locationType === "Hybrid";
 
     const actions = (
@@ -732,11 +784,13 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
         <button type="button" className="wp-link" onClick={() => setEditor(null)}>Cancel</button>
         {isPending ? (
           <>
-            <button type="button" className="wp-btn" onClick={() => save(false)}>Save draft</button>
-            <button type="button" className="wp-btn wp-btn-primary" onClick={() => save(true)}>Approve &amp; publish</button>
+            <button type="button" className="wp-btn" onClick={() => save(false)}>Save Draft</button>
+            <button type="button" className="wp-btn wp-btn-primary" onClick={() => save(true)}>Approve &amp; Publish</button>
           </>
         ) : (
-          <button type="button" className="wp-btn wp-btn-primary" onClick={() => save(false)}>{editor.id ? "Update" : "Publish"}</button>
+          <button type="button" className="wp-btn wp-btn-primary" onClick={() => save(false)}>
+            {editor.id ? "Update & Save" : "Publish"}
+          </button>
         )}
       </>
     );
@@ -744,10 +798,14 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
     return (
       <div className="wp-wrap">
         <div className="wp-head">
-          <h1 className="wp-h1">{editor.id ? `Edit ${isBds ? "Tournament" : "Event"}` : `Add New ${isBds ? "Tournament" : "Event"}`}</h1>
-          <button type="button" className="wp-btn" onClick={() => setEditor(null)}>← All {isBds ? "Tournaments" : "Events"}</button>
+          <h1 className="wp-h1">{editor.id ? `Edit ${isBds ? "Tournament" : "External Tournament"}` : `Add New ${isBds ? "Tournament" : "External Tournament"}`}</h1>
+          <button type="button" className="wp-btn" onClick={() => setEditor(null)}>← All {isBds ? "Tournaments" : "External Tournaments"}</button>
         </div>
-        {isPending && <Notice tone="info">This event was submitted from the public site and is <strong>not visible</strong> yet. Check the details, then approve it.</Notice>}
+        {isPending && (
+          <Notice tone="info">
+            This tournament is <strong>awaiting approval</strong>. Check the details below and click &ldquo;Approve &amp; Publish&rdquo; to publish it live to the public directory.
+          </Notice>
+        )}
         {err && <Notice tone="error">{err}</Notice>}
 
         <div className="wp-editor">
@@ -843,7 +901,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
           </div>
 
           <div className="wp-editor-side">
-            <Box title="Publish" foot={actions}>
+            <Box title="Publish &amp; Status" foot={actions}>
               {isBds ? (
                 <>
                   <Field label="Registration status">
@@ -856,7 +914,23 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                   <label className="wp-check"><input type="checkbox" checked={f.isSignature} onChange={(e) => set({ isSignature: e.target.checked })} /><span>Feature as the signature event</span></label>
                 </>
               ) : (
-                <div className="wp-status-line">Status: <strong>{statusLabel(kind, original?.status || "Verified")}</strong></div>
+                <>
+                  <Field label="Directory Verification Status">
+                    <select value={f.status} onChange={(e) => set({ status: e.target.value })}>
+                      <option value="Verified">Verified (Approved &amp; Live)</option>
+                      <option value="Pending Review">Pending Review (Awaiting Approval)</option>
+                      <option value="Event Not Launched">Event Not Launched</option>
+                      <option value="Pre-Registration Open">Pre-Registration Open</option>
+                      <option value="Registration Closed">Registration Closed</option>
+                    </select>
+                  </Field>
+                  {isPending && (
+                    <div className="wp-notice is-info" style={{ marginTop: "8px", padding: "8px", fontSize: "12px" }}>
+                      <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span><strong>Awaiting Approval</strong>: This submission is hidden from the public directory until approved.</span>
+                    </div>
+                  )}
+                </>
               )}
             </Box>
             <Box title="Banner image">
@@ -873,21 +947,25 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">{isBds ? "BDS Tournaments" : "Debate Calendar"}</h1>
+        <h1 className="wp-h1">{isBds ? "BDS Tournaments" : "External Tournaments"}</h1>
         <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
       </div>
 
       {!isBds && pending.length > 0 && view !== "Pending Review" && (
         <Notice tone="info">
-          <strong>{pending.length}</strong> {pending.length === 1 ? "event is" : "events are"} waiting for your approval.{" "}
-          <button type="button" className="wp-link" onClick={() => setView("Pending Review")}>Review now</button>
+          <strong>{pending.length}</strong> external {pending.length === 1 ? "tournament is" : "tournaments are"} waiting for approval.{" "}
+          <button type="button" className="wp-link" onClick={() => setView("Pending Review")}>Review &amp; approve now</button>
         </Notice>
       )}
 
       <Views views={views} current={view} onChange={setView} />
+      {view === "trash" ? (
+        <TrashSection entityType={trashEntityType} notify={notify} />
+      ) : (
+        <div className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
-        <input type="search" placeholder={`Search ${isBds ? "tournaments" : "events"}`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder={`Search ${isBds ? "tournaments" : "external tournaments"}`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       <table className="wp-table">
@@ -896,7 +974,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
             <th>Title</th>
             <th>{isBds ? "Dates" : "Organizer"}</th>
             <th>{isBds ? "Place" : "Dates · place"}</th>
-            <th>{isBds ? "Registration" : "Status"}</th>
+            <th>{isBds ? "Registration" : "Status & Actions"}</th>
           </tr>
         </thead>
         <tbody>
@@ -908,32 +986,37 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                   <button type="button" className="wp-rowtitle" onClick={() => open(it)}>{it.title}</button>
                   {isBds && (it as TournamentItem).isSignature && <span className="wp-tag">Signature</span>}
                   <div className="wp-actions">
-                    {isPending && (
+                    {isPending ? (
                       <>
                         <button
                           type="button"
                           className="wp-ok"
+                          style={{ fontWeight: "700" }}
                           onClick={() => {
                             cms.approveCircuitTournament(it.id);
-                            notify("Approved. The event is now on the public calendar.");
+                            notify(`Approved “${it.title}”! Published live on external tournaments directory.`);
                           }}
                         >
                           Approve
                         </button>
                         <span> | </span>
-                      </>
-                    )}
-                    <button type="button" onClick={() => open(it)}>{isPending ? "Review" : "Edit"}</button>
-                    {isBds && (
-                      <>
+                        <button type="button" onClick={() => open(it)}>Review / Edit</button>
                         <span> | </span>
-                        <button type="button" onClick={() => duplicate(it as TournamentItem)}>Duplicate</button>
+                        <button type="button" className="wp-danger" onClick={() => remove(it)}>Reject</button>
+                        <span> | </span>
+                        <Link href="/tournaments" target="_blank">View Directory</Link>
                       </>
-                    )}
-                    <span> | </span>
-                    <button type="button" className="wp-danger" onClick={() => remove(it)}>{isPending ? "Reject" : "Delete"}</button>
-                    {!isPending && (
+                    ) : (
                       <>
+                        <button type="button" onClick={() => open(it)}>Edit</button>
+                        {isBds && (
+                          <>
+                            <span> | </span>
+                            <button type="button" onClick={() => duplicate(it as TournamentItem)}>Duplicate</button>
+                          </>
+                        )}
+                        <span> | </span>
+                        <button type="button" className="wp-danger" onClick={() => remove(it)}>Delete</button>
                         <span> | </span>
                         <Link href={isBds ? "/events" : "/tournaments"} target="_blank">View</Link>
                       </>
@@ -960,7 +1043,37 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                       <option>Registration Closed</option>
                     </select>
                   ) : (
-                    <span className={`wp-status ${isPending ? "is-pending" : ""}`}>{statusLabel(kind, it.status)}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                      <select
+                        className="wp-inline-select"
+                        value={it.status}
+                        aria-label={`Status of ${it.title}`}
+                        onChange={(e) => {
+                          const newStatus = e.target.value as CircuitTournamentItem["status"];
+                          cms.updateCircuitTournament(it.id, { status: newStatus });
+                          notify(`Status updated to "${newStatus}". Live on directory.`);
+                        }}
+                      >
+                        <option value="Verified">Verified (Approved)</option>
+                        <option value="Pending Review">Pending Review</option>
+                        <option value="Event Not Launched">Event Not Launched</option>
+                        <option value="Pre-Registration Open">Pre-Reg Open</option>
+                        <option value="Registration Closed">Reg Closed</option>
+                      </select>
+                      {isPending && (
+                        <button
+                          type="button"
+                          className="wp-btn wp-btn-primary"
+                          style={{ minHeight: "26px", padding: "0 8px", fontSize: "11px", fontWeight: "600" }}
+                          onClick={() => {
+                            cms.approveCircuitTournament(it.id);
+                            notify(`Approved “${it.title}”! Published live on directory.`);
+                          }}
+                        >
+                          Approve
+                        </button>
+                      )}
+                    </div>
                   )}
                 </td>
               </tr>
@@ -975,6 +1088,467 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
           )}
         </tbody>
       </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* LEADERSHIP & TENURES                                               */
+/* ------------------------------------------------------------------ */
+
+interface LeaderForm {
+  name: string;
+  role: string;
+  initials: string;
+  institution: string;
+  tenure: string;
+  customTenure: string;
+  bio: string;
+  imageUrl: string;
+}
+
+const COMMON_ROLES = [
+  "Chairman",
+  "Deputy Chairman",
+  "Co Chairman",
+  "General Secretary",
+  "Joint Secretary",
+  "Treasurer",
+  "Organizing Secretary",
+  "Director of Adjudication",
+  "Director of Communications",
+  "Director of Operations",
+  "Executive Committee Member",
+];
+
+export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
+  const cms = useCMS();
+  const [q, setQ] = useState("");
+  const [selectedTenure, setSelectedTenure] = useState("all");
+  const [isAddingTenure, setIsAddingTenure] = useState(false);
+  const [newTenureInput, setNewTenureInput] = useState("");
+  const [customTenures, setCustomTenures] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+  const [editor, setEditor] = useState<{ id: string | null; form: LeaderForm } | null>(null);
+
+  // Compute all available tenures
+  const allTenures = useMemo(() => {
+    const set = new Set<string>();
+    cms.leadership.forEach((l) => {
+      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
+    });
+    customTenures.forEach((t) => set.add(t));
+    if (set.size === 0) set.add("2026–2027");
+    return Array.from(set).sort().reverse();
+  }, [cms.leadership, customTenures]);
+
+  const defaultTenure = allTenures[0] || "2026–2027";
+
+  const open = (leader?: LeadershipMember, presetTenure?: string) => {
+    setErr("");
+    if (leader) {
+      setEditor({
+        id: leader.id,
+        form: {
+          name: leader.name || "",
+          role: leader.role || "",
+          initials: leader.initials || "",
+          institution: leader.institution || "",
+          tenure: leader.tenure || defaultTenure,
+          customTenure: "",
+          bio: leader.bio || "",
+          imageUrl: leader.imageUrl || "",
+        },
+      });
+    } else {
+      const activeTenure = presetTenure || (selectedTenure !== "all" ? selectedTenure : defaultTenure);
+      setEditor({
+        id: null,
+        form: {
+          name: "",
+          role: "",
+          initials: "",
+          institution: "Executive Committee, Bangladesh Debaters Society",
+          tenure: activeTenure,
+          customTenure: "",
+          bio: "",
+          imageUrl: "",
+        },
+      });
+    }
+  };
+  useAutoNew(autoNew, () => open());
+
+  const handleCreateTenure = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newTenureInput.trim();
+    if (!clean) return;
+    if (!customTenures.includes(clean)) {
+      setCustomTenures((prev) => [clean, ...prev]);
+    }
+    setSelectedTenure(clean);
+    setIsAddingTenure(false);
+    setNewTenureInput("");
+    notify(`Created new tenure "${clean}". You can now add leaders to this tenure.`);
+  };
+
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return cms.leadership.filter((l) => {
+      const matchesTenure = selectedTenure === "all" || l.tenure === selectedTenure;
+      const matchesSearch =
+        !s ||
+        l.name.toLowerCase().includes(s) ||
+        l.role.toLowerCase().includes(s) ||
+        (l.institution && l.institution.toLowerCase().includes(s)) ||
+        (l.bio && l.bio.toLowerCase().includes(s));
+      return matchesTenure && matchesSearch;
+    });
+  }, [cms.leadership, selectedTenure, q]);
+
+  const save = () => {
+    if (!editor) return;
+    const f = editor.form;
+    if (!f.name.trim()) return setErr("Please enter the leader's full name.");
+    if (!f.role.trim()) return setErr("Please enter the executive role or designation.");
+
+    const finalTenure = f.tenure === "NEW" ? f.customTenure.trim() : f.tenure.trim();
+    if (!finalTenure) return setErr("Please select or specify a tenure session.");
+
+    const derivedInitials =
+      f.initials.trim() ||
+      f.name
+        .trim()
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 3) ||
+      "BD";
+
+    const payload: Omit<LeadershipMember, "id"> = {
+      name: f.name.trim(),
+      role: f.role.trim(),
+      initials: derivedInitials,
+      institution: f.institution.trim() || "Bangladesh Debaters Society",
+      tenure: finalTenure,
+      bio: f.bio.trim(),
+      imageUrl: f.imageUrl.trim() || undefined,
+    };
+
+    if (editor.id) {
+      cms.updateLeadership(editor.id, payload);
+      notify(`Updated leadership profile for "${payload.name}". Live on the site.`);
+    } else {
+      cms.addLeadership(payload);
+      notify(`Added "${payload.name}" to ${payload.tenure}. Live on the site.`);
+    }
+    setEditor(null);
+  };
+
+  const remove = (leader: LeadershipMember) => {
+    if (confirm(`Move "${leader.name}" (${leader.role}) to Trash?`)) {
+      cms.deleteLeadership(leader.id);
+      notify(`Moved "${leader.name}" to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+    }
+  };
+
+  const leadershipTrashCount = cms.trash.filter((t) => t.entityType === "leadership").length;
+
+  // Views for Tenures
+  const views = [
+    { id: "all", label: "All Tenures", count: cms.leadership.length },
+    ...allTenures.map((ten) => ({
+      id: ten,
+      label: ten,
+      count: cms.leadership.filter((l) => l.tenure === ten).length,
+    })),
+    { id: "trash", label: "Trash", count: leadershipTrashCount },
+  ];
+
+  /* ---------------- editor ---------------- */
+  if (editor) {
+    const f = editor.form;
+    const set = (patch: Partial<LeaderForm>) => setEditor({ ...editor, form: { ...f, ...patch } });
+
+    const actions = (
+      <>
+        <button type="button" className="wp-link" onClick={() => setEditor(null)}>Cancel</button>
+        <button type="button" className="wp-btn wp-btn-primary" onClick={save}>
+          {editor.id ? "Update Leadership Profile" : "Save Executive Leader"}
+        </button>
+      </>
+    );
+
+    return (
+      <div className="wp-wrap">
+        <div className="wp-head">
+          <h1 className="wp-h1">{editor.id ? "Edit Leadership Profile" : "Add New Executive Leader"}</h1>
+          <button type="button" className="wp-btn" onClick={() => setEditor(null)}>← All Leadership Records</button>
+        </div>
+        {err && <Notice tone="error">{err}</Notice>}
+
+        <div className="wp-editor">
+          <div className="wp-editor-main">
+            <input
+              className="wp-title-input"
+              placeholder="Leader's Full Name (e.g. Soumitra Rakshit)"
+              value={f.name}
+              onChange={(e) => {
+                const name = e.target.value;
+                const autoInitials = name
+                  .trim()
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join("")
+                  .toUpperCase()
+                  .slice(0, 3);
+                set({ name, initials: f.initials ? f.initials : autoInitials });
+              }}
+              autoFocus
+            />
+
+            <Box title="Executive Portfolio & Role">
+              <div className="wp-grid">
+                <Field label="Executive Role / Title">
+                  <input
+                    list="leader-roles"
+                    placeholder="e.g. Deputy Chairman"
+                    value={f.role}
+                    onChange={(e) => set({ role: e.target.value })}
+                  />
+                  <datalist id="leader-roles">
+                    {COMMON_ROLES.map((r) => (
+                      <option key={r} value={r} />
+                    ))}
+                  </datalist>
+                </Field>
+
+                <Field label="Initials (for crest avatar badge)">
+                  <input
+                    placeholder="e.g. SR"
+                    maxLength={4}
+                    value={f.initials}
+                    onChange={(e) => set({ initials: e.target.value.toUpperCase() })}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Institution / Circuit Background">
+                <input
+                  placeholder="e.g. University of Dhaka / Executive Committee, BDS"
+                  value={f.institution}
+                  onChange={(e) => set({ institution: e.target.value })}
+                />
+              </Field>
+            </Box>
+
+            <Box title="Biography & Institutional Contributions">
+              <textarea
+                rows={5}
+                placeholder="Brief profile, competitive debating achievements, and responsibilities within the Bangladesh Debaters Society..."
+                value={f.bio}
+                onChange={(e) => set({ bio: e.target.value })}
+              />
+            </Box>
+          </div>
+
+          <div className="wp-editor-side">
+            <Box title="Tenure Assignment" foot={actions}>
+              <Field label="Tenure Period">
+                <select
+                  value={f.tenure}
+                  onChange={(e) => set({ tenure: e.target.value })}
+                >
+                  {allTenures.map((ten) => (
+                    <option key={ten} value={ten}>
+                      {ten} {ten === allTenures[0] ? "(Current Committee)" : ""}
+                    </option>
+                  ))}
+                  <option value="NEW">+ Create New Tenure Period...</option>
+                </select>
+              </Field>
+
+              {f.tenure === "NEW" && (
+                <Field label="Specify New Tenure Period">
+                  <input
+                    placeholder="e.g. 2027–2028"
+                    value={f.customTenure}
+                    onChange={(e) => set({ customTenure: e.target.value })}
+                    autoFocus
+                  />
+                  <span className="wp-hint">Use en-dash format (e.g. 2027–2028).</span>
+                </Field>
+              )}
+            </Box>
+
+            <Box title="Leader Photo (optional)">
+              <Upload
+                folder="banners"
+                accept="image/*"
+                label="portrait"
+                preview
+                value={f.imageUrl}
+                onChange={(url) => set({ imageUrl: url })}
+              />
+              <span className="wp-hint">If no photo is uploaded, their official initials badge is displayed on the public leadership directory.</span>
+            </Box>
+          </div>
+        </div>
+        <div className="wp-stickybar">{actions}</div>
+      </div>
+    );
+  }
+
+  /* ---------------- list ---------------- */
+  return (
+    <div className="wp-wrap">
+      <div className="wp-head">
+        <h1 className="wp-h1">Executive Leadership &amp; Tenures</h1>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
+          <button
+            type="button"
+            className="wp-btn wp-btn-ghost"
+            onClick={() => setIsAddingTenure(!isAddingTenure)}
+          >
+            + New Tenure Session
+          </button>
+          <button
+            type="button"
+            className="wp-btn wp-btn-primary"
+            onClick={() => open()}
+          >
+            Add Executive Member
+          </button>
+        </div>
+      </div>
+
+      {/* New Tenure Creation Mini-Form */}
+      {isAddingTenure && (
+        <form
+          onSubmit={handleCreateTenure}
+          className="wp-notice is-info"
+          style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}
+        >
+          <span style={{ fontWeight: "600" }}>Create New Tenure Period:</span>
+          <input
+            type="text"
+            placeholder="e.g. 2027–2028"
+            value={newTenureInput}
+            onChange={(e) => setNewTenureInput(e.target.value)}
+            style={{ width: "160px", minHeight: "32px", padding: "4px 8px" }}
+            autoFocus
+          />
+          <button type="submit" className="wp-btn wp-btn-primary" style={{ minHeight: "32px" }}>
+            Add Tenure
+          </button>
+          <button
+            type="button"
+            className="wp-link"
+            onClick={() => {
+              setIsAddingTenure(false);
+              setNewTenureInput("");
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+
+      {/* Tenure views */}
+      <Views views={views} current={selectedTenure} onChange={setSelectedTenure} />
+
+      {selectedTenure === "trash" ? (
+        <TrashSection entityType="leadership" notify={notify} />
+      ) : (
+        <div className="wpa-subview-enter space-y-4">
+      <div className="wp-toolbar">
+        <span className="wp-count">{list.length} {list.length === 1 ? "leader" : "leaders"}</span>
+        <input
+          type="search"
+          placeholder="Search by name, role, institution, bio..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+
+      <table className="wp-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Role / Designation</th>
+            <th>Tenure</th>
+            <th>Institution / Circuit</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((l) => (
+            <tr key={l.id}>
+              <td data-label="Name">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div
+                    style={{
+                      width: "28px",
+                      height: "28px",
+                      borderRadius: "50%",
+                      backgroundColor: "#2271b1",
+                      color: "#fff",
+                      fontWeight: "bold",
+                      fontSize: "11px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {l.initials || l.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div>
+                    <button type="button" className="wp-rowtitle" onClick={() => open(l)}>
+                      {l.name}
+                    </button>
+                    <div className="wp-actions">
+                      <button type="button" onClick={() => open(l)}>Edit</button>
+                      <span> | </span>
+                      <button
+                        type="button"
+                        className="wp-danger"
+                        onClick={() => remove(l)}
+                      >
+                        Delete
+                      </button>
+                      <span> | </span>
+                      <Link href="/leadership" target="_blank">View Public</Link>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Role / Designation">
+                <strong style={{ color: "var(--wp-text)" }}>{l.role}</strong>
+              </td>
+              <td data-label="Tenure">
+                <span className="wp-tag">{l.tenure}</span>
+              </td>
+              <td data-label="Institution / Circuit">
+                {l.institution || "—"}
+              </td>
+            </tr>
+          ))}
+          {list.length === 0 && (
+            <tr>
+              <td colSpan={4} className="wp-empty">
+                {q || selectedTenure !== "all"
+                  ? "No executive leaders found for this filter."
+                  : "No leadership records found. Click 'Add Executive Member' to add one."}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
 import { searchNoticesWithAI } from "@/lib/noticeAIBrain";
-import NoticeAISearch from "@/components/NoticeAISearch";
+
+const NoticeAISearch = dynamic(() => import("@/components/NoticeAISearch"), { ssr: false });
 import {
   FileText,
   Calendar,
@@ -17,6 +19,7 @@ import {
 export default function NoticesPage() {
   const { notices } = useCMS();
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   // Semantic AI Brain Search Scoring & Sorting
@@ -77,11 +80,18 @@ export default function NoticesPage() {
           notices={notices}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          onOpenChange={setIsSearchOpen}
         />
       </div>
 
       {/* Notices Feed */}
-      <div>
+      <div
+        className={`transition-[filter,opacity] duration-300 ease-out ${
+          isSearchOpen
+            ? "blur-[3px] opacity-65 pointer-events-none select-none"
+            : "blur-0 opacity-100"
+        }`}
+      >
         {filteredNotices.length === 0 ? (
           <div className="text-center py-16 editorial-card rounded-3xl p-6 space-y-2">
             <FileText className="w-10 h-10 text-slate-400 mx-auto" />

@@ -4,6 +4,15 @@ import { useEffect } from "react";
 
 export default function SecurityGuard() {
   useEffect(() => {
+    // 0. Frame-busting against clickjacking
+    try {
+      if (window.top && window.top !== window.self) {
+        window.top.location.href = window.self.location.href;
+      }
+    } catch {
+      // Cross-origin frame access blocked by SOP
+    }
+
     // 1. Disable Right-Click Context Menu (Stops "View page source" and "Inspect")
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
@@ -75,13 +84,50 @@ export default function SecurityGuard() {
     };
 
     warnConsole();
-    const interval = setInterval(warnConsole, 3000);
 
     window.addEventListener("contextmenu", handleContextMenu, { capture: true });
     window.addEventListener("keydown", handleKeyDown, { capture: true });
 
+    // 4. Runtime DOM Integrity Guard (strips unauthorized injected scripts or javascript: URIs)
+    const observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        m.addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement) {
+            if (node.tagName === "SCRIPT") {
+              const scriptEl = node as HTMLScriptElement;
+              const src = scriptEl.getAttribute("src") || "";
+              const nonce = scriptEl.nonce || scriptEl.getAttribute("nonce");
+              let isSameOrigin = false;
+              if (src) {
+                try {
+                  isSameOrigin = new URL(src, window.location.origin).origin === window.location.origin;
+                } catch {
+                  isSameOrigin = false;
+                }
+              }
+              const isTrusted =
+                !src ||
+                Boolean(nonce) ||
+                isSameOrigin ||
+                src.startsWith("/") ||
+                src.startsWith("https://challenges.cloudflare.com/");
+              if (!isTrusted) {
+                node.remove();
+              }
+            } else if (node.tagName === "A") {
+              const href = (node.getAttribute("href") || "").trim().toLowerCase();
+              if (href.startsWith("javascript:")) {
+                node.removeAttribute("href");
+              }
+            }
+          }
+        });
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+
     return () => {
-      clearInterval(interval);
+      observer.disconnect();
       window.removeEventListener("contextmenu", handleContextMenu, { capture: true });
       window.removeEventListener("keydown", handleKeyDown, { capture: true });
     };

@@ -15,11 +15,11 @@ import React from "react";
  * 6. Traditional Jamdani Geometric Weaves & Riverine Soundwaves
  */
 
-export default function HeroArchitecturalBackdrop() {
+function HeroArchitecturalBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none select-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)]"
+      className="absolute inset-0 pointer-events-none select-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)]"
     >
       <svg
         className="absolute inset-0 w-full h-full text-[#293581]/[0.052] dark:text-[#96CCDE]/[0.068] transition-colors duration-700"
@@ -191,3 +191,5 @@ export default function HeroArchitecturalBackdrop() {
     </div>
   );
 }
+
+export default React.memo(HeroArchitecturalBackdrop);

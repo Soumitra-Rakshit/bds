@@ -3,62 +3,35 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
-// All public core routes for the BDS platform
-const CORE_ROUTES = [
-  "/",
-  "/tournaments",
+const CORE_PUBLIC_ROUTES = [
   "/events",
+  "/tournaments",
   "/notices",
-  "/leadership",
   "/resources",
+  "/leadership",
   "/contact",
 ];
+
+function resolveEventElement(target: EventTarget | null): Element | null {
+  if (!target) return null;
+  if (target instanceof Element) return target;
+  if (target instanceof Node) return target.parentElement;
+  return null;
+}
 
 export default function RoutePreloader() {
   const router = useRouter();
   const prefetchedRef = useRef(new Set<string>());
 
   useEffect(() => {
-    // 1. Prefetch all core Next.js routes into client App Router memory cache
-    CORE_ROUTES.forEach((route) => {
-      try {
-        router.prefetch(route);
-        prefetchedRef.current.add(route);
-      } catch {
-        // Silent fallback for non-critical prefetch errors
-      }
-    });
-
-    // 2. Pre-warm network and compile caches in the background without blocking render
-    const warmRoutes = () => {
-      CORE_ROUTES.forEach((route, index) => {
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            try {
-              // Staggered low-priority fetch warms Next.js server compilation and browser cache
-              fetch(route, { priority: "low", cache: "default" }).catch(() => {});
-            } catch {
-              // Silently ignore background fetch errors
-            }
-          }
-        }, index * 100);
-      });
-    };
-
-    if (typeof window !== "undefined") {
-      if ("requestIdleCallback" in window) {
-        (window as any).requestIdleCallback(warmRoutes, { timeout: 1000 });
-      } else {
-        setTimeout(warmRoutes, 200);
-      }
-    }
-
-    // 3. Anticipatory preloader: when pointer hovers or touches any internal link,
-    // trigger immediate Next.js router prefetch before the click event even fires
+    // 1. Anticipatory preloader: when pointer hovers or touches any internal link,
+    // trigger immediate Next.js router prefetch before the click event fires
     const handlePointerPreload = (e: MouseEvent | TouchEvent) => {
-      const target = (e.target as HTMLElement)?.closest("a");
-      if (!target) return;
-      const href = target.getAttribute("href");
+      const targetEl = resolveEventElement(e.target);
+      if (!targetEl) return;
+      const anchor = targetEl.closest("a");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
       if (
         href &&
         href.startsWith("/") &&
@@ -76,9 +49,64 @@ export default function RoutePreloader() {
     document.addEventListener("pointerover", handlePointerPreload, { passive: true });
     document.addEventListener("touchstart", handlePointerPreload, { passive: true });
 
+    // 2. Idle-time Layer 4 Router Cache warming for core public routes
+    const isAdminHost =
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/admin") ||
+        window.location.pathname.startsWith("/desk") ||
+        window.location.hostname.toLowerCase().startsWith("desk.") ||
+        window.location.hostname.toLowerCase().startsWith("admin.") ||
+        window.location.hostname.toLowerCase().startsWith("executive."));
+
+    const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }) : null;
+    const isSlowOrSaveData = Boolean(
+      nav?.connection?.saveData ||
+        nav?.connection?.effectiveType === "3g" ||
+        nav?.connection?.effectiveType === "2g" ||
+        nav?.connection?.effectiveType === "slow-2g" ||
+        (typeof nav?.deviceMemory === "number" && nav.deviceMemory <= 2)
+    );
+
+    let idleHandle: number | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const staggerTimers: ReturnType<typeof setTimeout>[] = [];
+
+    if (!isAdminHost && !isSlowOrSaveData && typeof window !== "undefined") {
+      const warmCoreRoutes = () => {
+        CORE_PUBLIC_ROUTES.forEach((route, idx) => {
+          if (!prefetchedRef.current.has(route) && window.location.pathname !== route) {
+            const t = setTimeout(() => {
+              prefetchedRef.current.add(route);
+              try {
+                router.prefetch(route);
+              } catch {}
+            }, idx * 150);
+            staggerTimers.push(t);
+          }
+        });
+      };
+
+      const winWithIdle = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 2500 });
+      } else {
+        fallbackTimer = setTimeout(warmCoreRoutes, 1500);
+      }
+    }
+
     return () => {
       document.removeEventListener("pointerover", handlePointerPreload);
       document.removeEventListener("touchstart", handlePointerPreload);
+      if (idleHandle !== null) {
+        const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+        winWithIdle.cancelIdleCallback?.(idleHandle);
+      }
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+      staggerTimers.forEach((t) => clearTimeout(t));
     };
   }, [router]);
 

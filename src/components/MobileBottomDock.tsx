@@ -3,48 +3,89 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Calendar, FileText, BookOpen, Menu } from "lucide-react";
+import { Home as LHome, CalendarDays, Bell, LayoutGrid } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
 interface MobileBottomDockProps {
+  isDrawerOpen: boolean;
+  onCloseDrawer: () => void;
   onToggleDrawer: () => void;
 }
+
+interface DockIconProps {
+  active: boolean;
+  className?: string;
+}
+
+function makeIcon(L: React.ComponentType<{ className?: string; strokeWidth?: number }>) {
+  const C = ({ active, className }: DockIconProps) => (
+    <L className={className} strokeWidth={active ? 2 : 1.6} />
+  );
+  return C;
+}
+
+const HomeIcon = makeIcon(LHome);
+const CalendarIcon = makeIcon(CalendarDays);
+const NoticesIcon = makeIcon(Bell);
+const MenuGridIcon = makeIcon(LayoutGrid);
 
 interface DockTab {
   id: string;
   label: string;
   href: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: React.ComponentType<DockIconProps>;
   isDrawerTrigger?: boolean;
   pulse?: boolean;
 }
 
 const DOCK_TABS: DockTab[] = [
-  { id: "tournaments", label: "Calendar", href: "/tournaments", icon: Calendar },
-  { id: "notices", label: "Notices", href: "/notices", icon: FileText },
-  { id: "home", label: "Home", href: "/", icon: Home },
-  { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
-  { id: "menu", label: "Menu", href: "#menu", icon: Menu, isDrawerTrigger: true },
+  { id: "home", label: "Home", href: "/", icon: HomeIcon },
+  { id: "tournaments", label: "Calendar", href: "/tournaments", icon: CalendarIcon },
+  { id: "notices", label: "Notices", href: "/notices", icon: NoticesIcon },
+  { id: "menu", label: "Menu", href: "#menu", icon: MenuGridIcon, isDrawerTrigger: true },
 ];
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
-export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockProps) {
+export default function MobileBottomDock({
+  isDrawerOpen,
+  onCloseDrawer,
+  onToggleDrawer,
+}: MobileBottomDockProps) {
   const pathname = usePathname();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Active index (0 to 4) derived from current URL
-  // Secondary pages opened via Menu (/events, /leadership, /contact) highlight Menu (4)
+  // Active index (0 to 3) derived from current URL
+  // Secondary pages opened via Menu (/resources, /events, /leadership, /contact) highlight Menu (3)
   const getActiveIndexFromPath = (path: string): number => {
-    if (path === "/") return 2; // Home in the center
-    if (path.startsWith("/tournaments")) return 0;
-    if (path.startsWith("/notices")) return 1;
-    if (path.startsWith("/resources")) return 3;
-    return 4; // Secondary pages in Menu drawer
+    if (path === "/") return 0;
+    if (path.startsWith("/tournaments")) return 1;
+    if (path.startsWith("/notices")) return 2;
+    return 3;
   };
 
-  const activeIndex = getActiveIndexFromPath(pathname);
+  const routeActiveIndex = getActiveIndexFromPath(pathname);
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
+  const [nearFooter, setNearFooter] = useState(false);
+
+  // Hide the bottom frosted scrim once the page end / footer is reached
+  useEffect(() => {
+    const check = () => {
+      const doc = document.documentElement;
+      const atEnd = window.scrollY + window.innerHeight >= doc.scrollHeight - 200;
+      setNearFooter(atEnd);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [pathname]);
+  const activeIndex = isDrawerOpen ? 3 : (pendingIndex ?? routeActiveIndex);
+
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
   // Native iOS segmented drag-to-select state
@@ -52,11 +93,23 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
   const [dragTranslateX, setDragTranslateX] = useState<number | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number>(activeIndex);
 
+  const isPointerDownRef = useRef<boolean>(false);
   const pointerStartX = useRef<number>(0);
   const initialGliderX = useRef<number>(0);
   const hasDragged = useRef<boolean>(false);
   const suppressClickRef = useRef<boolean>(false);
   const previewIndexRef = useRef<number>(activeIndex);
+
+  // Clear optimistic pending index once route settles (or safety timeout)
+  useEffect(() => {
+    setPendingIndex(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pendingIndex === null) return;
+    const t = setTimeout(() => setPendingIndex(null), 900);
+    return () => clearTimeout(t);
+  }, [pendingIndex]);
 
   // Sync glider position when active index or window size changes (when not dragging)
   useIsomorphicLayoutEffect(() => {
@@ -67,7 +120,7 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       ) as HTMLElement;
 
       if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 1;
+        const insetX = 2;
         const rectWidth = targetBtn.offsetWidth - insetX * 2;
         const rectLeft = targetBtn.offsetLeft + insetX;
         setGliderStyle({
@@ -82,64 +135,71 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
     updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
+    let orientTimer: ReturnType<typeof setTimeout> | null = null;
+    const handleOrientation = () => {
+      if (orientTimer) clearTimeout(orientTimer);
+      orientTimer = setTimeout(updateGlider, 120);
+    };
     window.addEventListener("resize", updateGlider);
+    window.addEventListener("orientationchange", handleOrientation);
 
     return () => {
       cancelAnimationFrame(rafId);
+      if (orientTimer) clearTimeout(orientTimer);
       window.removeEventListener("resize", updateGlider);
+      window.removeEventListener("orientationchange", handleOrientation);
     };
   }, [activeIndex, isDragging]);
 
-  // Pointer Down: Start tracking interaction without prematurely capturing clicks
+  // Pointer Down: Record start coordinates without toggling .is-dragging (preserves smooth tap glide)
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return; // Only primary mouse/touch
+    if (e.button !== 0) return;
     if (!containerRef.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
+    isPointerDownRef.current = true;
     pointerStartX.current = e.clientX;
     hasDragged.current = false;
 
-    const tabWidth = rect.width / 5;
-    const insetX = 1;
-    const rectWidth = tabWidth - insetX * 2;
+    const tabWidth = rect.width / DOCK_TABS.length;
+    const insetX = 2;
     const currentX = activeIndex * tabWidth + insetX;
     initialGliderX.current = currentX;
 
-    setIsDragging(true);
-    setDragTranslateX(currentX);
     setPreviewIndex(activeIndex);
     previewIndexRef.current = activeIndex;
   };
 
-  // Pointer Move: Only capture pointer once intentional drag is confirmed (> 6px)
+  // Pointer Move: Activate drag mode only after > 6px horizontal movement
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging || !containerRef.current) return;
+    if (!isPointerDownRef.current || !containerRef.current) return;
 
     const deltaX = e.clientX - pointerStartX.current;
-    if (Math.abs(deltaX) > 6) {
-      if (!hasDragged.current) {
-        hasDragged.current = true;
-        try {
-          containerRef.current.setPointerCapture(e.pointerId);
-        } catch {}
-      }
+    if (Math.abs(deltaX) > 6 && !hasDragged.current) {
+      hasDragged.current = true;
+      setIsDragging(true);
+      setDragTranslateX(initialGliderX.current);
+      try {
+        containerRef.current.setPointerCapture(e.pointerId);
+      } catch {}
     }
 
     if (!hasDragged.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
-    const tabWidth = rect.width / 5;
-    const insetX = 1;
+    const tabWidth = rect.width / DOCK_TABS.length;
+    const insetX = 2;
     const rectWidth = tabWidth - insetX * 2;
     const maxLeft = rect.width - tabWidth + insetX;
 
-    // Direct real-time horizontal tracking
     const newX = Math.max(insetX, Math.min(maxLeft, initialGliderX.current + deltaX));
     setDragTranslateX(newX);
 
-    // Calculate nearest tab based on finger center
     const gliderCenter = newX + rectWidth / 2;
-    const closestIndex = Math.max(0, Math.min(4, Math.floor(gliderCenter / tabWidth)));
+    const closestIndex = Math.max(
+      0,
+      Math.min(DOCK_TABS.length - 1, Math.floor(gliderCenter / tabWidth))
+    );
 
     if (closestIndex !== previewIndexRef.current) {
       previewIndexRef.current = closestIndex;
@@ -150,9 +210,10 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
   // Pointer Up / Cancel: Spring snap to closest option and execute action
   const handlePointerUpOrCancel = (e: React.PointerEvent) => {
-    if (!isDragging) return;
+    if (!isPointerDownRef.current) return;
+    isPointerDownRef.current = false;
 
-    if (containerRef.current) {
+    if (containerRef.current && hasDragged.current) {
       try {
         containerRef.current.releasePointerCapture(e.pointerId);
       } catch {}
@@ -160,11 +221,12 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
 
     const finalIndex = previewIndexRef.current;
     const targetTab = DOCK_TABS[finalIndex];
+    const didDrag = hasDragged.current;
 
     setIsDragging(false);
     setDragTranslateX(null);
 
-    if (hasDragged.current) {
+    if (didDrag) {
       suppressClickRef.current = true;
       setTimeout(() => {
         suppressClickRef.current = false;
@@ -175,6 +237,8 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       if (targetTab.isDrawerTrigger) {
         onToggleDrawer();
       } else {
+        if (isDrawerOpen) onCloseDrawer();
+        setPendingIndex(finalIndex);
         router.push(targetTab.href);
       }
     }
@@ -192,116 +256,132 @@ export default function MobileBottomDock({ onToggleDrawer }: MobileBottomDockPro
       haptics.medium();
       onToggleDrawer();
     } else {
+      if (isDrawerOpen) onCloseDrawer();
+      setPendingIndex(index);
       haptics.light();
-      router.push(tab.href);
     }
   };
 
   const currentSelection = isDragging ? previewIndex : activeIndex;
 
-  // Premium rounded corner rectangle (rectangular capsule covering both icon and text)
-  const gliderRadius = "16px";
-
   return (
-    <nav
-      className={`glass-tab-bar lg:hidden z-50 px-1 py-1 shadow-2xl select-none ${
-        isDragging ? "is-dragging" : ""
-      }`}
-      aria-label="Mobile Navigation Dock"
-      style={{ touchAction: "pan-y" }}
-    >
+    <>
+      {/* 🍏 High-Performance Bottom Frosted Scrim Beneath Mobile Navbar */}
       <div
-        ref={containerRef}
-        id="mobile-dock-container"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUpOrCancel}
-        onPointerCancel={handlePointerUpOrCancel}
-        className="grid grid-cols-5 relative h-[58px] items-center text-center cursor-grab active:cursor-grabbing"
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-0 left-0 right-0 h-[88px] z-40 overflow-hidden lg:hidden transition-opacity duration-300 ease-out"
+        style={{ opacity: nearFooter ? 0 : 1 }}
       >
-        {/* 🍎 Sliding Fluid Rectangular Glider (Follows finger during drag or springs into place) */}
+        <div className="absolute inset-0 mobile-bottom-frosted-scrim backdrop-blur-md" />
+        <div className="absolute inset-0 apple-bottom-blur-tint" />
+        <div className="absolute inset-0 bg-grainy-noise opacity-20 [mask-image:linear-gradient(to_top,black_60%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_top,black_60%,transparent_100%)]" />
+      </div>
+
+      <nav
+        className={`glass-tab-bar lg:hidden z-50 px-1 py-1 shadow-2xl select-none ${
+          isDragging ? "is-dragging" : ""
+        }`}
+        aria-label="Mobile Navigation Dock"
+        style={{ touchAction: "pan-y" }}
+      >
         <div
-          id="mobile-dock-glider"
-          style={{
-            transform: `translateX(${
-              dragTranslateX !== null ? dragTranslateX : gliderStyle.left
-            }px)`,
-            width: `${gliderStyle.width || 68}px`,
-            opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
-            height: "46px",
-            top: "6px",
-            borderRadius: gliderRadius,
-          }}
+          aria-hidden="true"
+          className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-25 rounded-full pointer-events-none"
         />
+        <div
+          ref={containerRef}
+          id="mobile-dock-container"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUpOrCancel}
+          onPointerCancel={handlePointerUpOrCancel}
+          className="grid grid-cols-4 relative h-[54px] items-center text-center cursor-grab active:cursor-grabbing"
+        >
+          {/* 🍎 Sliding Fluid Pill Glider */}
+          <div
+            id="mobile-dock-glider"
+            style={{
+              transform: `translate3d(${
+                dragTranslateX !== null ? dragTranslateX : gliderStyle.left
+              }px, 0, 0)`,
+              width: `${gliderStyle.width || 68}px`,
+              opacity: gliderStyle.opacity || (dragTranslateX !== null ? 1 : 0),
+              height: "44px",
+              top: "5px",
+              borderRadius: "9999px",
+            }}
+          />
 
-        {/* 5 Dock Tabs */}
-        {DOCK_TABS.map((tab, index) => {
-          const isActive = currentSelection === index;
-          const Icon = tab.icon;
+          {/* 4 Dock Tabs */}
+          {DOCK_TABS.map((tab, index) => {
+            const isActive = currentSelection === index;
+            const Icon = tab.icon;
 
-          const content = (
-            <div
-              className={`mobile-tab-inner relative z-10 flex flex-col items-center justify-center pointer-events-none transition-colors duration-200 ${
-                isActive
-                  ? "text-[#293581] dark:text-white"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              {tab.pulse && (
-                <span className="absolute top-0 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
-              )}
-              <div className="relative">
-                <Icon
-                  className="w-[18px] h-[18px] mb-1"
-                  strokeWidth={isActive ? 2.2 : 1.8}
-                />
-              </div>
-              <span
-                className={`text-[10px] tracking-tight leading-none whitespace-nowrap ${
-                  isActive ? "font-bold" : "font-medium"
+            const content = (
+              <div
+                className={`mobile-tab-inner relative z-10 flex flex-col items-center justify-center pointer-events-none transition-colors duration-200 ${
+                  isActive
+                    ? "text-[#293581] dark:text-white"
+                    : "text-slate-600/90 dark:text-slate-300/90"
                 }`}
               >
-                {tab.label}
-              </span>
-            </div>
-          );
+                {tab.pulse && (
+                  <span className="absolute top-0 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
+                )}
+                <div
+                  className={`relative transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive ? "scale-[1.06] -translate-y-[1px]" : "scale-100 opacity-80"
+                  }`}
+                >
+                  <Icon active={isActive} className="w-[18px] h-[18px] mb-0.5" />
+                </div>
+                <span
+                  className={`text-[10px] tracking-tight leading-none whitespace-nowrap transition-opacity duration-200 ${
+                    isActive ? "font-semibold opacity-100" : "font-medium opacity-80"
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </div>
+            );
 
-          if (tab.isDrawerTrigger) {
+            if (tab.isDrawerTrigger) {
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  id="m-tab-menu"
+                  data-dock-id={tab.id}
+                  data-haptic="medium"
+                  aria-label="Open Institutional Menu"
+                  onClick={(e) => handleTabClick(tab, index, e)}
+                  className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[48px] min-h-[44px] transition-transform ${
+                    isActive ? "is-active" : ""
+                  }`}
+                >
+                  {content}
+                </button>
+              );
+            }
+
             return (
-              <button
+              <Link
                 key={tab.id}
-                type="button"
-                id="m-tab-menu"
+                href={tab.href}
+                prefetch={true}
                 data-dock-id={tab.id}
-                data-haptic="medium"
-                aria-label="Open Institutional Menu"
+                data-haptic="light"
                 onClick={(e) => handleTabClick(tab, index, e)}
-                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[52px] transition-transform ${
-                  isActive ? "is-active font-bold" : ""
+                className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[48px] min-h-[44px] transition-transform ${
+                  isActive ? "is-active" : ""
                 }`}
               >
                 {content}
-              </button>
+              </Link>
             );
-          }
-
-          return (
-            <Link
-              key={tab.id}
-              href={tab.href}
-              prefetch={true}
-              data-dock-id={tab.id}
-              data-haptic="light"
-              onClick={(e) => handleTabClick(tab, index, e)}
-              className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[52px] transition-transform ${
-                isActive ? "is-active font-bold" : ""
-              }`}
-            >
-              {content}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+          })}
+        </div>
+      </nav>
+    </>
   );
 }

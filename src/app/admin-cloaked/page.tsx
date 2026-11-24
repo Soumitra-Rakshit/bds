@@ -14,66 +14,73 @@ export default function AdminCloakedPage() {
   }, [setIsAdminPortal]);
 
   return (
-    <div id="bds-admin-portal" className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-[#0B1528] rounded-3xl border border-amber-500/30 p-6 sm:p-8 shadow-2xl space-y-6 text-center">
-        {/* Shield Icon */}
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 mx-auto flex items-center justify-center">
-          <ShieldAlert className="w-8 h-8 text-amber-400" />
+    <div
+      id="bds-admin-portal"
+      className="min-h-screen min-h-[100dvh] bg-[#F8F8F9] text-[#15171A] flex items-center justify-center p-4"
+      style={{
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, var(--font-kalpurush), var(--font-noto-bengali), sans-serif',
+      }}
+    >
+      <div className="w-full max-w-md bg-white rounded-[10px] border border-[#E6E6EA] p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.04)] space-y-5 text-center">
+        <div className="w-11 h-11 rounded-[8px] bg-[#F8F8F9] border border-[#E6E6EA] text-[#15171A] mx-auto flex items-center justify-center">
+          <ShieldAlert className="w-5 h-5" strokeWidth={1.75} />
         </div>
 
-        {/* Heading */}
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-bold uppercase tracking-wider">
-            <Lock className="w-3 h-3 text-amber-400" />
-            <span>Subdomain Isolation Security Protocol</span>
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#F8F8F9] border border-[#E6E6EA] text-[#6E717A] text-[11px] font-medium">
+            <Lock className="w-3 h-3" strokeWidth={1.75} />
+            <span>Subdomain Isolation Protocol</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold font-editorial-en text-white">
+          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#15171A]">
             Administrative Gateway Cloaked
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
-            To eliminate vulnerability to brute-force crawlers and public directory scanners, the BDS Executive CMS is strictly separated from the public domain.
+          <p className="text-[13px] text-[#6E717A] leading-relaxed">
+            To eliminate exposure to brute-force crawlers and public directory scanners, the BDS Executive CMS is isolated from the public domain.
           </p>
         </div>
 
-        {/* Security Rule Breakdown */}
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-white/5 text-left space-y-2.5 text-xs text-slate-300">
+        <div className="p-3.5 rounded-[8px] bg-[#F8F8F9] border border-[#E6E6EA] text-left space-y-2 text-[12.5px] text-[#3C3F47]">
           <div className="flex items-start gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#B42318] mt-1.5 shrink-0" />
             <div>
-              <strong className="text-white">Public Domain (bds.org.bd):</strong> Returns HTTP 404 for any <code className="text-amber-400 bg-slate-800 px-1 rounded font-mono">/admin</code> request in production (Zero Public Footprint).
+              <strong className="font-semibold text-[#15171A]">Public Domain (bds.org.bd):</strong> Returns HTTP 404 for{" "}
+              <code className="font-mono text-[11.5px] bg-white border border-[#E6E6EA] px-1 py-0.5 rounded-[4px] text-[#15171A]">
+                /admin
+              </code>{" "}
+              in production.
             </div>
           </div>
           <div className="flex items-start gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#067647] mt-1.5 shrink-0" />
             <div>
-              <strong className="text-white">Private Subdomain (desk.bds.org.bd):</strong> The portal exclusively resolves on the dedicated administrative subdomain.
+              <strong className="font-semibold text-[#15171A]">Private Subdomain (desk.bds.org.bd):</strong> Portal resolves exclusively on the dedicated administrative subdomain.
             </div>
           </div>
         </div>
 
-        {/* Action Gateways */}
-        <div className="space-y-2.5 pt-2">
+        <div className="space-y-2 pt-1">
           <a
             href="http://desk.localhost:3000"
-            className="w-full py-3 px-5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition active:scale-95"
+            className="w-full h-10 px-4 rounded-[6px] bg-[#15171A] hover:bg-[#2C2F36] text-white font-medium text-[13px] flex items-center justify-center gap-2 transition"
           >
-            <Globe className="w-4 h-4" />
+            <Globe className="w-4 h-4" strokeWidth={1.75} />
             <span>Open via Subdomain (desk.localhost:3000)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </a>
 
           <a
             href="/admin?subdomain=desk"
-            className="w-full py-2.5 px-5 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 border border-white/10 transition"
+            className="w-full h-9 px-4 rounded-[6px] bg-white hover:bg-[#F8F8F9] text-[#15171A] font-medium text-[13px] flex items-center justify-center gap-2 border border-[#D4D4DC] transition"
           >
             <span>Simulate Subdomain Session (?subdomain=desk)</span>
           </a>
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white pt-2 transition"
+            className="inline-flex items-center gap-1.5 text-[12.5px] text-[#6E717A] hover:text-[#15171A] pt-2 transition"
           >
-            <Home className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Return to Public Homepage</span>
           </Link>
         </div>

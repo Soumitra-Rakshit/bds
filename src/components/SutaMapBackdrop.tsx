@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { BANGLADESH_DIVISIONS } from "@/components/BangladeshDivisionalMap";
 
 /**
@@ -33,40 +33,53 @@ const DIVISION_CIRCUIT_NODES = [
   { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "MYMENSINGH", x: 710, y: 610, coord: "24°45'N 90°24'E" },
 ];
 
-export default function SutaMapBackdrop() {
-  const [scrollY, setScrollY] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
+function SutaMapBackdrop() {
   const animFrameRef = useRef<number | null>(null);
+  const fastPath1Ref = useRef<SVGPathElement | null>(null);
+  const fastPath2Ref = useRef<SVGPathElement | null>(null);
+  const fastPath3Ref = useRef<SVGPathElement | null>(null);
+  const slowPath1Ref = useRef<SVGPathElement | null>(null);
+  const slowPath2Ref = useRef<SVGPathElement | null>(null);
+  const lifelinePathRef = useRef<SVGPathElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const handleScroll = () => {
-      if (animFrameRef.current) return;
+    const applyScrollOffsets = () => {
+      const y = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? Math.min(Math.max(y / docHeight, 0), 1) : 0;
 
+      const fast = String(-y * 0.9);
+      const slow = String(-y * 0.45);
+      const lifeline = String(100 - progress * 100);
+
+      if (fastPath1Ref.current) fastPath1Ref.current.style.strokeDashoffset = fast;
+      if (fastPath2Ref.current) fastPath2Ref.current.style.strokeDashoffset = fast;
+      if (fastPath3Ref.current) fastPath3Ref.current.style.strokeDashoffset = fast;
+      if (slowPath1Ref.current) slowPath1Ref.current.style.strokeDashoffset = slow;
+      if (slowPath2Ref.current) slowPath2Ref.current.style.strokeDashoffset = slow;
+      if (lifelinePathRef.current) lifelinePathRef.current.style.strokeDashoffset = lifeline;
+    };
+
+    const handleScroll = () => {
+      if (animFrameRef.current !== null) return;
       animFrameRef.current = window.requestAnimationFrame(() => {
-        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const progress = docHeight > 0 ? Math.min(Math.max(window.scrollY / docHeight, 0), 1) : 0;
-        setScrollY(window.scrollY);
-        setScrollProgress(progress);
         animFrameRef.current = null;
+        applyScrollOffsets();
       });
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
+    applyScrollOffsets();
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
-      if (animFrameRef.current) {
+      if (animFrameRef.current !== null) {
         window.cancelAnimationFrame(animFrameRef.current);
       }
     };
   }, []);
-
-  // Compute animated stroke dash offsets linked to scroll
-  const scrollOffsetFast = -scrollY * 0.9;
-  const scrollOffsetSlow = -scrollY * 0.45;
 
   return (
     <div
@@ -188,6 +201,7 @@ export default function SutaMapBackdrop() {
         />
         {/* Scroll-animated braided pulse along Jamuna */}
         <path
+          ref={fastPath1Ref}
           d="M 400 130 
              C 435 290, 500 450, 515 630
              C 535 810, 575 990, 605 1190
@@ -196,7 +210,7 @@ export default function SutaMapBackdrop() {
           stroke="currentColor"
           strokeWidth="0.65"
           strokeDasharray="6 8"
-          style={{ strokeDashoffset: scrollOffsetFast }}
+          style={{ strokeDashoffset: 0 }}
           opacity="0.35"
         />
 
@@ -210,13 +224,14 @@ export default function SutaMapBackdrop() {
           strokeLinecap="round"
         />
         <path
+          ref={slowPath1Ref}
           d="M 130 1435 
              C 250 1475, 390 1535, 530 1655
              C 610 1725, 680 1795, 735 1868"
           stroke="currentColor"
           strokeWidth="0.65"
           strokeDasharray="5 7"
-          style={{ strokeDashoffset: scrollOffsetSlow }}
+          style={{ strokeDashoffset: 0 }}
           opacity="0.35"
         />
 
@@ -237,6 +252,7 @@ export default function SutaMapBackdrop() {
           strokeLinecap="round"
         />
         <path
+          ref={fastPath2Ref}
           d="M 1205 850 
              C 1125 1030, 1025 1230, 945 1430
              C 875 1610, 815 1790, 755 1970
@@ -244,7 +260,7 @@ export default function SutaMapBackdrop() {
           stroke="currentColor"
           strokeWidth="0.65"
           strokeDasharray="5 7"
-          style={{ strokeDashoffset: scrollOffsetFast }}
+          style={{ strokeDashoffset: 0 }}
           opacity="0.35"
         />
 
@@ -265,6 +281,7 @@ export default function SutaMapBackdrop() {
           strokeLinecap="round"
         />
         <path
+          ref={fastPath3Ref}
           d="M 750 2180 
              C 745 2340, 725 2520, 695 2700
              C 665 2880, 635 3060, 595 3260
@@ -272,7 +289,7 @@ export default function SutaMapBackdrop() {
           stroke="currentColor"
           strokeWidth="0.75"
           strokeDasharray="6 8"
-          style={{ strokeDashoffset: scrollOffsetFast }}
+          style={{ strokeDashoffset: 0 }}
           opacity="0.35"
         />
 
@@ -289,6 +306,7 @@ export default function SutaMapBackdrop() {
 
         {/* River 6: GORAI-MADHUMATI & PASHUR (মধুমতি ও সুন্দরবন ডেল্টা) */}
         <path
+          ref={slowPath2Ref}
           d="M 440 1840 
              C 410 2040, 370 2260, 340 2480
              C 310 2700, 270 2920, 240 3160
@@ -296,7 +314,7 @@ export default function SutaMapBackdrop() {
           stroke="currentColor"
           strokeWidth="0.75"
           strokeDasharray="4 6"
-          style={{ strokeDashoffset: scrollOffsetSlow }}
+          style={{ strokeDashoffset: 0 }}
           opacity="0.28"
         />
 
@@ -304,6 +322,7 @@ export default function SutaMapBackdrop() {
         {/* 5. THE CONTINUOUS NATIONAL "সুতা" (DRAWS DOWN AS YOU SCROLL)      */}
         {/* ================================================================= */}
         <path
+          ref={lifelinePathRef}
           d="M 420 120 
              C 470 320, 520 620, 560 980
              C 600 1340, 680 1620, 730 1860
@@ -314,7 +333,7 @@ export default function SutaMapBackdrop() {
           strokeLinecap="round"
           pathLength={100}
           strokeDasharray="100"
-          strokeDashoffset={100 - scrollProgress * 100}
+          style={{ strokeDashoffset: 100 }}
           className="transition-all duration-75 ease-out opacity-34"
         />
 
@@ -340,3 +359,5 @@ export default function SutaMapBackdrop() {
     </div>
   );
 }
+
+export default React.memo(SutaMapBackdrop);

@@ -1,16 +1,21 @@
 "use client";
 
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import BangladeshWaterPortrait from "@/components/BangladeshWaterPortrait";
-import BangladeshDivisionalMap from "@/components/BangladeshDivisionalMap";
 import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
-import SutaMapBackdrop from "@/components/SutaMapBackdrop";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
+
+const BangladeshWaterPortrait = dynamic(() => import("@/components/BangladeshWaterPortrait"), {
+  ssr: false,
+  loading: () => <div className="w-full h-80 rounded-3xl" />,
+});
+const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
+const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
 import { useCMS } from "@/context/CMSContext";
-import { getTournamentCategories, sanitizeFeeDisplay } from "@/content/siteContent";
+import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
 import {
   ArrowRight,
@@ -27,7 +32,42 @@ import {
 
 export default function HomePage() {
   const { tournaments, notices, circuitTournaments, openPreRegisterModal } = useCMS();
-  const totalTournamentsCount = (tournaments?.length || 0) + (circuitTournaments?.length || 0);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
+
+  // Live user local date in YYYY-MM-DD (never frozen at build time)
+  const getLocalTodayIso = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+  const [todayStr, setTodayStr] = useState<string>("");
+
+  useEffect(() => {
+    const syncDate = () => setTodayStr(getLocalTodayIso());
+    syncDate();
+    const timer = setInterval(syncDate, 60_000);
+    document.addEventListener("visibilitychange", syncDate);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", syncDate);
+    };
+  }, []);
+
+  // Pause hero ambient animations cleanly when scrolled past the hero viewport
+  useEffect(() => {
+    const el = heroSectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        el.dataset.offscreen = entries[0]?.isIntersecting ? "false" : "true";
+      },
+      { rootMargin: "100px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Smooth Section Jump on Mount (e.g. Navigating to /#about from any page)
   useEffect(() => {
@@ -44,8 +84,32 @@ export default function HomePage() {
     }
   }, []);
 
-  // Unified Upcoming Tournaments (Equal representation across all organizing bodies)
-  const unifiedUpcomingTournaments = useMemo(() => {
+  // Unified Upcoming Tournaments (Strictly upcoming/ongoing by user's live local date)
+  const { upcomingList: unifiedUpcomingTournaments, totalUpcomingCount: totalTournamentsCount } = useMemo(() => {
+    const parseIso = (val?: string) => {
+      const m = (val || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : "";
+    };
+
+    const getEndDateKey = (item: { startDate?: string; endDate?: string; dates?: string }) => {
+      const startKey = parseIso(item.startDate);
+      const endKey = parseIso(item.endDate);
+      if (startKey && endKey) return endKey >= startKey ? endKey : startKey;
+      if (endKey) return endKey;
+      if (startKey) return startKey;
+      const disp = (item.dates || "").trim();
+      const m = disp.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})/i);
+      if (m) {
+        const months: Record<string, string> = {
+          jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+          jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+        };
+        const mon = months[m[2].toLowerCase().slice(0, 3)];
+        if (mon) return `${m[3]}-${mon}-${m[1].padStart(2, "0")}`;
+      }
+      return "";
+    };
+
     const bdsItems = (tournaments || []).map((t) => ({
       source: "bds" as const,
       id: t.id,
@@ -58,8 +122,9 @@ export default function HomePage() {
       isLocationTba: Boolean(t.isLocationTba),
       categories: getTournamentCategories(t),
       format: t.format,
-      dates: t.dates,
+      dates: t.startDate ? formatDateRange(t.startDate, t.endDate) : t.dates,
       startDate: t.startDate,
+      endDate: t.endDate,
       teamFee: t.teamFee || "TBA",
       isFeeTba: Boolean(t.isFeeTba),
       slotsFilled: t.slotsFilled,
@@ -74,54 +139,72 @@ export default function HomePage() {
       isPreRegTba: Boolean(t.isPreRegTba),
     }));
 
-    const circuitItems = (circuitTournaments || []).map((c) => {
-      const hasEventLink = Boolean(
-        c.facebookEventUrl &&
-        !c.isFacebookUrlTba &&
-        c.facebookEventUrl.trim() !== "" &&
-        c.facebookEventUrl.trim().toUpperCase() !== "TBA"
-      );
-      const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
-      return {
-        source: "circuit" as const,
-        id: c.id,
-        title: c.title,
-        organizer: c.organizer || "National Debate Forum",
-        city: c.city || "Dhaka",
-        locationType: c.locationType || "Offline",
-        venue: c.venue || "",
-        venueMapUrl: c.venueMapUrl || "",
-        isLocationTba: Boolean(c.isLocationTba),
-        categories: getTournamentCategories(c),
-        format: c.format,
-        dates: c.dates,
-        startDate: c.startDate,
-        teamFee: c.teamFee || "TBA",
-        isFeeTba: Boolean(c.isFeeTba),
-        slotsFilled: undefined,
-        totalSlots: c.totalSlots,
-        isSlotsTba: Boolean(c.isSlotsTba),
-        imageUrl: c.imageUrl || "/images/bds-default-cover.jpg",
-        status: effectiveStatus,
-        description: "",
-        facebookEventUrl: c.facebookEventUrl,
-        isFacebookUrlTba: Boolean(c.isFacebookUrlTba),
-        preRegUrl: c.preRegUrl,
-        isPreRegTba: Boolean(c.isPreRegTba),
-      };
-    });
+    const circuitItems = (circuitTournaments || [])
+      .filter((c) => c.status !== "Pending Review")
+      .map((c) => {
+        const hasEventLink = Boolean(
+          c.facebookEventUrl &&
+          !c.isFacebookUrlTba &&
+          c.facebookEventUrl.trim() !== "" &&
+          c.facebookEventUrl.trim().toUpperCase() !== "TBA"
+        );
+        const effectiveStatus: "Verified" | "Event Not Launched" = hasEventLink ? "Verified" : "Event Not Launched";
+        return {
+          source: "circuit" as const,
+          id: c.id,
+          title: c.title,
+          organizer: c.organizer || "National Debate Forum",
+          city: c.city || "Dhaka",
+          locationType: c.locationType || "Offline",
+          venue: c.venue || "",
+          venueMapUrl: c.venueMapUrl || "",
+          isLocationTba: Boolean(c.isLocationTba),
+          categories: getTournamentCategories(c),
+          format: c.format,
+          dates: c.startDate ? formatDateRange(c.startDate, c.endDate) : c.dates,
+          startDate: c.startDate,
+          endDate: c.endDate,
+          teamFee: c.teamFee || "TBA",
+          isFeeTba: Boolean(c.isFeeTba),
+          slotsFilled: undefined,
+          totalSlots: c.totalSlots,
+          isSlotsTba: Boolean(c.isSlotsTba),
+          imageUrl: c.imageUrl || "/images/bds-default-cover.jpg",
+          status: effectiveStatus,
+          description: "",
+          facebookEventUrl: c.facebookEventUrl,
+          isFacebookUrlTba: Boolean(c.isFacebookUrlTba),
+          preRegUrl: c.preRegUrl,
+          isPreRegTba: Boolean(c.isPreRegTba),
+        };
+      });
 
-    // Equal chronological sorting by start date across all tournaments
-    const list = [...bdsItems, ...circuitItems];
-    list.sort((a, b) => {
-      if (a.startDate && b.startDate) {
-        return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+    // Deduplicate by id and keep strictly upcoming/ongoing tournaments
+    const seenIds = new Set<string>();
+    const list = [...bdsItems, ...circuitItems].filter((item) => {
+      if (!item.id || seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      if (todayStr) {
+        const endKey = getEndDateKey(item);
+        if (endKey && endKey < todayStr) return false;
       }
-      return 0;
+      return true;
     });
 
-    return list.slice(0, 5);
-  }, [tournaments, circuitTournaments]);
+    list.sort((a, b) => {
+      const aKey = parseIso(a.startDate) || getEndDateKey(a);
+      const bKey = parseIso(b.startDate) || getEndDateKey(b);
+      if (!aKey && !bKey) return 0;
+      if (!aKey) return 1;
+      if (!bKey) return -1;
+      return aKey.localeCompare(bKey);
+    });
+
+    return {
+      upcomingList: list.slice(0, 5),
+      totalUpcomingCount: list.length,
+    };
+  }, [tournaments, circuitTournaments, todayStr]);
 
   const displayedNotices = notices.slice(0, 5);
 
@@ -131,17 +214,17 @@ export default function HomePage() {
       <SutaMapBackdrop />
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
-      <section className="relative pt-1 sm:pt-2 pb-6 sm:pb-10 group/hero">
+      <section ref={heroSectionRef} className="relative pt-1 sm:pt-2 pb-6 sm:pb-10 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
         <div
-          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
+          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
           aria-hidden="true"
         >
           {/* 1. Seamless Full-Width Atmospheric Wash */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#EAF3FA]/60 via-[#F2F8FC]/35 to-transparent dark:from-[#071326]/65 dark:via-[#081529]/35 dark:to-transparent" />
 
           {/* 2. Subtle Full-Width Architectural Dot Matrix Grid */}
-          <div className="absolute inset-0 opacity-[0.11] dark:opacity-[0.09] bg-[radial-gradient(#4374DA_1.1px,transparent_1.1px)] dark:bg-[radial-gradient(#96CCDE_1.1px,transparent_1.1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_95%_85%_at_50%_45%,#000_50%,transparent_100%)]" />
+          <div className="absolute inset-0 opacity-[0.11] dark:opacity-[0.09] bg-[radial-gradient(#4374DA_1.1px,transparent_1.1px)] dark:bg-[radial-gradient(#96CCDE_1.1px,transparent_1.1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_95%_85%_at_50%_45%,#000_50%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_95%_85%_at_50%_45%,#000_50%,transparent_100%)]" />
 
           {/* 3. Subtle Geodetic Horizon Alignment Guides */}
           <div className="absolute inset-0 flex items-center justify-center opacity-20 dark:opacity-15 pointer-events-none">
@@ -154,29 +237,29 @@ export default function HomePage() {
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />
 
-          {/* 6. Dense, Left-Aligned Calligraphic Debate Tapestry (Covering Left Column Only, Ending Before Logo Starts) */}
-          <div className="absolute top-0 bottom-0 left-0 w-full lg:w-[56%] xl:w-[52%] max-w-[780px] flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.072] dark:opacity-[0.095] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:linear-gradient(to_bottom,black_0%,black_70%,transparent_96%)] lg:[mask-image:linear-gradient(to_right,black_0%,black_65%,transparent_98%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_70%,transparent_96%)] lg:[-webkit-mask-image:linear-gradient(to_right,black_0%,black_65%,transparent_98%)]">
-            {/* Track 01: Political & Governance (Left-Aligned Drift) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+          {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
+          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.072] dark:opacity-[0.095] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
+            {/* Track 01: International Relations & Diplomacy */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
-                <span>সাংবিধানিক স্বৈরতন্ত্রের অবসান • বিচার বিভাগের নিরঙ্কুশ স্বাধীনতা ও ক্ষমতার পৃথকীকরণ • অবাধ ও নিরপেক্ষ নির্বাচন ব্যবস্থা • অর্থপাচার প্রতিরোধ ও জাতীয় সম্পদ রক্ষা • আমলাতান্ত্রিক জবাবদিহিতা •</span>
-                <span>রাজনৈতিক বন্দিমুক্তি ও বিরোধী মতের সুরক্ষা • স্থানীয় সরকার ব্যবস্থার পূর্ণ ক্ষমতায়ন • নাগরিক প্রতিরোধ ও গণতান্ত্রিক প্রতিষ্ঠান সংস্কার • তথ্যের অধিকার ও রাষ্ট্রীয় স্বচ্ছতা •</span>
+                <span>এই সংসদ উত্তর কোরিয়ার সাথে সম্পর্ক স্বাভাবিক করবে এবং নিষেধাজ্ঞা প্রত্যাহার করবে • চীন হিসেবে এই সংসদ সেনকাকু দ্বীপপুঞ্জের ওপর সব দাবি ত্যাগ করবে •</span>
+                <span>এই সংসদ বিশ্বাস করে, বসতিতে অভিনয় করতে অস্বীকারকারী শিল্পীদের ইসরায়েলের জরিমানা করা উচিত • এই সংসদ পশ্চিম বলকান কাস্টমস ইউনিয়নকে সমর্থন করে •</span>
               </div>
             </div>
 
-            {/* Track 02: Societal Problems & Injustice (Left-Aligned Drift Slow) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
-              <div className="animate-hero-stream-left-slow flex whitespace-nowrap gap-6 py-0.5">
-                <span>শিক্ষা ব্যবস্থার বাণিজ্যিকীকরণ রোধ • চরম শিক্ষিত বেকারত্ব ও মেধা পাচার সংকট • অনিয়ন্ত্রিত দ্রব্যমূল্য ও শ্রমিকের বাঁচার মতো মজুরি • সাম্প্রদায়িক সম্প্রীতি ও সংখ্যালঘু নিরাপত্তা •</span>
-                <span>নারীর নিরাপত্তা ও লিঙ্গভিত্তিক সহিংসতার অবসান • স্বাস্থ্যখাতে সিন্ডিকেট বিলোপ ও সর্বজনীন চিকিৎসা • বস্তিবাসী ও ছিন্নমূল মানুষের পুনর্বাসন • ডিজিটাল বৈষম্য নিরসন ও প্রান্তিক অন্তর্ভুক্তি •</span>
+            {/* Track 02: Science, AI & Bioethics */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-2">
+              <div className="animate-hero-stream-right-slow flex whitespace-nowrap gap-6 py-0.5">
+                <span>এই সংসদ ক্রিসপার-ক্যাস৯ প্রযুক্তির বাণিজ্যিক গবেষণা ও উন্নয়ন নিষিদ্ধ করবে • এই সংসদ সংবেদনশীল কৃত্রিম বুদ্ধিমত্তা তৈরির সব গবেষণা নিষিদ্ধ করবে •</span>
+                <span>এই সংসদ বিশ্বাস করে বার্ধক্য থামানোর উপায় আবিষ্কার মানবজাতির জন্য অভিশাপ হবে • এই সংসদ ঘরোয়া ড্রোন ব্যবহার নিষিদ্ধ করবে •</span>
               </div>
             </div>
 
-            {/* Track 03: Moral Dilemmas & Ethics (Left-Aligned Drift Fast) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 03: Economics & Labor */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-3">
               <div className="animate-hero-stream-left-fast flex whitespace-nowrap gap-6 py-0.5">
-                <span>উপযোগিতাবাদ বনাম মানবিক মর্যাদার অলঙ্ঘনীয় নীতি • কৃত্রিম বুদ্ধিমত্তা চালিত মারণাস্ত্র ও যুদ্ধের নৈতিক সীমা • জেনেটিক ইঞ্জিনিয়ারিং ও মানব ক্লোনিংয়ে জৈব-নৈতিক সংকট •</span>
-                <span>মৃত্যুদণ্ড রদের যৌক্তিকতা ও সংশোধনমূলক বিচারদর্শন • বৈশ্বিক শরণার্থী সংকট ও আশ্রয়ের মানবিক অধিকার • হুইসেলব্লোয়ার সুরক্ষা বনাম রাষ্ট্রীয় গোপনীয়তা •</span>
+                <span>এই সংসদ ঐতিহাসিকভাবে পিছিয়ে পড়া জনগোষ্ঠীকে ঋণ দিতে ব্যাংকগুলোকে ভর্তুকি দেবে • এই সংসদ বিশ্বাস করে ব্রাজিলের উচিত পেট্রোব্রাসকে সম্পূর্ণ বেসরকারিকরণ করা •</span>
+                <span>এই সংসদ উচ্চ বেকারত্বের সময়ে ন্যূনতম শ্রমমান সাময়িকভাবে শিথিল করবে • এই সংসদ গৃহক্রেতাদের জন্য সব সরকারি অনুদান ও কর ছাড় বাতিল করবে •</span>
               </div>
             </div>
 
@@ -188,27 +271,27 @@ export default function HomePage() {
               </svg>
             </div>
 
-            {/* Track 04: Ideology & Philosophical Paradigms (Left-Aligned Drift) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
-              <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
-                <span>গণতান্ত্রিক সমাজতন্ত্র ও সম্পদের সমবণ্টন • কল্যাণকামী রাষ্ট্র বনাম নিয়ন্ত্রণহীন করপোরেট পুঁজিবাদ • ধর্মনিরপেক্ষ বহুত্ববাদ ও জাতীয় ঐকমত্য • ব্যক্তিস্বাতন্ত্র্য বনাম সামষ্টিক কল্যাণ •</span>
-                <span>কর্তৃত্ববাদ ও ফ্যাসিবাদী মানসিকতার বিরুদ্ধে সামাজিক প্রতিরোধ • পরিবেশ-নারীবাদ ও প্রকৃতির অধিকার সংরক্ষণ • উত্তর-ঔপনিবেশিক সাংস্কৃতিক মুক্তি ও আত্মমর্যাদা •</span>
+            {/* Track 04: Criminal Justice & Law */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-2">
+              <div className="animate-hero-stream-right flex whitespace-nowrap gap-6 py-0.5">
+                <span>এই সংসদ চেষ্টাকৃত অপরাধ ও সংঘটিত অপরাধের সমান শাস্তি দেবে • এই সংসদ ফৌজদারি বিচার সরাসরি টেলিভিশনে সম্প্রচার করবে •</span>
+                <span>এই সংসদ ভার্চুয়াল জগতে অবতারের মাধ্যমে সংঘটিত অপরাধে ফৌজদারি আইন প্রয়োগ করবে • এই সংসদ পরিবেশবিরোধী অপরাধে সর্বজনীন এখতিয়ার প্রয়োগ করবে •</span>
               </div>
             </div>
 
-            {/* Track 05: Climate Justice & Ecology (Left-Aligned Drift Steady) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 05: Medical Ethics & Public Health */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left-steady flex whitespace-nowrap gap-6 py-0.5">
-                <span>জলবায়ু বাস্তুচ্যুত জনগোষ্ঠীর আন্তর্জাতিক পুনর্বাসন অধিকার • বহুজাতিক কর্পোরেশনের পরিবেশ দূষণ ও ক্ষতিপূরণ • কার্বন নিঃসরণ হ্রাসে উন্নত বিশ্বের ঐতিহাসিক দায় •</span>
-                <span>নদী দখল ও দূষণমুক্তকরণে আইনি সুরক্ষা • জীবাশ্ম জ্বালানি বর্জন ও নবায়নযোগ্য শক্তির রূপান্তর • টেকসই উন্নয়ন ও ভবিষ্যৎ প্রজন্মের জন্য প্রাকৃতিক ভারসাম্য •</span>
+                <span>এই সংসদ রাষ্ট্রীয় তত্ত্বাবধানে সাইকেডেলিক ওষুধ সেবনের কেন্দ্র তৈরি করবে • এই সংসদ বিশ্বাস করে চিকিৎসকরা ধর্মীয় বা নৈতিক কারণে চিকিৎসা দিতে অস্বীকৃতি জানাতে পারবেন •</span>
+                <span>এই সংসদ নৈতিক উৎকর্ষের ওষুধের গবেষণা ও উৎপাদন নিষিদ্ধ করবে • এই সংসদ প্লাসেবোর চেয়ে কার্যকর প্রমাণিত না হওয়া পর্যন্ত কোনো চিকিৎসার দাবি নিষিদ্ধ করবে •</span>
               </div>
             </div>
 
-            {/* Track 06: Free Speech & Media Independence (Left-Aligned Drift Fast) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 06: Art, Culture & Language */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-3">
               <div className="animate-hero-stream-left-fast flex whitespace-nowrap gap-6 py-0.5">
-                <span>বাকস্বাধীনতা ও গণমাধ্যমের বস্তুনিষ্ঠ স্বাধীনতা • স্বাধীন সাংবাদিকতা ও নজরদারি রাষ্ট্রের অবসান • তথ্যের অবাধ প্রবাহ বনাম সাইবার সেন্সরশিপ • মুক্তচিন্তার বিকাশ ও পরমতসহিষ্ণুতা •</span>
-                <span>বুদ্ধিবৃত্তিক গোলামি থেকে মুক্তি • সামাজিক যোগাযোগমাধ্যমে অপতথ্য ও সত্যের অন্বেষণ • মতপ্রকাশের অধিকার রক্ষায় তরুণদের ভূমিকা • নির্ভীক সংলাপের মুক্তমঞ্চ •</span>
+                <span>এই সংসদ ইংরেজির মতো বৈশ্বিক ভাষার উত্থানে অনুশোচনা প্রকাশ করে • এই সংসদ সেকেলে কুসংস্কারাচ্ছন্ন পুরোনো উপন্যাস ও চলচ্চিত্রের ধারাবাহিক চর্চাকে সমর্থন করে •</span>
+                <span>এই সংসদ জাতীয় সংগীত ও রাষ্ট্রীয় আচার-অনুষ্ঠানের মাধ্যমে জাতীয় পরিচয় গড়ে তোলার বিষয়ে অনুশোচনা করে •</span>
               </div>
             </div>
 
@@ -222,27 +305,27 @@ export default function HomePage() {
               </svg>
             </div>
 
-            {/* Track 07: Economics & Wealth Disparity (Left-Aligned Drift Slow) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
-              <div className="animate-hero-stream-left-slow flex whitespace-nowrap gap-6 py-0.5">
-                <span>তীব্র ধনী-দরিদ্র বৈষম্য বিলোপ • কর ফাঁকি ও ব্যাংকিং খাতের লুটপাট প্রতিরোধ • ক্ষুদ্র ও মাঝারি উদ্যোক্তাদের সুরক্ষা • গ্রামীণ কৃষক ও কৃষিপণ্যের ন্যায্যমূল্য নিশ্চিতকরণ •</span>
-                <span>সার্বজনীন সামাজিক নিরাপত্তা বেষ্টনী • পুঁজিবাদী একচেটিয়া আধিপত্য খর্ব • জাতীয় আয়ের সমতাভিত্তিক বণ্টন • অর্থনৈতিক সার্বভৌমত্ব ও টেকসই উন্নয়ন মডেল •</span>
+            {/* Track 07: Politics & Democracy */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
+              <div className="animate-hero-stream-right-slow flex whitespace-nowrap gap-6 py-0.5">
+                <span>চীনা কমিউনিস্ট পার্টি হিসেবে এই সংসদ স্থানীয় নির্বাচনে অবাধ ও প্রতিদ্বন্দ্বিতাপূর্ণ নির্বাচনের অনুমতি দেবে • এই সংসদ ইউরোপীয় বামপন্থীদের কল্যাণরাষ্ট্র সম্প্রসারণের আহ্বান জানায় •</span>
+                <span>এই সংসদ বিশ্বাস করে সম্পদের অনুপাতে অতিরিক্ত ভোট কেনার সুযোগ থাকা উচিত • এই সংসদ অভিবাসীদের বৈধতার বিনিময়ে সীমান্ত প্রাচীর মেনে নেবে •</span>
               </div>
             </div>
 
-            {/* Track 08: Rule of Law & Human Rights (Left-Aligned Drift) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 08: Education & Campus Speech */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-2">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
-                <span>আইনের চোখে সকলের সমতা • বিচারবহির্ভূত হত্যাকাণ্ড ও গুমের স্থায়ী অবসান • ফেয়ার ট্রায়াল ও অভিযুক্তের আইনি অধিকার • জেলখানার সংস্কার ও মানবিক আচরণ •</span>
-                <span>প্রশাসনের দলীয়করণ রোধ • নাগরিক অধিকার নিশ্চিতকরণে মানবাধিকার কমিশনের স্বাধীনতা • শোষণমুক্ত সাম্যবাদী সমাজ বিনির্মাণ • জনস্বার্থ রক্ষা ও সুশাসন •</span>
+                <span>এই সংসদ কেবল আর্থিক প্রয়োজনের ভিত্তিতে বৃত্তি ও আর্থিক সহায়তা বরাদ্দ করবে • এই সংসদ বিশ্ববিদ্যালয় ক্যাম্পাসে সেফ-স্পেস আন্দোলনের বাকস্বাধীনতা সীমিত করায় অনুশোচনা করে •</span>
+                <span>এই সংসদ বিশ্বাস করে স্কুলের পাঠ্যক্রমে জাতীয় গৌরবকে গুরুত্ব দেওয়া উচিত • এই সংসদ সাধারণ মানুষের ইতিহাস চর্চার পরিবর্তে মহান ব্যক্তিদের ইতিহাসকে প্রাধান্য দেয় •</span>
               </div>
             </div>
 
-            {/* Track 09: Parliamentary Debate Mechanics (Left-Aligned Drift Fast) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
-              <div className="animate-hero-stream-left-fast flex whitespace-nowrap gap-6 py-0.5">
-                <span>মাননীয় স্পিকার • পয়েন্ট অব ইনফরমেশন • তুলনামূলক বিশ্লেষণ ও নীতিগত অবস্থান • বিকল্প প্রস্তাবনা ও কার্যকর বাস্তবায়ন মডেল • কার্যকারণ সম্পর্ক প্রতিষ্ঠা •</span>
-                <span>যুক্তিখণ্ডন ও রিবার্টাল • উইপ সামারি স্পিচ • অ্যাডজুডিকেশন কোর ও বিচারকের নিরপেক্ষতা • প্রমাণের নীতিগত দায়ভার • ফ্রমিং ও প্রত্যক্ষ সংঘর্ষ •</span>
+            {/* Track 09: Feminism & Social Equity */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-3">
+              <div className="animate-hero-stream-right flex whitespace-nowrap gap-6 py-0.5">
+                <span>এই সংসদ বিশ্বাস করে সুবিধাপ্রাপ্ত নারীরা ইতিবাচক বৈষম্যমূলক কোটার সুবিধা ত্যাগ করলে বিশ্ব আরও সুন্দর হবে • এই সংসদ ‘লিন ইন’ আন্দোলনকে সমর্থন করে •</span>
+                <span>এই সংসদ বিশ্বাস করে নারীদের উচিত প্রথাগত সৌজন্যমূলক আচরণ প্রত্যাখ্যান করা • এই সংসদ গণমাধ্যমে সমান উপস্থাপনার দাবি জানায় •</span>
               </div>
             </div>
 
@@ -254,27 +337,27 @@ export default function HomePage() {
               </svg>
             </div>
 
-            {/* Track 10: National Circuit & 64 Districts (Left-Aligned Drift Steady) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 10: Sports & Public Policy */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left-steady flex whitespace-nowrap gap-6 py-0.5">
-                <span>ঢাকা • চট্টগ্রাম • রাজশাহী • খুলনা • সিলেট • বরিশাল • রংপুর • ময়মনসিংহ • ৬৪ জেলা সংযোগ সার্কিট • স্কুল, কলেজ ও বিশ্ববিদ্যালয়ের যৌথ মুক্তমঞ্চ •</span>
-                <span>টিম বিল্ডার ড্রাফট পুল • এশিয়ান পার্লামেন্টারি ৩ বনাম ৩ • ব্রিটিশ পার্লামেন্টারি চ্যাম্পিয়নশিপ • তৃণমূল থেকে আন্তর্জাতিক মঞ্চ • সর্বজনীন বিতর্ক আন্দোলন •</span>
+                <span>এই সংসদ বিশ্বাস করে ক্রীড়া লিগগুলোর ধনী দলগুলোর ওপর কর বসিয়ে দরিদ্র দলগুলোর মধ্যে বণ্টন করা উচিত • এই সংসদ ফুটবলের অতি-বাণিজ্যিকীকরণে অনুশোচনা করে •</span>
+                <span>এই সংসদ পেশাদার দলের স্টেডিয়াম নির্মাণে সরকারি তহবিল ব্যবহার নিষিদ্ধ করবে • এই সংসদ ক্রীড়াবিদদের লিঙ্গ পরীক্ষা নিষিদ্ধ করবে •</span>
               </div>
             </div>
 
-            {/* Track 11: Youth Leadership & Moral Clarity (Left-Aligned Drift Slow) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 11: Urban Policing & Environment */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-2">
               <div className="animate-hero-stream-left-slow flex whitespace-nowrap gap-6 py-0.5">
-                <span>তারুণ্যের বলিষ্ঠ কণ্ঠস্বর • আগামীর নেতৃত্ব ও আত্মবিশ্বাস • যুক্তিনির্ভর প্রজন্ম বিনির্মাণ • সমালোচনামূলক মনন ও বিজ্ঞানমনস্কতা • মেধার সর্বোচ্চ মূল্যায়ন •</span>
-                <span>আত্মমর্যাদাশীল ভবিষ্যৎ বিনির্মাণ • অন্ধবিশ্বাস ও ধর্মান্ধতার বিরুদ্ধে বিবেকী প্রতিরোধ • সহমর্মিতা ও জাতীয় ঐক্য • সত্য ও সুন্দরের সার্বক্ষণিক সাধনা •</span>
+                <span>এই সংসদ উচ্চ অপরাধপ্রবণ শহরে ‘আই ইন দ্য স্কাই’ নজরদারি পুলিশিং সমর্থন করে • এই সংসদ জলবায়ু পরিবর্তনের নিশ্চয়তা বাড়িয়ে বলা বিজ্ঞানীদের সমর্থন করে •</span>
+                <span>এই সংসদ সংঘাতপূর্ণ অঞ্চলের কাছাকাছি দেশগুলোর শরণার্থীদের সামরিক সেবার শর্তে আশ্রয় দেওয়ার প্রস্তাব করে •</span>
               </div>
             </div>
 
-            {/* Track 12: BDS Official Signature Philosophy (Left-Aligned Drift) */}
-            <div className="w-full overflow-hidden flex justify-start text-left">
+            {/* Track 12: Debate Circuit & BDS */}
+            <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-3">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
-                <span>বিতর্ক হোক সবার জন্য উন্মুক্ত • প্রাতিষ্ঠানিক আভিজাত্য • যুক্তিই মুক্তি • ন্যায়ের অন্বেষণ ও নৈতিক উচ্চতা • বাংলাদেশ ডিবেটার্স সোসাইটি •</span>
-                <span>মুক্তবুদ্ধির চর্চা • চিন্তার বিপ্লবী অভিযাত্রা • সুযোগ উন্মুক্ত সবার জন্য • বহুত্ববাদী সমাজ ও মানবিক বোধের বিজয় • গণতান্ত্রিক বাংলাদেশ বিনির্মাণ •</span>
+                <span>এই সংসদ বড় ক্রীড়া আসর আয়োজনের আগে স্থানীয় গণভোট বাধ্যতামূলক করবে • এই সংসদ শক্তিশালী কৃত্রিম বুদ্ধিমত্তা নিষিদ্ধে আচরণবিধি প্রণয়ন করবে •</span>
+                <span>বিতর্ক হোক সবার জন্য উন্মুক্ত • বাংলাদেশ ডিবেটার্স সোসাইটি • যুক্তি, তথ্য ও নৈতিকতার মুক্তমঞ্চ •</span>
               </div>
             </div>
           </div>
@@ -661,7 +744,7 @@ export default function HomePage() {
       <section id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
-          className="absolute -top-12 -bottom-12 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)]"
+          className="absolute -top-12 -bottom-12 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)]"
           aria-hidden="true"
         >
           {/* 1. Authentic Bangladeshi Topographic Elevation Contours */}
@@ -1004,8 +1087,8 @@ export default function HomePage() {
                 src="/images/bds-executive-committee-2026-27.jpg"
                 alt="Bangladesh Debaters Society Executive Committee 2026–27"
                 className="w-full h-auto object-contain block transition-transform duration-500 group-hover:scale-[1.015]"
-                loading="eager"
-                decoding="sync"
+                loading="lazy"
+                decoding="async"
               />
             </Link>
           </div>

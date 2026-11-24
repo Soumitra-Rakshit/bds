@@ -1,22 +1,30 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
-import MobileDrawer from "./MobileDrawer";
-import PreRegisterModal from "./PreRegisterModal";
 import RoutePreloader from "./RoutePreloader";
+import CacheEngineBootstrap from "./CacheEngineBootstrap";
 import HapticsListener from "./HapticsListener";
+import FluidInputListener from "./FluidInputListener";
+import ScrollHeaderBlur from "./ScrollHeaderBlur";
+import PerformanceGuard from "./PerformanceGuard";
 import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal } from "@/context/PortalContext";
 import { recordTrafficHit } from "@/lib/trafficAnalytics";
+import { sendTrafficPing } from "@/lib/trafficClient";
+
+const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
+const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const { isAdminPortal } = usePortal();
 
   // Multi-tier backend verification: context flag, path, search param, or subdomain host
@@ -42,9 +50,36 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     isClientSubdomain;
 
   useEffect(() => {
-    if (!isAdmin) {
-      recordTrafficHit(pathname);
-    }
+    if (isAdmin) return;
+
+    // Send initial page hit beacon
+    recordTrafficHit(pathname);
+
+    // Maintain live presence heartbeat every 45s while the tab is active/visible
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const interval = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        navigator.onLine !== false &&
+        !nav.connection?.saveData
+      ) {
+        sendTrafficPing(pathname, true);
+      }
+    }, 45000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        sendTrafficPing(pathname, true);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [pathname, isAdmin]);
 
   // Dynamic Browser Tab Title Synchronization
@@ -82,7 +117,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     document.title = matchedTitle;
   }, [pathname]);
 
-  // Adaptive Favicon Synchronization: dynamically swaps favicon based on browser/OS color scheme & in-app theme
+  // Adaptive Favicon Synchronization: swaps favicon only when dark/light mode actually changes
+  const lastDarkStateRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -92,35 +128,32 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         (!document.documentElement.classList.contains("light") &&
           window.matchMedia("(prefers-color-scheme: dark)").matches);
 
+      if (lastDarkStateRef.current === isDark) return;
+      lastDarkStateRef.current = isDark;
+
       const lightFavicon = "/favicon-light-32x32.png";
       const darkFavicon = "/favicon-dark-32x32.png";
       const selectedIcon = isDark ? darkFavicon : lightFavicon;
 
-      // 1. Remove ALL existing icon links in head to force browser cache reset & tab re-paint
-      const oldIcons = document.querySelectorAll(
-        "link[rel*='icon'], link[rel='apple-touch-icon'], link[rel='shortcut icon']"
-      );
-      oldIcons.forEach((el) => el.remove());
+      let link = document.getElementById("bds-dynamic-favicon") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement("link");
+        link.id = "bds-dynamic-favicon";
+        link.rel = "icon";
+        link.type = "image/png";
+        link.sizes = "32x32";
+        document.head.appendChild(link);
+      }
+      link.href = selectedIcon;
 
-      // 2. Append fresh icon link tags with cache-busting timestamp
-      const version = Date.now();
-      const link = document.createElement("link");
-      link.rel = "icon";
-      link.type = "image/png";
-      link.sizes = "32x32";
-      link.href = `${selectedIcon}?v=${version}`;
-      document.head.appendChild(link);
-
-      const shortcutLink = document.createElement("link");
-      shortcutLink.rel = "shortcut icon";
-      shortcutLink.type = "image/png";
-      shortcutLink.href = `${selectedIcon}?v=${version}`;
-      document.head.appendChild(shortcutLink);
-
-      const appleLink = document.createElement("link");
-      appleLink.rel = "apple-touch-icon";
-      appleLink.href = isDark ? `/favicon-dark.png?v=${version}` : `/apple-touch-icon.png?v=${version}`;
-      document.head.appendChild(appleLink);
+      let appleLink = document.getElementById("bds-dynamic-apple-icon") as HTMLLinkElement | null;
+      if (!appleLink) {
+        appleLink = document.createElement("link");
+        appleLink.id = "bds-dynamic-apple-icon";
+        appleLink.rel = "apple-touch-icon";
+        document.head.appendChild(appleLink);
+      }
+      appleLink.href = isDark ? "/favicon-dark.png" : "/apple-touch-icon.png";
     };
 
     setFavicon();
@@ -153,17 +186,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   } = useCMS();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
 
   if (isAdmin) {
     return (
-      <div id="bds-admin-portal-wrapper" className="min-h-screen w-full bg-slate-950 text-slate-100 antialiased font-sans">
+      <div id="bds-admin-portal-wrapper" className="min-h-screen min-h-[100dvh] w-full bg-[#F8F8F9] text-[#15171A] antialiased">
         {children}
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between overflow-x-clip">
+    <div className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between bds-shell-clip">
       {/* 🌌 Ambient Glass Canvas Background Mesh (eliminates flat #FFFFFF, provides optical depth behind cards) */}
       <div
         aria-hidden="true"
@@ -171,22 +205,47 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       >
         <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
         
-        {/* 🎨 BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
-        <div className="absolute -top-[20%] -left-[10%] w-[65vw] h-[65vw] max-w-[850px] max-h-[850px] rounded-full bg-[#4374DA]/[0.08] dark:bg-[#293581]/[0.07] blur-[140px]" />
-        <div className="absolute top-[35%] -right-[15%] w-[60vw] h-[60vw] max-w-[800px] max-h-[800px] rounded-full bg-[#96CCDE]/[0.12] dark:bg-[#4374DA]/[0.04] blur-[130px]" />
-        <div className="absolute -bottom-[15%] left-[20%] w-[70vw] h-[70vw] max-w-[900px] max-h-[900px] rounded-full bg-[#D1E8E7]/[0.22] dark:bg-[#0D182E]/[0.12] blur-[150px]" />
+        {/* 🎨 BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) via zero-blur radial gradients */}
+        <div
+          className="absolute -top-[20%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
+          style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
+        />
+        <div
+          className="absolute -top-[20%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
+          style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
+        />
+        <div
+          className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] dark:hidden"
+          style={{ background: "radial-gradient(circle, rgba(150,204,222,0.16) 0%, rgba(150,204,222,0.04) 45%, transparent 72%)" }}
+        />
+        <div
+          className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] hidden dark:block"
+          style={{ background: "radial-gradient(circle, rgba(67,116,218,0.07) 0%, rgba(67,116,218,0.02) 45%, transparent 72%)" }}
+        />
+        <div
+          className="absolute -bottom-[15%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] dark:hidden"
+          style={{ background: "radial-gradient(circle, rgba(209,232,231,0.26) 0%, rgba(209,232,231,0.08) 45%, transparent 72%)" }}
+        />
+        <div
+          className="absolute -bottom-[15%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] hidden dark:block"
+          style={{ background: "radial-gradient(circle, rgba(13,24,46,0.22) 0%, rgba(13,24,46,0.06) 45%, transparent 72%)" }}
+        />
         
         {/* Subtle Ambient Grain Texture across page canvas */}
         <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />
       </div>
 
       <RoutePreloader />
+      <CacheEngineBootstrap />
       <HapticsListener />
+      <FluidInputListener />
+      <ScrollHeaderBlur />
+      <PerformanceGuard />
       
       <Header />
       
       <PullToRefresh>
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3 lg:pt-4 pb-4 sm:pb-6 lg:pb-8 flex-1 w-full">
+        <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-2 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-8 lg:pt-10"} pb-4 sm:pb-6 lg:pb-8 flex-1 w-full`}>
           <MobilePageTransition>
             {children}
           </MobilePageTransition>
@@ -196,21 +255,36 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <Footer />
 
       {/* Floating Liquid-Glass Mobile Bottom Dock (Hidden on PC/Desktop) */}
-      <MobileBottomDock onToggleDrawer={() => setDrawerOpen(true)} />
-
-      {/* Mobile Drawer (Non-Redundant Secondary Gateway) */}
-      <MobileDrawer
-        isOpen={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onOpenRegisterModal={openPreRegisterModal}
+      <MobileBottomDock
+        isDrawerOpen={drawerOpen}
+        onCloseDrawer={() => setDrawerOpen(false)}
+        onToggleDrawer={() => {
+          if (drawerOpen) {
+            setDrawerOpen(false);
+          } else {
+            setDrawerMounted(true);
+            requestAnimationFrame(() => setDrawerOpen(true));
+          }
+        }}
       />
 
-      {/* Phased Pre-Registration Modal (Triggered across BDS Tournaments) */}
-      <PreRegisterModal
-        isOpen={isPreRegisterModalOpen}
-        tournamentTitle={preRegisterTournamentTitle}
-        onClose={closePreRegisterModal}
-      />
+      {/* Mobile Drawer (Non-Redundant Secondary Gateway, lazy-loaded on first tap) */}
+      {drawerMounted && (
+        <MobileDrawer
+          isOpen={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          onOpenRegisterModal={openPreRegisterModal}
+        />
+      )}
+
+      {/* Phased Pre-Registration Modal (Lazy-loaded when opened) */}
+      {isPreRegisterModalOpen && (
+        <PreRegisterModal
+          isOpen={isPreRegisterModalOpen}
+          tournamentTitle={preRegisterTournamentTitle}
+          onClose={closePreRegisterModal}
+        />
+      )}
     </div>
   );
 }

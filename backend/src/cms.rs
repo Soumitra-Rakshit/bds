@@ -1,0 +1,1001 @@
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use std::net::SocketAddr;
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, State};
+use axum::http::header::CACHE_CONTROL;
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use rand::Rng;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use tokio::sync::{Mutex, RwLock};
+
+use crate::auth::is_admin_request_async;
+use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt, verify_csrf_request};
+use crate::state::{atomic_write_json, now_millis, AppState};
+
+pub const PUBLIC_KEYS: &[&str] = &[
+    "brand",
+    "contact",
+    "socials",
+    "tournaments",
+    "circuitTournaments",
+    "notices",
+    "leadership",
+    "resources",
+    "formFields",
+];
+
+const MAX_CMS_BODY_BYTES: usize = 6 * 1024 * 1024;
+const SUBMIT_WINDOW_MS: i64 = 60 * 60 * 1000;
+const SUBMIT_MAX_PER_WINDOW: usize = 5;
+const MAX_SUBMIT_QUEUE: usize = 200;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashEntry {
+    pub id: String,
+    pub entity_type: String,
+    pub item: Value,
+    pub deleted_at: i64,
+    #[serde(default)]
+    pub deleted_by: String,
+}
+
+fn default_trash_retention_days() -> u32 {
+    30
+}
+
+pub fn clamp_retention_days(days: u32) -> u32 {
+    days.clamp(1, 365)
+}
+
+pub fn purge_expired_trash(trash: &mut Vec<TrashEntry>, retention_days: u32, now_ms: i64) -> usize {
+    let days = clamp_retention_days(retention_days) as i64;
+    let cutoff = now_ms.saturating_sub(days * 86_400_000);
+    let before = trash.len();
+    trash.retain(|entry| entry.deleted_at > cutoff);
+    before.saturating_sub(trash.len())
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CmsSnapshot {
+    #[serde(default)]
+    pub version: i64,
+    #[serde(default)]
+    pub data: Option<Map<String, Value>>,
+    #[serde(default)]
+    pub submissions: Vec<Value>,
+    #[serde(default)]
+    pub trash: Vec<TrashEntry>,
+    #[serde(default = "default_trash_retention_days")]
+    #[serde(rename = "trashRetentionDays")]
+    pub trash_retention_days: u32,
+}
+
+struct CachedCms {
+    modified: Option<SystemTime>,
+    snap: CmsSnapshot,
+}
+
+pub struct CmsState {
+    file_path: PathBuf,
+    cache: RwLock<Option<CachedCms>>,
+    pub write_lock: Mutex<()>,
+    submit_hits: RwLock<HashMap<String, Vec<i64>>>,
+}
+
+impl CmsState {
+    pub fn new(data_dir: &Path) -> Self {
+        Self {
+            file_path: data_dir.join("cms-content.json"),
+            cache: RwLock::new(None),
+            write_lock: Mutex::new(()),
+            submit_hits: RwLock::new(HashMap::new()),
+        }
+    }
+
+    pub async fn read_store(&self) -> CmsSnapshot {
+        let modified = std::fs::metadata(&self.file_path)
+            .ok()
+            .and_then(|m| m.modified().ok());
+
+        if let Some(mtime) = modified {
+            let cache_guard = self.cache.read().await;
+            if let Some(cached) = cache_guard.as_ref() {
+                if cached.modified == Some(mtime) {
+                    return cached.snap.clone();
+                }
+            }
+        }
+
+        let Ok(raw) = std::fs::read_to_string(&self.file_path) else {
+            return CmsSnapshot::default();
+        };
+
+        let Ok(parsed) = serde_json::from_str::<Value>(&raw) else {
+            return CmsSnapshot::default();
+        };
+
+        let version = parsed
+            .get("version")
+            .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+            .unwrap_or(0);
+
+        let data = parsed
+            .get("data")
+            .and_then(|v| v.as_object())
+            .cloned();
+
+        let submissions = parsed
+            .get("submissions")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        let trash: Vec<TrashEntry> = parsed
+            .get("trash")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+
+        let trash_retention_days = parsed
+            .get("trashRetentionDays")
+            .and_then(|v| v.as_u64())
+            .map(|d| clamp_retention_days(d as u32))
+            .unwrap_or_else(default_trash_retention_days);
+
+        let snap = CmsSnapshot {
+            version,
+            data,
+            submissions,
+            trash,
+            trash_retention_days,
+        };
+
+        let mut cache_guard = self.cache.write().await;
+        *cache_guard = Some(CachedCms {
+            modified,
+            snap: snap.clone(),
+        });
+
+        snap
+    }
+
+    pub async fn write_store(&self, snap: CmsSnapshot) -> std::io::Result<()> {
+        let bytes = serde_json::to_vec(&snap).map_err(std::io::Error::other)?;
+        atomic_write_json(&self.file_path, &bytes)?;
+
+        let modified = std::fs::metadata(&self.file_path)
+            .ok()
+            .and_then(|m| m.modified().ok());
+        let mut cache_guard = self.cache.write().await;
+        *cache_guard = Some(CachedCms { modified, snap });
+        Ok(())
+    }
+
+    pub fn start_trash_purger(state: Arc<AppState>) {
+        tokio::spawn(async move {
+            loop {
+                if state.agents_state.get().await.auto_trash_purger_enabled {
+                    let _guard = state.cms_state.write_lock.lock().await;
+                    let mut snap = state.cms_state.read_store().await;
+                    let removed = purge_expired_trash(
+                        &mut snap.trash,
+                        snap.trash_retention_days,
+                        now_millis(),
+                    );
+                    if removed > 0 {
+                        snap.version = now_millis().max(snap.version + 1);
+                        if let Err(err) = state.cms_state.write_store(snap).await {
+                            tracing::warn!("Failed to persist purged trash: {err}");
+                        } else {
+                            tracing::info!("Auto-purged {removed} expired trash item(s).");
+                        }
+                    }
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
+            }
+        });
+    }
+}
+
+fn with_no_store(mut resp: Response) -> Response {
+    resp.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("no-store, max-age=0"),
+    );
+    resp
+}
+
+pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let mut snap = state.cms_state.read_store().await;
+    let can_edit = is_admin_request_async(&headers, &state).await;
+    if can_edit && !snap.trash.is_empty() {
+        let now = now_millis();
+        let mut probe = snap.trash.clone();
+        if purge_expired_trash(&mut probe, snap.trash_retention_days, now) > 0 {
+            let _guard = state.cms_state.write_lock.lock().await;
+            let mut latest = state.cms_state.read_store().await;
+            if purge_expired_trash(&mut latest.trash, latest.trash_retention_days, now) > 0 {
+                latest.version = now.max(latest.version + 1);
+                if state.cms_state.write_store(latest.clone()).await.is_ok() {
+                    snap = latest;
+                }
+            }
+        }
+    }
+    let submissions = if can_edit { snap.submissions } else { Vec::new() };
+    let trash = if can_edit { snap.trash } else { Vec::new() };
+    let trash_retention_days = if can_edit { snap.trash_retention_days } else { 30 };
+
+    let resp = Json(serde_json::json!({
+        "version": snap.version,
+        "data": snap.data,
+        "canEdit": can_edit,
+        "submissions": submissions,
+        "trash": trash,
+        "trashRetentionDays": trash_retention_days,
+    }))
+    .into_response();
+
+    with_no_store(resp)
+}
+
+pub async fn put_cms(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_admin_request_async(&headers, &state).await {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Session expired. Please log in again."
+            })),
+        )
+            .into_response();
+    }
+
+    if !verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Invalid security token."
+            })),
+        )
+            .into_response();
+    }
+
+    if body.len() > MAX_CMS_BODY_BYTES {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Content is too large."
+            })),
+        )
+            .into_response();
+    }
+
+    let parsed: Value = match serde_json::from_slice(&body) {
+        Ok(v) => v,
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Could not save content."
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let Some(incoming) = parsed.get("data").and_then(|v| v.as_object()) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Invalid payload."
+            })),
+        )
+            .into_response();
+    };
+
+    let _guard = state.cms_state.write_lock.lock().await;
+    let prev = state.cms_state.read_store().await;
+    let mut data = prev.data.unwrap_or_default();
+
+    for &key in PUBLIC_KEYS {
+        if let Some(val) = incoming.get(key) {
+            if !val.is_null() {
+                if key == "circuitTournaments" {
+                    if let Some(arr) = val.as_array() {
+                        let (deduped, _) =
+                            crate::fb_calendar_sync::deduplicate_tournaments(arr.clone());
+                        data.insert(key.to_string(), Value::Array(deduped));
+                        continue;
+                    }
+                }
+                data.insert(key.to_string(), val.clone());
+            }
+        }
+    }
+
+    let circuit_ids: HashSet<String> = data
+        .get("circuitTournaments")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item.get("id").and_then(|id| id.as_str()).map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let submissions: Vec<Value> = prev
+        .submissions
+        .into_iter()
+        .filter(|s| {
+            s.get("id")
+                .and_then(|id| id.as_str())
+                .map(|id| !circuit_ids.contains(id))
+                .unwrap_or(true)
+        })
+        .collect();
+
+    let mut trash = parsed
+        .get("trash")
+        .and_then(|v| serde_json::from_value::<Vec<TrashEntry>>(v.clone()).ok())
+        .unwrap_or(prev.trash);
+    let trash_retention_days = parsed
+        .get("trashRetentionDays")
+        .and_then(|v| v.as_u64())
+        .map(|d| clamp_retention_days(d as u32))
+        .unwrap_or(prev.trash_retention_days);
+    purge_expired_trash(&mut trash, trash_retention_days, now_millis());
+
+    let version = now_millis().max(prev.version + 1);
+    if let Err(err) = state
+        .cms_state
+        .write_store(CmsSnapshot {
+            version,
+            data: Some(data),
+            submissions,
+            trash,
+            trash_retention_days,
+        })
+        .await
+    {
+        tracing::error!("Failed to persist CMS store: {err}");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Could not save content."
+            })),
+        )
+            .into_response();
+    }
+
+    let resp = Json(serde_json::json!({
+        "success": true,
+        "version": version,
+    }))
+    .into_response();
+
+    with_no_store(resp)
+}
+
+fn clean_str(val: Option<&Value>, max_chars: usize) -> String {
+    let Some(s) = val.and_then(|v| v.as_str()) else {
+        return String::new();
+    };
+    let replaced: String = s
+        .chars()
+        .map(|c| if (c as u32) <= 0x1f { ' ' } else { c })
+        .collect();
+    replaced.trim().chars().take(max_chars).collect()
+}
+
+fn clean_url(val: Option<&Value>) -> String {
+    let s = clean_str(val, 500);
+    if s.is_empty() || s.to_uppercase() == "TBA" {
+        return s;
+    }
+    let lower = s.to_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") || s.starts_with("/uploads/") {
+        s
+    } else {
+        String::new()
+    }
+}
+
+fn parse_total_slots(val: Option<&Value>) -> Value {
+    match val {
+        Some(Value::String(s)) if s == "TBA" => Value::String("TBA".to_string()),
+        Some(Value::Number(n)) => {
+            let num = n.as_f64().unwrap_or(0.0).clamp(0.0, 1000.0) as i64;
+            Value::Number(num.into())
+        }
+        Some(Value::String(s)) => {
+            let num = s.trim().parse::<f64>().unwrap_or(0.0);
+            let clamped = if num.is_nan() {
+                0
+            } else {
+                num.clamp(0.0, 1000.0) as i64
+            };
+            Value::Number(clamped.into())
+        }
+        _ => Value::Number(0.into()),
+    }
+}
+
+fn random_base36(len: usize) -> String {
+    const CHARS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut rng = rand::thread_rng();
+    (0..len)
+        .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+        .collect()
+}
+
+pub async fn submit_cms(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if body.len() > 64 * 1024 {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Submission payload too large."
+            })),
+        )
+            .into_response();
+    }
+
+    let ip = extract_verified_client_ip(Some(peer), &headers, &state);
+    let now = now_millis();
+
+    let recent: Vec<i64> = if is_dev_localhost_exempt(&ip, &state) {
+        Vec::new()
+    } else {
+        let hits = state.cms_state.submit_hits.read().await;
+        hits.get(&ip)
+            .map(|list| {
+                list.iter()
+                    .copied()
+                    .filter(|t| now - *t < SUBMIT_WINDOW_MS)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+
+    if recent.len() >= SUBMIT_MAX_PER_WINDOW {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Too many submissions. Please try again later."
+            })),
+        )
+            .into_response();
+    }
+
+    let parsed: Value = match serde_json::from_slice(&body) {
+        Ok(v) => v,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Could not submit."
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    if parsed.get("hp_website").and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty())
+        || parsed.get("bds_hp_address").and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty())
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Automated submission rejected."
+            })),
+        )
+            .into_response();
+    }
+
+    let it = parsed.get("item");
+    let title = clean_str(it.and_then(|o| o.get("title")), 160);
+    let organizer = clean_str(it.and_then(|o| o.get("organizer")), 160);
+
+    if title.is_empty() || organizer.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Title and organizer are required."
+            })),
+        )
+            .into_response();
+    }
+
+    let categories: Vec<String> = it
+        .and_then(|o| o.get("categories"))
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|c| clean_str(Some(c), 40))
+                .filter(|s| !s.is_empty())
+                .take(6)
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let loc_raw = it
+        .and_then(|o| o.get("locationType"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("Offline");
+    let location_type = match loc_raw {
+        "Offline" | "Online" | "Hybrid" | "TBA" => loc_raw,
+        _ => "Offline",
+    };
+
+    let total_slots = parse_total_slots(it.and_then(|o| o.get("totalSlots")));
+    let city = {
+        let c = clean_str(it.and_then(|o| o.get("city")), 80);
+        if c.is_empty() {
+            "TBA".to_string()
+        } else {
+            c
+        }
+    };
+    let format = {
+        let f = clean_str(it.and_then(|o| o.get("format")), 60);
+        if f.is_empty() {
+            "AP".to_string()
+        } else {
+            f
+        }
+    };
+    let team_fee = {
+        let tf = clean_str(it.and_then(|o| o.get("teamFee")), 60);
+        if tf.is_empty() {
+            "TBA".to_string()
+        } else {
+            tf
+        }
+    };
+
+    let item_id = format!("circuit-sub-{now}-{}", random_base36(5));
+    let mut item = serde_json::json!({
+        "id": item_id,
+        "title": title,
+        "organizer": organizer,
+        "locationType": location_type,
+        "city": city,
+        "venue": clean_str(it.and_then(|o| o.get("venue")), 200),
+        "venueMapUrl": clean_url(it.and_then(|o| o.get("venueMapUrl"))),
+        "isLocationTba": it.and_then(|o| o.get("isLocationTba")).and_then(|v| v.as_bool()).unwrap_or(false),
+        "category": categories.join(", "),
+        "categories": categories,
+        "format": format,
+        "startDate": clean_str(it.and_then(|o| o.get("startDate")), 20),
+        "endDate": clean_str(it.and_then(|o| o.get("endDate")), 20),
+        "dates": clean_str(it.and_then(|o| o.get("dates")), 80),
+        "teamFee": team_fee,
+        "isFeeTba": it.and_then(|o| o.get("isFeeTba")).and_then(|v| v.as_bool()).unwrap_or(false),
+        "totalSlots": total_slots,
+        "isSlotsTba": it.and_then(|o| o.get("isSlotsTba")).and_then(|v| v.as_bool()).unwrap_or(false),
+        "facebookEventUrl": clean_url(it.and_then(|o| o.get("facebookEventUrl"))),
+        "isFacebookUrlTba": it.and_then(|o| o.get("isFacebookUrlTba")).and_then(|v| v.as_bool()).unwrap_or(false),
+        "preRegUrl": clean_url(it.and_then(|o| o.get("preRegUrl"))),
+        "isPreRegTba": it.and_then(|o| o.get("isPreRegTba")).and_then(|v| v.as_bool()).unwrap_or(false),
+        "imageUrl": clean_url(it.and_then(|o| o.get("imageUrl"))),
+        "description": clean_str(it.and_then(|o| o.get("description")), 2000),
+        "status": "Pending Review",
+    });
+
+    if !state.agents_state.get().await.ai_submission_verifier_enabled {
+        let _guard = state.cms_state.write_lock.lock().await;
+        let mut snap = state.cms_state.read_store().await;
+        if snap.submissions.len() >= MAX_SUBMIT_QUEUE {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Pending review queue is full. Please try again later."
+                })),
+            )
+                .into_response();
+        }
+        snap.submissions.insert(0, item);
+        let version = now_millis().max(snap.version + 1);
+        if let Err(err) = state
+            .cms_state
+            .write_store(CmsSnapshot {
+                version,
+                data: snap.data,
+                submissions: snap.submissions,
+                trash: snap.trash,
+                trash_retention_days: snap.trash_retention_days,
+            })
+            .await
+        {
+            tracing::error!("Failed to queue submission: {err}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "success": false, "error": "Could not queue submission." })),
+            )
+                .into_response();
+        }
+
+        {
+            let mut hits = state.cms_state.submit_hits.write().await;
+            let mut updated = recent;
+            updated.push(now);
+            hits.insert(ip, updated);
+        }
+
+        return Json(serde_json::json!({
+            "success": true,
+            "id": item_id,
+            "autoPublished": false,
+            "denied": false,
+            "status": "Pending Review",
+            "verificationReason": "Queued for manual executive review.",
+        }))
+        .into_response();
+    }
+
+    let autofill_token = parsed
+        .get("autofillToken")
+        .and_then(|v| v.as_str())
+        .or_else(|| it.and_then(|o| o.get("autofillToken")).and_then(|v| v.as_str()))
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    // AI Verification Brain: instant Verify-or-Deny (no pending queue).
+    let fb_url = item
+        .get("facebookEventUrl")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let fb_tba = item
+        .get("isFacebookUrlTba")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    if fb_tba
+        || fb_url.is_empty()
+        || fb_url.to_uppercase() == "TBA"
+        || crate::fb_preview::validate_fb_event_url(&fb_url).is_err()
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "success": false,
+                "autoPublished": false,
+                "denied": true,
+                "error": "A valid public Facebook Event link is required for instant AI verification."
+            })),
+        )
+            .into_response();
+    }
+
+    let autofill_verified = !autofill_token.is_empty()
+        && crate::fb_preview::verify_autofill_token(
+            &fb_url,
+            &autofill_token,
+            &state.security_state.csrf_secret,
+        );
+
+    let mut verification_reason = "Verified against official Facebook event and published live.";
+
+    if autofill_verified {
+        if let Some(obj) = item.as_object_mut() {
+            obj.insert("status".to_string(), Value::String("Verified".to_string()));
+            obj.insert("autoVerified".to_string(), Value::Bool(true));
+            obj.insert("verifiedAt".to_string(), serde_json::json!(now));
+        }
+        verification_reason = "Verified via Facebook Event Auto-Fill and published live.";
+    } else {
+        let fb_data = match crate::fb_preview::fetch_fb_event_internal(&state, &fb_url).await {
+            Ok(d) => d,
+            Err(err) => {
+                return (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "autoPublished": false,
+                        "denied": true,
+                        "error": format!("Submission denied: could not fetch Facebook event ({err}).")
+                    })),
+                )
+                    .into_response();
+            }
+        };
+
+        if let Err(reason) = verify_submission_against_fb(&item, &fb_data) {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({
+                    "success": false,
+                    "autoPublished": false,
+                    "denied": true,
+                    "error": format!("Submission denied: {reason}")
+                })),
+            )
+                .into_response();
+        }
+
+        if let Some(obj) = item.as_object_mut() {
+            let cur_img = obj
+                .get("imageUrl")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if (cur_img.is_empty() || cur_img == "/images/bds-default-cover.jpg")
+                && !fb_data.image_url.is_empty()
+            {
+                obj.insert("imageUrl".to_string(), Value::String(fb_data.image_url));
+            }
+            obj.insert("status".to_string(), Value::String("Verified".to_string()));
+            obj.insert("autoVerified".to_string(), Value::Bool(true));
+            obj.insert("verifiedAt".to_string(), serde_json::json!(now));
+        }
+    }
+
+    let _guard = state.cms_state.write_lock.lock().await;
+    let snap = state.cms_state.read_store().await;
+
+    let mut data = snap.data.unwrap_or_default();
+    let mut list = data
+        .get("circuitTournaments")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    list.insert(0, item);
+    let (deduped, _) = crate::fb_calendar_sync::deduplicate_tournaments(list);
+    data.insert("circuitTournaments".to_string(), Value::Array(deduped));
+
+    let version = now_millis().max(snap.version + 1);
+    if let Err(err) = state
+        .cms_state
+        .write_store(CmsSnapshot {
+            version,
+            data: Some(data),
+            submissions: snap.submissions,
+            trash: snap.trash,
+            trash_retention_days: snap.trash_retention_days,
+        })
+        .await
+    {
+        tracing::error!("Failed to auto-publish verified tournament: {err}");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Could not publish tournament."
+            })),
+        )
+            .into_response();
+    }
+
+    {
+        let mut hits = state.cms_state.submit_hits.write().await;
+        let mut updated = recent;
+        updated.push(now);
+        hits.insert(ip, updated);
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "id": item_id,
+        "autoPublished": true,
+        "denied": false,
+        "status": "Verified",
+        "verificationReason": verification_reason,
+    }))
+    .into_response()
+}
+
+pub async fn verify_and_clear_pending_submissions(
+    state: &AppState,
+) -> Result<(usize, usize, usize), String> {
+    let snap = state.cms_state.read_store().await;
+    let pending_subs = snap.submissions.clone();
+    let checked = pending_subs.len();
+
+    let mut verified_items: Vec<Value> = Vec::new();
+    let mut denied: usize = 0;
+
+    for mut item in pending_subs {
+        let fb_url = item
+            .get("facebookEventUrl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if fb_url.is_empty() || crate::fb_preview::validate_fb_event_url(&fb_url).is_err() {
+            denied += 1;
+            continue;
+        }
+        match crate::fb_preview::fetch_fb_event_internal(state, &fb_url).await {
+            Ok(fb_data) if verify_submission_against_fb(&item, &fb_data).is_ok() => {
+                if let Some(obj) = item.as_object_mut() {
+                    let cur_img = obj
+                        .get("imageUrl")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if (cur_img.is_empty() || cur_img == "/images/bds-default-cover.jpg")
+                        && !fb_data.image_url.is_empty()
+                    {
+                        obj.insert("imageUrl".to_string(), Value::String(fb_data.image_url));
+                    }
+                    obj.insert("status".to_string(), Value::String("Verified".to_string()));
+                    obj.insert("autoVerified".to_string(), Value::Bool(true));
+                    obj.insert("verifiedAt".to_string(), serde_json::json!(now_millis()));
+                }
+                verified_items.push(item);
+            }
+            _ => {
+                denied += 1;
+            }
+        }
+    }
+
+    let published = verified_items.len();
+    let _guard = state.cms_state.write_lock.lock().await;
+    let latest = state.cms_state.read_store().await;
+    let mut data = latest.data.unwrap_or_default();
+    let mut list = data
+        .get("circuitTournaments")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    for v in verified_items {
+        list.insert(0, v);
+    }
+    let (deduped, _) = crate::fb_calendar_sync::deduplicate_tournaments(list);
+    data.insert("circuitTournaments".to_string(), Value::Array(deduped));
+
+    let version = now_millis().max(latest.version + 1);
+    state
+        .cms_state
+        .write_store(CmsSnapshot {
+            version,
+            data: Some(data),
+            submissions: Vec::new(),
+            trash: latest.trash,
+            trash_retention_days: latest.trash_retention_days,
+        })
+        .await
+        .map_err(|e| format!("Failed to persist cleared queue: {e}"))?;
+
+    Ok((checked, published, denied))
+}
+
+fn norm_tokens(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .map(|w| w.trim().to_lowercase())
+        .filter(|w| w.len() >= 2)
+        .collect()
+}
+
+fn norm_compact(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(|c| c.to_lowercase())
+        .collect()
+}
+
+fn acronym_of(s: &str) -> String {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .filter_map(|w| w.chars().next())
+        .flat_map(|c| c.to_lowercase())
+        .collect()
+}
+
+fn token_overlap_ratio(a: &[String], b: &[String]) -> f64 {
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    let set_a: HashSet<&str> = a.iter().map(String::as_str).collect();
+    let set_b: HashSet<&str> = b.iter().map(String::as_str).collect();
+    let inter = set_a.intersection(&set_b).count();
+    let min_len = set_a.len().min(set_b.len()).max(1);
+    (inter as f64) / (min_len as f64)
+}
+
+pub fn verify_submission_against_fb(
+    submitted: &Value,
+    fb: &crate::fb_preview::FbPreviewData,
+) -> Result<(), String> {
+    let fb_title = fb.title.trim();
+    let fb_title_lower = fb_title.to_ascii_lowercase();
+    if fb_title.is_empty()
+        || fb_title_lower.contains("log in or sign up")
+        || fb_title_lower == "facebook"
+    {
+        return Err("Facebook event is login-gated or unavailable for verification.".to_string());
+    }
+
+    // 1. Title check
+    let sub_title = submitted.get("title").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let c_sub_title = norm_compact(sub_title);
+    let c_fb_title = norm_compact(fb_title);
+    let title_ok = !c_sub_title.is_empty()
+        && (c_sub_title == c_fb_title
+            || (c_sub_title.len() >= 6 && c_fb_title.contains(&c_sub_title))
+            || (c_fb_title.len() >= 6 && c_sub_title.contains(&c_fb_title))
+            || token_overlap_ratio(&norm_tokens(sub_title), &norm_tokens(fb_title)) >= 0.60);
+    if !title_ok {
+        return Err("Submitted title does not match the Facebook event title.".to_string());
+    }
+
+    // 2. Organizer check
+    let fb_org = fb.organizer.trim();
+    if !fb_org.is_empty() {
+        let sub_org = submitted.get("organizer").and_then(|v| v.as_str()).unwrap_or("").trim();
+        let c_sub_org = norm_compact(sub_org);
+        let c_fb_org = norm_compact(fb_org);
+        let acr_sub = acronym_of(sub_org);
+        let acr_fb = acronym_of(fb_org);
+        let org_ok = !c_sub_org.is_empty()
+            && (c_sub_org == c_fb_org
+                || (c_sub_org.len() >= 4 && c_fb_org.contains(&c_sub_org))
+                || (c_fb_org.len() >= 4 && c_sub_org.contains(&c_fb_org))
+                || (!acr_fb.is_empty() && acr_fb.len() >= 3 && c_sub_org == acr_fb)
+                || (!acr_sub.is_empty() && acr_sub.len() >= 3 && c_fb_org == acr_sub)
+                || token_overlap_ratio(&norm_tokens(sub_org), &norm_tokens(fb_org)) >= 0.50);
+        if !org_ok {
+            return Err("Submitted organizer does not match the Facebook event host.".to_string());
+        }
+    }
+
+    // 3. Start Date check (+/- 1 day tolerance for timezone)
+    let sub_date = submitted.get("startDate").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let fb_date = fb.start_date.trim();
+    if !sub_date.is_empty() && !fb_date.is_empty() {
+        if let (Ok(d1), Ok(d2)) = (
+            chrono::NaiveDate::parse_from_str(sub_date, "%Y-%m-%d"),
+            chrono::NaiveDate::parse_from_str(fb_date, "%Y-%m-%d"),
+        ) {
+            if (d1 - d2).num_days().abs() > 1 {
+                return Err("Submitted start date does not match the Facebook event date.".to_string());
+            }
+        }
+    }
+
+    // 4. Format check (AP vs BP)
+    let sub_fmt = submitted.get("format").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_uppercase();
+    let fb_fmt = fb.format.trim().to_ascii_uppercase();
+    if (sub_fmt == "AP" || sub_fmt == "BP") && (fb_fmt == "AP" || fb_fmt == "BP") && sub_fmt != fb_fmt {
+        return Err("Submitted debate format does not match the Facebook event.".to_string());
+    }
+
+    // 5. Location Type check (Online vs Offline)
+    let sub_loc = submitted.get("locationType").and_then(|v| v.as_str()).unwrap_or("").trim();
+    let fb_loc = fb.location_type.trim();
+    if (sub_loc == "Online" && fb_loc == "Offline") || (sub_loc == "Offline" && fb_loc == "Online") {
+        return Err("Submitted location type does not match the Facebook event.".to_string());
+    }
+
+    Ok(())
+}

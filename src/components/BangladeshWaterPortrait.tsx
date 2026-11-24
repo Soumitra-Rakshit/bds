@@ -24,63 +24,30 @@ export interface DebateTermItem {
 }
 
 export const BANGLA_DEBATE_TERMS_MASTER: DebateTermItem[] = [
-  // 🏛️ Political & Governance
-  { text: "আইনের শাসন", category: "political" },
-  { text: "সাংবিধানিক স্বাধিকার", category: "political" },
-  { text: "ক্ষমতার পৃথকীকরণ", category: "political" },
-  { text: "অবাধ ভোটাধিকার", category: "political" },
-  { text: "আমলাতান্ত্রিক জবাবদিহিতা", category: "political" },
-  { text: "রাজনৈতিক পরমতসহিষ্ণুতা", category: "political" },
-  { text: "অর্থনৈতিক বিকেন্দ্রীকরণ", category: "political" },
-  { text: "নাগরিক প্রতিরোধ", category: "political" },
-
-  // 🌍 Societal Problems & Human Rights
-  { text: "শিক্ষা বাণিজ্যিকীকরণ রোধ", category: "society" },
-  { text: "মেধা পাচার সংকট", category: "society" },
-  { text: "জলবায়ু সুবিচার", category: "society" },
-  { text: "প্রান্তিক জনগোষ্ঠীর সুরক্ষা", category: "society" },
-  { text: "শ্রমিকের ন্যায্য মজুরি", category: "society" },
-  { text: "নারীর নিরাপত্তা ও সমতা", category: "society" },
-  { text: "স্বাস্থ্যখাতের সিন্ডিকেট বিলোপ", category: "society" },
-  { text: "ডিজিটাল বৈষম্য নিরসন", category: "society" },
-  { text: "সামাজিক ন্যায়বিচার", category: "society" },
-
-  // ⚖️ Moral & Ethical Philosophy
-  { text: "উপযোগিতাবাদ বনাম নীতিশাস্ত্র", category: "moral" },
-  { text: "মানবিক মর্যাদার অলঙ্ঘনীয়তা", category: "moral" },
-  { text: "জৈব-নৈতিকতার সীমারেখা", category: "moral" },
-  { text: "সংশোধনমূলক বিচারব্যবস্থা", category: "moral" },
-  { text: "শরণার্থী আশ্রয়ের মানবিক দায়", category: "moral" },
-  { text: "হুইসেলব্লোয়ার সুরক্ষা", category: "moral" },
-  { text: "যুদ্ধের নৈতিক মানদণ্ড", category: "moral" },
-  { text: "প্রজন্মগত নৈতিক দায়িত্ব", category: "moral" },
-
-  // 💡 Ideology & Democratic Thought
-  { text: "গণতান্ত্রিক সমাজতন্ত্র", category: "philosophy" },
-  { text: "কল্যাণকামী রাষ্ট্রব্যবস্থা", category: "philosophy" },
-  { text: "ধর্মনিরপেক্ষ বহুত্ববাদ", category: "philosophy" },
-  { text: "কর্তৃত্ববাদের প্রতিরোধ", category: "philosophy" },
-  { text: "টেকসই উন্নয়ন দর্শন", category: "philosophy" },
-  { text: "উত্তর-ঔপনিবেশিক সাংস্কৃতিক মুক্তি", category: "philosophy" },
-  { text: "মুক্তবুদ্ধির চর্চা", category: "philosophy" },
-  { text: "চিন্তার বিপ্লবী অভিযাত্রা", category: "philosophy" },
-  { text: "সত্যের অন্বেষণ", category: "philosophy" },
-  { text: "ব্যক্তিস্বাতন্ত্র্য ও সামষ্টিক কল্যাণ", category: "philosophy" },
-
-  // 🎙️ Parliamentary Roles & Debate Logic
-  { text: "মাননীয় স্পিকার", category: "speaker" },
-  { text: "পয়েন্ট অব ইনফরমেশন", category: "speaker" },
-  { text: "যুক্তির সংঘাত", category: "logic" },
-  { text: "তুলনামূলক বিশ্লেষণ", category: "logic" },
-  { text: "বিকল্প প্রস্তাবনা", category: "logic" },
-  { text: "কার্যকারণ সম্পর্ক", category: "logic" },
-  { text: "যুক্তিখণ্ডন ও রিবার্টাল", category: "logic" },
-  { text: "উইপ সামারি স্পিচ", category: "speaker" },
-  { text: "অ্যাডজুডিকেশন কোর", category: "format" },
-  { text: "প্রমাণের নীতিগত দায়ভার", category: "logic" },
-  { text: "ফ্রমিং ও প্রত্যক্ষ সংঘর্ষ", category: "logic" },
-  { text: "টিম বিল্ডার ড্রাফট", category: "format" },
-  { text: "বিতর্ক সবার জন্য উন্মুক্ত", category: "philosophy" },
+  { text: "কৃত্রিম বুদ্ধিমত্তা", category: "logic" },
+  { text: "ক্রিসপার প্রযুক্তি", category: "logic" },
+  { text: "বাকস্বাধীনতা", category: "philosophy" },
+  { text: "পরিবেশ বিচার", category: "moral" },
+  { text: "কল্যাণরাষ্ট্র", category: "philosophy" },
+  { text: "শ্রম অধিকার", category: "society" },
+  { text: "কূটনীতি", category: "political" },
+  { text: "শরণার্থী আশ্রয়", category: "moral" },
+  { text: "ফৌজদারি বিচার", category: "political" },
+  { text: "চিকিৎসা নীতিশাস্ত্র", category: "moral" },
+  { text: "আবাসন নীতি", category: "society" },
+  { text: "বেসরকারিকরণ", category: "society" },
+  { text: "জলবায়ু নীতি", category: "society" },
+  { text: "গণভোট", category: "format" },
+  { text: "স্থানীয় নির্বাচন", category: "political" },
+  { text: "শিক্ষাবৃত্তি", category: "society" },
+  { text: "ক্রীড়া বাণিজ্য", category: "society" },
+  { text: "নাগরিক নজরদারি", category: "political" },
+  { text: "ভাষা ও সংস্কৃতি", category: "philosophy" },
+  { text: "ড্রোন নীতিমালা", category: "logic" },
+  { text: "সমতা ও ন্যায়", category: "moral" },
+  { text: "অর্থনৈতিক সংস্কার", category: "society" },
+  { text: "জাতীয় পরিচয়", category: "philosophy" },
+  { text: "যুক্তি ও প্রমাণ", category: "logic" },
 ];
 
 // 7 Non-Overlapping Structured Orbital Anchors around the Emblem (Reduced by 1 from 8)
@@ -153,7 +120,7 @@ interface BangladeshWaterPortraitProps {
   isCompactOnMobile?: boolean;
 }
 
-export default function BangladeshWaterPortrait({
+function BangladeshWaterPortrait({
   className = "",
   isCompactOnMobile = false,
 }: BangladeshWaterPortraitProps) {
@@ -390,3 +357,5 @@ export default function BangladeshWaterPortrait({
     </div>
   );
 }
+
+export default React.memo(BangladeshWaterPortrait);

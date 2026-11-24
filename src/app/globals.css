@@ -2,107 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ================================================================= */
-/* 🔤 SELF-HOSTED OFFLINE FONTS (Zero External Network Requests)    */
-/* ================================================================= */
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/Inter-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/Inter-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/Inter-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/Inter-700.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Lora';
-  src: url('/fonts/Lora-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Lora';
-  src: url('/fonts/Lora-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Lora';
-  src: url('/fonts/Lora-700.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Lora';
-  src: url('/fonts/Lora-400-Italic.woff2') format('woff2');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Kalpurush';
-  src: url('/fonts/kalpurush.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Noto Serif Bengali';
-  src: url('/fonts/NotoSerifBengali-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Noto Serif Bengali';
-  src: url('/fonts/NotoSerifBengali-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Noto Serif Bengali';
-  src: url('/fonts/NotoSerifBengali-700.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* Self-hosted fonts are loaded via next/font/local in src/app/layout.tsx (--font-inter, --font-lora, --font-kalpurush, --font-noto-bengali). */
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
 
@@ -153,6 +57,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 222 47% 5%;
     --foreground: 210 40% 98%;
 
@@ -204,6 +109,34 @@
 html {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.bds-shell-clip {
+  overflow-x: hidden;
+}
+@supports (overflow-x: clip) {
+  .bds-shell-clip {
+    overflow-x: clip;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on form focus while preserving desktop & Android typography */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 1023px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 section[id] {
@@ -253,13 +186,13 @@ body {
     bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem)) !important;
     left: 0.75rem !important;
     right: 0.75rem !important;
-    max-width: min(480px, calc(100vw - 1.5rem)) !important;
+    max-width: min(308px, calc(100vw - 2.5rem)) !important;
     margin-left: auto !important;
     margin-right: auto !important;
     border-radius: 9999px !important;
     z-index: 50 !important;
     transform: translateZ(0) !important;
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
   }
 }
 
@@ -272,9 +205,9 @@ body {
 /* Light Mode Desktop Pill Nav */
 .light .duds-pill-nav,
 :root:not(.dark) .duds-pill-nav {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(240, 246, 255, 0.35) 100%) !important;
-  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 247, 255, 0.72) 100%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
   border: 1px solid rgba(255, 255, 255, 0.78) !important;
   box-shadow: 
     0 20px 45px -15px rgba(11, 37, 69, 0.14),
@@ -285,12 +218,12 @@ body {
     0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
 }
 
-/* Light Mode Mobile Bottom Dock Island (Matching Header Liquid Glass Material) */
+/* Light Mode Mobile Bottom Dock Island (Frosted Liquid Glass with higher opacity) */
 .light .glass-tab-bar, 
 :root:not(.dark) .glass-tab-bar {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(240, 246, 255, 0.35) 100%) !important;
-  backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.84) 0%, rgba(242, 247, 255, 0.76) 100%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(220%) contrast(104%) !important;
+  backdrop-filter: blur(28px) saturate(220%) contrast(104%) !important;
   border: 1px solid rgba(255, 255, 255, 0.78) !important;
   box-shadow: 
     0 20px 45px -15px rgba(11, 37, 69, 0.14),
@@ -301,12 +234,25 @@ body {
     0 0 28px -2px rgba(56, 189, 248, 0.22) !important;
 }
 
-/* Dark Mode Desktop Header & Mobile Bottom Dock (Unified Dark Smoked Liquid Glass) */
-.dark .duds-pill-nav,
-.dark .glass-tab-bar {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%), rgba(8, 14, 28, 0.55) !important;
-  backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
+/* Dark Mode Desktop Header & Mobile Bottom Dock */
+.dark .duds-pill-nav {
+  background: linear-gradient(135deg, rgba(16, 28, 54, 0.80) 0%, rgba(8, 15, 32, 0.74) 100%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
+  backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 
+    0 24px 50px -12px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5),
+    inset 0 0 20px 0 rgba(255, 255, 255, 0.06),
+    0 0 32px -2px rgba(56, 189, 248, 0.28) !important;
+}
+
+.dark .glass-tab-bar {
+  background: linear-gradient(135deg, rgba(16, 28, 54, 0.84) 0%, rgba(8, 15, 32, 0.78) 100%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
+  backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
   border: 1px solid rgba(255, 255, 255, 0.24) !important;
   box-shadow: 
     0 24px 50px -12px rgba(0, 0, 0, 0.75),
@@ -335,17 +281,25 @@ body {
 
 /* Authentic Grainy Noise Texture & Frosted Scrim for Mobile Viewport */
 .bg-grainy-noise {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.09'/%3E%3C/svg%3E");
 }
 
 /* ⚡ 144Hz Butter-Smooth Unified Mobile Frosted Scrim */
 .mobile-frosted-scrim {
-  backdrop-filter: blur(20px) saturate(190%);
-  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(220%);
+  backdrop-filter: blur(28px) saturate(220%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 65%, transparent 100%);
   transform: translateZ(0);
   will-change: opacity;
+}
+
+.mobile-bottom-frosted-scrim {
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
+  backdrop-filter: blur(26px) saturate(210%);
+  mask-image: linear-gradient(to top, #000 0%, #000 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 58%, transparent 100%);
+  transform: translateZ(0);
 }
 
 /* Multi-Step Progressive Apple Proximity Blur (Compact Spread, z-30) */
@@ -390,11 +344,24 @@ body {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
 }
 
-.mobile-frosted-scrim {
-  backdrop-filter: blur(28px) saturate(220%);
-  -webkit-backdrop-filter: blur(28px) saturate(220%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0) 100%);
+.light .apple-bottom-blur-tint, .apple-bottom-blur-tint {
+  background: linear-gradient(to top,
+    rgba(244, 247, 251, 0.88) 0%,
+    rgba(244, 247, 251, 0.55) 52%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+}
+
+.dark .apple-bottom-blur-tint {
+  background: linear-gradient(to top,
+    rgba(7, 19, 36, 0.90) 0%,
+    rgba(7, 19, 36, 0.58) 52%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
 }
 
 /* ================================================================= */
@@ -410,55 +377,55 @@ body {
 }
 
 @media (max-width: 1023px) {
-  /* State 1: At Top - Pristine clean header appearance */
+  /* State 1: At Top - Pristine clean frosted header appearance */
   .apple-glass-header[data-glass-state="top"] {
-    --apple-glass-blur: 16px;
-    --apple-glass-saturate: 180%;
-    --apple-glass-bg: rgba(255, 255, 255, 0.52);
-    --apple-glass-border: rgba(255, 255, 255, 0.7);
-    --apple-grain-opacity: 0;
+    --apple-glass-blur: 26px;
+    --apple-glass-saturate: 210%;
+    --apple-glass-bg: rgba(255, 255, 255, 0.84);
+    --apple-glass-border: rgba(255, 255, 255, 0.85);
+    --apple-grain-opacity: 0.24;
     --apple-ambient-shadow: 0 4px 18px -4px rgba(11, 37, 69, 0.08);
     transform: translateZ(0) scale(1);
   }
 
   /* State 2: Scrolling Down - Translucent glass surface, compact & unobtrusive */
   .apple-glass-header[data-glass-state="down"] {
-    --apple-glass-blur: 20px;
-    --apple-glass-saturate: 190%;
-    --apple-glass-bg: rgba(255, 255, 255, 0.7);
-    --apple-glass-border: rgba(255, 255, 255, 0.82);
-    --apple-grain-opacity: 0.04;
+    --apple-glass-blur: 28px;
+    --apple-glass-saturate: 220%;
+    --apple-glass-bg: rgba(255, 255, 255, 0.86);
+    --apple-glass-border: rgba(255, 255, 255, 0.90);
+    --apple-grain-opacity: 0.26;
     --apple-ambient-shadow: 0 8px 30px -6px rgba(11, 37, 69, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.5);
     transform: translateZ(0) scale(0.992);
   }
 
   /* State 3: Scrolling Up - Pronounced Apple Liquid Glass: increased blur, opacity & subtle tactile grain */
   .apple-glass-header[data-glass-state="up"] {
-    --apple-glass-blur: 28px;
+    --apple-glass-blur: 30px;
     --apple-glass-saturate: 230%;
-    --apple-glass-bg: rgba(255, 255, 255, 0.86);
+    --apple-glass-bg: rgba(255, 255, 255, 0.90);
     --apple-glass-border: rgba(255, 255, 255, 0.95);
-    --apple-grain-opacity: 0.14;
+    --apple-grain-opacity: 0.30;
     --apple-ambient-shadow: 0 14px 40px -6px rgba(11, 37, 69, 0.18), 0 2px 8px -2px rgba(11, 37, 69, 0.08);
     transform: translateZ(0) scale(1);
   }
 
   /* Dark mode states */
   .dark .apple-glass-header[data-glass-state="top"] {
-    --apple-glass-blur: 18px;
-    --apple-glass-saturate: 180%;
-    --apple-glass-bg: rgba(8, 16, 32, 0.45);
-    --apple-glass-border: rgba(255, 255, 255, 0.15);
-    --apple-grain-opacity: 0;
+    --apple-glass-blur: 26px;
+    --apple-glass-saturate: 210%;
+    --apple-glass-bg: rgba(12, 22, 44, 0.82);
+    --apple-glass-border: rgba(255, 255, 255, 0.20);
+    --apple-grain-opacity: 0.24;
     --apple-ambient-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5);
   }
 
   .dark .apple-glass-header[data-glass-state="down"] {
-    --apple-glass-blur: 22px;
-    --apple-glass-saturate: 200%;
-    --apple-glass-bg: rgba(7, 17, 34, 0.72);
-    --apple-glass-border: rgba(255, 255, 255, 0.2);
-    --apple-grain-opacity: 0.05;
+    --apple-glass-blur: 28px;
+    --apple-glass-saturate: 220%;
+    --apple-glass-bg: rgba(10, 20, 40, 0.86);
+    --apple-glass-border: rgba(255, 255, 255, 0.24);
+    --apple-grain-opacity: 0.26;
     --apple-ambient-shadow: 0 12px 35px -8px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
     transform: translateZ(0) scale(0.992);
   }
@@ -466,27 +433,24 @@ body {
   .dark .apple-glass-header[data-glass-state="up"] {
     --apple-glass-blur: 32px;
     --apple-glass-saturate: 240%;
-    --apple-glass-bg: rgba(8, 18, 36, 0.88);
+    --apple-glass-bg: rgba(8, 18, 36, 0.90);
     --apple-glass-border: rgba(255, 255, 255, 0.28);
-    --apple-grain-opacity: 0.16;
+    --apple-grain-opacity: 0.30;
     --apple-ambient-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(255, 255, 255, 0.14);
     transform: translateZ(0) scale(1);
   }
 
   .apple-glass-surface {
     background: var(--apple-glass-bg) !important;
-    backdrop-filter: blur(var(--apple-glass-blur)) saturate(var(--apple-glass-saturate)) !important;
     -webkit-backdrop-filter: blur(var(--apple-glass-blur)) saturate(var(--apple-glass-saturate)) !important;
+    backdrop-filter: blur(var(--apple-glass-blur)) saturate(var(--apple-glass-saturate)) !important;
     border-color: var(--apple-glass-border) !important;
     box-shadow: var(--apple-ambient-shadow) !important;
     transition: 
       background 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-      backdrop-filter 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-      -webkit-backdrop-filter 0.35s cubic-bezier(0.16, 1, 0.3, 1),
       border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
       box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
       transform 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    will-change: transform, backdrop-filter;
   }
 
   .apple-glass-grain {
@@ -496,15 +460,48 @@ body {
   }
 }
 
-/* Progressive enhancement: Fallback when backdrop-filter is unsupported */
-@supports not (backdrop-filter: blur(10px)) {
-  @media (max-width: 1023px) {
-    .apple-glass-surface {
-      background: rgba(255, 255, 255, 0.96) !important;
-    }
-    .dark .apple-glass-surface {
-      background: rgba(7, 19, 36, 0.96) !important;
-    }
+/* Progressive enhancement: Fallback when backdrop-filter is unsupported or reduced transparency is requested */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .duds-pill-nav,
+  .glass-tab-bar,
+  .glass-surface-standard,
+  .editorial-card,
+  .glass-surface-elevated,
+  .water-drop-glass,
+  .apple-glass-surface {
+    background: rgba(255, 255, 255, 0.96) !important;
+  }
+  .dark .duds-pill-nav,
+  .dark .glass-tab-bar,
+  .dark .glass-surface-standard,
+  .dark .editorial-card,
+  .dark .glass-surface-elevated,
+  .dark .water-drop-glass,
+  .dark .apple-glass-surface {
+    background: rgba(7, 19, 36, 0.96) !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .duds-pill-nav,
+  .glass-tab-bar,
+  .glass-surface-standard,
+  .editorial-card,
+  .glass-surface-elevated,
+  .water-drop-glass,
+  .apple-glass-surface {
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .dark .duds-pill-nav,
+  .dark .glass-tab-bar,
+  .dark .glass-surface-standard,
+  .dark .editorial-card,
+  .dark .glass-surface-elevated,
+  .dark .water-drop-glass,
+  .dark .apple-glass-surface {
+    background: rgba(7, 19, 36, 0.96) !important;
   }
 }
 
@@ -563,15 +560,16 @@ body {
     0 4px 14px 0 rgba(0, 0, 0, 0.50) !important;
 }
 
-/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Rectangular Capsule Glider) */
+/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Pill Glider) */
 #mobile-dock-glider {
   position: absolute;
+  left: 0;
   pointer-events: none;
-  will-change: transform, width, height;
-  border-radius: 16px !important;
+  will-change: transform, width;
+  border-radius: 9999px !important;
   z-index: 0;
-  transform: translateZ(0);
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 /* Instant 1:1 finger tracking during active drag */
@@ -582,8 +580,8 @@ body {
 .light #mobile-dock-glider,
 :root:not(.dark) #mobile-dock-glider {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 246, 255, 0.55) 100%) !important;
-  backdrop-filter: blur(16px) saturate(190%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(190%) !important;
+  backdrop-filter: blur(16px) saturate(190%) !important;
   border: 1px solid rgba(255, 255, 255, 0.85) !important;
   box-shadow: 
     inset 0 1px 2px 0 rgba(255, 255, 255, 0.95), 
@@ -594,8 +592,8 @@ body {
 
 .dark #mobile-dock-glider {
   background: linear-gradient(180deg, rgba(67, 116, 218, 0.20) 0%, rgba(14, 26, 52, 0.32) 100%) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
   border: 1px solid rgba(150, 204, 222, 0.20) !important;
   box-shadow: 
     inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.15), 
@@ -603,7 +601,6 @@ body {
 }
 
 .is-dragging #mobile-dock-glider {
-  transform: translateZ(0) scale(0.985);
   box-shadow: 
     0 8px 24px -2px rgba(11, 37, 69, 0.2),
     inset 0 1.5px 2px 0 rgba(255, 255, 255, 1) !important;
@@ -618,8 +615,8 @@ body {
 /* Active Navigation Item Optical Magnification & Clean Specular Glow */
 .mobile-tab-inner {
   transform-origin: center center;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, filter 0.24s ease;
-  will-change: transform, filter;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease, opacity 0.22s ease;
+  will-change: transform;
   transform: scale(1) translateZ(0);
 }
 
@@ -659,9 +656,6 @@ body {
   position: relative;
   overflow: hidden;
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
-  will-change: transform, box-shadow;
-  backface-visibility: hidden;
-  transform: translateZ(0);
 }
 
 /* Subtle fine grain texture pseudo-element on cards for genuine frosted-glass feel */
@@ -673,7 +667,10 @@ body {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+  background-image: url("/images/grain-tile.png");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+  opacity: 0.45;
   z-index: 1;
 }
 
@@ -760,10 +757,10 @@ body {
 
 .blur-up-image {
   transition: filter 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease-out;
-  will-change: filter, transform, opacity;
 }
 
 .blur-up-image.is-loading {
+  will-change: filter, transform, opacity;
   filter: blur(14px);
   transform: scale(1.05);
   opacity: 0.6;
@@ -788,6 +785,72 @@ body {
 .glass-input:focus {
   border-color: var(--glass-input-focus-border) !important;
   box-shadow: var(--glass-input-focus-shadow) !important;
+}
+
+/* Fluid Typing Micro-Animations (Public Frontend Only) */
+@keyframes bdsKeystrokeA {
+  0% { box-shadow: 0 0 0 3px rgba(67, 116, 218, 0.22), 0 6px 18px -6px rgba(67, 116, 218, 0.25); }
+  100% { box-shadow: 0 0 0 3px rgba(67, 116, 218, 0.12), 0 4px 12px -4px rgba(67, 116, 218, 0.14); }
+}
+@keyframes bdsKeystrokeB {
+  0% { box-shadow: 0 0 0 3px rgba(67, 116, 218, 0.22), 0 6px 18px -6px rgba(67, 116, 218, 0.25); }
+  100% { box-shadow: 0 0 0 3px rgba(67, 116, 218, 0.12), 0 4px 12px -4px rgba(67, 116, 218, 0.14); }
+}
+
+body:not(:has(#bds-admin-portal)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+body:not(:has(#bds-admin-portal)) textarea {
+  caret-color: #4374DA;
+  transition:
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark body:not(:has(#bds-admin-portal)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+html.dark body:not(:has(#bds-admin-portal)) textarea {
+  caret-color: #96CCDE;
+}
+
+body:not(:has(#bds-admin-portal)) input::placeholder,
+body:not(:has(#bds-admin-portal)) textarea::placeholder {
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body:not(:has(#bds-admin-portal)) input:focus::placeholder,
+body:not(:has(#bds-admin-portal)) textarea:focus::placeholder {
+  opacity: 0.55;
+  transform: translateX(3px);
+}
+
+body:not(:has(#bds-admin-portal)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
+body:not(:has(#bds-admin-portal)) textarea:focus {
+  transform: translateY(-1px);
+}
+
+body:not(:has(#bds-admin-portal)) [data-bds-typing="true"] {
+  border-color: rgba(67, 116, 218, 0.55) !important;
+}
+html.dark body:not(:has(#bds-admin-portal)) [data-bds-typing="true"] {
+  border-color: rgba(150, 204, 222, 0.55) !important;
+}
+
+body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="a"] {
+  animation: bdsKeystrokeA 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="b"] {
+  animation: bdsKeystrokeB 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(:has(#bds-admin-portal)) input,
+  body:not(:has(#bds-admin-portal)) textarea,
+  body:not(:has(#bds-admin-portal)) input::placeholder,
+  body:not(:has(#bds-admin-portal)) textarea::placeholder {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
 }
 
 /* Frosted Secondary Buttons */
@@ -844,9 +907,6 @@ body {
 
 .bds-page-enter {
   animation: bdsSmoothPageGlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: opacity, transform;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 /* Accessibility: Respect prefers-reduced-motion */
@@ -863,17 +923,9 @@ body {
 /* ================================================================= */
 @keyframes bdsKineticWordEnter {
   0% {
-    transform: translate3d(0, 32px, 0) scale(0.96);
+    transform: translate3d(0, 18px, 0) scale(0.97);
     opacity: 0;
-    filter: blur(16px);
-  }
-  30% {
-    opacity: 0.55;
-    filter: blur(9px);
-  }
-  65% {
-    opacity: 0.9;
-    filter: blur(3px);
+    filter: blur(14px);
   }
   100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -888,25 +940,17 @@ body {
     opacity: 1;
     filter: blur(0px);
   }
-  30% {
-    opacity: 0.65;
-    filter: blur(5px);
-  }
-  65% {
-    opacity: 0.25;
-    filter: blur(11px);
-  }
   100% {
-    transform: translate3d(0, -32px, 0) scale(1.04);
+    transform: translate3d(0, -18px, 0) scale(1.02);
     opacity: 0;
-    filter: blur(18px);
+    filter: blur(14px);
   }
 }
 
 @keyframes bdsKineticWordFadeEnter {
   0% {
     opacity: 0;
-    filter: blur(14px);
+    filter: blur(10px);
   }
   100% {
     opacity: 1;
@@ -921,34 +965,30 @@ body {
   }
   100% {
     opacity: 0;
-    filter: blur(14px);
+    filter: blur(10px);
   }
 }
 
 .bds-kinetic-word-enter {
   display: inline-block;
   will-change: transform, opacity, filter;
-  animation: bdsKineticWordEnter 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--word-idx, 0) * 75ms + 40ms);
+  animation: bdsKineticWordEnter 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--word-idx, 0) * 65ms + 110ms);
 }
 
 .bds-kinetic-word-exit {
   display: inline-block;
   will-change: transform, opacity, filter;
-  animation: bdsKineticWordExit 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--word-idx, 0) * 60ms);
+  animation: bdsKineticWordExit 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(var(--word-idx, 0) * 45ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bds-kinetic-word-enter {
     animation: bdsKineticWordFadeEnter 500ms ease both !important;
-    transform: none !important;
-    filter: none !important;
   }
   .bds-kinetic-word-exit {
     animation: bdsKineticWordFadeExit 400ms ease both !important;
-    transform: none !important;
-    filter: none !important;
   }
 }
 
@@ -1033,7 +1073,6 @@ summary {
 /* Fluid Hover Dynamics for Interactive Cards & Elements */
 .fluid-hover-card {
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease !important;
-  will-change: transform, box-shadow;
 }
 
 .fluid-hover-card:hover {
@@ -1081,7 +1120,7 @@ summary {
 /* ========================================================= */
 body:has(#bds-admin-portal),
 body:has(#bds-admin-portal-wrapper) {
-  background-color: #070D18 !important;
+  background-color: #F8F8F9 !important;
 }
 
 body:has(#bds-admin-portal) header:not(#bds-admin-portal header),
@@ -1625,45 +1664,79 @@ body:has(#bds-admin-portal-wrapper) main {
   }
 }
 
+@keyframes heroStreamVanishFloat {
+  0%, 100% {
+    transform: translate3d(0, -2.5px, 0);
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(0, 1.5px, 0);
+    opacity: 0.22;
+  }
+  65% {
+    transform: translate3d(0, 2.5px, 0);
+    opacity: 0.92;
+  }
+  85% {
+    transform: translate3d(0, -1px, 0);
+    opacity: 0.16;
+  }
+}
+
+.hero-stream-row-1 {
+  animation: heroStreamVanishFloat 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-stream-row-2 {
+  animation: heroStreamVanishFloat 13s ease-in-out -4s infinite;
+  will-change: transform, opacity;
+}
+
+.hero-stream-row-3 {
+  animation: heroStreamVanishFloat 11.5s ease-in-out -7s infinite;
+  will-change: transform, opacity;
+}
+
 .animate-hero-stream-left {
   display: flex;
   width: max-content;
-  animation: heroStreamLeft 90s linear infinite;
+  animation: heroStreamLeft 58s linear infinite;
   will-change: transform;
 }
 
 .animate-hero-stream-left-fast {
   display: flex;
   width: max-content;
-  animation: heroStreamLeft 75s linear infinite;
+  animation: heroStreamLeft 46s linear infinite;
   will-change: transform;
 }
 
 .animate-hero-stream-left-slow {
   display: flex;
   width: max-content;
-  animation: heroStreamLeft 110s linear infinite;
+  animation: heroStreamLeft 70s linear infinite;
   will-change: transform;
 }
 
 .animate-hero-stream-left-steady {
   display: flex;
   width: max-content;
-  animation: heroStreamLeft 130s linear infinite;
+  animation: heroStreamLeft 78s linear infinite;
   will-change: transform;
 }
 
 .animate-hero-stream-right {
   display: flex;
   width: max-content;
-  animation: heroStreamRight 96s linear infinite;
+  animation: heroStreamRight 62s linear infinite;
   will-change: transform;
 }
 
 .animate-hero-stream-right-slow {
   display: flex;
   width: max-content;
-  animation: heroStreamRight 115s linear infinite;
+  animation: heroStreamRight 74s linear infinite;
   will-change: transform;
 }
 
@@ -1685,17 +1758,112 @@ body:has(#bds-admin-portal-wrapper) main {
   .animate-water-ripple-2,
   .animate-water-ripple-3,
   .animate-water-ripple-4,
-  .animate-hero-stream-left,
-  .animate-hero-stream-left-fast,
-  .animate-hero-stream-left-slow,
-  .animate-hero-stream-left-steady,
-  .animate-hero-stream-right,
-  .animate-hero-stream-right-slow,
   .animate-bds-down {
     animation: none !important;
   }
 }
 
+/* Pause ambient animations automatically when scrolled off-screen */
+[data-offscreen="true"],
+[data-offscreen="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* ================================================================= */
+/* 📻 BDS ROTARY RADIO DIAL MOBILE MENU (LIQUID GLASS)               */
+/* ================================================================= */
+.bds-dial-orb {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 244, 255, 0.78) 100%);
+  backdrop-filter: blur(22px) saturate(210%);
+  -webkit-backdrop-filter: blur(22px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 12px 28px -8px rgba(11, 37, 69, 0.22),
+    inset 0 1.5px 2px rgba(255, 255, 255, 1);
+}
+
+html.dark .bds-dial-orb {
+  background: linear-gradient(145deg, rgba(22, 38, 72, 0.88) 0%, rgba(10, 19, 40, 0.82) 100%);
+  border: 1px solid rgba(150, 204, 222, 0.24);
+  box-shadow:
+    0 16px 34px -8px rgba(0, 0, 0, 0.75),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.16);
+}
+
+.bds-dial-orb-active {
+  background: linear-gradient(135deg, #293581 0%, #4374DA 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 16px 36px -6px rgba(67, 116, 218, 0.45),
+    0 0 0 4px rgba(67, 116, 218, 0.16),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.45);
+}
+
+html.dark .bds-dial-orb-active {
+  background: linear-gradient(135deg, #4374DA 0%, #60A5FA 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 18px 40px -6px rgba(96, 165, 250, 0.42),
+    0 0 0 4px rgba(150, 204, 222, 0.2),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.5);
+}
+
+/* Skip off-screen layout & paint until scrolled near */
+.bds-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
 
 
 
+
+
+/* Smooth light/dark theme cross-fade (applied briefly by the theme toggle) */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1), color 0.5s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.5s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.5s cubic-bezier(0.4, 0, 0.2, 1), fill 0.5s ease, stroke 0.5s ease, opacity 0.35s ease !important;
+}
+
+@keyframes bdsInkBloom {
+  0% { opacity: 0.68; filter: blur(3.2px); transform: translate3d(0, 2px, 0) scale(1.05); }
+  100% { opacity: 0; filter: blur(0px); transform: translate3d(0, 0, 0) scale(1); }
+}
+.bds-ink-bloom {
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre;
+  will-change: transform, opacity, filter;
+  animation: bdsInkBloom 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bds-ink-bloom { animation: none !important; display: none !important; }
+}
+
+/* Adaptive Performance & Off-Screen Rendering */
+.editorial-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+html[data-perf-tier="lite"] .duds-pill-nav,
+html[data-perf-tier="lite"] .glass-tab-bar,
+html[data-perf-tier="lite"] .mobile-frosted-scrim,
+html[data-perf-tier="lite"] .mobile-bottom-frosted-scrim,
+html[data-perf-tier="lite"] #mobile-dock-glider {
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+}
+html[data-perf-tier="lite"] .bg-grainy-noise {
+  display: none !important;
+}
+html[data-perf-tier="lite"] * {
+  will-change: auto !important;
+}
+html[data-tab-hidden="true"] * {
+  animation-play-state: paused !important;
+}
+
+.desktop-nav.is-dragging #desktop-pill-glider {
+  transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}

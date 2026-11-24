@@ -88,6 +88,7 @@ export default function BlurUpImage({
         alt={alt}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
+        fetchPriority={priority ? "high" : "low"}
         onLoad={handleImageLoad}
         onError={() => {
           if (!hasError) setHasError(true);

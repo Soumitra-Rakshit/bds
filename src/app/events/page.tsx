@@ -157,7 +157,7 @@ export default function EventsPage() {
           return (
             <div
               key={tournament.id}
-              className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-all duration-300 group"
+              className="bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-all duration-300 group"
             >
               <div className="space-y-4">
                 {/* Visual Banner */}

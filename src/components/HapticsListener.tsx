@@ -25,7 +25,12 @@ export default function HapticsListener() {
 
     // 1. Click Listener (Only triggers on completed, intentional taps/clicks — never on scroll/drag)
     const handleClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
+      const target =
+        e.target instanceof Element
+          ? e.target
+          : e.target instanceof Node
+          ? e.target.parentElement
+          : null;
       if (!target) return;
 
       // STRICT BLOCK / CARD EXCLUSION:
@@ -106,8 +111,8 @@ export default function HapticsListener() {
 
     // 2. Search Focus Listener: Subtle tactile pulse when intentionally engaging search
     const handleFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
+      if (!(e.target instanceof HTMLElement)) return;
+      const target = e.target;
 
       const isSearchInput =
         target.tagName === "INPUT" &&

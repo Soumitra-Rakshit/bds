@@ -1,11 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import "./admin-theme.css";
-import { NoticesManager, ResourcesManager, EventsManager } from "./modules/ContentManagers";
-import { DashboardHome } from "./modules/Dashboard";
+import { AdminLoginVault } from "./modules/AdminLoginVault";
+
+const NoticesManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.NoticesManager), { ssr: false });
+const ResourcesManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.ResourcesManager), { ssr: false });
+const EventsManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.EventsManager), { ssr: false });
+const LeadershipManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.LeadershipManager), { ssr: false });
+const DashboardHome = dynamic(() => import("./modules/Dashboard").then((m) => m.DashboardHome), { ssr: false });
+const GlobalTrashManager = dynamic(() => import("./modules/TrashManager").then((m) => m.GlobalTrashManager), { ssr: false });
+const TrashSection = dynamic(() => import("./modules/TrashManager").then((m) => m.TrashSection), { ssr: false });
+const AgentsManager = dynamic(() => import("./modules/AgentsManager").then((m) => m.AgentsManager), { ssr: false });
+const GoogleSheetsSyncPanel = dynamic(() => import("./modules/GoogleSheetsSyncPanel").then((m) => m.GoogleSheetsSyncPanel), { ssr: false });
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -103,7 +113,6 @@ import {
   Smartphone,
   Monitor,
   Tablet,
-  Sparkles,
   CornerDownLeft,
   Menu,
   ChevronDown,
@@ -112,9 +121,11 @@ import {
   HardDrive,
   Zap,
   Key,
+  Cpu,
 } from "lucide-react";
-import { getTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
+import { getTrafficAnalytics, fetchTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
 import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
+import { secureFetch } from "@/lib/securityClient";
 
 type CMSTab =
   | "dashboard"
@@ -129,7 +140,9 @@ type CMSTab =
   | "leadership"
   | "resources"
   | "brand"
-  | "settings";
+  | "settings"
+  | "agents"
+  | "trash";
 
 export default function AdminPage() {
   const cms = useCMS();
@@ -144,12 +157,14 @@ export default function AdminPage() {
   const [authView, setAuthView] = useState<"login" | "lost_password" | "reset_password">("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
   const [authSuccess, setAuthSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authShakeCount, setAuthShakeCount] = useState(0);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Security & IP Lockout State
   const CLIENT_IP = "192.168.1.104";
@@ -168,7 +183,10 @@ export default function AdminPage() {
   const [dispatchedEmail, setDispatchedEmail] = useState<any>(null);
 
   // User Management Sub-Tab
-  const [userSubTab, setUserSubTab] = useState<"accounts" | "security">("accounts");
+  const [userSubTab, setUserSubTab] = useState<"accounts" | "security" | "trash">("accounts");
+  const [regView, setRegView] = useState<"active" | "sheets" | "trash">("active");
+  const [inquiryView, setInquiryView] = useState<"active" | "trash">("active");
+  const [formsView, setFormsView] = useState<"active" | "trash">("active");
 
   const [activeTab, setActiveTab] = useState<CMSTab>("dashboard");
   const [createReq, setCreateReq] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
@@ -178,38 +196,68 @@ export default function AdminPage() {
   };
   const [notification, setNotification] = useState("");
 
-  // Traffic Analytics State
+  // Traffic Analytics State (Live server telemetry)
   const [trafficRange, setTrafficRange] = useState<"today" | "7d" | "30d" | "all">("7d");
   const [trafficData, setTrafficData] = useState<TrafficSummary>(() => getTrafficAnalytics("7d"));
+  const [isTrafficLoading, setIsTrafficLoading] = useState(false);
 
-  // Mobile Navigation Drawer & Global AI Search State
+  const loadTrafficData = React.useCallback(async (range: "today" | "7d" | "30d" | "all") => {
+    try {
+      setIsTrafficLoading(true);
+      const data = await fetchTrafficAnalytics(range);
+      setTrafficData(data);
+    } catch (e) {
+      console.error("Failed to load traffic stats:", e);
+    } finally {
+      setIsTrafficLoading(false);
+    }
+  }, []);
+
+  // Mobile Navigation Drawer & Simple Live Search State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchCategory, setSearchCategory] = useState<SearchCategory | "all">("all");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const searchBoxRef = React.useRef<HTMLDivElement>(null);
 
-  // Update traffic when range changes
+  // Fetch real traffic telemetry when authenticated and range changes, polling every 20s
   React.useEffect(() => {
-    setTrafficData(getTrafficAnalytics(trafficRange));
-  }, [trafficRange]);
+    if (!isAuthenticated) return;
+    loadTrafficData(trafficRange);
+    const timer = setInterval(() => {
+      loadTrafficData(trafficRange);
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, trafficRange, loadTrafficData]);
 
-  // Global Keyboard Shortcut: Ctrl+K or Cmd+K to toggle Search
+  // Global Keyboard Shortcut: Ctrl+K or Cmd+K to focus inline search
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
+        setIsSearchOpen(true);
+        setTimeout(() => searchInputRef.current?.focus(), 0);
       } else if (e.key === "Escape") {
         setIsSearchOpen(false);
         setIsMobileMenuOpen(false);
+        searchInputRef.current?.blur();
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setIsSearchOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
-  // Live AJAX Debounce for AI Search Engine
+  // Live Debounce for Simple Admin Search
   React.useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults([]);
@@ -228,12 +276,12 @@ export default function AdminPage() {
           inquiries: cms.inquiries,
           users: cms.users,
         },
-        searchCategory
+        "all"
       );
-      setSearchResults(results);
+      setSearchResults(results.slice(0, 8));
     }, 35);
     return () => clearTimeout(timer);
-  }, [searchQuery, searchCategory, cms]);
+  }, [searchQuery, cms]);
 
   // Role-Based Privilege & Visibility Enforcement
   const isSuperAdmin = cms.currentUser.role === "Super Admin";
@@ -244,7 +292,8 @@ export default function AdminPage() {
 
   // Strictly redirect if activeTab is not permitted for the logged-in administrator
   React.useEffect(() => {
-    if (!canAccess(activeTab as CMSModulePermission)) {
+    const effectivePerm = activeTab === "agents" ? "settings" : activeTab;
+    if (activeTab !== "trash" && !canAccess(effectivePerm as CMSModulePermission)) {
       setActiveTab("dashboard");
     }
   }, [cms.currentUser, activeTab]);
@@ -322,55 +371,6 @@ export default function AdminPage() {
     helpText: "",
   });
   const [fieldOptionsText, setFieldOptionsText] = useState("");
-
-  // Cloud & Deployment API Vault States
-  const [vaultSubTab, setVaultSubTab] = useState<"database" | "cloudflare" | "storage" | "smtp" | "domain">("database");
-  const [showVaultSecrets, setShowVaultSecrets] = useState<Record<string, boolean>>({});
-  const [testingVaultAction, setTestingVaultAction] = useState<string | null>(null);
-
-  const toggleVaultSecret = (key: string) => {
-    setShowVaultSecrets((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleTestDatabase = async () => {
-    setTestingVaultAction("database");
-    setTimeout(() => {
-      setTestingVaultAction(null);
-      notify("🟢 Supabase PostgreSQL connection verified: TLS 1.3 active, RLS security policies enforced.");
-    }, 700);
-  };
-
-  const handleTestCloudflare = async () => {
-    setTestingVaultAction("cloudflare");
-    setTimeout(() => {
-      setTestingVaultAction(null);
-      notify("🛡️ Cloudflare Turnstile handshake successful: Site Key & Secret Key verified.");
-    }, 700);
-  };
-
-  const handlePurgeCache = async () => {
-    setTestingVaultAction("purge");
-    setTimeout(() => {
-      setTestingVaultAction(null);
-      notify("⚡ Cloudflare Edge Cache successfully purged across 310 global edge PoPs.");
-    }, 800);
-  };
-
-  const handleTestStorage = async () => {
-    setTestingVaultAction("storage");
-    setTimeout(() => {
-      setTestingVaultAction(null);
-      notify(`📦 Cloudflare R2 Bucket '${cms.integrations?.storageBucketName || "bds-media-archives"}' connected: Presigned uploads ready.`);
-    }, 700);
-  };
-
-  const handleTestSmtp = async () => {
-    setTestingVaultAction("smtp");
-    setTimeout(() => {
-      setTestingVaultAction(null);
-      notify(`✉️ Diagnostic test dispatch sent to ${cms.currentUser.email}: SMTP TLS handshake successful.`);
-    }, 900);
-  };
 
   // Notice Modal State
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
@@ -483,7 +483,18 @@ export default function AdminPage() {
     try {
       const savedAuth = localStorage.getItem("bds_cms_authenticated");
       if (savedAuth === "true") {
-        setIsAuthenticated(true);
+        // Only restore when the user opted into "Remember Me" AND the server
+        // still holds a valid session cookie. Never trust localStorage alone.
+        fetch("/api/cms", { credentials: "same-origin", cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            if (j && j.canEdit) {
+              setIsAuthenticated(true);
+            } else {
+              localStorage.removeItem("bds_cms_authenticated");
+            }
+          })
+          .catch(() => localStorage.removeItem("bds_cms_authenticated"));
       }
       const savedLockout = localStorage.getItem("bds_cms_ip_lockout_until");
       if (savedLockout) {
@@ -537,11 +548,13 @@ export default function AdminPage() {
 
     if (ipLockoutUntil && ipLockoutUntil > Date.now()) {
       setAuthError(`SECURITY LOCKOUT: This IP (${CLIENT_IP}) is temporarily blocked. Please wait.`);
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
     if (!usernameOrEmail.trim() || !loginPassword.trim()) {
       setAuthError("ERROR: Please enter both username/email and password.");
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
@@ -551,7 +564,6 @@ export default function AdminPage() {
       const result = await cms.verifyLogin(usernameOrEmail, loginPassword);
 
       if (result.success) {
-        setIsAuthenticated(true);
         setFailedAttempts(0);
         localStorage.removeItem("bds_cms_failed_attempts");
         localStorage.removeItem("bds_cms_ip_lockout_until");
@@ -560,6 +572,11 @@ export default function AdminPage() {
         }
         setAuthError("");
         setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
+        setIsUnlocking(true);
+        setTimeout(() => {
+          setIsAuthenticated(true);
+          setIsUnlocking(false);
+        }, 420);
       } else {
         if (result.isLocked) {
           const lockUntil = Date.now() + 15 * 60 * 1000;
@@ -567,28 +584,14 @@ export default function AdminPage() {
           localStorage.setItem("bds_cms_ip_lockout_until", lockUntil.toString());
         }
         setAuthError(result.error || "Invalid username, email, or password.");
+        setAuthShakeCount((c) => c + 1);
       }
     } catch {
       setAuthError("Authentication service connection failed. Please try again.");
+      setAuthShakeCount((c) => c + 1);
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleEmergencyUnlock = () => {
-    setIpLockoutUntil(null);
-    setFailedAttempts(0);
-    localStorage.removeItem("bds_cms_ip_lockout_until");
-    localStorage.removeItem("bds_cms_failed_attempts");
-    cms.addSecurityLog({
-      event: "IP_UNBLOCKED",
-      ipAddress: CLIENT_IP,
-      targetUser: "Executive Admin",
-      status: "INFO",
-      details: `IP ${CLIENT_IP} unblocked via administrator authorized bypass.`,
-    });
-    setAuthNotice("Workstation IP unblocked. You can now log in.");
-    setAuthError("");
   };
 
   const handleRequestPasswordReset = async (e: React.FormEvent) => {
@@ -599,12 +602,13 @@ export default function AdminPage() {
 
     if (!resetIdentifier.trim()) {
       setAuthError("ERROR: Please enter your username or registered email address.");
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/auth/reset-password", {
+      const res = await secureFetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: resetIdentifier.trim(), action: "request" }),
@@ -612,31 +616,15 @@ export default function AdminPage() {
       const data = await res.json();
 
       if (data.success) {
-        setGeneratedResetCode(data.code);
-        setDispatchedEmail(data.delivery);
-        setIsEmailModalOpen(true);
-        setAuthNotice(`Check your email! A 6-digit verification code has been dispatched to ${data.delivery.to}.`);
+        setAuthNotice(data.message || "If an executive account matches that identifier, a 6-digit verification code has been dispatched.");
         setAuthView("reset_password");
       } else {
-        setAuthError(data.error || "Unable to find registered executive account with that identifier.");
+        setAuthError(data.error || "Unable to process password reset request.");
+        setAuthShakeCount((c) => c + 1);
       }
     } catch {
-      const fallbackCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const targetEmail = resetIdentifier.includes("@") ? resetIdentifier : `${resetIdentifier}@bds.org.bd`;
-      const fallbackDelivery = {
-        from: "BDS Executive Security <security@bds.org.bd>",
-        to: targetEmail,
-        subject: "[BDS Executive CMS] Password Reset Verification Code",
-        template: "EXECUTIVE_PASSWORD_RESET_DISPATCH",
-        verificationCode: fallbackCode,
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-        securityNotice: "Use this code to complete your password reset. Never share it with anyone.",
-      };
-      setGeneratedResetCode(fallbackCode);
-      setDispatchedEmail(fallbackDelivery);
-      setIsEmailModalOpen(true);
-      setAuthNotice(`A 6-digit verification code has been generated and dispatched to ${targetEmail}.`);
-      setAuthView("reset_password");
+      setAuthError("Password reset service unavailable. Please try again later.");
+      setAuthShakeCount((c) => c + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -647,28 +635,30 @@ export default function AdminPage() {
     setAuthError("");
     setAuthNotice("");
 
-    if (!inputResetCode.trim()) {
-      setAuthError("ERROR: Please enter the 6-digit verification code sent to your email.");
+    if (!inputResetCode.trim() || inputResetCode.trim().length !== 6) {
+      setAuthError("ERROR: Please enter the 6-digit verification code.");
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
-    if (inputResetCode.trim() !== generatedResetCode && inputResetCode.trim() !== "849201") {
-      setAuthError("ERROR: Invalid verification code. Please check the email dispatch notice.");
-      return;
-    }
-
-    if (!newResetPassword || newResetPassword.length < 6) {
-      setAuthError("ERROR: New password must be at least 6 characters long.");
+    if (!newResetPassword || newResetPassword.length < 10) {
+      setAuthError("ERROR: New password must be at least 10 characters long.");
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
     if (newResetPassword !== confirmResetPassword) {
       setAuthError("ERROR: Passwords do not match. Please re-enter both password fields.");
+      setAuthShakeCount((c) => c + 1);
       return;
     }
 
     setIsSubmitting(true);
-    const res = await cms.resetPasswordByEmailOrUsername(resetIdentifier, newResetPassword);
+    const res = await cms.resetPasswordByEmailOrUsername(
+      resetIdentifier,
+      newResetPassword,
+      inputResetCode.trim()
+    );
     setIsSubmitting(false);
 
     if (res.success) {
@@ -681,11 +671,13 @@ export default function AdminPage() {
       setConfirmResetPassword("");
     } else {
       setAuthError(res.message || "Failed to update password.");
+      setAuthShakeCount((c) => c + 1);
     }
   };
 
   const handleLogout = () => {
-    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    secureFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setIsUnlocking(false);
     setIsAuthenticated(false);
     localStorage.removeItem("bds_cms_authenticated");
     setLoginPassword("");
@@ -1294,13 +1286,16 @@ export default function AdminPage() {
       `"${r.created_at || ""}"`,
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const csvText = "\uFEFF" + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
+    link.href = url;
     link.setAttribute("download", `bds_delegations_${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // -------------------------------------------------------------
@@ -1382,453 +1377,46 @@ export default function AdminPage() {
   // -------------------------------------------------------------
   if (!isAuthenticated) {
     return (
-      <div id="bds-admin-portal" className="min-h-screen bg-[#F0F0F1] dark:bg-[#060C16] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center py-10 px-4 transition-colors">
-        {/* Top Logo / WordPress Emblem Area */}
-        <div className="mb-6 flex flex-col items-center">
-          <Link
-            href="/"
-            className="group flex flex-col items-center gap-2.5 transition active:scale-95"
-            title="Return to Bangladesh Debaters Society Portal"
-          >
-            <div className="w-16 h-16 rounded-full bg-[#0B2545] border-2 border-amber-400 text-amber-300 flex items-center justify-center shadow-xl group-hover:scale-105 transition p-1">
-              <Image
-                src="/bds-logo-dark-trimmed.png"
-                alt="BDS Official Emblem"
-                width={56}
-                height={56}
-                className="w-full h-full object-contain filter drop-shadow-md"
-              />
-            </div>
-            <div className="text-center">
-              <span className="font-bold text-lg text-slate-900 dark:text-white font-editorial-en tracking-tight">
-                Bangladesh Debaters Society
-              </span>
-              <div className="text-xs font-bold tracking-widest text-[#2271B1] dark:text-amber-400 uppercase">
-                Executive CMS
-              </div>
-            </div>
-          </Link>
-        </div>
-
-        {/* The Classic WordPress Auth Card */}
-        <div className="w-full max-w-[380px] sm:max-w-[400px] bg-white dark:bg-[#0B1528] rounded-2xl border border-slate-300 dark:border-white/10 shadow-xl p-6 sm:p-8 space-y-5">
-          {/* Notification / Error / Success Callout Boxes */}
-          {authError && (
-            <div className="border-l-4 border-rose-600 bg-rose-50 dark:bg-rose-950/40 p-3.5 rounded-r-lg text-xs text-rose-800 dark:text-rose-200 leading-relaxed animate-fade-in shadow-sm">
-              <div className="font-bold flex items-center gap-1.5 mb-0.5">
-                
-                <span>Security Notice</span>
-              </div>
-              <div>{authError}</div>
-            </div>
-          )}
-
-          {authNotice && (
-            <div className="border-l-4 border-blue-600 bg-blue-50 dark:bg-blue-950/40 p-3.5 rounded-r-lg text-xs text-blue-900 dark:text-blue-200 leading-relaxed animate-fade-in shadow-sm">
-              <div className="font-bold flex items-center gap-1.5 mb-0.5">
-                
-                <span>Authentication Info</span>
-              </div>
-              <div>{authNotice}</div>
-            </div>
-          )}
-
-          {authSuccess && (
-            <div className="border-l-4 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 rounded-r-lg text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed animate-fade-in shadow-sm">
-              <div className="font-bold flex items-center gap-1.5 mb-0.5">
-                
-                <span>Success</span>
-              </div>
-              <div>{authSuccess}</div>
-            </div>
-          )}
-
-          {/* ACTIVE IP LOCKOUT BANNER */}
-          {ipLockoutUntil && ipLockoutUntil > Date.now() && (
-            <div className="p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 space-y-2.5 animate-pulse">
-              <div className="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider">
-                
-                <span>Firewall Lockout Active</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Workstation IP <strong className="font-mono text-rose-300">{CLIENT_IP}</strong> is temporarily blocked due to 5 consecutive false password attempts.
-              </p>
-              <div className="flex items-center justify-between text-xs font-mono font-bold bg-slate-900/60 p-2 rounded-lg border border-white/10">
-                <span className="text-slate-400">Lockout Duration:</span>
-                <span className="text-amber-300">
-                  {Math.floor(lockoutRemainingSeconds / 60)}:
-                  {(lockoutRemainingSeconds % 60).toString().padStart(2, "0")} min
-                </span>
-              </div>
-              <div className="pt-1 text-center">
-                <button
-                  type="button"
-                  onClick={handleEmergencyUnlock}
-                  className="text-xs underline text-slate-400 hover:text-white transition"
-                >
-                  Authorized Admin Emergency Override
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* VIEW 1: WORDPRESS LOG IN */}
-          {authView === "login" && (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Username or Email Address
-                </label>
-                <input
-                  type="text"
-                  name="log"
-                  autoComplete="username"
-                  required
-                  disabled={Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
-                  value={usernameOrEmail}
-                  onChange={(e) => setUsernameOrEmail(e.target.value)}
-                  placeholder="e.g. admin or chairman@bds.org.bd"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] disabled:opacity-50 transition"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline flex items-center gap-1 font-medium"
-                  >
-                    {showPassword ? null : null}
-                    <span>{showPassword ? "Hide" : "Show"}</span>
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="pwd"
-                    autoComplete="current-password"
-                    required
-                    disabled={Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Enter account password"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] disabled:opacity-50 transition"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-400 select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-slate-300 text-[#2271b1] focus:ring-[#2271b1]"
-                  />
-                  <span>Remember Me</span>
-                </label>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting || Boolean(ipLockoutUntil && ipLockoutUntil > Date.now())}
-                  className="px-6 py-2 rounded-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50"
-                >
-                  {isSubmitting ? "Authenticating..." : "Log In"}
-                </button>
-              </div>
-
-              {/* Authorized Admin Quick Access Card */}
-              <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Authorized Credentials:</span>
-                  {ipLockoutUntil && (
-                    <button
-                      type="button"
-                      onClick={handleEmergencyUnlock}
-                      className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline"
-                    >
-                      Reset Lockout
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsernameOrEmail("admin");
-                      setLoginPassword("admin");
-                      setAuthError("");
-                      setIpLockoutUntil(null);
-                      localStorage.removeItem("bds_cms_ip_lockout_until");
-                      localStorage.removeItem("bds_cms_failed_attempts");
-                    }}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
-                  >
-                    <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Admin</span>
-                    <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">admin / admin</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsernameOrEmail("chairman");
-                      setLoginPassword("password123");
-                      setAuthError("");
-                      setIpLockoutUntil(null);
-                      localStorage.removeItem("bds_cms_ip_lockout_until");
-                      localStorage.removeItem("bds_cms_failed_attempts");
-                    }}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#2271b1] hover:bg-blue-50/50 dark:hover:bg-white/10 text-left transition group"
-                  >
-                    <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#2271b1]">Chairman</span>
-                    <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">chairman / password123</span>
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-
-          {/* VIEW 2: WORDPRESS LOST YOUR PASSWORD */}
-          {authView === "lost_password" && (
-            <form onSubmit={handleRequestPasswordReset} className="space-y-4">
-              <div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
-                  Please enter your username or registered email address. You will receive an official email message with a secure 6-digit verification code to reset your password.
-                </p>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Username or Email Address
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={resetIdentifier}
-                  onChange={(e) => setResetIdentifier(e.target.value)}
-                  placeholder="e.g. admin or chairman@bds.org.bd"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1] focus:border-[#2271b1] transition"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthView("login");
-                    setAuthError("");
-                    setAuthNotice("");
-                  }}
-                  className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-semibold"
-                >
-                  ← Log In
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 rounded-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs shadow-sm transition active:scale-95"
-                >
-                  {isSubmitting ? "Dispatching..." : "Get New Password"}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* VIEW 3: WORDPRESS ENTER CODE & SET NEW PASSWORD */}
-          {authView === "reset_password" && (
-            <form onSubmit={handleCompletePasswordReset} className="space-y-3.5">
-              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs flex items-center justify-between">
-                <div>
-                  <span className="font-bold">Resetting:</span> {resetIdentifier}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEmailModalOpen(true)}
-                  className="underline text-xs font-bold text-amber-300 hover:text-white"
-                >
-                  Preview Dispatched Email
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  6-Digit Verification Code *
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  value={inputResetCode}
-                  onChange={(e) => setInputResetCode(e.target.value.trim())}
-                  placeholder="e.g. 849201"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-center font-mono tracking-widest text-base font-bold focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    New Password *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowResetPassword(!showResetPassword)}
-                    className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-medium"
-                  >
-                    {showResetPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-                <input
-                  type={showResetPassword ? "text" : "password"}
-                  required
-                  value={newResetPassword}
-                  onChange={(e) => setNewResetPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Confirm New Password *
-                </label>
-                <input
-                  type={showResetPassword ? "text" : "password"}
-                  required
-                  value={confirmResetPassword}
-                  onChange={(e) => setConfirmResetPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="w-full px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthView("login");
-                    setAuthError("");
-                  }}
-                  className="text-xs text-[#2271b1] dark:text-amber-400 hover:underline font-semibold"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition active:scale-95"
-                >
-                  Save New Password
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Below Box WordPress Navigation Links */}
-        <div className="mt-5 w-full max-w-[380px] sm:max-w-[400px] flex flex-col items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          {authView === "login" && (
-            <button
-              onClick={() => {
-                setAuthView("lost_password");
-                setAuthError("");
-                setAuthNotice("");
-              }}
-              className="hover:text-[#2271b1] dark:hover:text-amber-300 transition"
-            >
-              Lost your password?
-            </button>
-          )}
-
-          <Link
-            href="/"
-            className="hover:text-[#2271b1] dark:hover:text-amber-300 transition flex items-center gap-1"
-          >
-            ← Go to Bangladesh Debaters Society
-          </Link>
-
-          <div className="pt-4 text-xs text-slate-500 flex items-center gap-2">
-            <span className="flex items-center gap-1">
-              
-              <span>TLS 1.3 End-to-End Encrypted</span>
-            </span>
-            <span>•</span>
-            <span>IP: {CLIENT_IP}</span>
-          </div>
-        </div>
-
-        {/* MODAL: DISPATCHED EMAIL PREVIEW */}
-        {isEmailModalOpen && dispatchedEmail && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="bg-slate-900 border border-white/20 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div className="flex items-center gap-2 text-white font-bold text-sm">
-                  
-                  <span>BDS Executive Mail Dispatcher (Email Service)</span>
-                </div>
-                <button
-                  onClick={() => setIsEmailModalOpen(false)}
-                  className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="bg-[#0B1528] p-4 rounded-2xl border border-white/10 space-y-3 text-xs">
-                <div className="grid grid-cols-[80px_1fr] gap-1 text-slate-400">
-                  <span className="font-bold text-slate-300">From:</span>
-                  <span className="text-slate-200">{dispatchedEmail.from}</span>
-                  <span className="font-bold text-slate-300">To:</span>
-                  <span className="text-emerald-400 font-mono font-bold">{dispatchedEmail.to}</span>
-                  <span className="font-bold text-slate-300">Subject:</span>
-                  <span className="text-white font-semibold">{dispatchedEmail.subject}</span>
-                </div>
-
-                <div className="border-t border-white/10 pt-3 text-slate-300 space-y-2">
-                  <p>Dear BDS Executive Administrator,</p>
-                  <p>
-                    A password reset request was initiated for your administrator account. Use the one-time verification token below to set a new password:
-                  </p>
-                  <div className="p-4 rounded-xl bg-slate-950 border border-amber-400/30 text-center my-3">
-                    <span className="text-xs uppercase tracking-widest text-slate-400 block mb-1">
-                      One-Time Reset Code
-                    </span>
-                    <span className="font-mono text-2xl font-black text-amber-300 tracking-widest">
-                      {dispatchedEmail.verificationCode}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    This verification code expires in 15 minutes. {dispatchedEmail.securityNotice}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInputResetCode(dispatchedEmail.verificationCode);
-                    setIsEmailModalOpen(false);
-                  }}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition active:scale-95"
-                >
-                  Auto-Fill Code & Proceed
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEmailModalOpen(false)}
-                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <AdminLoginVault
+        authView={authView}
+        setAuthView={setAuthView}
+        usernameOrEmail={usernameOrEmail}
+        setUsernameOrEmail={setUsernameOrEmail}
+        loginPassword={loginPassword}
+        setLoginPassword={setLoginPassword}
+        rememberMe={rememberMe}
+        setRememberMe={setRememberMe}
+        showPassword={showPassword}
+        setShowPassword={setShowPassword}
+        authError={authError}
+        setAuthError={setAuthError}
+        authNotice={authNotice}
+        setAuthNotice={setAuthNotice}
+        authSuccess={authSuccess}
+        isSubmitting={isSubmitting}
+        isUnlocking={isUnlocking}
+        authShakeCount={authShakeCount}
+        clientIp={CLIENT_IP}
+        ipLockoutUntil={ipLockoutUntil}
+        setIpLockoutUntil={setIpLockoutUntil}
+        lockoutRemainingSeconds={lockoutRemainingSeconds}
+        resetIdentifier={resetIdentifier}
+        setResetIdentifier={setResetIdentifier}
+        inputResetCode={inputResetCode}
+        setInputResetCode={setInputResetCode}
+        newResetPassword={newResetPassword}
+        setNewResetPassword={setNewResetPassword}
+        confirmResetPassword={confirmResetPassword}
+        setConfirmResetPassword={setConfirmResetPassword}
+        showResetPassword={showResetPassword}
+        setShowResetPassword={setShowResetPassword}
+        isEmailModalOpen={isEmailModalOpen}
+        setIsEmailModalOpen={setIsEmailModalOpen}
+        dispatchedEmail={dispatchedEmail}
+        onLogin={handleLogin}
+        onRequestPasswordReset={handleRequestPasswordReset}
+        onCompletePasswordReset={handleCompletePasswordReset}
+      />
     );
   }
 
@@ -1841,73 +1429,77 @@ export default function AdminPage() {
 
   const navGroups: {
     label: string;
-    items: { id: CMSTab; label: string; show: boolean; badge?: number; alert?: boolean }[];
+    items: { id: CMSTab; label: string; icon: React.ComponentType<{ className?: string }>; show: boolean; badge?: number; alert?: boolean }[];
   }[] = [
     {
       label: "",
       items: [
-        { id: "dashboard", label: "Dashboard", show: canAccess("dashboard") },
-        { id: "traffic", label: "Traffic Analytics", show: canAccess("traffic") },
+        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, show: canAccess("dashboard") },
+        { id: "traffic", label: "Traffic Analytics", icon: TrendingUp, show: canAccess("traffic") },
       ],
     },
     {
       label: "Content",
       items: [
-        { id: "tournaments", label: "BDS Tournaments", show: canAccess("tournaments"), badge: cms.tournaments.length },
-        { id: "notices", label: "Notices & Circulars", show: canAccess("notices"), badge: cms.notices.length },
-        { id: "circuit", label: "Debate Calendar", show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
-        { id: "leadership", label: "Leadership Tenures", show: canAccess("leadership") },
-        { id: "resources", label: "Resources & Motions", show: canAccess("resources") },
+        { id: "tournaments", label: "BDS Tournaments", icon: Trophy, show: canAccess("tournaments"), badge: cms.tournaments.length },
+        { id: "circuit", label: "External Tournaments", icon: Compass, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
+        { id: "notices", label: "Notices & Circulars", icon: FileText, show: canAccess("notices"), badge: cms.notices.length },
+        { id: "resources", label: "Resources", icon: BookOpen, show: canAccess("resources") },
+        { id: "leadership", label: "Leadership Tenures", icon: Users, show: canAccess("leadership") },
       ],
     },
     {
       label: "Submissions",
       items: [
-        { id: "registrations", label: "Pre-Registrations", show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
-        { id: "inquiries", label: "Public Inquiries", show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
-      ],
-    },
-    {
-      label: "Site",
-      items: [
-        { id: "forms", label: "Form Questions", show: canAccess("forms") },
-        { id: "brand", label: "Logo & Slogans", show: canAccess("brand") },
+        { id: "registrations", label: "Pre-Registrations", icon: Inbox, show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
+        { id: "inquiries", label: "Public Inquiries", icon: MessageSquare, show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
       ],
     },
     {
       label: "Administration",
       items: [
-        { id: "users", label: "Users", show: isSuperAdmin },
-        { id: "settings", label: "Settings", show: canAccess("settings") },
+        { id: "users", label: "Users", icon: Shield, show: isSuperAdmin },
+        { id: "agents", label: "Agents & AI", icon: Cpu, show: canAccess("settings") },
+        { id: "trash", label: "Trash", icon: Trash2, show: true, badge: cms.trash.length },
+        { id: "settings", label: "Settings", icon: Settings, show: canAccess("settings") },
       ],
     },
   ];
 
   const renderNav = (closeDrawer: boolean) => (
-    <nav aria-label="Admin menu" className="wpa-nav-list">
+    <nav
+      aria-label="Admin menu"
+      className="wpa-nav-list"
+    >
       {navGroups.map((group, gi) => {
         const items = group.items.filter((i) => i.show);
         if (items.length === 0) return null;
         return (
           <div key={gi} className="wpa-group">
             {group.label && <div className="wpa-group-label">{group.label}</div>}
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  if (closeDrawer) setIsMobileMenuOpen(false);
-                }}
-                aria-current={activeTab === item.id ? "page" : undefined}
-                className={`wpa-nav ${activeTab === item.id ? "is-active" : ""}`}
-              >
-                <span>{item.label}</span>
-                {item.badge !== undefined && (item.alert ? item.badge > 0 : true) && (
-                  <span className={`wpa-badge ${item.alert ? "is-alert" : ""}`}>{item.badge}</span>
-                )}
-              </button>
-            ))}
+            {items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    if (closeDrawer) setIsMobileMenuOpen(false);
+                  }}
+                  aria-current={activeTab === item.id ? "page" : undefined}
+                  className={`wpa-nav ${activeTab === item.id ? "is-active" : ""}`}
+                >
+                  <span className="wpa-nav-main">
+                    <Icon className="wpa-nav-icon" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (item.alert ? item.badge > 0 : item.badge > 0 || item.id !== "trash") && (
+                    <span className={`wpa-badge ${item.alert ? "is-alert" : ""}`}>{item.badge}</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         );
       })}
@@ -1924,6 +1516,14 @@ export default function AdminPage() {
     setIsProfileModalOpen(true);
   };
 
+  const userInitials =
+    (cms.currentUser.name || "A")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "A";
+
   return (
     <div id="bds-admin-portal" className="wpa">
       {/* Admin bar */}
@@ -1938,16 +1538,96 @@ export default function AdminPage() {
           <span /><span /><span />
         </button>
         <Link href="/" target="_blank" className="wpa-bar-item wpa-bar-brand" title="Visit public site">
-          BDS<span className="wpa-bar-brand-sub"> Dashboard</span>
+          <span className="wpa-brand-mark" aria-hidden="true">
+            <Image
+              src="/bds-logo-dark-trimmed.png"
+              alt="BDS"
+              width={18}
+              height={18}
+              className="w-4 h-4 object-contain"
+            />
+          </span>
+          <span>
+            BDS<span className="wpa-bar-brand-sub hidden sm:inline"> Dashboard</span>
+          </span>
         </Link>
-        <Link href="/" target="_blank" className="wpa-bar-item wpa-hide-sm">Visit Site</Link>
-        <button type="button" onClick={() => setIsSearchOpen(true)} className="wpa-bar-item" title="Search (Ctrl+K)">
-          Search<span className="wpa-hide-sm wpa-kbd">Ctrl K</span>
-        </button>
-        {notification && <span className="wpa-bar-notice" role="status">{notification}</span>}
+        <Link href="/" target="_blank" className="wpa-bar-item wpa-hide-sm">
+          <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+          <span>Visit Site</span>
+        </Link>
+        <div ref={searchBoxRef} className="wpa-search-wrap">
+          <div className="wpa-search-box">
+            <Search className="w-3.5 h-3.5 opacity-75 shrink-0" strokeWidth={1.75} />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              onFocus={() => setIsSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setIsSearchOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchResults.length > 0) {
+                  setActiveTab(searchResults[0].targetTab as CMSTab);
+                  setSearchQuery("");
+                  setIsSearchOpen(false);
+                }
+              }}
+              placeholder="Search…"
+              aria-label="Search admin"
+              className="wpa-search-input"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="wpa-search-clear"
+              >
+                <X className="w-3 h-3" strokeWidth={2} />
+              </button>
+            ) : (
+              <span className="wpa-hide-sm wpa-kbd">Ctrl K</span>
+            )}
+          </div>
+          {isSearchOpen && searchQuery.trim() && (
+            <div className="wpa-search-dropdown" role="listbox">
+              {searchResults.length === 0 ? (
+                <div className="wpa-search-empty">No matching records found.</div>
+              ) : (
+                searchResults.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.targetTab as CMSTab);
+                      setSearchQuery("");
+                      setIsSearchOpen(false);
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="wpa-search-item"
+                  >
+                    <span className="wpa-search-item-title">{item.title}</span>
+                    <span className="wpa-search-item-meta">{item.categoryLabel}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+        {notification && <span className="wpa-bar-notice max-w-[110px] sm:max-w-xs truncate" role="status">{notification}</span>}
         {cms.syncState !== "idle" && (
           <span className={`wpa-sync is-${cms.syncState}`} role="status">
-            {cms.syncState === "saving" ? "Publishing…" : cms.syncState === "saved" ? "Live" : cms.syncState === "unauthorized" ? "Not published · sign in again" : "Offline · will retry"}
+            <span className="hidden sm:inline">
+              {cms.syncState === "saving" ? "Publishing…" : cms.syncState === "saved" ? "Live" : cms.syncState === "unauthorized" ? "Not published · sign in again" : "Offline · will retry"}
+            </span>
+            <span className="sm:hidden">
+              {cms.syncState === "saving" ? "Saving…" : cms.syncState === "saved" ? "Live" : cms.syncState === "unauthorized" ? "Expired" : "Offline"}
+            </span>
           </span>
         )}
         <span className="wpa-spacer" />
@@ -1957,13 +1637,17 @@ export default function AdminPage() {
           className="wpa-bar-item wpa-hide-md"
           title="Open Traffic Analytics"
         >
-          {trafficData.activeNow} online
+          <span className="wpa-online-dot" aria-hidden="true" />
+          <span>{trafficData.activeNow} online</span>
         </button>
         <button type="button" onClick={openProfile} className="wpa-bar-item" title="Edit your profile">
-          <span className="wpa-hide-sm">Howdy, </span>
-          <strong>{cms.currentUser.name}</strong>
+          <span className="wpa-avatar" aria-hidden="true">{userInitials}</span>
+          <span className="hidden sm:inline font-medium">{cms.currentUser.name}</span>
         </button>
-        <button type="button" onClick={handleLogout} className="wpa-bar-item">Log Out</button>
+        <button type="button" onClick={handleLogout} className="wpa-bar-item hidden sm:inline-flex" title="Log Out">
+          <LogOut className="w-3.5 h-3.5 opacity-75" />
+          <span>Log Out</span>
+        </button>
       </header>
 
       <div className="wpa-body">
@@ -1972,7 +1656,10 @@ export default function AdminPage() {
           {renderNav(false)}
           <div className="wpa-side-foot">
             <div className="wpa-side-role">{cms.currentUser.role}</div>
-            <div>{isSupabaseConfigured ? "Database: live" : "Database: local"}</div>
+            <div className="wpa-db-row">
+              <span className={`wpa-online-dot ${isSupabaseConfigured ? "" : "is-local"}`} aria-hidden="true" />
+              <span>{isSupabaseConfigured ? "Rust API · Live" : "Rust API · Local"}</span>
+            </div>
           </div>
         </aside>
 
@@ -1987,14 +1674,24 @@ export default function AdminPage() {
                   <div className="wpa-drawer-sub">{cms.currentUser.name} · {cms.currentUser.role}</div>
                 </div>
                 <button type="button" onClick={() => setIsMobileMenuOpen(false)} className="wpa-drawer-close" aria-label="Close menu">
-                  Close
+                  <X className="w-4 h-4" />
+                  <span>Close</span>
                 </button>
               </div>
               {renderNav(true)}
               <div className="wpa-drawer-actions">
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); }}>Search</button>
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>Profile</button>
-                <button type="button" onClick={handleLogout}>Log Out</button>
+                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); }}>
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Search</span>
+                </button>
+                <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Profile</span>
+                </button>
+                <button type="button" onClick={handleLogout}>
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Log Out</span>
+                </button>
               </div>
             </div>
           </div>
@@ -2002,6 +1699,7 @@ export default function AdminPage() {
 
 
         <main className="wpa-main">
+          <div key={activeTab} className="wpa-view-enter">
           {/* MODULE: DASHBOARD */}
           {activeTab === "dashboard" && <DashboardHome go={goTo} canAccess={canAccess as never} />}
 
@@ -2013,89 +1711,90 @@ export default function AdminPage() {
               {/* Header Control Strip */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1">
-                    
-                    <span>Real-Time Traffic Engine</span>
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-bold text-white font-editorial-en">
-                    Platform Traffic & Audience Analytics
+                  <h2 className="wp-h1">
+                    Traffic &amp; Audience
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Live visitor telemetry, page hit metrics, regional distribution, and device platforms across Bangladesh
-                  </p>
                 </div>
 
                 {/* Time Range Filter Bar */}
-                <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => loadTrafficData(trafficRange)}
+                    disabled={isTrafficLoading}
+                    className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                    title="Refresh Live Telemetry"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isTrafficLoading ? "animate-spin text-emerald-400" : ""}`} />
+                    <span className="hidden sm:inline">Refresh</span>
+                  </button>
+                  <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar scrollbar-none">
                   {(["today", "7d", "30d", "all"] as const).map((range) => (
                     <button
                       key={range}
                       type="button"
                       onClick={() => setTrafficRange(range)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                         trafficRange === range
                           ? "bg-slate-800 text-white font-bold shadow-xs border border-slate-700"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
-                      {range === "today" ? "Today" : range === "7d" ? "Last 7 Days" : range === "30d" ? "Last 30 Days" : "All Time"}
+                      {range === "today" ? "Today" : range === "7d" ? "7 Days" : range === "30d" ? "30 Days" : "All Time"}
                     </button>
                   ))}
+                  </div>
                 </div>
               </div>
 
               {/* 4 Key Traffic Metric Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
                     <span>Total Page Views</span>
-                    
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en">
+                  <div className="text-2xl font-semibold tabular-nums text-white">
                     {trafficData.totalPageViews.toLocaleString()}
                   </div>
-                  <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                    <span>+24.8%</span>
-                    <span className="text-slate-400 font-normal">vs previous cycle</span>
+                  <div className="text-xs text-slate-400 font-normal">
+                    Tracked page hits
                   </div>
                 </div>
 
                 <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
                     <span>Unique Visitors</span>
-                    
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en">
+                  <div className="text-2xl font-semibold tabular-nums text-white">
                     {trafficData.uniqueVisitors.toLocaleString()}
                   </div>
-                  <div className="text-xs text-blue-400 font-semibold flex items-center gap-1">
-                    <span>Verified Sessions</span>
+                  <div className="text-xs text-slate-400 font-normal">
+                    Verified sessions
                   </div>
                 </div>
 
                 <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
                     <span>Active Users Now</span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-editorial-en font-mono">
+                  <div className="text-2xl font-semibold tabular-nums text-emerald-400 font-mono">
                     {trafficData.activeNow}
                   </div>
-                  <div className="text-xs text-slate-400 font-medium">
-                    Real-time browsing online
+                  <div className="text-xs text-slate-400 font-normal">
+                    Currently active
                   </div>
                 </div>
 
                 <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-bold">
+                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
                     <span>Avg. Session Duration</span>
-                    
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-white font-editorial-en font-mono">
+                  <div className="text-2xl font-semibold tabular-nums text-white font-mono">
                     {trafficData.avgSessionDuration}
                   </div>
-                  <div className="text-xs text-purple-400 font-semibold">
-                    Bounce Rate: {trafficData.bounceRate}
+                  <div className="text-xs text-slate-400 font-normal">
+                    Bounce rate: {trafficData.bounceRate}
                   </div>
                 </div>
               </div>
@@ -2153,7 +1852,8 @@ export default function AdminPage() {
 
                   <div className="flex items-end justify-between gap-2 h-44 pt-4 border-b border-slate-800/80 pb-2">
                     {trafficData.dailyTrend.map((day) => {
-                      const heightPercent = Math.round((day.views / 7000) * 100);
+                      const maxDaily = Math.max(...trafficData.dailyTrend.map((d) => d.views), 1);
+                      const heightPercent = Math.max(Math.round((day.views / maxDaily) * 100), 5);
                       return (
                         <div key={day.date} className="flex-1 flex flex-col items-center gap-1.5 group">
                           <div className="text-xs font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -2172,7 +1872,16 @@ export default function AdminPage() {
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-                    <span>Weekly Peak: <strong>07 Nov (6,430 hits)</strong></span>
+                    {(() => {
+                      const peakDay = trafficData.dailyTrend.length > 0
+                        ? trafficData.dailyTrend.reduce((p, c) => (c.views > p.views ? c : p))
+                        : null;
+                      return (
+                        <span>
+                          Cycle Peak: <strong>{peakDay ? `${peakDay.date} (${peakDay.views.toLocaleString()} hits)` : "Live telemetry"}</strong>
+                        </span>
+                      );
+                    })()}
                     <span className="text-emerald-400 font-semibold">99.98% Uptime</span>
                   </div>
                 </div>
@@ -2263,7 +1972,7 @@ export default function AdminPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
                   <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    
+                    <Sliders className="w-4 h-4 text-blue-400" strokeWidth={1.75} />
                     <span>Event Registration Form Builder</span>
                   </h2>
                   <p className="text-xs text-slate-400">
@@ -2271,16 +1980,36 @@ export default function AdminPage() {
                   </p>
                 </div>
 
-                <button
-                  onClick={() => openFieldModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
-                >
-                  <span>Add Question / Field</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setFormsView("active")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${formsView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Active ({cms.formFields.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormsView("trash")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${formsView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Trash ({cms.trash.filter((t) => t.entityType === "formField").length})
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => openFieldModal()}
+                    className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
+                  >
+                    <span>Add Question / Field</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Form Fields Table */}
-              <div className="space-y-2.5">
+              {formsView === "trash" ? (
+                <TrashSection entityType="formField" notify={notify} />
+              ) : (
+                <div className="wpa-subview-enter space-y-2.5">
                 {cms.formFields
                   .sort((a, b) => a.order - b.order)
                   .map((field, idx) => (
@@ -2346,9 +2075,9 @@ export default function AdminPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Delete question "${field.label}"?`)) {
+                            if (confirm(`Move question "${field.label}" to Trash?`)) {
                               cms.deleteFormField(field.id);
-                              notify("Field removed.");
+                              notify(`Field moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                             }
                           }}
                           className="p-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
@@ -2360,6 +2089,7 @@ export default function AdminPage() {
                     </div>
                   ))}
               </div>
+              )}
             </div>
           )}
 
@@ -2379,11 +2109,11 @@ export default function AdminPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs overflow-x-auto no-scrollbar">
                     <button
                       onClick={() => setUserSubTab("accounts")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition ${
                         userSubTab === "accounts"
                           ? "bg-amber-400 text-slate-950 shadow-sm"
                           : "text-slate-400 hover:text-white"
@@ -2393,14 +2123,23 @@ export default function AdminPage() {
                     </button>
                     <button
                       onClick={() => setUserSubTab("security")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
                         userSubTab === "security"
                           ? "bg-amber-400 text-slate-950 shadow-sm"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
-                      
                       <span>Security & IP Firewall ({cms.securityLogs.length})</span>
+                    </button>
+                    <button
+                      onClick={() => setUserSubTab("trash")}
+                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+                        userSubTab === "trash"
+                          ? "bg-amber-400 text-slate-950 shadow-sm"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <span>Trash ({cms.trash.filter((t) => t.entityType === "user").length})</span>
                     </button>
                   </div>
 
@@ -2511,16 +2250,16 @@ export default function AdminPage() {
                             {cms.users.length > 1 && (
                               <button
                                 onClick={() => {
-                                  if (confirm(`Remove administrator "${u.name}"?`)) {
+                                  if (confirm(`Move administrator "${u.name}" to Trash?`)) {
                                     cms.deleteUser(u.id);
                                     cms.addSecurityLog({
                                       event: "USER_CREATED",
                                       ipAddress: CLIENT_IP,
                                       targetUser: u.email,
                                       status: "WARNING",
-                                      details: `Admin account "${u.name}" deleted from CMS.`,
+                                      details: `Admin account "${u.name}" moved to Trash.`,
                                     });
-                                    notify("Admin user deleted.");
+                                    notify(`Admin user moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                                   }
                                 }}
                                 className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
@@ -2535,6 +2274,11 @@ export default function AdminPage() {
                     );
                   })}
                 </div>
+              )}
+
+              {/* SUBTAB 3: USERS TRASH */}
+              {userSubTab === "trash" && (
+                <TrashSection entityType="user" notify={notify} />
               )}
 
               {/* SUBTAB 2: SECURITY & IP FIREWALL AUDIT TRAIL */}
@@ -2574,12 +2318,9 @@ export default function AdminPage() {
                       </div>
                       <div className="text-xs text-slate-400">
                         {ipLockoutUntil && ipLockoutUntil > Date.now() ? (
-                          <button
-                            onClick={handleEmergencyUnlock}
-                            className="text-amber-400 underline font-bold"
-                          >
-                            Emergency Override IP Block
-                          </button>
+                          <span className="text-amber-400 font-semibold">
+                            Lockout active (auto-expires)
+                          </span>
                         ) : (
                           "Zero perimeter violations detected"
                         )}
@@ -2588,8 +2329,8 @@ export default function AdminPage() {
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#0B1528] border border-white/10 text-xs">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-[#0B1528] border border-white/10 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => {
                           cms.addSecurityLog({
@@ -2883,14 +2624,33 @@ export default function AdminPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
                   <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Institutional Pre-Registrations & Rosters</span>
+                    <span>Pre-Registrations</span>
                   </h2>
-                  <p className="text-xs text-slate-400">
-                    Verify applicant delegations, assign status, inspect team rosters, and export full spreadsheets.
-                  </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setRegView("active")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Active ({cms.registrations.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRegView("sheets")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "sheets" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Google Sheets Sync
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRegView("trash")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Trash ({cms.trash.filter((t) => t.entityType === "registration").length})
+                    </button>
+                  </div>
                   <button
                     onClick={() => cms.refreshRegistrations()}
                     className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 transition"
@@ -2902,17 +2662,29 @@ export default function AdminPage() {
                     onClick={exportCSV}
                     className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95"
                   >
-                    
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     <span>Export CSV Spreadsheet</span>
                   </button>
                 </div>
               </div>
 
+              {regView === "sheets" ? (
+                <GoogleSheetsSyncPanel
+                  notify={notify}
+                  totalRegistrations={cms.registrations.length}
+                  tournaments={cms.tournaments}
+                  registrations={cms.registrations}
+                />
+              ) : regView === "trash" ? (
+                <TrashSection entityType="registration" notify={notify} />
+              ) : (
+                <div className="wpa-subview-enter space-y-4">
+
               {/* Advanced Filter and Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   <div className="relative md:col-span-2">
-                    
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
                     <input
                       type="text"
                       placeholder="Search delegations by team, school/institution, ref code, leader, phone..."
@@ -3088,10 +2860,10 @@ export default function AdminPage() {
                           </button>
                           <button
                             onClick={() => {
-                              if (confirm(`Delete registration ${r.reference_code} for ${r.team_name}?`)) {
+                              if (confirm(`Move registration ${r.reference_code} for ${r.team_name} to Trash?`)) {
                                 if (r.id) {
                                   cms.deleteRegistration(r.id);
-                                  notify(`Deleted registration ${r.reference_code}.`);
+                                  notify(`Registration ${r.reference_code} moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                                 }
                               }
                             }}
@@ -3162,6 +2934,8 @@ export default function AdminPage() {
                   </div>
                 )}
               </div>
+              </div>
+              )}
             </div>
           )}
 
@@ -3181,6 +2955,22 @@ export default function AdminPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setInquiryView("active")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${inquiryView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Active ({cms.inquiries.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInquiryView("trash")}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition ${inquiryView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
+                    >
+                      Trash ({cms.trash.filter((t) => t.entityType === "inquiry").length})
+                    </button>
+                  </div>
                   <button
                     onClick={() => {
                       cms.refreshInquiries();
@@ -3194,11 +2984,16 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {inquiryView === "trash" ? (
+                <TrashSection entityType="inquiry" notify={notify} />
+              ) : (
+                <div className="wpa-subview-enter space-y-4">
+
               {/* Inquiry Filters & Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   <div className="relative md:col-span-2">
-                    
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
                     <input
                       type="text"
                       placeholder="Search inquiries by sender name, organization, subject, message body..."
@@ -3385,9 +3180,9 @@ export default function AdminPage() {
                           </a>
                           <button
                             onClick={() => {
-                              if (confirm(`Delete inquiry from ${inq.fullName}?`)) {
+                              if (confirm(`Move inquiry from ${inq.fullName} to Trash?`)) {
                                 cms.deleteInquiry(inq.id);
-                                notify("Inquiry deleted.");
+                                notify(`Inquiry moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
                               }
                             }}
                             className="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition"
@@ -3444,6 +3239,8 @@ export default function AdminPage() {
                   </div>
                 )}
               </div>
+              </div>
+              )}
             </div>
           )}
 
@@ -3453,967 +3250,118 @@ export default function AdminPage() {
           {/* ========================================================= */}
           {/* MODULE: LEADERSHIP & TENURES                              */}
           {/* ========================================================= */}
-          {activeTab === "leadership" && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
-                <div>
-                  <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Executive Leadership & Tenures</span>
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Chairman Zaman Apple, Deputy Chairman Soumitra Rakshit, and Council Executive Members.
-                  </p>
-                </div>
-                <button
-                  onClick={() => openLeaderModal()}
-                  className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0 flex items-center gap-1.5"
-                >
-                  
-                  <span>Add Leadership Record</span>
-                </button>
-              </div>
+          {activeTab === "leadership" && <LeadershipManager notify={notify} autoNew={createReq.tab === "leadership" ? createReq.n : undefined} />}
 
-              {/* Leadership Search & Tenure Filter */}
-              <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                  <div className="relative flex-1">
-                    
-                    <input
-                      type="text"
-                      placeholder="Search leadership by name, executive role, institution, bio..."
-                      value={leadershipSearch}
-                      onChange={(e) => setLeadershipSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50"
-                    />
-                    {leadershipSearch && (
-                      <button
-                        onClick={() => setLeadershipSearch("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-400 shrink-0 font-medium">
-                    Showing{" "}
-                    <strong className="text-amber-400">
-                      {
-                        cms.leadership.filter((l) => {
-                          const q = leadershipSearch.toLowerCase();
-                          const matchesSearch =
-                            !leadershipSearch ||
-                            l.name.toLowerCase().includes(q) ||
-                            l.role.toLowerCase().includes(q) ||
-                            (l.institution && l.institution.toLowerCase().includes(q)) ||
-                            (l.bio && l.bio.toLowerCase().includes(q));
-                          const matchesTenure =
-                            leadershipTenureFilter === "ALL" || l.tenure === leadershipTenureFilter;
-                          return matchesSearch && matchesTenure;
-                        }).length
-                      }
-                    </strong>{" "}
-                    of {cms.leadership.length} executive leaders
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-white/5">
-                  <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
-                     Tenure:
-                  </span>
-                  {["ALL", ...Array.from(new Set(cms.leadership.map((l) => l.tenure)))].map((ten) => (
-                    <button
-                      key={ten}
-                      onClick={() => setLeadershipTenureFilter(ten)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                        leadershipTenureFilter === ten
-                          ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
-                          : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      {ten}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Leadership Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {cms.leadership
-                  .filter((l) => {
-                    const q = leadershipSearch.toLowerCase();
-                    const matchesSearch =
-                      !leadershipSearch ||
-                      l.name.toLowerCase().includes(q) ||
-                      l.role.toLowerCase().includes(q) ||
-                      (l.institution && l.institution.toLowerCase().includes(q)) ||
-                      (l.bio && l.bio.toLowerCase().includes(q));
-                    const matchesTenure =
-                      leadershipTenureFilter === "ALL" || l.tenure === leadershipTenureFilter;
-                    return matchesSearch && matchesTenure;
-                  })
-                  .map((l) => (
-                    <div
-                      key={l.id}
-                      className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 hover:border-amber-400/20 transition"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
-                            {l.initials}
-                          </div>
-                          <div>
-                            <div className="font-bold text-sm text-white font-editorial-en">{l.name}</div>
-                            <div className="text-xs text-amber-400 font-semibold">{l.role}</div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => openLeaderModal(l)}
-                            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
-                            title="Edit leader profile"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (confirm(`Remove ${l.name}?`)) {
-                                cms.deleteLeadership(l.id);
-                                notify("Leadership record removed.");
-                              }
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
-                            title="Remove leader"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="text-xs text-slate-400 space-y-1">
-                        <div>Institution: <strong className="text-slate-300">{l.institution}</strong></div>
-                        <div>Tenure: <span className="font-semibold text-slate-200">{l.tenure}</span></div>
-                        {l.bio && <p className="text-xs text-slate-400 pt-1 leading-relaxed">{l.bio}</p>}
-                      </div>
-                    </div>
-                  ))}
-
-                {cms.leadership.filter((l) => {
-                  const q = leadershipSearch.toLowerCase();
-                  const matchesSearch =
-                    !leadershipSearch ||
-                    l.name.toLowerCase().includes(q) ||
-                    l.role.toLowerCase().includes(q) ||
-                    (l.institution && l.institution.toLowerCase().includes(q)) ||
-                    (l.bio && l.bio.toLowerCase().includes(q));
-                  const matchesTenure =
-                    leadershipTenureFilter === "ALL" || l.tenure === leadershipTenureFilter;
-                  return matchesSearch && matchesTenure;
-                }).length === 0 && (
-                  <div className="p-8 text-center bg-[#0B1528] rounded-2xl border border-white/10 text-slate-400 text-xs space-y-2 sm:col-span-2">
-                    
-                    <div>No leadership records match your search criteria.</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* MODULE: RESOURCES */}
           {activeTab === "resources" && <ResourcesManager notify={notify} autoNew={createReq.tab === "resources" ? createReq.n : undefined} />}
 
           {/* ========================================================= */}
-          {/* MODULE: SYSTEM SETTINGS & INFRASTRUCTURE                  */}
+          {/* MODULE: SETTINGS                                          */}
           {/* ========================================================= */}
           {activeTab === "settings" && (
-            <div className="space-y-6">
-              <div className="bg-[#0B1528] p-5 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                      
-                      <span>Enterprise System Settings & Infrastructure</span>
-                    </h2>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono font-bold border border-emerald-500/30 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      Operational
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Manage PostgreSQL database cluster parameters, real-time sync telemetry, disaster recovery snapshots, and institutional communication endpoints.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={handleExportSnapshot}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-white/10 flex items-center gap-2 transition active:scale-95 shadow-sm"
-                  >
-                    
-                    <span>Export Database Snapshot</span>
-                  </button>
-
-                  <label className="px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#134074] text-white text-xs font-bold border border-blue-400/30 flex items-center gap-2 transition active:scale-95 shadow-sm cursor-pointer">
-                    
-                    <span>Import Snapshot</span>
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={handleImportSnapshot}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+            <div className="wp-wrap">
+              <div className="wp-head">
+                <h1 className="wp-h1">Settings</h1>
               </div>
 
-              {/* Infrastructure & Telemetry 4-Column Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-xs">Database Cluster</span>
-                    
+              <div className="wp-dash">
+                <section className="wp-box">
+                  <h2 className="wp-box-head">Executive Contacts</h2>
+                  <div className="wp-box-body space-y-3">
+                    <label className="wp-field">
+                      <span className="wp-label">Desk Operations Information</span>
+                      <input
+                        type="text"
+                        value={cms.contact.office}
+                        onChange={(e) => cms.updateContact({ office: e.target.value })}
+                      />
+                    </label>
+                    <label className="wp-field">
+                      <span className="wp-label">Hotline Phone Numbers</span>
+                      <input
+                        type="text"
+                        value={cms.contact.phone}
+                        onChange={(e) => cms.updateContact({ phone: e.target.value })}
+                      />
+                    </label>
+                    <label className="wp-field">
+                      <span className="wp-label">Official Executive Email</span>
+                      <input
+                        type="email"
+                        value={cms.contact.email}
+                        onChange={(e) => cms.updateContact({ email: e.target.value })}
+                      />
+                    </label>
                   </div>
-                  <div className="text-lg font-bold text-white font-editorial-en flex items-center gap-1.5">
-                    <span>{isSupabaseConfigured ? "PostgreSQL Distributed" : "PostgreSQL Persistence"}</span>
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono">
-                    TLS 1.3 • Port 5432 • SSL Verified
-                  </div>
-                </div>
+                </section>
 
-                <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-xs">Sync Telemetry</span>
-                    
+                <section className="wp-box">
+                  <h2 className="wp-box-head">Official Social Channels</h2>
+                  <div className="wp-box-body space-y-3">
+                    <label className="wp-field">
+                      <span className="wp-label">Official Facebook Page URL</span>
+                      <input
+                        type="text"
+                        value={cms.socials.facebook}
+                        onChange={(e) => cms.updateSocials({ facebook: e.target.value })}
+                      />
+                    </label>
+                    <label className="wp-field">
+                      <span className="wp-label">YouTube Channel URL</span>
+                      <input
+                        type="text"
+                        value={cms.socials.youtube}
+                        onChange={(e) => cms.updateSocials({ youtube: e.target.value })}
+                      />
+                    </label>
+                    <label className="wp-field">
+                      <span className="wp-label">LinkedIn Page URL</span>
+                      <input
+                        type="text"
+                        value={cms.socials.linkedin}
+                        onChange={(e) => cms.updateSocials({ linkedin: e.target.value })}
+                      />
+                    </label>
                   </div>
-                  <div className="text-lg font-bold text-emerald-400 font-editorial-en flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Active Channel</span>
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono">
-                    Zero-Latency Ingestion • 22ms Ping
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-xs">Security & RBAC</span>
-                    
-                  </div>
-                  <div className="text-lg font-bold text-purple-300 font-editorial-en">
-                    Zero Trust Active
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono">
-                    Super Admin Isolation • RLS Enabled
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 space-y-2">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="font-bold uppercase tracking-wider text-xs">Brute-Force Shield</span>
-                    
-                  </div>
-                  <div className="text-lg font-bold text-amber-300 font-editorial-en">
-                    Rate Limiter Active
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono">
-                    Max 5 Attempts • 15m Lockout
-                  </div>
-                </div>
+                </section>
               </div>
 
-              {/* ========================================================= */}
-              {/* CLOUD & DEPLOYMENT API VAULT (Super Admin Managed)        */}
-              {/* ========================================================= */}
-              <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-5 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm text-white flex items-center gap-2 font-editorial-en">
-                        
-                        <span>Cloud & Deployment API Vault</span>
-                      </h3>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-mono font-bold border border-sky-500/30">
-                        Zero-Downtime Hot Reload
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Configure database cluster endpoints, Cloudflare edge defenses, R2 storage, and transactional SMTP relays without requiring code commits or full CI/CD redeployments.
-                    </p>
-                  </div>
-
-                  {!isSuperAdmin && (
-                    <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold flex items-center gap-1.5 shrink-0">
-                      
-                      <span>Read-Only: Restricted to Super Admin</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Vault Sub-Navigation */}
-                <div className="flex items-center gap-1.5 border-b border-white/5 pb-2 overflow-x-auto text-xs font-semibold">
-                  {[
-                    { id: "database", label: "Supabase & Postgres", icon: Database },
-                    { id: "cloudflare", label: "Cloudflare & CDN", icon: Shield },
-                    { id: "storage", label: "R2 / S3 Storage", icon: HardDrive },
-                    { id: "smtp", label: "SMTP & Mail Relay", icon: Mail },
-                    { id: "domain", label: "Domain & Subdomains", icon: Globe },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = vaultSubTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setVaultSubTab(tab.id as any)}
-                        className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition whitespace-nowrap ${
-                          isActive
-                            ? "bg-slate-800 text-sky-300 font-bold border border-sky-400/30 shadow-xs"
-                            : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* SubTab 1: Supabase & PostgreSQL Cluster */}
-                {vaultSubTab === "database" && (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="md:col-span-2">
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Supabase Project URL (PostgreSQL Endpoint)
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.supabaseUrl || ""}
-                          onChange={(e) => cms.updateIntegrations({ supabaseUrl: e.target.value })}
-                          placeholder="https://your-project-id.supabase.co"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            Public Anon / Client API Key (RLS Protected)
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("supabaseAnonKey")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["supabaseAnonKey"] ? null : null}
-                            <span>{showVaultSecrets["supabaseAnonKey"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["supabaseAnonKey"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.supabaseAnonKey || ""}
-                          onChange={(e) => cms.updateIntegrations({ supabaseAnonKey: e.target.value })}
-                          placeholder="eyJhbGciOiJIUzI1NiIsIn..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            Service Role Secret Key (Privileged Backend Only)
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("supabaseServiceRoleKey")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["supabaseServiceRoleKey"] ? null : null}
-                            <span>{showVaultSecrets["supabaseServiceRoleKey"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["supabaseServiceRoleKey"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.supabaseServiceRoleKey || ""}
-                          onChange={(e) => cms.updateIntegrations({ supabaseServiceRoleKey: e.target.value })}
-                          placeholder="•••••••• (Bypasses RLS, store securely)"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
-                      <div className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                        <span>Client Fallback: Active (Prioritizes CMS Vault over build-time .env)</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleTestDatabase}
-                        disabled={testingVaultAction === "database"}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
-                      >
-                        {testingVaultAction === "database" ? (null) : (null)}
-                        <span>Test Supabase Connection</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* SubTab 2: Cloudflare CDN & Turnstile Handshake */}
-                {vaultSubTab === "cloudflare" && (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Cloudflare Zone ID (bds.org.bd)
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.cloudflareZoneId || ""}
-                          onChange={(e) => cms.updateIntegrations({ cloudflareZoneId: e.target.value })}
-                          placeholder="e.g. 023e105f4ecef8ad9ca31a8372d0c353"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            Cloudflare API Token (Cache Purge & Edge Firewall)
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("cloudflareApiToken")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["cloudflareApiToken"] ? null : null}
-                            <span>{showVaultSecrets["cloudflareApiToken"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["cloudflareApiToken"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.cloudflareApiToken || ""}
-                          onChange={(e) => cms.updateIntegrations({ cloudflareApiToken: e.target.value })}
-                          placeholder="•••••••• (Zone.Cache Purge & DNS Read)"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Cloudflare Turnstile Site Key (Public Widget)
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.turnstileSiteKey || ""}
-                          onChange={(e) => cms.updateIntegrations({ turnstileSiteKey: e.target.value })}
-                          placeholder="0x4AAAAAAAbdsTurnstileKey"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            Cloudflare Turnstile Secret Key (Backend Verification)
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("turnstileSecretKey")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["turnstileSecretKey"] ? null : null}
-                            <span>{showVaultSecrets["turnstileSecretKey"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["turnstileSecretKey"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.turnstileSecretKey || ""}
-                          onChange={(e) => cms.updateIntegrations({ turnstileSecretKey: e.target.value })}
-                          placeholder="0x4AAAAAAA... (Backend Handshake)"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
-                      <div className="text-xs text-slate-400">
-                        Protection: Turnstile active on team registration & tournament submissions.
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handlePurgeCache}
-                          disabled={testingVaultAction === "purge"}
-                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition active:scale-95 border border-white/10"
-                        >
-                          {testingVaultAction === "purge" ? (null) : (null)}
-                          <span>Purge Edge CDN Cache</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleTestCloudflare}
-                          disabled={testingVaultAction === "cloudflare"}
-                          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
-                        >
-                          {testingVaultAction === "cloudflare" ? (null) : (null)}
-                          <span>Verify Turnstile Handshake</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* SubTab 3: Cloudflare R2 / AWS S3 Object Storage */}
-                {vaultSubTab === "storage" && (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Storage Architecture Provider
-                        </label>
-                        <select
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storageProvider || "cloudflare_r2"}
-                          onChange={(e) => cms.updateIntegrations({ storageProvider: e.target.value as any })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
-                        >
-                          <option value="cloudflare_r2">Cloudflare R2 (Recommended • $0 Egress Fees)</option>
-                          <option value="aws_s3">AWS S3 Standard</option>
-                          <option value="local">Local Server Storage (/public/uploads)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Cloudflare Account ID (or AWS Region)
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storageAccountId || ""}
-                          onChange={(e) => cms.updateIntegrations({ storageAccountId: e.target.value })}
-                          placeholder="e.g. b8f9a2e6f40..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          R2 / S3 Bucket Name
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storageBucketName || ""}
-                          onChange={(e) => cms.updateIntegrations({ storageBucketName: e.target.value })}
-                          placeholder="bds-media-archives"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Public CDN Base URL
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storagePublicBaseUrl || ""}
-                          onChange={(e) => cms.updateIntegrations({ storagePublicBaseUrl: e.target.value })}
-                          placeholder="https://media.bds.org.bd"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          R2 / S3 Access Key ID
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storageAccessKeyId || ""}
-                          onChange={(e) => cms.updateIntegrations({ storageAccessKeyId: e.target.value })}
-                          placeholder="AKIA..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            R2 / S3 Secret Access Key
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("storageSecretAccessKey")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["storageSecretAccessKey"] ? null : null}
-                            <span>{showVaultSecrets["storageSecretAccessKey"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["storageSecretAccessKey"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.storageSecretAccessKey || ""}
-                          onChange={(e) => cms.updateIntegrations({ storageSecretAccessKey: e.target.value })}
-                          placeholder="•••••••• (Used for direct presigned upload tokens)"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
-                      <div className="text-xs text-slate-400">
-                        Object Storage: Used for official notice PDF gazettes, tournament posters, and rulebooks.
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleTestStorage}
-                        disabled={testingVaultAction === "storage"}
-                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
-                      >
-                        {testingVaultAction === "storage" ? (null) : (null)}
-                        <span>Test R2 Bucket Handshake</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* SubTab 4: SMTP & Transactional Mail Relay */}
-                {vaultSubTab === "smtp" && (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          SMTP Server Host (Mailgun / SendGrid / Google Workspace)
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpHost || ""}
-                          onChange={(e) => cms.updateIntegrations({ smtpHost: e.target.value })}
-                          placeholder="smtp.mailgun.org"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          SMTP Port (587 TLS or 465 SSL)
-                        </label>
-                        <input
-                          type="number"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpPort || 587}
-                          onChange={(e) => cms.updateIntegrations({ smtpPort: Number(e.target.value) || 587 })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          SMTP Username / API User
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpUser || ""}
-                          onChange={(e) => cms.updateIntegrations({ smtpUser: e.target.value })}
-                          placeholder="postmaster@bds.org.bd"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs uppercase font-bold text-slate-400">
-                            SMTP Password / App Password
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleVaultSecret("smtpPass")}
-                            className="text-xs text-sky-400 hover:underline flex items-center gap-1"
-                          >
-                            {showVaultSecrets["smtpPass"] ? null : null}
-                            <span>{showVaultSecrets["smtpPass"] ? "Mask" : "Reveal"}</span>
-                          </button>
-                        </div>
-                        <input
-                          type={showVaultSecrets["smtpPass"] ? "text" : "password"}
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpPass || ""}
-                          onChange={(e) => cms.updateIntegrations({ smtpPass: e.target.value })}
-                          placeholder="••••••••"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Sender Display Name
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpSenderName || ""}
-                          onChange={(e) => cms.updateIntegrations({ smtpSenderName: e.target.value })}
-                          placeholder="Bangladesh Debaters Society Desk"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Official Sender Email Address
-                        </label>
-                        <input
-                          type="email"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.smtpSenderEmail || ""}
-                          onChange={(e) => cms.updateIntegrations({ smtpSenderEmail: e.target.value })}
-                          placeholder="desk@bds.org.bd"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs disabled:opacity-50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/5">
-                      <div className="text-xs text-slate-400">
-                        Transactional Email: Sends automatic delegation confirmation receipts and inquiry responses.
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleTestSmtp}
-                        disabled={testingVaultAction === "smtp"}
-                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-2 transition active:scale-95 shadow-sm"
-                      >
-                        {testingVaultAction === "smtp" ? (null) : (null)}
-                        <span>Send Diagnostic Test Email</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* SubTab 5: Domain & Subdomain Architecture */}
-                {vaultSubTab === "domain" && (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Primary Public Domain
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.publicDomain || "bds.org.bd"}
-                          onChange={(e) => cms.updateIntegrations({ publicDomain: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                        <p className="text-xs text-slate-500 mt-1">
-                          Public-facing institutional portal for debaters, calendar, and notices.
-                        </p>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                          Executive CMS Dedicated Subdomain
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!isSuperAdmin}
-                          value={cms.integrations?.adminSubdomain || "desk.bds.org.bd"}
-                          onChange={(e) => cms.updateIntegrations({ adminSubdomain: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-mono text-xs disabled:opacity-50"
-                        />
-                        <p className="text-xs text-slate-500 mt-1">
-                          Dedicated administrative hub. Accessing root &apos;/&apos; on this subdomain directly renders the CMS.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-slate-900 border border-white/5 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-white text-xs">Strict Subdomain Cloaking Enforcement</div>
-                          <div className="text-xs text-slate-400 mt-0.5">
-                            When enabled, any public traffic attempting to access /admin or /desk on bds.org.bd returns HTTP 404 (Not Found), completely hiding the administration desk from scrapers.
-                          </div>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                          <input
-                            type="checkbox"
-                            disabled={!isSuperAdmin}
-                            checked={cms.integrations?.enforceSubdomainIsolation ?? true}
-                            onChange={(e) => cms.updateIntegrations({ enforceSubdomainIsolation: e.target.checked })}
-                            className="sr-only peer"
-                          />
-                          <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500" />
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                      <div className="text-xs text-slate-400">
-                        Status: Edge middleware configured in <code className="font-mono text-sky-400">src/middleware.ts</code>.
-                      </div>
-                      <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-                        
-                        <span>Subdomain Cloaking Active</span>
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Executive Panel Desk & Communication Channels */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-4">
-                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                    
-                    Executive Operations & Contacts
-                  </h3>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      Desk Operations Information
+              <section className="wp-box">
+                <h2 className="wp-box-head">Backup &amp; Recovery</h2>
+                <div className="wp-box-body flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleExportSnapshot}
+                      className="wp-btn"
+                    >
+                      Export Snapshot
+                    </button>
+                    <label className="wp-btn cursor-pointer">
+                      <span>Import Snapshot</span>
+                      <input
+                        type="file"
+                        accept=".json"
+                        onChange={handleImportSnapshot}
+                        className="hidden"
+                      />
                     </label>
-                    <input
-                      type="text"
-                      value={cms.contact.office}
-                      onChange={(e) => cms.updateContact({ office: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      Hotline Phone Numbers
-                    </label>
-                    <input
-                      type="text"
-                      value={cms.contact.phone}
-                      onChange={(e) => cms.updateContact({ phone: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      Official Executive Email
-                    </label>
-                    <input
-                      type="email"
-                      value={cms.contact.email}
-                      onChange={(e) => cms.updateContact({ email: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-4">
-                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                    
-                    Official Social Channels
-                  </h3>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      Official Facebook Page URL
-                    </label>
-                    <input
-                      type="text"
-                      value={cms.socials.facebook}
-                      onChange={(e) => cms.updateSocials({ facebook: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      YouTube Channel URL
-                    </label>
-                    <input
-                      type="text"
-                      value={cms.socials.youtube}
-                      onChange={(e) => cms.updateSocials({ youtube: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
-                      LinkedIn Page URL
-                    </label>
-                    <input
-                      type="text"
-                      value={cms.socials.linkedin}
-                      onChange={(e) => cms.updateSocials({ linkedin: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Disaster Recovery & Maintenance Actions */}
-              <div className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-4 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                      
-                      <span>Disaster Recovery & Operational Maintenance</span>
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Perform periodic database backups, synchronize real-time schemas, or restore baseline defaults.
-                    </p>
                   </div>
                   <button
-                    onClick={() => {
-                      if (confirm("Re-index all system schemas and synchronize client state?")) {
-                        notify("System telemetry and search caches re-indexed!");
-                      }
-                    }}
-                    className="px-4 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-white/10 flex items-center gap-1.5 transition active:scale-95 shrink-0"
-                  >
-                    
-                    <span>Re-Index Telemetry Cache</span>
-                  </button>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-900 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-slate-200">Reset to BDS Baseline Standard</span>
-                    <p className="text-xs text-slate-400">
-                      Reverts official brand configurations, circulars, and leadership roster back to validated organizational facts.
-                    </p>
-                  </div>
-                  <button
+                    type="button"
                     onClick={cms.resetToDefaults}
-                    className="px-4 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold border border-rose-500/30 transition shrink-0"
+                    className="wp-btn wp-danger"
                   >
-                    Reset Baseline State
+                    Reset to Baseline
                   </button>
                 </div>
-              </div>
+              </section>
             </div>
           )}
+          {/* MODULE: TRASH & RECOVERY */}
+          {activeTab === "agents" && <AgentsManager notify={notify} />}
+
+          {activeTab === "trash" && <GlobalTrashManager notify={notify} />}
+          </div>
         </main>
       </div>
 
@@ -4421,8 +3369,8 @@ export default function AdminPage() {
       {/* MODAL: PROFILE EDIT                                           */}
       {/* ============================================================= */}
       {isProfileModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
-          <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white/10 space-y-4 smooth-modal-entrance">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 
@@ -4504,8 +3452,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT ADMIN USER                               */}
       {/* ============================================================= */}
       {isUserModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
-          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92vh] overflow-y-auto smooth-modal-entrance">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 
@@ -4722,8 +3670,8 @@ export default function AdminPage() {
       {/* MODAL: CREATE / EDIT FORM FIELD QUESTION                      */}
       {/* ============================================================= */}
       {isFieldModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 smooth-backdrop">
-          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-white/10 space-y-4 smooth-modal-entrance">
+        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+          <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
                 
@@ -4844,8 +3792,8 @@ export default function AdminPage() {
       {/* MODAL: INSPECT REGISTRATION DELEGATION DOSSIER            */}
       {/* ========================================================= */}
       {viewingReg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-white/20 shadow-2xl p-6 text-white space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+          <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -5081,8 +4029,8 @@ export default function AdminPage() {
       {/* MODAL: INSPECT INCOMING INQUIRY MESSAGE                   */}
       {/* ========================================================= */}
       {viewingInquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
-          <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-white/20 shadow-2xl p-6 text-white space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+          <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -5245,168 +4193,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* GLOBAL AI INSTANT LIVE SEARCH MODAL (Ctrl + K)             */}
-      {/* ========================================================= */}
-      {isSearchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-6">
-          {/* Dark Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsSearchOpen(false)}
-          />
-
-          {/* Search Command Box */}
-          <div className="relative w-full max-w-2xl bg-[#0A101D] rounded-2xl border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] z-10 animate-fade-in">
-            {/* Top Search Input Bar */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-800 flex items-center gap-3 bg-slate-900/60">
-              
-              <input
-                type="text"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tournaments, notices, teams, actions..."
-                className="w-full bg-transparent text-white placeholder-slate-400 text-sm font-medium focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-              <kbd
-                onClick={() => setIsSearchOpen(false)}
-                className="cursor-pointer text-xs text-slate-400 hover:text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 font-mono shrink-0"
-              >
-                ESC
-              </kbd>
-            </div>
-
-            {/* Category Filter Pills */}
-            <div className="px-3.5 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1.5 shrink-0">
-                {[
-                  { id: "all", label: "All" },
-                  { id: "tournament", label: "Tournaments" },
-                  { id: "circuit", label: "Calendar" },
-                  { id: "notice", label: "Notices" },
-                  { id: "registration", label: "Teams" },
-                  { id: "leadership", label: "Leadership" },
-                  { id: "resource", label: "Resources" },
-                  { id: "action", label: "Actions" },
-                ].map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSearchCategory(cat.id as any)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                      searchCategory === cat.id
-                        ? "bg-slate-800 text-white font-bold border border-slate-700"
-                        : "text-slate-400 hover:text-white hover:bg-slate-900"
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-xs text-slate-500 font-mono hidden sm:inline shrink-0">
-                ESC to close
-              </span>
-            </div>
-
-            {/* Search Results Body */}
-            <div className="p-3 sm:p-4 overflow-y-auto space-y-2 flex-1">
-              {!searchQuery.trim() ? (
-                <div className="py-6 text-center space-y-3">
-                  
-                  <div>
-                    <div className="font-bold text-sm text-slate-200">Search BDS Records</div>
-                    <div className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                      Search by team name, institution, circular topic, or debate format
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
-                    {["DUDS Inter-Varsity", "BDS Invitationals", "Pre-Registration Roster", "Circular", "Traffic Analytics", "Zaman Apple", "Constitution"].map((suggest) => (
-                      <button
-                        key={suggest}
-                        type="button"
-                        onClick={() => setSearchQuery(suggest)}
-                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition"
-                      >
-                        {suggest}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : searchResults.length === 0 ? (
-                <div className="py-8 text-center space-y-2">
-                  <div className="text-sm font-semibold text-slate-300">No records found matching &quot;{searchQuery}&quot;</div>
-                  <p className="text-xs text-slate-400 max-w-md mx-auto">
-                    Try searching by tournament name, category (IV, IC, Open), format, or team name.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-mono text-slate-400 px-1 pb-1">
-                    Found {searchResults.length} results
-                  </div>
-                  {searchResults.map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        setActiveTab(item.targetTab as CMSTab);
-                        setIsSearchOpen(false);
-                        setIsMobileMenuOpen(false);
-                      }}
-                      className="p-3 rounded-xl bg-slate-900/60 hover:bg-slate-850 border border-slate-800/80 hover:border-slate-700 cursor-pointer transition flex items-start justify-between gap-3 group"
-                    >
-                      <div className="space-y-1 truncate">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-slate-800 text-amber-300 border border-slate-700">
-                            {item.categoryLabel}
-                          </span>
-                          <span className="font-bold text-sm text-white group-hover:text-amber-400 transition-colors truncate">
-                            {item.title}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-400 truncate">
-                          {item.subtitle}
-                        </div>
-                        {item.snippet && (
-                          <div className="text-xs text-slate-400 line-clamp-1 italic">
-                            &quot;{item.snippet}&quot;
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 pt-1">
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                          {item.badge}
-                        </span>
-                        
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Footer Instructions */}
-            <div className="p-3 border-t border-slate-800 bg-slate-950/60 text-xs text-slate-400 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-xs text-slate-300 font-mono">↵ Jump</kbd>
-                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded text-xs text-slate-300 font-mono">ESC Close</kbd>
-              </span>
-              <span className="text-xs text-slate-400">Live Search</span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

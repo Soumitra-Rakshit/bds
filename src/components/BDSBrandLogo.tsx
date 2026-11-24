@@ -26,6 +26,7 @@ export default function BDSBrandLogo({
 }: BDSBrandLogoProps) {
   const lightSrc = variant === "full" ? "/bds-logo-light.png" : "/bds-logo-light-trimmed.png";
   const darkSrc = variant === "full" ? "/bds-logo-dark.png" : "/bds-logo-dark-trimmed.png";
+  const logoSizes = `${Math.max(size * 2, 96)}px`;
 
   if (forceTheme === "light") {
     return (
@@ -35,6 +36,7 @@ export default function BDSBrandLogo({
           alt="Bangladesh Debaters Society Logo"
           width={size}
           height={size}
+          sizes={logoSizes}
           className="w-full h-full object-contain filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
           priority={priority}
         />
@@ -50,6 +52,7 @@ export default function BDSBrandLogo({
           alt="Bangladesh Debaters Society Logo"
           width={size}
           height={size}
+          sizes={logoSizes}
           className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
           priority={priority}
         />
@@ -65,6 +68,7 @@ export default function BDSBrandLogo({
         alt="Bangladesh Debaters Society Logo"
         width={size}
         height={size}
+        sizes={logoSizes}
         className="w-full h-full object-contain dark:hidden filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
         priority={priority}
       />
@@ -74,6 +78,7 @@ export default function BDSBrandLogo({
         alt="Bangladesh Debaters Society Logo"
         width={size}
         height={size}
+        sizes={logoSizes}
         className="w-full h-full object-contain hidden dark:block filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
         priority={priority}
       />

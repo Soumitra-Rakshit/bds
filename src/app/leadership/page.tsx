@@ -10,6 +10,14 @@ export default function LeadershipPage() {
   const { leadership } = useCMS();
   const [selectedTenure, setSelectedTenure] = useState("all");
 
+  const allTenures = React.useMemo(() => {
+    const set = new Set<string>();
+    leadership.forEach((l) => {
+      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
+    });
+    return Array.from(set).sort().reverse();
+  }, [leadership]);
+
   const displayMembers: LeadershipMember[] =
     selectedTenure === "all"
       ? leadership
@@ -35,8 +43,12 @@ export default function LeadershipPage() {
             onChange={(e) => setSelectedTenure(e.target.value)}
             className="glass-input min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-[#0B2545] dark:text-white focus:outline-none cursor-pointer"
           >
-            <option value="all" className="bg-white dark:bg-slate-900">All Executive Records</option>
-            <option value="2026–2027" className="bg-white dark:bg-slate-900">2026–2027 (Current Committee)</option>
+            <option value="all" className="bg-white dark:bg-slate-900">All Executive Records ({leadership.length})</option>
+            {allTenures.map((ten) => (
+              <option key={ten} value={ten} className="bg-white dark:bg-slate-900">
+                {ten} Executive Committee
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -85,7 +97,7 @@ export default function LeadershipPage() {
         {displayMembers.map((member) => (
           <div
             key={member.id}
-            className="editorial-card rounded-3xl p-6 sm:p-7 text-center flex flex-col justify-between space-y-4 text-[#0B2545] dark:text-white"
+            className="bds-cv-auto editorial-card rounded-3xl p-6 sm:p-7 text-center flex flex-col justify-between space-y-4 text-[#0B2545] dark:text-white"
           >
             <div className="space-y-4">
               <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold text-base shadow-md border-2 border-white dark:border-white/20">

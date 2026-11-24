@@ -1,25 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { NoticeItem } from "@/content/siteContent";
 import { haptics } from "@/lib/haptics";
-import {
-  predictWord,
-  getAIHints,
-  searchNoticesWithAI,
-  AIHint,
-  AISearchResult,
-} from "@/lib/noticeAIBrain";
-import {
-  Search,
-  Sparkles,
-  X,
-  FileText,
-  Calendar,
-  Download,
-  ExternalLink,
-  CornerDownLeft,
-} from "lucide-react";
+import { searchNoticesWithAI } from "@/lib/noticeAIBrain";
+import { getSearchPredictions, SearchPrediction } from "@/lib/noticeSearchPredict";
+import { Search, X, FileText, Calendar, Download, ExternalLink, CornerDownLeft } from "lucide-react";
 
 interface NoticeAISearchProps {
   notices: NoticeItem[];
@@ -27,78 +13,118 @@ interface NoticeAISearchProps {
   onSearchChange: (query: string) => void;
   selectedYear?: string;
   onSelectNotice?: (notice: NoticeItem) => void;
+  onOpenChange?: (open: boolean) => void;
+}
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  const q = query.trim().toLowerCase();
+  const last = q.split(/\s+/).pop() || "";
+  const i = last ? text.toLowerCase().lastIndexOf(last) : -1;
+  if (i < 0 || !last) return <>{text}</>;
+  return (
+    <>
+      <span className="font-semibold text-slate-900 dark:text-white">{text.slice(0, i + last.length)}</span>
+      <span className="text-slate-500 dark:text-slate-400">{text.slice(i + last.length)}</span>
+    </>
+  );
 }
 
 export default function NoticeAISearch({
   notices,
   searchQuery,
   onSearchChange,
-  selectedYear = "ALL",
   onSelectNotice,
+  onOpenChange,
 }: NoticeAISearchProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [predictedWord, setPredictedWord] = useState("");
-  const [aiHints, setAiHints] = useState<AIHint[]>([]);
-  const [liveResults, setLiveResults] = useState<AISearchResult[]>([]);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Update predictions and live matching notices as search query changes
-  useEffect(() => {
-    const prediction = predictWord(searchQuery);
-    setPredictedWord(prediction);
+  const predictions: SearchPrediction[] = useMemo(
+    () => getSearchPredictions(searchQuery, notices, 6),
+    [searchQuery, notices]
+  );
 
-    const hints = getAIHints(searchQuery);
-    setAiHints(hints);
-
-    const results = searchNoticesWithAI(notices, searchQuery);
-    setLiveResults(results.slice(0, 4));
+  const files = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return notices.slice(0, 4);
+    }
+    return searchNoticesWithAI(notices, searchQuery)
+      .slice(0, 4)
+      .map((r) => r.notice);
   }, [searchQuery, notices]);
 
-  // Click outside listener to close dropdown cleanly
+  useEffect(() => setActiveIdx(-1), [searchQuery]);
+
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
+    const onDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  // Handle Tab / ArrowRight key to accept predictive ghost text
+  const top = predictions[0];
+  const ghostSuffix =
+    top && top.query.toLowerCase().startsWith(searchQuery.toLowerCase()) && top.kind !== "phrase"
+      ? top.query.slice(searchQuery.length)
+      : "";
+
+  const apply = (p: SearchPrediction) => {
+    haptics.selection();
+    onSearchChange(p.query);
+    inputRef.current?.focus();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setIsOpen(true);
+      setActiveIdx((i) => Math.min(predictions.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(-1, i - 1));
+    } else if (e.key === "Enter" && activeIdx >= 0 && predictions[activeIdx]) {
+      e.preventDefault();
+      apply(predictions[activeIdx]);
+    } else if (
       (e.key === "Tab" || (e.key === "ArrowRight" && inputRef.current?.selectionStart === searchQuery.length)) &&
-      predictedWord
+      ghostSuffix
     ) {
       e.preventDefault();
-      onSearchChange(predictedWord);
+      onSearchChange(top.query);
     } else if (e.key === "Escape") {
       setIsOpen(false);
     }
   };
 
-  const handleApplyHint = (targetQuery: string) => {
-    haptics.selection();
-    onSearchChange(targetQuery);
-    inputRef.current?.focus();
-  };
+  const showPanel = isOpen && (predictions.length > 0 || files.length > 0);
 
-  // Compute ghost completion suffix
-  const ghostSuffix =
-    predictedWord && predictedWord.toLowerCase().startsWith(searchQuery.toLowerCase())
-      ? predictedWord.slice(searchQuery.length)
-      : "";
+  useEffect(() => {
+    onOpenChange?.(showPanel);
+  }, [showPanel, onOpenChange]);
+
+  useEffect(() => {
+    return () => onOpenChange?.(false);
+  }, [onOpenChange]);
 
   return (
     <div ref={containerRef} className="relative w-full max-w-full sm:w-80 md:w-96 shrink-0">
-      {/* Search Input Container */}
       <div className="relative flex items-center">
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
 
         <div className="relative w-full">
-          {/* Actual User Input (text-base on mobile prevents auto-zoom viewport clipping) */}
+          {/* Inline ghost completion */}
+          {ghostSuffix && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pl-10 pr-12 flex items-center text-base sm:text-sm pointer-events-none whitespace-pre overflow-hidden z-[1]"
+            >
+              <span className="invisible">{searchQuery}</span>
+              <span className="text-slate-400 dark:text-slate-500">{ghostSuffix}</span>
+            </div>
+          )}
           <input
             ref={inputRef}
             type="text"
@@ -109,13 +135,14 @@ export default function NoticeAISearch({
               setIsOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search circulars by title, intent, or keywords..."
-            className="glass-input w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-full text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-sm"
+            placeholder="Search circulars..."
+            autoComplete="off"
+            spellCheck={false}
+            className="glass-input relative z-[2] w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-full text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all shadow-sm"
           />
         </div>
 
-        {/* Action Controls in Input Tail */}
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 z-[3]">
           {searchQuery ? (
             <button
               type="button"
@@ -133,139 +160,82 @@ export default function NoticeAISearch({
         </div>
       </div>
 
-      {/* Predictive Dropdown Panel (Strictly Absolute Floating Overlay Over Content) */}
-      {isOpen && (
-        <div className="glass-surface-elevated !absolute top-full left-0 right-0 sm:left-auto sm:right-0 w-full sm:w-[420px] max-w-[calc(100vw-2rem)] mt-2 z-[100] rounded-2xl shadow-2xl max-h-[70vh] overflow-y-auto no-scrollbar divide-y divide-slate-100/60 dark:divide-white/5 animate-fade-in">
-          {/* Section 1: Suggested Topics */}
-          <div className="p-3 sm:p-4 space-y-2 relative z-10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Suggested Topics</span>
-              </span>
-              {ghostSuffix && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.selection();
-                    onSearchChange(predictedWord);
-                  }}
-                  className="text-xs text-amber-600 dark:text-amber-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Complete: &ldquo;{predictedWord}&rdquo;</span>
-                  <CornerDownLeft className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {aiHints.map((hint, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleApplyHint(hint.targetQuery)}
-                  className="text-left px-3 py-1.5 rounded-xl glass-surface-subtle hover:border-amber-500/30 text-slate-700 dark:text-slate-200 text-xs transition flex items-center gap-1.5 group"
-                >
-                  <span className="font-semibold group-hover:text-amber-600 dark:group-hover:text-amber-400">
-                    {hint.text}
-                  </span>
-                  <span className="text-xs text-slate-400 dark:text-slate-500 font-normal">
-                    • {hint.categoryReason}
-                  </span>
-                </button>
+      {showPanel && (
+        <div className="glass-surface-elevated bg-white/95 dark:bg-[#0B1224]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 !absolute top-full left-0 right-0 sm:right-auto w-full sm:w-[420px] max-w-[calc(100vw-2rem)] mt-2 z-[100] rounded-2xl shadow-2xl max-h-[70vh] overflow-y-auto no-scrollbar animate-fade-in py-1.5">
+          {/* Word / phrase predictions */}
+          {predictions.length > 0 && (
+            <ul className="px-1.5 pb-1">
+              {predictions.map((p, i) => (
+                <li key={p.query + i}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveIdx(i)}
+                    onClick={() => apply(p)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-sm transition-colors ${
+                      activeIdx === i ? "bg-slate-900/[0.05] dark:bg-white/10" : "hover:bg-slate-900/[0.04] dark:hover:bg-white/5"
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate flex-1 min-w-0">
+                      {p.kind === "correction" && (
+                        <span className="text-slate-400 mr-1.5 text-xs">Did you mean</span>
+                      )}
+                      <Highlight text={p.label} query={searchQuery} />
+                    </span>
+                    {activeIdx === i && <CornerDownLeft className="w-3 h-3 text-slate-400 shrink-0" />}
+                  </button>
+                </li>
               ))}
-            </div>
-          </div>
-
-          {/* Section 2: Live Matched Notices Preview */}
-          {searchQuery.trim().length > 0 && (
-            <div className="p-3 sm:p-4 space-y-2 relative z-10">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-blue-500" />
-                  <span>Matches ({liveResults.length})</span>
-                </span>
-                <span className="text-xs text-slate-400 font-medium">Live</span>
-              </div>
-
-              {liveResults.length === 0 ? (
-                <p className="text-xs text-slate-500 py-2">
-                  No circulars matched &ldquo;{searchQuery}&rdquo;. Try clicking one of the suggested topics above.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {liveResults.map(({ notice }) => {
-                    const isDocOrPdf = Boolean(
-                      notice.fileUrl &&
-                        (notice.fileUrl.endsWith(".pdf") ||
-                          notice.fileUrl.endsWith(".doc") ||
-                          notice.fileUrl.endsWith(".docx") ||
-                          notice.fileUrl.includes(".pdf?") ||
-                          notice.fileUrl.includes("/docs/"))
-                    );
-
-                    return (
-                      <div
-                        key={notice.id}
-                        onClick={() => {
-                          if (onSelectNotice) onSelectNotice(notice);
-                          setIsOpen(false);
-                        }}
-                        className="p-2.5 rounded-xl glass-surface-subtle hover:border-blue-500/30 transition flex items-center justify-between gap-3 cursor-pointer group"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{notice.date}</span>
-                            </span>
-                          </div>
-                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-amber-400 transition">
-                            {notice.title}
-                          </h4>
-                        </div>
-
-                        {notice.fileUrl && (
-                          <div className="shrink-0 flex items-center">
-                            {isDocOrPdf ? (
-                              <a
-                                href={notice.fileUrl}
-                                download
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="p-1.5 rounded-lg glass-surface-subtle text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
-                                title="Download PDF"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                              </a>
-                            ) : (
-                              <a
-                                href={notice.fileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="p-1.5 rounded-lg glass-surface-subtle text-slate-700 dark:text-slate-300 hover:text-blue-600 transition"
-                                title="Open Link"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            </ul>
           )}
 
-          {/* Section 3: Footer tip */}
-          <div className="px-3.5 py-2.5 glass-surface-subtle flex items-center justify-between text-xs text-slate-500 relative z-10">
-            <span>Press <kbd className="px-1.5 py-0.5 rounded glass-surface-subtle font-mono text-xs">Tab ⇥</kbd> to accept predicted word</span>
-            <span>ESC to close</span>
-          </div>
+          {/* Matching files */}
+          {files.length > 0 && (
+            <div className={`px-1.5 ${predictions.length > 0 ? "pt-1.5 border-t border-slate-200/60 dark:border-white/10" : ""}`}>
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {searchQuery.trim() ? "Circulars" : "Latest"}
+              </div>
+              {files.map((notice) => {
+                const isDoc = Boolean(
+                  notice.fileUrl &&
+                    (/\.(pdf|docx?)(\?|$)/i.test(notice.fileUrl) || notice.fileUrl.includes("/docs/"))
+                );
+                return (
+                  <div
+                    key={notice.id}
+                    onClick={() => {
+                      if (onSelectNotice) onSelectNotice(notice);
+                      else onSearchChange(notice.title);
+                      setIsOpen(false);
+                    }}
+                    className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-slate-900/[0.04] dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-slate-900 dark:text-white truncate">{notice.title}</div>
+                      <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                        <Calendar className="w-3 h-3" />
+                        {notice.date}
+                      </div>
+                    </div>
+                    {notice.fileUrl && (
+                      <a
+                        href={notice.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={isDoc ? true : undefined}
+                        onClick={(e) => e.stopPropagation()}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-900/[0.05] dark:hover:bg-white/10 transition shrink-0"
+                        title={isDoc ? "Download" : "Open link"}
+                      >
+                        {isDoc ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -21,6 +21,7 @@ export interface LeadershipMember {
   institution: string;
   tenure: string;
   bio?: string;
+  imageUrl?: string;
 }
 
 export type TournamentCategory = "Open" | "IC" | "ISC (Open)" | "ISC (Institutional)" | "IV";

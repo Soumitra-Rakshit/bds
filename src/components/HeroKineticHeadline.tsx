@@ -25,27 +25,40 @@ const PHRASE_WORDS = PHRASES.map((phrase) => phrase.split(" "));
 
 // Motion constants
 const DISPLAY_DURATION = 3200; // 3.2s phrase display time
-const TRANSITION_DURATION = 1050; // 1050ms transition envelope (words + stagger + optical blur settling)
+const TRANSITION_DURATION = 1100; // 1100ms smooth overlapping blur cross-fade
 
-export default function HeroKineticHeadline() {
+function HeroKineticHeadline() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const isTabVisibleRef = useRef(true);
+  const isInViewRef = useRef(true);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const settleTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    let observer: IntersectionObserver | null = null;
+    if (headingRef.current && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isInViewRef.current = entries[0]?.isIntersecting ?? true;
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(headingRef.current);
+    }
+
     // 1. Tab visibility handling: pause animation when browser tab is hidden
     const handleVisibilityChange = () => {
       isTabVisibleRef.current = !document.hidden;
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // 2. Continuous rotation loop
+    // 2. Continuous rotation loop (only advances when tab is visible & heading is on screen)
     const scheduleNextRotation = () => {
       timerRef.current = setTimeout(() => {
-        // If tab is currently hidden, poll again gently without triggering state changes
-        if (!isTabVisibleRef.current) {
+        if (!isTabVisibleRef.current || !isInViewRef.current) {
           scheduleNextRotation();
           return;
         }
@@ -57,7 +70,7 @@ export default function HeroKineticHeadline() {
         });
 
         // Clear outgoing phrase and settle incoming phrase once transition completes
-        setTimeout(() => {
+        settleTimerRef.current = setTimeout(() => {
           setPrevIndex(null);
           setIsTransitioning(false);
           scheduleNextRotation();
@@ -68,8 +81,10 @@ export default function HeroKineticHeadline() {
     scheduleNextRotation();
 
     return () => {
+      if (observer) observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     };
   }, []);
 
@@ -77,7 +92,7 @@ export default function HeroKineticHeadline() {
   const prevWords = prevIndex !== null ? PHRASE_WORDS[prevIndex] : null;
 
   return (
-    <h2 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.22] pb-1 text-[#4374DA] dark:text-[#96CCDE] font-editorial-en">
+    <h2 ref={headingRef} className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.22] pb-1 text-[#4374DA] dark:text-[#96CCDE] font-editorial-en">
       {/* Accessible screen reader announcement (WCAG Polite Live Region) */}
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {PHRASES[currentIndex]}
@@ -137,3 +152,5 @@ export default function HeroKineticHeadline() {
     </h2>
   );
 }
+
+export default React.memo(HeroKineticHeadline);

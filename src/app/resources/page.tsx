@@ -1,15 +1,18 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { searchResourcesWithAI } from "@/lib/resourcesAIBrain";
-import ResourceAISearch from "@/components/ResourceAISearch";
+
+const ResourceAISearch = dynamic(() => import("@/components/ResourceAISearch"), { ssr: false });
 import { BookOpen, FileText, Download, ExternalLink } from "lucide-react";
 
 export default function ResourcesPage() {
   const { resources } = useCMS();
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Dynamically derive category pills from active database resources
   const categories = useMemo(() => {
@@ -83,10 +86,18 @@ export default function ResourcesPage() {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           selectedCategory={selectedCat}
+          onOpenChange={setIsSearchOpen}
         />
       </div>
 
       {/* 3. Resources Grid */}
+      <div
+        className={`transition-[filter,opacity] duration-300 ease-out ${
+          isSearchOpen
+            ? "blur-[3px] opacity-65 pointer-events-none select-none"
+            : "blur-0 opacity-100"
+        }`}
+      >
       {filteredResources.length === 0 ? (
         <div className="text-center py-16 editorial-card rounded-3xl p-8 space-y-3">
           <FileText className="w-10 h-10 text-slate-400 mx-auto" />
@@ -175,6 +186,7 @@ export default function ResourcesPage() {
           })}
         </div>
       )}
+      </div>
     </div>
   );
 }

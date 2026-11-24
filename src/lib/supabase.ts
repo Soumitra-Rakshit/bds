@@ -1,10 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
-import { siteContent, TournamentItem, NoticeItem, LeadershipMember } from "@/content/siteContent";
+import { siteContent } from "@/content/siteContent";
+import { secureFetch } from "@/lib/securityClient";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey && supabaseUrl.startsWith("http"));
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+  supabaseAnonKey &&
+  supabaseUrl.startsWith("http") &&
+  !supabaseUrl.includes("your-project.supabase.co") &&
+  !supabaseAnonKey.endsWith("...")
+);
 
 /**
  * Public client for client-side queries and guest registration submissions.
@@ -37,6 +44,20 @@ export interface RegistrationRecord {
 const LOCAL_STORAGE_REG_KEY = "bds_local_registrations_v1";
 
 export async function submitRegistration(data: Omit<RegistrationRecord, "id" | "created_at">): Promise<{ success: boolean; refCode: string }> {
+  try {
+    const res = await fetch("/api/registrations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success) {
+      return { success: true, refCode: json.refCode || data.reference_code };
+    }
+  } catch {
+    // Fallback to Supabase / local buffer if Rust backend is unreachable
+  }
+
   if (supabase) {
     try {
       const { error } = await supabase.from("pre_registrations").insert({
@@ -78,6 +99,19 @@ export async function submitRegistration(data: Omit<RegistrationRecord, "id" | "
 }
 
 export async function getRegistrations(): Promise<RegistrationRecord[]> {
+  try {
+    const res = await fetch("/api/registrations", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success && Array.isArray(json.registrations)) {
+      return json.registrations as RegistrationRecord[];
+    }
+  } catch {
+    // Fallback below
+  }
+
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -157,6 +191,17 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
 }
 
 export async function updateRegistrationStatus(id: string, status: RegistrationRecord["status"]): Promise<boolean> {
+  try {
+    const res = await secureFetch("/api/registrations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) return true;
+  } catch {
+    // Fallback below
+  }
+
   if (supabase) {
     try {
       const { error } = await supabase

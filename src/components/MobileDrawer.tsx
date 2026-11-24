@@ -1,24 +1,19 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useCMS } from "@/context/CMSContext";
-import BDSBrandLogo from "./BDSBrandLogo";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname, useRouter } from "next/navigation";
 import {
   X,
-  Trophy,
-  Users,
+  Home,
   Shield,
-  PlusCircle,
-  Headphones,
-  ChevronRight,
-  Sparkles,
-  ArrowRight,
-  Radio,
   Calendar,
-  Search,
+  Trophy,
+  Bell,
+  BookOpen,
+  Users,
+  Headphones,
 } from "lucide-react";
-import { getAIPredictions, searchPublicKnowledge, PublicSearchResult } from "@/lib/publicAISearch";
 import { haptics } from "@/lib/haptics";
 
 interface MobileDrawerProps {
@@ -27,351 +22,415 @@ interface MobileDrawerProps {
   onOpenRegisterModal: (tournamentTitle: string) => void;
 }
 
-export default function MobileDrawer({ isOpen, onClose, onOpenRegisterModal }: MobileDrawerProps) {
-  const { brand, tournaments, circuitTournaments, notices, leadership, resources } = useCMS();
-  const [searchQuery, setSearchQuery] = useState("");
+interface DialItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}
 
-  // Close drawer on Escape key
+const DIAL_ITEMS: DialItem[] = [
+  { id: "home", label: "Home", href: "/", icon: Home },
+  { id: "about", label: "About", href: "/#about", icon: Shield },
+  { id: "tournaments", label: "Debate Calendar", href: "/tournaments", icon: Calendar },
+  { id: "notices", label: "Notices", href: "/notices", icon: Bell },
+  { id: "leadership", label: "Leadership", href: "/leadership", icon: Users },
+  { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },
+  { id: "contact", label: "Contact", href: "/contact", icon: Headphones },
+];
+
+const ITEM_COUNT = DIAL_ITEMS.length;
+const STEP_DEG = 360 / ITEM_COUNT; // 45 deg per detent -> seamless 360° mechanical loop
+const TICK_DEG = 7.5; // Fine mechanical gear tooth click every 7.5°
+
+function normalizeDeg(deg: number): number {
+  return ((deg % 360) + 360) % 360;
+}
+
+function shortestSignedDiff(a: number, b: number): number {
+  let d = normalizeDeg(a) - normalizeDeg(b);
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+function getInitialIndexForPath(pathname: string): number {
+  if (pathname === "/") return 0;
+  if (pathname.startsWith("/tournaments")) return 2;
+  if (pathname.startsWith("/notices")) return 3;
+  if (pathname.startsWith("/leadership")) return 4;
+  if (pathname.startsWith("/resources")) return 5;
+  if (pathname.startsWith("/contact")) return 6;
+  return 1; // About
+}
+
+export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [mounted, setMounted] = useState(isOpen);
+  const [entered, setEntered] = useState(false);
+  const [angle, setAngle] = useState(0);
+
+  const angleRef = useRef(0);
+  const velocityRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const lastYRef = useRef(0);
+  const totalDragRef = useRef(0);
+  const lastTickBucketRef = useRef(0);
+  const lastActiveIdxRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+
+  const stopMotion = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  // Pre-align dial to current route on open + smooth enter/exit lifecycle
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+    if (isOpen) {
+      const startIdx = getInitialIndexForPath(pathname);
+      const initialAngle = -startIdx * STEP_DEG;
+      angleRef.current = initialAngle;
+      velocityRef.current = 0;
+      lastTickBucketRef.current = Math.floor(initialAngle / TICK_DEG);
+      lastActiveIdxRef.current = startIdx;
+      setAngle(initialAngle);
+      setMounted(true);
+
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => setEntered(true));
+      });
+      return () => cancelAnimationFrame(raf);
+    } else {
+      setEntered(false);
+      stopMotion();
+      const t = setTimeout(() => setMounted(false), 480);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen, pathname, stopMotion]);
+
+  // Escape key to close
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        haptics.light();
         onClose();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, onClose]);
 
-  // Reset search when opening/closing
-  useEffect(() => {
-    if (!isOpen) {
-      setSearchQuery("");
+  useEffect(() => () => stopMotion(), [stopMotion]);
+
+  const emitHapticsForAngle = useCallback((nextAngle: number) => {
+    const tickBucket = Math.floor(nextAngle / TICK_DEG);
+    if (tickBucket !== lastTickBucketRef.current) {
+      lastTickBucketRef.current = tickBucket;
+      haptics.clockTick();
     }
-  }, [isOpen]);
+    const nearestIdx =
+      ((Math.round(-nextAngle / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
+    if (nearestIdx !== lastActiveIdxRef.current) {
+      lastActiveIdxRef.current = nearestIdx;
+      haptics.ratchetLock();
+    }
+  }, []);
 
-  // Check if any BDS tournament is currently ongoing / live
-  const ongoingTournament = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    return (tournaments || []).find((t) => {
-      const s = (t.status || "").toLowerCase();
-      const isLiveStatus = s === "ongoing" || s === "live" || s === "in progress";
-      const isLiveDate = Boolean(t.startDate && t.endDate && today >= t.startDate && today <= t.endDate);
-      return isLiveStatus || isLiveDate;
-    });
-  }, [tournaments]);
+  const applyAngle = useCallback(
+    (next: number) => {
+      angleRef.current = next;
+      setAngle(next);
+      emitHapticsForAngle(next);
+    },
+    [emitHapticsForAngle]
+  );
 
-  // AI Predictive words
-  const predictiveWords = useMemo(() => {
-    return getAIPredictions(searchQuery, 4);
-  }, [searchQuery]);
+  // Coast with inertia and magnetically snap to nearest 45° detent
+  const startSnapAnimation = useCallback(() => {
+    stopMotion();
+    const step = () => {
+      if (isDraggingRef.current) return;
 
-  // Behind-the-scenes AI Semantic Search Engine
-  const searchResults: PublicSearchResult[] = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    return searchPublicKnowledge(searchQuery, {
-      tournaments,
-      circuitTournaments,
-      notices,
-      leadership,
-      resources,
-    });
-  }, [searchQuery, tournaments, circuitTournaments, notices, leadership, resources]);
+      const vel = velocityRef.current;
+      if (Math.abs(vel) > 0.22) {
+        velocityRef.current = vel * 0.91;
+        applyAngle(angleRef.current + vel);
+        rafRef.current = requestAnimationFrame(step);
+        return;
+      }
 
-  // Secondary destinations NOT present on mobile bottom dock
-  const secondaryPages = [
-    {
-      id: "events",
-      title: "BDS Tournaments",
-      subtitle: "Official BDS championships, invitationals & flagships",
-      href: "/events",
-      badge: "Official",
-      icon: Trophy,
-      color: "bg-[#4374DA]/10 text-[#4374DA] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border-[#4374DA]/25",
-    },
-    {
-      id: "leadership",
-      title: "Executive Tenures",
-      subtitle: "Executive committee members & presidential tenures",
-      href: "/leadership",
-      icon: Users,
-      color: "bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300 border-indigo-500/25",
-    },
-    {
-      id: "about",
-      title: "About BDS",
-      subtitle: "Mission, debating pillars & institutional identity",
-      href: "/#about",
-      icon: Shield,
-      color: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/25",
-    },
-    {
-      id: "submit",
-      title: "Submit Tournament",
-      subtitle: "Register external club tournaments to the calendar",
-      href: "/tournaments#submit",
-      badge: "Circuit",
-      icon: PlusCircle,
-      color: "bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-300 border-purple-500/25",
-    },
-    {
-      id: "contact",
-      title: "Contact Us",
-      subtitle: "Direct executive desk contacts, emails & inquiries",
-      href: "/contact",
-      icon: Headphones,
-      color: "bg-cyan-500/10 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-300 border-cyan-500/25",
-    },
-  ];
+      const target = Math.round(angleRef.current / STEP_DEG) * STEP_DEG;
+      const diff = target - angleRef.current;
+      if (Math.abs(diff) < 0.2) {
+        applyAngle(target);
+        rafRef.current = null;
+        return;
+      }
 
-  return (
+      applyAngle(angleRef.current + diff * 0.2);
+      rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+  }, [applyAngle, stopMotion]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stopMotion();
+    isDraggingRef.current = true;
+    lastYRef.current = e.clientY;
+    totalDragRef.current = 0;
+    velocityRef.current = 0;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    const dy = e.clientY - lastYRef.current;
+    lastYRef.current = e.clientY;
+    totalDragRef.current += Math.abs(dy);
+    // Dragging down rotates wheel clockwise (+angle), dragging up rotates counter-clockwise (-angle)
+    const deltaAngle = dy * 0.55;
+    velocityRef.current = deltaAngle;
+    applyAngle(angleRef.current + deltaAngle);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    startSnapAnimation();
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    stopMotion();
+    const delta = e.deltaY * 0.22;
+    velocityRef.current = delta * 0.35;
+    applyAngle(angleRef.current + delta);
+    startSnapAnimation();
+  };
+
+  const handleSelectItem = (item: DialItem) => {
+    if (totalDragRef.current > 8) return;
+    haptics.medium();
+    onClose();
+    router.push(item.href);
+  };
+
+  if (!mounted) return null;
+
+  const activeIndex =
+    ((Math.round(-angle / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
+  const radius = 166;
+
+  return createPortal(
     <div
-      aria-hidden={!isOpen}
-      className={`fixed inset-0 z-[90] bg-black/60 dark:bg-black/80 lg:hidden transition-all duration-300 ease-out ${
-        isOpen
-          ? "opacity-100 backdrop-blur-md pointer-events-auto visible"
-          : "opacity-0 backdrop-blur-none pointer-events-none invisible"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick Navigation Dial"
+      className={`fixed inset-0 z-[90] lg:hidden ${
+        entered ? "pointer-events-auto" : "pointer-events-none"
       }`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) {
+          haptics.light();
+          onClose();
+        }
       }}
     >
+      {/* Premium frosted veil across the whole page: blur animates in/out */}
       <div
-        className={`absolute right-0 top-0 bottom-0 w-[86vw] max-w-sm bg-white/95 dark:bg-[#080E1E]/95 text-slate-900 dark:text-slate-100 backdrop-blur-2xl p-4 sm:p-5 shadow-[-20px_0_50px_rgba(0,0,0,0.4)] flex flex-col justify-between border-l border-slate-200/80 dark:border-white/10 overflow-y-auto no-scrollbar transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isOpen ? "translate-x-0" : "translate-x-full"
-        }`}
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          backdropFilter: entered
+            ? "blur(18px) saturate(150%) brightness(0.95)"
+            : "blur(0px) saturate(100%) brightness(1)",
+          WebkitBackdropFilter: entered
+            ? "blur(18px) saturate(150%) brightness(0.95)"
+            : "blur(0px) saturate(100%) brightness(1)",
+          background: entered
+            ? "radial-gradient(120% 85% at 100% 50%, rgba(15,23,42,0.42) 0%, rgba(15,23,42,0.24) 55%, rgba(15,23,42,0.14) 100%)"
+            : "radial-gradient(120% 85% at 100% 50%, rgba(15,23,42,0) 0%, rgba(15,23,42,0) 55%, rgba(15,23,42,0) 100%)",
+          transition:
+            "backdrop-filter 420ms cubic-bezier(0.22,1,0.36,1), -webkit-backdrop-filter 420ms cubic-bezier(0.22,1,0.36,1), background 420ms ease",
+        }}
+      />
+      {/* Fine film grain over the entire page */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-grainy-noise pointer-events-none"
+        style={{
+          opacity: entered ? 0.32 : 0,
+          transition: "opacity 420ms ease",
+        }}
+      />
+      {/* Right-Edge Mechanical Rotary Dial Stage */}
+      <div
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onWheel={handleWheel}
+        style={{
+          touchAction: "none",
+          transform: entered
+            ? "translate3d(0, -50%, 0) scale(1)"
+            : "translate3d(84px, -50%, 0) scale(0.75)",
+          opacity: entered ? 1 : 0,
+        }}
+        className="absolute right-0 top-1/2 w-[310px] h-[420px] select-none cursor-grab active:cursor-grabbing transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       >
-        
-        {/* Top Content */}
-        <div className="space-y-4">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3.5 border-b border-slate-200/80 dark:border-white/10">
-            <div className="flex items-center gap-2.5">
-              <BDSBrandLogo
-                className="w-10 h-10"
-                size={40}
-              />
-              <div>
-                <div className="font-extrabold text-[13.5px] tracking-tight text-[#0B2545] dark:text-white uppercase leading-tight font-editorial-en flex items-center gap-1.5">
-                  <span>BDS Directory</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#4374DA]/10 text-[#4374DA] dark:text-[#96CCDE] font-sans font-semibold border border-[#4374DA]/20">
-                    Est. {brand.foundingYear}
-                  </span>
-                </div>
-                <div className="text-[11.5px] text-rose-600 dark:text-rose-400 font-editorial-bn font-semibold leading-tight mt-0.5">
-                  {brand.sloganBn}
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                haptics.light();
-                onClose();
-              }}
-              aria-label="Close Menu"
-              data-haptic="light"
-              className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 active:scale-95 transition shrink-0"
+        {/* Shared Pivot Centered on Right Edge */}
+        <div className="absolute right-[-44px] top-1/2 w-0 h-0">
+          {/* Knurled Vintage Radio Dial Ring (Synchronized 1:1 with Orbs) */}
+          <div
+            aria-hidden="true"
+            className="absolute left-0 top-0 w-[332px] h-[332px] -ml-[166px] -mt-[166px] pointer-events-none"
+            style={{
+              maskImage:
+                "linear-gradient(to bottom, transparent 4%, black 32%, black 68%, transparent 96%)",
+              WebkitMaskImage:
+                "linear-gradient(to bottom, transparent 4%, black 32%, black 68%, transparent 96%)",
+            }}
+          >
+          <div
+            className="absolute inset-0 rounded-full"
+            style={{
+              transform: `rotate(${angle}deg)`,
+            }}
+          >
+            <svg
+              viewBox="0 0 332 332"
+              className="w-full h-full text-[#293581]/30 dark:text-[#96CCDE]/35"
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* AI Semantic Instant Search Bar */}
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tournaments, notices, rules..."
-                className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4374DA]"
+              <circle
+                cx="166"
+                cy="166"
+                r="158"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeDasharray="2 6"
               />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* AI Word Prediction / Autocomplete Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-[#4374DA] dark:text-[#96CCDE]" />
-                Predict:
-              </span>
-              {predictiveWords.map((word) => (
-                <button
-                  key={word}
-                  type="button"
-                  data-haptic="selection"
-                  onClick={() => {
-                    haptics.selection();
-                    setSearchQuery(word);
-                  }}
-                  className="text-[10.5px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 whitespace-nowrap shrink-0 transition"
-                >
-                  {word}
-                </button>
-              ))}
-            </div>
+              <circle
+                cx="166"
+                cy="166"
+                r="128"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="0.9"
+                opacity="0.45"
+              />
+              {Array.from({ length: 70 }).map((_, i) => {
+                const deg = i * (360 / 70);
+                const isDetent = i % 10 === 0;
+                return (
+                  <line
+                    key={i}
+                    x1="166"
+                    y1={isDetent ? "6" : "11"}
+                    x2="166"
+                    y2="18"
+                    stroke="currentColor"
+                    strokeWidth={isDetent ? "1.8" : "0.85"}
+                    opacity={isDetent ? "0.85" : "0.55"}
+                    transform={`rotate(${deg} 166 166)`}
+                  />
+                );
+              })}
+            </svg>
+          </div>
           </div>
 
-          {/* Live Search Results View (Shown when searching) */}
-          {searchQuery.trim() ? (
-            <div className="space-y-2 pt-1 animate-fade-in">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
-                <span>Search Matches</span>
-                <span>{searchResults.length} found</span>
+          {/* Stationary 9 O'Clock Mechanical Index Notch */}
+          <div
+            aria-hidden="true"
+            className="absolute -left-[114px] top-0 -translate-y-1/2 w-3.5 h-[2px] rounded-full bg-[#293581] dark:bg-[#96CCDE] opacity-75 pointer-events-none"
+          />
+
+          {/* 8 Circular Navigation Orbs on the Mechanical Loop */}
+          {DIAL_ITEMS.map((item, idx) => {
+            const Icon = item.icon;
+            // Focus slot sits at 180° (9 o'clock, facing left)
+            const itemDeg = 180 + idx * STEP_DEG + angle;
+            const rad = (itemDeg * Math.PI) / 180;
+            const x = Math.cos(rad) * radius;
+            const y = Math.sin(rad) * radius;
+
+            const distFromFocus = Math.abs(shortestSignedDiff(itemDeg, 180));
+            const isFocused = idx === activeIndex && distFromFocus < 22.5;
+
+            // Smooth fade + blur + scale as non-selected options recede behind
+            const opacity =
+              distFromFocus <= 60
+                ? 1 - 0.38 * (distFromFocus / 60)
+                : Math.max(0, 0.62 * (1 - (distFromFocus - 60) / 80));
+            const blurPx = Math.min(8, (Math.max(0, distFromFocus - 8) / 90) * 10);
+            const scale = isFocused
+              ? 1.14
+              : Math.max(0.58, 0.94 - (distFromFocus / 135) * 0.36);
+
+            return (
+              <div
+                key={item.id}
+                style={{
+                  transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`,
+                  opacity,
+                  filter: blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : "none",
+                  pointerEvents: entered && distFromFocus < 78 ? "auto" : "none",
+                }}
+                className="absolute left-0 top-0 -ml-7 -mt-7 w-14 h-14 flex items-center justify-center"
+              >
+                {/* Floating Label Pill to the Left */}
+                <span
+                  className={`absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap pointer-events-none transition-colors duration-150 ${
+                    isFocused
+                      ? "bg-[#15171A] text-white dark:bg-white dark:text-[#15171A] shadow-md"
+                      : "bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15"
+                  }`}
+                >
+                  {item.label}
+                </span>
+
+                {/* Circular Pop-Up Button */}
+                <button
+                  type="button"
+                  onClick={() => handleSelectItem(item)}
+                  aria-label={item.label}
+                  className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95 ${
+                    isFocused
+                      ? "bds-dial-orb-active text-white"
+                      : "bds-dial-orb text-[#293581] dark:text-[#96CCDE]"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={isFocused ? 2.2 : 1.8} />
+                </button>
               </div>
+            );
+          })}
 
-              {searchResults.length > 0 ? (
-                <div className="space-y-1.5 max-h-[58vh] overflow-y-auto no-scrollbar">
-                  {searchResults.map((res) => (
-                    <Link
-                      key={res.id}
-                      href={res.href}
-                      prefetch={true}
-                      onClick={onClose}
-                      className="block p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:bg-blue-50/60 dark:hover:bg-white/[0.08] transition active:scale-[0.98]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#0B2545] dark:text-white truncate">
-                          {res.title}
-                        </span>
-                        <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
-                          {res.category}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                        {res.subtitle}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  No direct matches found. Tap a suggested word above to explore.
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Conditional: Ongoing BDS Tournament (Shown ONLY if currently ongoing/live) */}
-              {ongoingTournament && (
-                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-950/80 via-slate-900 to-[#0B2545] text-white shadow-lg border border-rose-500/30 relative overflow-hidden animate-fade-in">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider border border-rose-500/40">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                      <Radio className="w-3 h-3 text-rose-400 animate-spin" />
-                      <span>Live Ongoing Tournament</span>
-                    </div>
-                    {ongoingTournament.format && (
-                      <span className="text-[10px] font-semibold text-[#96CCDE] bg-[#4374DA]/20 px-2 py-0.5 rounded-full border border-[#96CCDE]/30">
-                        {ongoingTournament.format}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="font-bold text-sm text-white mb-1 font-editorial-en line-clamp-1">
-                    {ongoingTournament.title}
-                  </div>
-
-                  <div className="flex items-center gap-2 text-[11px] text-slate-300 mb-3">
-                    <Calendar className="w-3.5 h-3.5 text-[#96CCDE] shrink-0" />
-                    <span className="truncate">{ongoingTournament.dates || "Currently In Progress"}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href="/events"
-                      prefetch={true}
-                      onClick={onClose}
-                      className="flex-1 min-h-[38px] py-1.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs flex items-center justify-center gap-1 transition"
-                    >
-                      <span>Details</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                    <button
-                      onClick={() => {
-                        onClose();
-                        onOpenRegisterModal(ongoingTournament.title);
-                      }}
-                      className="flex-1 min-h-[38px] py-1.5 px-3 rounded-xl btn-bds-primary text-xs flex items-center justify-center gap-1 font-bold"
-                    >
-                      <Sparkles className="w-3 h-3 text-white" />
-                      <span>Pre-Register</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Standard Page Destinations */}
-              <div className="space-y-2">
-                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1 pt-0.5">
-                  Institutional Directory
-                </div>
-
-                {secondaryPages.map((page, index) => {
-                  const Icon = page.icon;
-                  return (
-                    <Link
-                      key={page.id}
-                      href={page.href}
-                      prefetch={true}
-                      onClick={onClose}
-                      style={{ animationDelay: `${index * 40}ms` }}
-                      className="group w-full text-left p-3 rounded-2xl bg-slate-50/80 hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-slate-200/70 dark:border-white/10 flex items-center justify-between transition-all duration-200 active:scale-[0.98]"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-10 h-10 rounded-xl ${page.color} flex items-center justify-center border shadow-xs shrink-0 group-hover:scale-105 transition-transform`}>
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs sm:text-[13px] font-bold text-[#0B2545] dark:text-white group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
-                              {page.title}
-                            </span>
-                            {page.badge && (
-                              <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-[#4374DA]/10 dark:bg-[#4374DA]/20 text-[#4374DA] dark:text-[#96CCDE] font-bold border border-[#4374DA]/20 uppercase tracking-wider">
-                                {page.badge}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1 mt-0.5 font-sans">
-                            {page.subtitle}
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
-                    </Link>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Bottom Primary CTA as required by Institutional Command Hub spec */}
-        <div className="pt-4 mt-4 border-t border-slate-200/80 dark:border-white/10">
+          {/* Center Right-Edge Close Hub */}
           <button
             type="button"
             onClick={() => {
-              const targetTitle = ongoingTournament?.title || tournaments?.[0]?.title || "BDS Invitationals 2026";
+              haptics.light();
               onClose();
-              onOpenRegisterModal(targetTitle);
             }}
-            className="w-full min-h-[44px] py-2.5 px-4 rounded-xl btn-bds-primary font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition"
+            aria-label="Close Dial Menu"
+            className="absolute -left-[104px] top-0 -translate-y-1/2 w-12 h-12 rounded-full bds-dial-orb flex items-center justify-center text-slate-700 dark:text-slate-200 active:scale-90 transition-transform duration-150"
           >
-            <Trophy className="w-4 h-4" />
-            <span>Pre-Register Team Delegation</span>
+            <X className="w-5 h-5" strokeWidth={2} />
           </button>
         </div>
-
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

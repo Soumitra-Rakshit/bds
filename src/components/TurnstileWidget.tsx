@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Script from "next/script";
-import { ShieldCheck, CheckCircle2 } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { solveProofOfWork } from "@/lib/securityClient";
 
 interface TurnstileWidgetProps {
   onVerify: (token: string) => void;
@@ -49,16 +50,16 @@ export default function TurnstileWidget({
     try {
       const res = await fetch("/api/contact", { cache: "no-store" });
       const data = await res.json();
-      if (data?.silentToken) {
+      if (data?.powChallenge) {
+        const solution = await solveProofOfWork(
+          data.powChallenge,
+          typeof data.powDifficulty === "number" ? data.powDifficulty : 16
+        );
         setIsVerified(true);
-        onVerify(data.silentToken);
-      } else {
-        setIsVerified(true);
-        onVerify("bds_offline_verified");
+        onVerify(`pow:${data.powChallenge}:${solution}`);
       }
     } catch {
-      setIsVerified(true);
-      onVerify("bds_offline_verified");
+      // Fail closed: do not issue an offline bypass token
     }
   }, [onVerify]);
 

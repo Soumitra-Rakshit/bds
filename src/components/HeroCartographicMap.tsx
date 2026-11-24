@@ -26,7 +26,7 @@ const DIVISION_PINS = [
   { id: "Mymensingh", x: 740, y: 670 },
 ];
 
-export default function HeroCartographicMap() {
+function HeroCartographicMap() {
   return (
     <>
       {/* ================================================================= */}
@@ -196,3 +196,5 @@ export default function HeroCartographicMap() {
     </>
   );
 }
+
+export default React.memo(HeroCartographicMap);

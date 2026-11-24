@@ -48,3 +48,13 @@ The BDS Digital Platform is a bilingual (Bangla & English) public-facing institu
 - **Design Review Prototype**: **APPROVED by User** (Liquid-glass architecture, non-redundant mobile drawer, desktop nav, and high contrast verified).
 - **Content & Copy Architecture Rule**: All copy, organizational narratives, notices, rulebooks, and headlines must be cleanly decoupled into structured content configs and database tables so texts can be modified anytime without touching component designs.
 - **Phase 1 (Foundation)**: Ready for Next.js 15+ App Router codebase setup, Supabase database configuration (RLS policies, schema migrations), and Tailwind design system integration.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

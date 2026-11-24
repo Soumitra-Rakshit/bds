@@ -1,5 +1,8 @@
 "use client";
 
+import { useSheetSwipe } from "@/lib/useSheetSwipe";
+import SegmentedToggle from "@/components/SegmentedToggle";
+
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useCMS } from "@/context/CMSContext";
@@ -87,6 +90,8 @@ export default function TournamentsPage() {
   const [isSubmitModalRendered, setIsSubmitModalRendered] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [fbAutofillToken, setFbAutofillToken] = useState("");
+  const [submitResult, setSubmitResult] = useState<{ autoPublished: boolean; reason?: string } | null>(null);
 
   const openSubmitModal = () => {
     setIsSubmitModalRendered(true);
@@ -102,6 +107,9 @@ export default function TournamentsPage() {
       resetForm();
     }, 280);
   };
+
+  const filterSwipe = useSheetSwipe(() => setShowMobileFilter(false));
+  const submitSwipe = useSheetSwipe(closeSubmitModal);
 
   useEffect(() => {
     setMounted(true);
@@ -145,12 +153,11 @@ export default function TournamentsPage() {
       (c) => c.status !== "Pending Review"
     );
 
-    const merged = [...bdsItems, ...circuitItems];
-    merged.sort((a, b) => {
-      if (a.startDate && b.startDate) {
-        return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
-      }
-      return 0;
+    const seenIds = new Set<string>();
+    const merged = [...bdsItems, ...circuitItems].filter((item) => {
+      if (!item.id || seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
     });
     return merged;
   }, [tournaments, circuitTournaments]);
@@ -168,7 +175,7 @@ export default function TournamentsPage() {
   const [modalVenue, setModalVenue] = useState<string>("");
   const [modalVenueMapUrl, setModalVenueMapUrl] = useState<string>("");
   const [isLocationTba, setIsLocationTba] = useState<boolean>(false);
-  const [modalFeeAmount, setModalFeeAmount] = useState<string>("2000");
+  const [modalFeeAmount, setModalFeeAmount] = useState<string>("");
   const [modalFeeCurrency, setModalFeeCurrency] = useState<string>("BDT");
   const [isFeeTBA, setIsFeeTBA] = useState<boolean>(false);
   const [modalTotalSlots, setModalTotalSlots] = useState<string>("32");
@@ -187,6 +194,11 @@ export default function TournamentsPage() {
   const [isPreRegTba, setIsPreRegTba] = useState<boolean>(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
+  // Facebook Event Auto-Fill state
+  const [fbAutoFillStatus, setFbAutoFillStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [fbAutoFillError, setFbAutoFillError] = useState<string>("");
+  const lastFetchedFbUrlRef = React.useRef<string>("");
+
   const categories = ["all", ...TOURNAMENT_CATEGORIES];
   const eventTypes = [
     { value: "all", label: "All Event Types" },
@@ -202,27 +214,62 @@ export default function TournamentsPage() {
     { value: "Australs", label: "Australs" },
   ];
 
-  // User's current local date in YYYY-MM-DD
-  const todayStr = React.useMemo(() => {
+  // User's live current local date in YYYY-MM-DD (always synced on client mount & focus)
+  const getLocalTodayIso = () => {
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, "0");
     const day = String(now.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
+  };
+  const [todayStr, setTodayStr] = useState<string>(() => getLocalTodayIso());
+
+  React.useEffect(() => {
+    const syncDate = () => setTodayStr(getLocalTodayIso());
+    syncDate();
+    const timer = setInterval(syncDate, 60_000);
+    document.addEventListener("visibilitychange", syncDate);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", syncDate);
+    };
+  }, []);
+
+  const getTournamentEndDateKey = React.useCallback((t: { endDate?: string; startDate?: string; dates?: string }) => {
+    const parseIso = (val?: string) => {
+      const m = (val || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : "";
+    };
+    const startKey = parseIso(t.startDate);
+    const endKey = parseIso(t.endDate);
+    if (startKey && endKey) return endKey >= startKey ? endKey : startKey;
+    if (endKey) return endKey;
+    if (startKey) return startKey;
+
+    // Fallback: parse display dates like "27–28 Nov 2026" or "15 Jan 2027"
+    const disp = (t.dates || "").trim();
+    const m = disp.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})/i);
+    if (m) {
+      const months: Record<string, string> = {
+        jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+        jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+      };
+      const mon = months[m[2].toLowerCase().slice(0, 3)];
+      if (mon) return `${m[3]}-${mon}-${m[1].padStart(2, "0")}`;
+    }
+    return "";
   }, []);
 
   const filteredTournaments = React.useMemo(() => {
-    return allTournaments.filter((t) => {
-      // 0. Upcoming vs Past Timeline Filter (Calculated by user's current date)
-      const tEnd = t.endDate || t.startDate;
-      const isClosed = t.status === "Registration Closed";
+    const filtered = allTournaments.filter((t) => {
+      // 0. Upcoming vs Past Timeline Filter (Strictly mutually exclusive by end date)
+      const endKey = getTournamentEndDateKey(t);
+      const isPast = Boolean(endKey && endKey < todayStr);
 
       if (timelineFilter === "upcoming") {
-        if (tEnd && tEnd < todayStr) return false;
-        if (isClosed && (!tEnd || tEnd < todayStr)) return false;
+        if (isPast) return false;
       } else if (timelineFilter === "past") {
-        const isPastDate = Boolean(tEnd && tEnd < todayStr);
-        if (!isPastDate && !isClosed) return false;
+        if (!isPast) return false;
       }
 
       // 1. Date Range Filter
@@ -273,7 +320,20 @@ export default function TournamentsPage() {
 
       return true;
     });
-  }, [allTournaments, timelineFilter, todayStr, startDateFilter, endDateFilter, selectedCats, selectedLocations, selectedFormats, searchQuery]);
+
+    filtered.sort((a, b) => {
+      const aKey = (timelineFilter === "upcoming" ? (a.startDate || getTournamentEndDateKey(a)) : (getTournamentEndDateKey(a) || a.startDate)) || "";
+      const bKey = (timelineFilter === "upcoming" ? (b.startDate || getTournamentEndDateKey(b)) : (getTournamentEndDateKey(b) || b.startDate)) || "";
+      if (!aKey && !bKey) return 0;
+      if (!aKey) return 1;
+      if (!bKey) return -1;
+      return timelineFilter === "upcoming"
+        ? aKey.localeCompare(bKey)
+        : bKey.localeCompare(aKey);
+    });
+
+    return filtered;
+  }, [allTournaments, timelineFilter, todayStr, getTournamentEndDateKey, startDateFilter, endDateFilter, selectedCats, selectedLocations, selectedFormats, searchQuery]);
 
   const activeFilterCount =
     (startDateFilter || endDateFilter ? 1 : 0) +
@@ -304,7 +364,7 @@ export default function TournamentsPage() {
     setCustomFormat("");
     setModalStartDate("");
     setModalEndDate("");
-    setModalFeeAmount("2000");
+    setModalFeeAmount("");
     setModalFeeCurrency("BDT");
     setIsFeeTBA(false);
     setModalTotalSlots("32");
@@ -318,9 +378,104 @@ export default function TournamentsPage() {
     setIsPreRegTba(false);
     setValidationErrors({});
     setSubmitted(false);
+    setFbAutoFillStatus("idle");
+    setFbAutoFillError("");
+    setFbAutofillToken("");
+    lastFetchedFbUrlRef.current = "";
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleFbAutoFill = React.useCallback(async (rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return;
+    if (lastFetchedFbUrlRef.current === trimmed && fbAutoFillStatus === "success") return;
+
+    lastFetchedFbUrlRef.current = trimmed;
+    setFbAutoFillStatus("loading");
+    setFbAutoFillError("");
+
+    try {
+      const normalized = /^(www\.|m\.|web\.)?facebook\.com\/|^fb\.me\//i.test(trimmed)
+        ? `https://${trimmed}`
+        : trimmed;
+      const res = await fetch("/api/cms/fb-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: normalized }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json?.data) {
+        lastFetchedFbUrlRef.current = "";
+        setFbAutoFillStatus("error");
+        setFbAutoFillError(
+          json?.error || "Could not auto-read this event — please fill in details manually."
+        );
+        return;
+      }
+
+      const d = json.data;
+      if (d.title) setModalTitle(d.title);
+      if (d.organizer) setModalOrganizer(d.organizer);
+      if (d.startDate) setModalStartDate(d.startDate);
+      if (d.endDate) setModalEndDate(d.endDate);
+      if (d.venue) {
+        setModalVenue(d.venue);
+        setIsLocationTba(false);
+      }
+      if (d.city) setModalCity(d.city);
+      if (d.locationType === "Online" || d.locationType === "Hybrid" || d.locationType === "Offline") {
+        setModalLocationType(d.locationType);
+        setIsLocationTba(false);
+      }
+      if (d.format) setModalFormat(d.format);
+      if (Array.isArray(d.categories) && d.categories.length > 0) {
+        setModalCategories(d.categories as TournamentCategory[]);
+      }
+      if (d.imageUrl) setModalImageUrl(d.imageUrl);
+      if (d.description) setModalDescription(d.description);
+      if (d.feeAmount) {
+        setModalFeeAmount(d.feeAmount);
+        setIsFeeTBA(false);
+        if (d.feeCurrency) setModalFeeCurrency(d.feeCurrency);
+      }
+      if (d.totalSlots) {
+        setModalTotalSlots(d.totalSlots);
+        setIsSlotsTba(false);
+      }
+      if (d.preRegUrl) {
+        setModalPreRegUrl(d.preRegUrl);
+        setIsPreRegTba(false);
+      }
+      if (d.facebookEventUrl) {
+        setModalFacebookEventUrl(d.facebookEventUrl);
+        setIsFacebookUrlTba(false);
+      }
+
+      setValidationErrors({});
+      setFbAutofillToken(typeof json.autofillToken === "string" ? json.autofillToken : "");
+      setFbAutoFillStatus("success");
+    } catch {
+      lastFetchedFbUrlRef.current = "";
+      setFbAutoFillStatus("error");
+      setFbAutoFillError("Could not reach auto-fill service — please fill in details manually.");
+    }
+  }, [fbAutoFillStatus]);
+
+  React.useEffect(() => {
+    if (isFacebookUrlTba) return;
+    const candidate = modalFacebookEventUrl.trim();
+    if (!candidate) return;
+    const looksLikeFbEvent =
+      /^(https:\/\/)?(www\.|m\.|web\.)?facebook\.com\/(events\/(?:s\/[^/]+\/)?\d+|share\/)/i.test(candidate) ||
+      /^(https:\/\/)?fb\.me\/e\//i.test(candidate);
+    if (!looksLikeFbEvent) return;
+
+    const timer = setTimeout(() => {
+      handleFbAutoFill(candidate);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [modalFacebookEventUrl, isFacebookUrlTba, handleFbAutoFill]);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const errors: Record<string, string> = {};
@@ -362,7 +517,7 @@ export default function TournamentsPage() {
 
     const finalFee = isFeeTBA ? "TBA" : formatFeeString(modalFeeAmount, modalFeeCurrency, "", false);
 
-    addCircuitTournament({
+    const result = await addCircuitTournament({
       title: modalTitle.trim(),
       organizer: modalOrganizer.trim(),
       city: modalLocationType === "Online" ? "Online Virtual" : isLocationTba ? "TBA" : modalCity,
@@ -387,8 +542,23 @@ export default function TournamentsPage() {
       imageUrl: modalImageUrl,
       description: modalDescription,
       status: "Pending Review",
+      autofillToken: fbAutofillToken || undefined,
     });
 
+    if (result?.denied) {
+      setValidationErrors({
+        fb:
+          result.verificationReason ||
+          "Submission denied: details did not match the official Facebook event.",
+      });
+      haptics.error();
+      return;
+    }
+
+    setSubmitResult({
+      autoPublished: Boolean(result?.autoPublished),
+      reason: result?.verificationReason,
+    });
     setSubmitted(true);
     haptics.success();
   };
@@ -440,65 +610,16 @@ export default function TournamentsPage() {
                 )}
               </button>
 
-              {/* 📅 Segmented Upcoming / Past Toggle: Premium Sliding Liquid Pill with Haptics */}
-              <div 
-                role="radiogroup" 
-                aria-label="Tournament Timeline Filter"
-                className="relative inline-flex items-center p-1 rounded-full min-h-[44px] glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs"
-              >
-                {/* 🌊 Sliding Fluid Glider Pill */}
-                <div
-                  className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none block dark:hidden"
-                  style={{
-                    transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
-                    background: "linear-gradient(135deg, #FFFFFF 0%, #F0F4FF 100%)",
-                    boxShadow: "0 2px 8px -1px rgba(11, 37, 69, 0.16), 0 1px 3px 0 rgba(0, 0, 0, 0.08), inset 0 1px 1px 0 #FFFFFF",
-                    border: "1px solid rgba(255, 255, 255, 0.9)"
-                  }}
-                />
-                {/* Dark mode glider: Elegant, subtle smoked dark glass (non-distracting, cohesive) */}
-                <div
-                  className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none hidden dark:block"
-                  style={{
-                    transform: timelineFilter === "upcoming" ? "translateX(0)" : "translateX(calc(100% + 0px))",
-                    background: "linear-gradient(180deg, rgba(67, 116, 218, 0.28) 0%, rgba(20, 29, 58, 0.5) 100%)",
-                    boxShadow: "0 2px 8px 0 rgba(0, 0, 0, 0.35), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15)",
-                    border: "1px solid rgba(255, 255, 255, 0.14)"
-                  }}
-                />
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={timelineFilter === "upcoming"}
-                  onClick={() => {
-                    setTimelineFilter("upcoming");
-                    haptics.light();
-                  }}
-                  className={`relative z-10 min-h-[36px] w-[90px] sm:w-[100px] flex items-center justify-center rounded-full text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer select-none active:scale-95 ${
-                    timelineFilter === "upcoming"
-                      ? "text-[#293581] dark:text-white font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
-                  }`}
-                >
-                  Upcoming
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={timelineFilter === "past"}
-                  onClick={() => {
-                    setTimelineFilter("past");
-                    haptics.light();
-                  }}
-                  className={`relative z-10 min-h-[36px] w-[90px] sm:w-[100px] flex items-center justify-center rounded-full text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer select-none active:scale-95 ${
-                    timelineFilter === "past"
-                      ? "text-[#293581] dark:text-white font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
-                  }`}
-                >
-                  Past
-                </button>
-              </div>
+              {/* Segmented Upcoming / Past Toggle (tap or drag the glider) */}
+              <SegmentedToggle
+                ariaLabel="Tournament Timeline Filter"
+                value={timelineFilter}
+                onChange={setTimelineFilter}
+                options={[
+                  { value: "upcoming", label: "Upcoming" },
+                  { value: "past", label: "Past" },
+                ]}
+              />
 
               {/* Active Category Chips */}
               {!selectedCats.includes("all") &&
@@ -618,7 +739,7 @@ export default function TournamentsPage() {
         {filteredTournaments.map((tournament: CircuitTournamentItem) => (
           <div
             key={tournament.id}
-            className="editorial-card rounded-3xl p-5 sm:p-6 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
+            className="bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
           >
             <div className="space-y-4">
               {true ? (
@@ -742,7 +863,9 @@ export default function TournamentsPage() {
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
                     <span>Schedule:</span>
                   </span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{tournament.dates}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
+                    {tournament.startDate ? formatDateRange(tournament.startDate, tournament.endDate) : tournament.dates}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
@@ -770,9 +893,11 @@ export default function TournamentsPage() {
             {/* Direct Action Links: Pre-Register Team & See the Event */}
             <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
               {(() => {
+                const endKey = getTournamentEndDateKey(tournament);
+                const isEnded = Boolean(endKey && endKey < todayStr);
                 const isBds = Boolean((tournament as any).isBds || tournament.organizer === "Bangladesh Debaters Society");
-                const isBdsPreRegOpen = isBds && tournament.status === "Pre-Registration Open";
-                const isCircuitPreReg = !isBds && Boolean(tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA");
+                const isBdsPreRegOpen = !isEnded && isBds && tournament.status === "Pre-Registration Open";
+                const isCircuitPreReg = !isEnded && !isBds && Boolean(tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA");
                 const hasPreReg = isBdsPreRegOpen || isCircuitPreReg;
 
                 return (
@@ -873,25 +998,32 @@ export default function TournamentsPage() {
           }}
         >
           <div
-            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 max-h-[85vh] max-h-[85dvh] overflow-y-auto overscroll-contain no-scrollbar transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               showMobileFilter
                 ? "translate-y-0 scale-100 opacity-100"
                 : "translate-y-12 sm:translate-y-4 sm:scale-95 opacity-0"
             }`}
+            style={filterSwipe.sheetStyle}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-[#96CCDE]" />
-                <h3 className="font-bold text-base text-[#0B2545] dark:text-white font-editorial-en">
+            <div
+              {...filterSwipe.bind}
+              className="border-b border-slate-200/80 dark:border-white/10 cursor-grab"
+            >
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mb-3.5 sm:hidden" />
+              <div className="flex items-center justify-between gap-4 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SlidersHorizontal className="w-4 h-4 shrink-0 text-blue-600 dark:text-[#96CCDE]" />
+                <h3 className="font-bold text-base leading-tight text-[#0B2545] dark:text-white font-editorial-en truncate">
                   Filter Tournaments
                 </h3>
               </div>
               <button
                 onClick={() => setShowMobileFilter(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
+                className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition"
               >
                 <X className="w-4 h-4" />
               </button>
+              </div>
             </div>
 
             {/* Filter 1: Date Range Picker (Placed at first!) */}
@@ -1088,13 +1220,22 @@ export default function TournamentsPage() {
                 ? "translate-y-0 opacity-100"
                 : "translate-y-full sm:translate-y-6 opacity-0 sm:opacity-100"
             }`}
-            style={{ willChange: "transform" }}
+            style={{ willChange: "transform", ...submitSwipe.sheetStyle }}
           >
-            {/* Tactile Mobile Grab / Pull Handle */}
-            <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mt-2.5 mb-1 sm:hidden shrink-0" />
+            {/* Tactile Mobile Grab / Pull Handle (swipe down to dismiss) */}
+            <div
+              {...submitSwipe.bind}
+              className="w-full pt-2.5 pb-2 sm:hidden shrink-0 cursor-grab"
+              style={submitSwipe.bind.style}
+            >
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-white/20 mx-auto" />
+            </div>
 
             {/* Liquid Glass Header */}
-            <div className="px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-20 bg-white/80 dark:bg-[#080E1E]/80 backdrop-blur-xl shrink-0">
+            <div
+              {...submitSwipe.bind}
+              className="px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-20 bg-white/80 dark:bg-[#080E1E]/80 backdrop-blur-xl shrink-0"
+            >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500/20 to-[#4374DA]/20 dark:from-amber-400/20 dark:to-[#4374DA]/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-300 shadow-xs shrink-0">
                   <Trophy className="w-5 h-5 text-amber-600 dark:text-amber-300" />
@@ -1125,10 +1266,15 @@ export default function TournamentsPage() {
                 </div>
                 <div className="space-y-1">
                   <h3 className="font-bold text-lg text-[#0B2545] dark:text-white font-editorial-en">
-                    Tournament Submitted Successfully!
+                    {submitResult?.autoPublished
+                      ? "AI Verified & Published Live!"
+                      : "Submitted for Admin Review"}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-sm mx-auto leading-relaxed">
-                    Your debate championship has been received and queued for review. It will be officially listed in the national calendar shortly.
+                    {submitResult?.reason ||
+                      (submitResult?.autoPublished
+                        ? "All details matched the official Facebook event and your tournament is now live on the calendar."
+                        : "Your debate championship has been received and queued for review. It will be officially listed in the national calendar shortly.")}
                   </p>
                 </div>
                 <button
@@ -1152,6 +1298,65 @@ export default function TournamentsPage() {
                       </span>
                     </div>
                   )}
+
+                  {/* Facebook Event Link (Integrated Auto-Fill) */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+                        <span>Facebook Event Link</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isFacebookUrlTba}
+                          onChange={(e) => {
+                            setIsFacebookUrlTba(e.target.checked);
+                            if (e.target.checked) setModalFacebookEventUrl("TBA");
+                            else setModalFacebookEventUrl("");
+                          }}
+                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
+                        />
+                        <span>Mark as TBA</span>
+                      </label>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        disabled={isFacebookUrlTba}
+                        value={modalFacebookEventUrl}
+                        onChange={(e) => {
+                          setModalFacebookEventUrl(e.target.value);
+                          if (fbAutoFillError) setFbAutoFillError("");
+                        }}
+                        placeholder="https://www.facebook.com/events/..."
+                        className={`glass-input flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white font-medium focus:outline-none transition ${
+                          isFacebookUrlTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
+                        }`}
+                      />
+                      {!isFacebookUrlTba && (
+                        <button
+                          type="button"
+                          disabled={fbAutoFillStatus === "loading" || !modalFacebookEventUrl.trim()}
+                          onClick={() => handleFbAutoFill(modalFacebookEventUrl)}
+                          className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-white/15 dark:hover:bg-white/25 disabled:opacity-50 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                        >
+                          {fbAutoFillStatus === "loading" ? (
+                            <>
+                              <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                              <span>Fetching...</span>
+                            </>
+                          ) : (
+                            <span>Auto-Fill</span>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    {fbAutoFillStatus === "error" && fbAutoFillError && (
+                      <p className="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        {fbAutoFillError}
+                      </p>
+                    )}
+                  </div>
 
                   {/* 1. Tournament Title */}
                   <div>
@@ -1628,38 +1833,6 @@ export default function TournamentsPage() {
                       onChange={(e) => setModalPreRegUrl(e.target.value)}
                       className={`glass-input w-full px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm ${
                         isPreRegTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
-                      }`}
-                    />
-                  </div>
-
-                  {/* Facebook Event Link */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">
-                        Facebook Event Link <span className="text-blue-600 dark:text-[#96CCDE] font-normal">(Debaters direct here via 'See the Event')</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-[#96CCDE] font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isFacebookUrlTba}
-                          onChange={(e) => {
-                            setIsFacebookUrlTba(e.target.checked);
-                            if (e.target.checked) setModalFacebookEventUrl("TBA");
-                            else setModalFacebookEventUrl("");
-                          }}
-                          className="rounded border-slate-300 dark:border-slate-700 text-amber-500 w-3.5 h-3.5"
-                        />
-                        <span>Mark as TBA</span>
-                      </label>
-                    </div>
-                    <input
-                      type="url"
-                      disabled={isFacebookUrlTba}
-                      placeholder="https://www.facebook.com/events/1234567890..."
-                      value={modalFacebookEventUrl}
-                      onChange={(e) => setModalFacebookEventUrl(e.target.value)}
-                      className={`glass-input w-full px-3.5 py-2.5 rounded-xl text-slate-900 dark:text-white text-sm ${
-                        isFacebookUrlTba ? "opacity-60 cursor-not-allowed font-bold text-amber-500" : ""
                       }`}
                     />
                   </div>
