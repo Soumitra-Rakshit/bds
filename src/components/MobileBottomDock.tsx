@@ -68,6 +68,17 @@ export default function MobileBottomDock({
   const routeActiveIndex = getActiveIndexFromPath(pathname);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [nearFooter, setNearFooter] = useState(false);
+  const [isScrolling, setIsScrolling] = useState(false);
+
+  // Shrink dock whenever scrolled past top (scrollY > 24), full size at top
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolling(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Hide the bottom frosted scrim once the page end / footer is reached
   useEffect(() => {
@@ -280,7 +291,7 @@ export default function MobileBottomDock({
       <nav
         className={`glass-tab-bar lg:hidden z-50 px-1 py-1 shadow-2xl select-none ${
           isDragging ? "is-dragging" : ""
-        }`}
+        } ${isScrolling && !isDrawerOpen && !isDragging ? "is-scrolling" : ""}`}
         aria-label="Mobile Navigation Dock"
         style={{ touchAction: "pan-y" }}
       >

@@ -100,9 +100,10 @@ export const metadata: Metadata = {
   },
   description:
     "Where ideas collide, understanding begins. Since 2026, the Bangladesh Debaters Society (BDS) has been building a nationwide culture of critical inquiry, articulate expression, and meaningful discourse.",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "BDS",
   },
   formatDetection: {
@@ -168,7 +169,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="light" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" className="light bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
       <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen min-h-[100dvh] transition-colors duration-200`}>
         <SecurityGuard />

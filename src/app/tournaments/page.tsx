@@ -2,6 +2,7 @@
 
 import { useSheetSwipe } from "@/lib/useSheetSwipe";
 import SegmentedToggle from "@/components/SegmentedToggle";
+import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
 
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -61,6 +62,7 @@ export default function TournamentsPage() {
   const { tournaments, circuitTournaments, addCircuitTournament, openPreRegisterModal } = useCMS();
   const [mounted, setMounted] = useState(false);
   const [timelineFilter, setTimelineFilter] = useState<"upcoming" | "past">("upcoming");
+  const [mobileViewMode, setMobileViewMode] = useState<"deck" | "grid">("deck");
   const [selectedCats, setSelectedCats] = useState<string[]>(["all"]);
   const [selectedLocations, setSelectedLocations] = useState<string[]>(["all"]);
   const [selectedFormats, setSelectedFormats] = useState<string[]>(["all"]);
@@ -86,6 +88,10 @@ export default function TournamentsPage() {
   const [startDateFilter, setStartDateFilter] = useState<string>("");
   const [endDateFilter, setEndDateFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
+  const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
+  const desktopSearchInputRef = React.useRef<HTMLInputElement>(null);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
   const [isSubmitModalRendered, setIsSubmitModalRendered] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
@@ -587,32 +593,34 @@ export default function TournamentsPage() {
         </div>
 
         {/* 🎯 UNIFIED FILTER & SEARCH BAR (Side-by-Side Filters, Upcoming/Past Toggle, and Search) */}
-        <div className="pt-4 border-t border-slate-200/80 dark:border-white/10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Left: Filter Trigger Button + Segmented Upcoming/Past Capsule (Same size & liquid glass style) + Filter Chips */}
-            <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Row 1: Primary Controls (Filters + Upcoming/Past + Mobile Cards/Grid + Mobile Search Icon) */}
+            <div className="flex items-center gap-2 w-full lg:w-auto flex-nowrap">
               {/* Filter Trigger Menu Button */}
               <button
                 type="button"
+                aria-label="Filters"
                 onClick={() => setShowMobileFilter((prev) => !prev)}
-                className={`min-h-[44px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer ${
+                className={`h-[40px] min-w-[44px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer shrink-0 ${
                   activeFilterCount > 0
                     ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
                     : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
                 }`}
               >
                 <SlidersHorizontal className={`w-4 h-4 ${activeFilterCount > 0 ? "text-white" : "text-[#4374DA] dark:text-[#96CCDE]"}`} />
-                <span>Filters</span>
+                <span className="hidden sm:inline">Filters</span>
                 {activeFilterCount > 0 && (
-                  <span className="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center bg-white text-[#293581] shadow-xs">
+                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-bold flex items-center justify-center bg-white text-[#293581] shadow-xs">
                     {activeFilterCount}
                   </span>
                 )}
               </button>
 
-              {/* Segmented Upcoming / Past Toggle (tap or drag the glider) */}
+              {/* Segmented Upcoming / Past Toggle */}
               <SegmentedToggle
                 ariaLabel="Tournament Timeline Filter"
+                size="compact"
                 value={timelineFilter}
                 onChange={setTimelineFilter}
                 options={[
@@ -620,6 +628,117 @@ export default function TournamentsPage() {
                   { value: "past", label: "Past" },
                 ]}
               />
+
+              {/* Mobile & Tablet Cards / Grid Switcher + Expandable Search Icon */}
+              <div className="ml-auto lg:hidden flex items-center gap-2 shrink-0">
+                <SegmentedToggle
+                  ariaLabel="Calendar View Mode"
+                  size="xs"
+                  value={mobileViewMode}
+                  onChange={setMobileViewMode}
+                  options={[
+                    { value: "deck", label: "Cards" },
+                    { value: "grid", label: "Grid" },
+                  ]}
+                />
+
+                <button
+                  type="button"
+                  aria-label={isMobileSearchOpen || searchQuery.trim() ? "Close search" : "Open search"}
+                  onClick={() => {
+                    if (isMobileSearchOpen || searchQuery.trim()) {
+                      setSearchQuery("");
+                      setIsMobileSearchOpen(false);
+                    } else {
+                      setIsMobileSearchOpen(true);
+                      setTimeout(() => mobileSearchInputRef.current?.focus(), 80);
+                    }
+                  }}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                    isMobileSearchOpen || searchQuery.trim()
+                      ? "btn-bds-primary shadow-sm"
+                      : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-white/10"
+                  }`}
+                >
+                  {isMobileSearchOpen || searchQuery.trim() ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop Search Input Bar (Starts as Icon, Smoothly Expands on Click) */}
+            <div
+              className={`hidden lg:flex items-center justify-end relative shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isDesktopSearchOpen || searchQuery.trim() ? "w-80" : "w-10"
+              }`}
+            >
+              {!(isDesktopSearchOpen || searchQuery.trim()) ? (
+                <button
+                  type="button"
+                  aria-label="Open tournament search"
+                  onClick={() => {
+                    setIsDesktopSearchOpen(true);
+                    setTimeout(() => desktopSearchInputRef.current?.focus(), 80);
+                  }}
+                  className="w-10 h-10 rounded-full glass-surface-subtle bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl border border-slate-200/80 dark:border-white/12 flex items-center justify-center text-slate-600 dark:text-slate-200 hover:border-[#4374DA]/50 active:scale-95 transition-all shadow-[0_2px_10px_-3px_rgba(11,37,69,0.08)] cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              ) : (
+                <div className="relative w-full">
+                  <input
+                    ref={desktopSearchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onBlur={() => {
+                      if (!searchQuery.trim()) setIsDesktopSearchOpen(false);
+                    }}
+                    placeholder="Search tournaments..."
+                    className="glass-input w-full min-h-[42px] pl-9 pr-9 py-1.5 rounded-full text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate bg-white/75 dark:bg-white/[0.06] backdrop-blur-xl border border-slate-200/80 dark:border-white/12 focus:border-[#4374DA]/50 dark:focus:border-[#96CCDE]/50 focus:ring-2 focus:ring-[#4374DA]/15 focus:outline-none transition-all shadow-[0_2px_10px_-3px_rgba(11,37,69,0.08)]"
+                  />
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setIsDesktopSearchOpen(false);
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition z-10 cursor-pointer"
+                    aria-label="Close search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile & Tablet Fluid Centered Expandable Search Bar */}
+          <div
+            className={`lg:hidden grid transition-[grid-template-rows,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isMobileSearchOpen || searchQuery.trim()
+                ? "grid-rows-[1fr] opacity-100 translate-y-0"
+                : "grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none"
+            }`}
+          >
+            <div className={isMobileSearchOpen || searchQuery.trim() ? "overflow-visible" : "overflow-hidden"}>
+              <div className="relative w-full max-w-[360px] sm:max-w-[420px] mx-auto py-1.5 px-1">
+                <input
+                  ref={mobileSearchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search tournaments..."
+                  className="glass-input w-full h-10 pl-9 pr-4 py-1.5 rounded-full text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl border border-slate-200/80 dark:border-white/12 focus:border-[#4374DA]/50 dark:focus:border-[#96CCDE]/50 focus:ring-2 focus:ring-[#4374DA]/15 focus:outline-none transition-all shadow-[0_2px_10px_-3px_rgba(11,37,69,0.08)]"
+                />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Active Filter Chips & Reset All (Always wraps cleanly, zero horizontal overflow) */}
+          {activeFilterCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
 
               {/* Active Category Chips */}
               {!selectedCats.includes("all") &&
@@ -697,51 +816,59 @@ export default function TournamentsPage() {
               )}
 
               {/* Reset All Filters Button */}
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition flex items-center gap-1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset All</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset All</span>
+              </button>
             </div>
-
-            {/* Right: Search Input Bar (Adjusted padding and clean fixed placeholder) */}
-            <div className="relative w-full max-w-full sm:w-72 lg:w-80 shrink-0">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tournaments..."
-                className="glass-input w-full min-h-[44px] pl-10 pr-10 py-2.5 rounded-full text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:outline-none transition shadow-xs"
-              />
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white transition z-10 cursor-pointer"
-                  aria-label="Clear search query"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
+      {/* Mobile & Tablet Wallet Swipe Deck */}
+      {mobileViewMode === "deck" && filteredTournaments.length > 0 && (
+        <div className="lg:hidden -mt-3">
+          <TournamentSwipeDeck
+            tournaments={filteredTournaments}
+            todayStr={todayStr}
+            getTournamentEndDateKey={getTournamentEndDateKey}
+            onOpenPreRegister={openPreRegisterModal}
+          />
+        </div>
+      )}
+
       {/* Directory Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div
+        className={`${
+          mobileViewMode === "deck" ? "hidden lg:grid" : "grid"
+        } grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6`}
+      >
         {filteredTournaments.map((tournament: CircuitTournamentItem) => (
           <div
             key={tournament.id}
-            className="bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 space-y-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
+            className="relative bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 gap-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
           >
-            <div className="space-y-4">
+            {/* Subtle Banner Ambient Glow */}
+            <img
+              src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+              alt=""
+              aria-hidden="true"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+              style={{
+                maskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+              }}
+              className="absolute inset-0 w-full h-full max-w-none object-cover blur-[48px] saturate-[180%] scale-125 opacity-[0.20] dark:opacity-[0.30] pointer-events-none z-0"
+            />
+            <div className="relative z-10 space-y-4">
               {true ? (
                 <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900">
                   <BlurUpImage
@@ -891,7 +1018,7 @@ export default function TournamentsPage() {
             </div>
 
             {/* Direct Action Links: Pre-Register Team & See the Event */}
-            <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
+            <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
               {(() => {
                 const endKey = getTournamentEndDateKey(tournament);
                 const isEnded = Boolean(endKey && endKey < todayStr);
@@ -998,7 +1125,7 @@ export default function TournamentsPage() {
           }}
         >
           <div
-            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 max-h-[85vh] max-h-[85dvh] overflow-y-auto overscroll-contain no-scrollbar transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-white/60 dark:border-white/15 flex flex-col max-h-[85vh] max-h-[85dvh] overflow-hidden transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               showMobileFilter
                 ? "translate-y-0 scale-100 opacity-100"
                 : "translate-y-12 sm:translate-y-4 sm:scale-95 opacity-0"
@@ -1007,7 +1134,7 @@ export default function TournamentsPage() {
           >
             <div
               {...filterSwipe.bind}
-              className="border-b border-slate-200/80 dark:border-white/10 cursor-grab"
+              className="px-5 pt-5 border-b border-slate-200/80 dark:border-white/10 cursor-grab shrink-0"
             >
               <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mb-3.5 sm:hidden" />
               <div className="flex items-center justify-between gap-4 pb-3">
@@ -1025,6 +1152,8 @@ export default function TournamentsPage() {
               </button>
               </div>
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-5 py-4 space-y-4">
 
             {/* Filter 1: Date Range Picker (Placed at first!) */}
             <div className="space-y-2">
@@ -1176,8 +1305,10 @@ export default function TournamentsPage() {
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+            </div>
+
+            {/* Action Buttons (Pinned Footer) */}
+            <div className="px-5 pb-5 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0 bg-white/80 dark:bg-[#080E1E]/80 backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => {

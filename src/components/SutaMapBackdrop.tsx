@@ -34,7 +34,6 @@ const DIVISION_CIRCUIT_NODES = [
 ];
 
 function SutaMapBackdrop() {
-  const animFrameRef = useRef<number | null>(null);
   const fastPath1Ref = useRef<SVGPathElement | null>(null);
   const fastPath2Ref = useRef<SVGPathElement | null>(null);
   const fastPath3Ref = useRef<SVGPathElement | null>(null);
@@ -42,52 +41,13 @@ function SutaMapBackdrop() {
   const slowPath2Ref = useRef<SVGPathElement | null>(null);
   const lifelinePathRef = useRef<SVGPathElement | null>(null);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const applyScrollOffsets = () => {
-      const y = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = docHeight > 0 ? Math.min(Math.max(y / docHeight, 0), 1) : 0;
-
-      const fast = String(-y * 0.9);
-      const slow = String(-y * 0.45);
-      const lifeline = String(100 - progress * 100);
-
-      if (fastPath1Ref.current) fastPath1Ref.current.style.strokeDashoffset = fast;
-      if (fastPath2Ref.current) fastPath2Ref.current.style.strokeDashoffset = fast;
-      if (fastPath3Ref.current) fastPath3Ref.current.style.strokeDashoffset = fast;
-      if (slowPath1Ref.current) slowPath1Ref.current.style.strokeDashoffset = slow;
-      if (slowPath2Ref.current) slowPath2Ref.current.style.strokeDashoffset = slow;
-      if (lifelinePathRef.current) lifelinePathRef.current.style.strokeDashoffset = lifeline;
-    };
-
-    const handleScroll = () => {
-      if (animFrameRef.current !== null) return;
-      animFrameRef.current = window.requestAnimationFrame(() => {
-        animFrameRef.current = null;
-        applyScrollOffsets();
-      });
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    applyScrollOffsets();
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (animFrameRef.current !== null) {
-        window.cancelAnimationFrame(animFrameRef.current);
-      }
-    };
-  }, []);
-
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none select-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)]"
+      className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0 [mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)]"
     >
       <svg
-        className="absolute top-0 left-0 w-full h-full text-[#293581]/[0.045] dark:text-[#96CCDE]/[0.058] transition-colors duration-700"
+        className="absolute top-0 left-0 w-full h-full text-[#293581]/[0.028] dark:text-[#96CCDE]/[0.038] transition-colors duration-700"
         viewBox="0 0 1440 3800"
         fill="none"
         preserveAspectRatio="none"
@@ -95,17 +55,17 @@ function SutaMapBackdrop() {
         <defs>
           {/* Subtle Riverine Flow Gradient */}
           <linearGradient id="riverFlowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#006A4E" stopOpacity="0.14" />
-            <stop offset="35%" stopColor="#4374DA" stopOpacity="0.16" />
-            <stop offset="70%" stopColor="#293581" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#4374DA" stopOpacity="0.14" />
+            <stop offset="0%" stopColor="#006A4E" stopOpacity="0.08" />
+            <stop offset="35%" stopColor="#4374DA" stopOpacity="0.09" />
+            <stop offset="70%" stopColor="#293581" stopOpacity="0.11" />
+            <stop offset="100%" stopColor="#4374DA" stopOpacity="0.08" />
           </linearGradient>
 
           {/* Suta Pulse Glow along river arteries */}
           <linearGradient id="sutaRiverPulse" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#96CCDE" stopOpacity="0.22" />
-            <stop offset="50%" stopColor="#4374DA" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#006A4E" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#96CCDE" stopOpacity="0.12" />
+            <stop offset="50%" stopColor="#4374DA" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#006A4E" stopOpacity="0.12" />
           </linearGradient>
         </defs>
 
@@ -146,7 +106,7 @@ function SutaMapBackdrop() {
         <g
           id="bangladesh-national-divisions-watermark"
           transform="translate(190, 200) scale(0.68)"
-          className="text-[#293581]/[0.050] dark:text-[#96CCDE]/[0.065] transition-opacity duration-500"
+          className="text-[#293581]/[0.035] dark:text-[#96CCDE]/[0.045] transition-opacity duration-500"
         >
           {BANGLADESH_DIVISIONS.map((div) => (
             <path
@@ -165,7 +125,7 @@ function SutaMapBackdrop() {
         {/* ================================================================= */}
         {/* 3. 8 DIVISIONAL CIRCUIT HUBS & CONNECTING DEBATE THREADS ("সুতা")  */}
         {/* ================================================================= */}
-        <g className="text-[#4374DA]/28 dark:text-[#96CCDE]/32">
+        <g className="text-[#4374DA]/[0.07] dark:text-[#96CCDE]/[0.09]">
           <line x1="680" y1="880" x2="440" y2="720" stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 6" />
           <line x1="680" y1="880" x2="500" y2="1060" stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 6" />
           <line x1="680" y1="880" x2="960" y2="640" stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 6" />
@@ -333,14 +293,14 @@ function SutaMapBackdrop() {
           strokeLinecap="round"
           pathLength={100}
           strokeDasharray="100"
-          style={{ strokeDashoffset: 100 }}
-          className="transition-all duration-75 ease-out opacity-34"
+          style={{ strokeDashoffset: 0 }}
+          className="opacity-[0.14]"
         />
 
         {/* ================================================================= */}
         {/* 6. CARTOGRAPHIC COMPASS ROSE & SCALE BAR                           */}
         {/* ================================================================= */}
-        <g transform="translate(1310, 1840)" className="text-[#006A4E]/12 dark:text-[#96CCDE]/15 hidden md:block">
+        <g transform="translate(1310, 1840)" className="text-[#006A4E]/[0.06] dark:text-[#96CCDE]/[0.08] hidden md:block">
           <circle cx="0" cy="0" r="50" stroke="currentColor" strokeWidth="0.4" strokeDasharray="3 4" fill="none" />
           <circle cx="0" cy="0" r="36" stroke="currentColor" strokeWidth="0.3" fill="none" />
           <line x1="0" y1="-55" x2="0" y2="55" stroke="currentColor" strokeWidth="0.5" />
@@ -355,6 +315,59 @@ function SutaMapBackdrop() {
           <line x1="60" y1="-1.5" x2="60" y2="1.5" stroke="currentColor" strokeWidth="0.4" />
           <line x1="120" y1="-2" x2="120" y2="2" stroke="currentColor" strokeWidth="0.6" />
         </g>
+        {/* ================================================================= */}
+        {/* 7. BANGLADESHI CULTURAL HANDWORK: NAKSHI KANTHA, JAMDANI & SHAPLA */}
+        {/* ================================================================= */}
+        {/* Double-stitched Nakshi Kantha running-stitch tracks */}
+        <path
+          d="M 392 125 C 428 285, 490 445, 508 625 C 528 805, 568 985, 598 1185 C 618 1345, 648 1485, 688 1625"
+          stroke="currentColor"
+          strokeWidth="0.55"
+          strokeDasharray="2.5 3.5"
+          opacity="0.45"
+        />
+        <path
+          d="M 742 2185 C 736 2345, 716 2525, 686 2705 C 656 2885, 626 3065, 586 3265"
+          stroke="currentColor"
+          strokeWidth="0.55"
+          strokeDasharray="2.5 3.5"
+          opacity="0.45"
+        />
+
+        {/* Delicate Alpana concentric mandala centered on Dhaka hub (680, 880) */}
+        <g transform="translate(680, 880)" opacity="0.42">
+          <circle cx="0" cy="0" r="24" stroke="currentColor" strokeWidth="0.5" strokeDasharray="2 3" fill="none" />
+          <circle cx="0" cy="0" r="40" stroke="currentColor" strokeWidth="0.4" strokeDasharray="4 6" fill="none" />
+          <path d="M 0 -24 L 6 -6 L 24 0 L 6 6 L 0 24 L -6 6 L -24 0 L -6 -6 Z" stroke="currentColor" strokeWidth="0.45" fill="none" />
+        </g>
+
+        {/* Geometric Shapla (National Water Lily) line-art at Goalondo & Chandpur */}
+        {[
+          { x: 730, y: 1860 },
+          { x: 735, y: 2180 },
+        ].map((pt, i) => (
+          <g key={`shapla-${i}`} transform={`translate(${pt.x}, ${pt.y})`} opacity="0.48">
+            <path d="M 0 -16 C 5 -8, 5 -2, 0 4 C -5 -2, -5 -8, 0 -16 Z" stroke="currentColor" strokeWidth="0.55" fill="none" />
+            <path d="M 0 4 C 8 -4, 15 -4, 18 2 C 12 6, 5 6, 0 4 Z" stroke="currentColor" strokeWidth="0.5" fill="none" />
+            <path d="M 0 4 C -8 -4, -15 -4, -18 2 C -12 6, -5 6, 0 4 Z" stroke="currentColor" strokeWidth="0.5" fill="none" />
+          </g>
+        ))}
+
+        {/* Jamdani diamond-lozenge & Kalka filigree side-border weavers */}
+        {[520, 1320, 2150, 2950].map((yPos) => (
+          <g key={`jamdani-${yPos}`} opacity="0.45">
+            <g transform={`translate(55, ${yPos})`}>
+              <path d="M 0 -24 L 14 0 L 0 24 L -14 0 Z" stroke="currentColor" strokeWidth="0.6" fill="none" />
+              <path d="M 0 -12 L 7 0 L 0 12 L -7 0 Z" stroke="currentColor" strokeWidth="0.45" strokeDasharray="2 2" fill="none" />
+              <circle cx="0" cy="0" r="1.5" fill="currentColor" />
+            </g>
+            <g transform={`translate(1385, ${yPos})`}>
+              <path d="M 0 -24 L 14 0 L 0 24 L -14 0 Z" stroke="currentColor" strokeWidth="0.6" fill="none" />
+              <path d="M 0 -12 L 7 0 L 0 12 L -7 0 Z" stroke="currentColor" strokeWidth="0.45" strokeDasharray="2 2" fill="none" />
+              <circle cx="0" cy="0" r="1.5" fill="currentColor" />
+            </g>
+          </g>
+        ))}
       </svg>
     </div>
   );

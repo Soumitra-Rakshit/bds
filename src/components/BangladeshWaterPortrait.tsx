@@ -310,8 +310,8 @@ function BangladeshWaterPortrait({
             }}
             className={`absolute ${slot.labelPositionClass} ${slot.animClass} z-20 group/capsule
               px-3.5 sm:px-4 py-1 sm:py-1.5 rounded-full font-editorial-bn text-xs sm:text-[13px] lg:text-[13.5px] font-bold tracking-wide
-              bg-white/94 dark:bg-[#071326]/92 backdrop-blur-md
-              border border-slate-200/90 dark:border-white/18
+              bg-white/95 dark:bg-[#071326]/90 backdrop-blur-md
+              border border-slate-200/90 dark:border-white/20
               text-[#0B2545] dark:text-[#E0F2FE]
               hover:text-[#4374DA] dark:hover:text-[#96CCDE]
               hover:border-[#4374DA]/60 dark:hover:border-[#96CCDE]/50

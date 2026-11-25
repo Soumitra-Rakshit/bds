@@ -70,11 +70,21 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const [mounted, setMounted] = useState(isOpen);
   const [entered, setEntered] = useState(false);
   const [angle, setAngle] = useState(0);
+  const [pullState, setPullState] = useState<{
+    idx: number;
+    stretch: number;
+    ready: boolean;
+  } | null>(null);
 
   const angleRef = useRef(0);
   const velocityRef = useRef(0);
   const isDraggingRef = useRef(false);
   const lastYRef = useRef(0);
+  const startXRef = useRef(0);
+  const startYRef = useRef(0);
+  const gestureAxisRef = useRef<"spin" | "pull" | null>(null);
+  const pullIdxRef = useRef(0);
+  const pullThresholdHitRef = useRef(false);
   const totalDragRef = useRef(0);
   const lastTickBucketRef = useRef(0);
   const lastActiveIdxRef = useRef(0);
@@ -181,8 +191,17 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     stopMotion();
     isDraggingRef.current = true;
     lastYRef.current = e.clientY;
+    startXRef.current = e.clientX;
+    startYRef.current = e.clientY;
+    gestureAxisRef.current = null;
+    pullThresholdHitRef.current = false;
     totalDragRef.current = 0;
     velocityRef.current = 0;
+    const dialTarget = (e.target as HTMLElement).closest("[data-dial-idx]");
+    const targetIdx = dialTarget ? Number(dialTarget.getAttribute("data-dial-idx")) : NaN;
+    const fallbackIdx =
+      ((Math.round(-angleRef.current / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
+    pullIdxRef.current = !Number.isNaN(targetIdx) ? targetIdx : fallbackIdx;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -190,9 +209,37 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingRef.current) return;
+    const dxTotal = e.clientX - startXRef.current;
+    const dyTotal = e.clientY - startYRef.current;
     const dy = e.clientY - lastYRef.current;
     lastYRef.current = e.clientY;
     totalDragRef.current += Math.abs(dy);
+
+    if (!gestureAxisRef.current) {
+      if (Math.abs(dxTotal) > 8 || Math.abs(dyTotal) > 8) {
+        if (dxTotal < 0 && Math.abs(dxTotal) > Math.abs(dyTotal) * 1.15) {
+          gestureAxisRef.current = "pull";
+        } else {
+          gestureAxisRef.current = "spin";
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (gestureAxisRef.current === "pull") {
+      const stretch = Math.min(96, Math.max(0, -dxTotal) * 0.68);
+      const ready = stretch >= 56;
+      if (ready && !pullThresholdHitRef.current) {
+        pullThresholdHitRef.current = true;
+        haptics.ratchetLock();
+      } else if (!ready && pullThresholdHitRef.current) {
+        pullThresholdHitRef.current = false;
+      }
+      setPullState({ idx: pullIdxRef.current, stretch, ready });
+      return;
+    }
+
     // Dragging down rotates wheel clockwise (+angle), dragging up rotates counter-clockwise (-angle)
     const deltaAngle = dy * 0.55;
     velocityRef.current = deltaAngle;
@@ -205,6 +252,21 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {}
+
+    if (gestureAxisRef.current === "pull") {
+      const item = DIAL_ITEMS[pullIdxRef.current];
+      const shouldLaunch = pullThresholdHitRef.current && Boolean(item);
+      gestureAxisRef.current = null;
+      setPullState(null);
+      if (shouldLaunch && item) {
+        haptics.medium();
+        onClose();
+        router.push(item.href);
+      }
+      return;
+    }
+
+    gestureAxisRef.current = null;
     startSnapAnimation();
   };
 
@@ -377,21 +439,47 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
               ? 1.14
               : Math.max(0.58, 0.94 - (distFromFocus / 135) * 0.36);
 
+            const isPulled = pullState?.idx === idx;
+            const stretch = isPulled ? pullState.stretch : 0;
+            const stretchProgress = Math.min(1, stretch / 56);
+            const isReadyToOpen = Boolean(isPulled && pullState?.ready);
+            const scaleX = isPulled ? 1 + stretchProgress * 0.16 : 1;
+            const scaleY = isPulled ? 1 - stretchProgress * 0.06 : 1;
+
             return (
               <div
                 key={item.id}
+                data-dial-idx={idx}
                 style={{
-                  transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`,
+                  transform: `translate3d(${x - stretch}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX.toFixed(3)}) scaleY(${scaleY.toFixed(3)})`,
                   opacity,
                   filter: blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : "none",
                   pointerEvents: entered && distFromFocus < 78 ? "auto" : "none",
+                  transition: isPulled
+                    ? "none"
+                    : "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)",
                 }}
                 className="absolute left-0 top-0 -ml-7 -mt-7 w-14 h-14 flex items-center justify-center"
               >
+                {/* Elastic Tether Line when pulling orb left */}
+                {isPulled && stretch > 4 && (
+                  <span
+                    aria-hidden="true"
+                    style={{ width: `${stretch}px` }}
+                    className={`absolute left-full top-1/2 -translate-y-1/2 h-[2px] rounded-full pointer-events-none transition-colors duration-150 ${
+                      isReadyToOpen
+                        ? "bg-[#4374DA] dark:bg-[#96CCDE] shadow-[0_0_10px_rgba(67,116,218,0.65)]"
+                        : "bg-[#4374DA]/50 dark:bg-[#96CCDE]/50"
+                    }`}
+                  />
+                )}
+
                 {/* Floating Label Pill to the Left */}
                 <span
-                  className={`absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap pointer-events-none transition-colors duration-150 ${
-                    isFocused
+                  className={`absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap pointer-events-none transition-all duration-150 ${
+                    isReadyToOpen
+                      ? "bg-[#4374DA] text-white dark:bg-[#96CCDE] dark:text-[#080E1E] shadow-lg scale-105"
+                      : isFocused
                       ? "bg-[#15171A] text-white dark:bg-white dark:text-[#15171A] shadow-md"
                       : "bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15"
                   }`}

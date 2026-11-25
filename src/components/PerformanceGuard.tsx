@@ -40,13 +40,21 @@ export default function PerformanceGuard() {
       root.dataset.tabHidden = document.visibilityState === "hidden" ? "true" : "false";
     };
 
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const applyViewport = () => {
+      root.dataset.mobileViewport = mq.matches ? "true" : "false";
+    };
+
     applyTiers();
     applyVisibility();
+    applyViewport();
 
+    mq.addEventListener?.("change", applyViewport);
     nav.connection?.addEventListener?.("change", applyTiers);
     document.addEventListener("visibilitychange", applyVisibility);
 
     return () => {
+      mq.removeEventListener?.("change", applyViewport);
       nav.connection?.removeEventListener?.("change", applyTiers);
       document.removeEventListener("visibilitychange", applyVisibility);
     };

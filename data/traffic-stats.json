@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updatedAt": 1795556768412,
-  "totalLifetimeViews": 44144,
-  "totalLifetimeVisitors": 19134,
+  "updatedAt": 1795604871337,
+  "totalLifetimeViews": 44541,
+  "totalLifetimeVisitors": 19143,
   "days": {
     "2026-10-28": {
       "date": "2026-10-28",
@@ -50,12 +50,12 @@
         "seed_2026-10-28_39"
       ],
       "paths": {
-        "/tournaments": 782,
         "/notices": 224,
-        "/leadership": 67,
-        "/events": 626,
+        "/tournaments": 782,
+        "/resources": 134,
         "/": 402,
-        "/resources": 134
+        "/events": 626,
+        "/leadership": 67
       },
       "devices": {
         "Mobile (Smartphone)": 1430,
@@ -64,18 +64,18 @@
       },
       "regions": {
         "Barisal Division": 67,
-        "Other Divisions": 45,
         "Dhaka Division": 1207,
-        "Sylhet Division": 156,
-        "Khulna Division": 112,
+        "Rajshahi Division": 246,
+        "Other Divisions": 45,
         "Chittagong Division": 402,
-        "Rajshahi Division": 246
+        "Khulna Division": 112,
+        "Sylhet Division": 156
       },
       "referrers": {
-        "Google Organic Search": 268,
-        "University Debate Portals": 134,
         "Facebook & Debate Groups": 849,
-        "Direct / Bookmarks (bds.org.bd)": 983
+        "Google Organic Search": 268,
+        "Direct / Bookmarks (bds.org.bd)": 983,
+        "University Debate Portals": 134
       },
       "durations": [
         120,
@@ -132,12 +132,12 @@
         "seed_2026-10-29_39"
       ],
       "paths": {
-        "/leadership": 78,
-        "/tournaments": 911,
-        "/": 469,
-        "/events": 729,
+        "/resources": 156,
         "/notices": 260,
-        "/resources": 156
+        "/events": 729,
+        "/": 469,
+        "/tournaments": 911,
+        "/leadership": 78
       },
       "devices": {
         "Tablet (iPad / Android)": 130,
@@ -146,18 +146,18 @@
       },
       "regions": {
         "Dhaka Division": 1406,
-        "Barisal Division": 78,
-        "Other Divisions": 52,
+        "Khulna Division": 130,
+        "Chittagong Division": 469,
         "Rajshahi Division": 286,
         "Sylhet Division": 182,
-        "Chittagong Division": 469,
-        "Khulna Division": 130
+        "Barisal Division": 78,
+        "Other Divisions": 52
       },
       "referrers": {
-        "Google Organic Search": 312,
         "University Debate Portals": 156,
+        "Direct / Bookmarks (bds.org.bd)": 1145,
         "Facebook & Debate Groups": 989,
-        "Direct / Bookmarks (bds.org.bd)": 1145
+        "Google Organic Search": 312
       },
       "durations": [
         120,
@@ -214,32 +214,32 @@
         "seed_2026-10-30_39"
       ],
       "paths": {
-        "/events": 813,
-        "/resources": 174,
-        "/": 523,
-        "/tournaments": 1016,
         "/notices": 290,
-        "/leadership": 87
+        "/": 523,
+        "/resources": 174,
+        "/leadership": 87,
+        "/events": 813,
+        "/tournaments": 1016
       },
       "devices": {
         "Desktop (PC / Mac)": 900,
-        "Tablet (iPad / Android)": 145,
-        "Mobile (Smartphone)": 1859
+        "Mobile (Smartphone)": 1859,
+        "Tablet (iPad / Android)": 145
       },
       "regions": {
+        "Dhaka Division": 1568,
         "Khulna Division": 145,
         "Other Divisions": 58,
-        "Dhaka Division": 1568,
-        "Sylhet Division": 203,
         "Chittagong Division": 523,
+        "Sylhet Division": 203,
         "Barisal Division": 87,
         "Rajshahi Division": 319
       },
       "referrers": {
-        "University Debate Portals": 174,
         "Google Organic Search": 348,
+        "Facebook & Debate Groups": 1104,
         "Direct / Bookmarks (bds.org.bd)": 1278,
-        "Facebook & Debate Groups": 1104
+        "University Debate Portals": 174
       },
       "durations": [
         120,
@@ -296,32 +296,32 @@
         "seed_2026-10-31_39"
       ],
       "paths": {
-        "/leadership": 91,
-        "/events": 847,
-        "/resources": 181,
-        "/": 544,
         "/notices": 302,
-        "/tournaments": 1058
+        "/events": 847,
+        "/tournaments": 1058,
+        "/resources": 181,
+        "/leadership": 91,
+        "/": 544
       },
       "devices": {
         "Desktop (PC / Mac)": 937,
-        "Mobile (Smartphone)": 1935,
-        "Tablet (iPad / Android)": 151
+        "Tablet (iPad / Android)": 151,
+        "Mobile (Smartphone)": 1935
       },
       "regions": {
-        "Rajshahi Division": 333,
-        "Sylhet Division": 212,
-        "Other Divisions": 60,
-        "Khulna Division": 151,
         "Dhaka Division": 1633,
+        "Barisal Division": 91,
+        "Khulna Division": 151,
+        "Sylhet Division": 212,
         "Chittagong Division": 544,
-        "Barisal Division": 91
+        "Other Divisions": 60,
+        "Rajshahi Division": 333
       },
       "referrers": {
+        "University Debate Portals": 181,
         "Google Organic Search": 363,
-        "Facebook & Debate Groups": 1149,
         "Direct / Bookmarks (bds.org.bd)": 1331,
-        "University Debate Portals": 181
+        "Facebook & Debate Groups": 1149
       },
       "durations": [
         120,
@@ -380,10 +380,10 @@
       "paths": {
         "/": 528,
         "/resources": 176,
-        "/leadership": 88,
-        "/notices": 294,
         "/tournaments": 1027,
-        "/events": 822
+        "/events": 822,
+        "/leadership": 88,
+        "/notices": 294
       },
       "devices": {
         "Desktop (PC / Mac)": 910,
@@ -391,19 +391,19 @@
         "Tablet (iPad / Android)": 147
       },
       "regions": {
-        "Sylhet Division": 205,
+        "Barisal Division": 88,
         "Chittagong Division": 528,
         "Khulna Division": 147,
-        "Barisal Division": 88,
         "Rajshahi Division": 323,
         "Other Divisions": 59,
-        "Dhaka Division": 1585
+        "Dhaka Division": 1585,
+        "Sylhet Division": 205
       },
       "referrers": {
-        "University Debate Portals": 176,
-        "Google Organic Search": 352,
         "Direct / Bookmarks (bds.org.bd)": 1291,
-        "Facebook & Debate Groups": 1115
+        "University Debate Portals": 176,
+        "Facebook & Debate Groups": 1115,
+        "Google Organic Search": 352
       },
       "durations": [
         120,
@@ -460,32 +460,32 @@
         "seed_2026-11-02_39"
       ],
       "paths": {
-        "/resources": 162,
         "/": 487,
-        "/events": 758,
+        "/notices": 271,
+        "/resources": 162,
         "/leadership": 81,
-        "/tournaments": 947,
-        "/notices": 271
+        "/events": 758,
+        "/tournaments": 947
       },
       "devices": {
-        "Tablet (iPad / Android)": 135,
+        "Desktop (PC / Mac)": 839,
         "Mobile (Smartphone)": 1732,
-        "Desktop (PC / Mac)": 839
+        "Tablet (iPad / Android)": 135
       },
       "regions": {
         "Sylhet Division": 189,
         "Other Divisions": 54,
-        "Khulna Division": 135,
         "Chittagong Division": 487,
+        "Rajshahi Division": 298,
         "Barisal Division": 81,
-        "Dhaka Division": 1462,
-        "Rajshahi Division": 298
+        "Khulna Division": 135,
+        "Dhaka Division": 1462
       },
       "referrers": {
-        "Direct / Bookmarks (bds.org.bd)": 1191,
+        "University Debate Portals": 162,
         "Facebook & Debate Groups": 1029,
-        "Google Organic Search": 325,
-        "University Debate Portals": 162
+        "Direct / Bookmarks (bds.org.bd)": 1191,
+        "Google Organic Search": 325
       },
       "durations": [
         120,
@@ -542,31 +542,31 @@
         "seed_2026-11-03_39"
       ],
       "paths": {
-        "/leadership": 74,
-        "/notices": 248,
-        "/events": 693,
         "/": 446,
         "/resources": 149,
-        "/tournaments": 866
+        "/leadership": 74,
+        "/events": 693,
+        "/tournaments": 866,
+        "/notices": 248
       },
       "devices": {
-        "Mobile (Smartphone)": 1584,
+        "Desktop (PC / Mac)": 767,
         "Tablet (iPad / Android)": 124,
-        "Desktop (PC / Mac)": 767
+        "Mobile (Smartphone)": 1584
       },
       "regions": {
-        "Other Divisions": 50,
-        "Barisal Division": 74,
-        "Chittagong Division": 446,
-        "Dhaka Division": 1337,
+        "Sylhet Division": 173,
         "Khulna Division": 124,
+        "Barisal Division": 74,
         "Rajshahi Division": 272,
-        "Sylhet Division": 173
+        "Dhaka Division": 1337,
+        "Chittagong Division": 446,
+        "Other Divisions": 50
       },
       "referrers": {
         "Facebook & Debate Groups": 941,
-        "University Debate Portals": 149,
         "Direct / Bookmarks (bds.org.bd)": 1089,
+        "University Debate Portals": 149,
         "Google Organic Search": 297
       },
       "durations": [
@@ -624,32 +624,32 @@
         "seed_2026-11-04_39"
       ],
       "paths": {
-        "/leadership": 71,
-        "/": 428,
         "/notices": 238,
-        "/events": 666,
+        "/leadership": 71,
+        "/tournaments": 832,
         "/resources": 143,
-        "/tournaments": 832
+        "/events": 666,
+        "/": 428
       },
       "devices": {
-        "Mobile (Smartphone)": 1521,
         "Desktop (PC / Mac)": 737,
-        "Tablet (iPad / Android)": 119
+        "Tablet (iPad / Android)": 119,
+        "Mobile (Smartphone)": 1521
       },
       "regions": {
+        "Chittagong Division": 428,
         "Rajshahi Division": 261,
-        "Khulna Division": 119,
-        "Sylhet Division": 166,
-        "Other Divisions": 48,
         "Dhaka Division": 1284,
+        "Other Divisions": 48,
         "Barisal Division": 71,
-        "Chittagong Division": 428
+        "Khulna Division": 119,
+        "Sylhet Division": 166
       },
       "referrers": {
-        "Google Organic Search": 285,
-        "University Debate Portals": 143,
+        "Facebook & Debate Groups": 903,
         "Direct / Bookmarks (bds.org.bd)": 1046,
-        "Facebook & Debate Groups": 903
+        "Google Organic Search": 285,
+        "University Debate Portals": 143
       },
       "durations": [
         120,
@@ -709,29 +709,29 @@
         "/": 448,
         "/leadership": 75,
         "/events": 696,
-        "/notices": 249,
+        "/tournaments": 870,
         "/resources": 149,
-        "/tournaments": 870
+        "/notices": 249
       },
       "devices": {
+        "Tablet (iPad / Android)": 124,
         "Desktop (PC / Mac)": 771,
-        "Mobile (Smartphone)": 1592,
-        "Tablet (iPad / Android)": 124
+        "Mobile (Smartphone)": 1592
       },
       "regions": {
-        "Barisal Division": 75,
-        "Chittagong Division": 448,
-        "Other Divisions": 50,
-        "Sylhet Division": 174,
-        "Dhaka Division": 1343,
         "Rajshahi Division": 274,
-        "Khulna Division": 124
+        "Barisal Division": 75,
+        "Sylhet Division": 174,
+        "Other Divisions": 50,
+        "Khulna Division": 124,
+        "Chittagong Division": 448,
+        "Dhaka Division": 1343
       },
       "referrers": {
         "Direct / Bookmarks (bds.org.bd)": 1094,
         "Google Organic Search": 298,
-        "Facebook & Debate Groups": 945,
-        "University Debate Portals": 149
+        "University Debate Portals": 149,
+        "Facebook & Debate Groups": 945
       },
       "durations": [
         120,
@@ -788,32 +788,32 @@
         "seed_2026-11-06_39"
       ],
       "paths": {
-        "/": 501,
-        "/events": 779,
-        "/tournaments": 974,
-        "/leadership": 83,
         "/resources": 167,
-        "/notices": 278
+        "/tournaments": 974,
+        "/": 501,
+        "/notices": 278,
+        "/events": 779,
+        "/leadership": 83
       },
       "devices": {
         "Desktop (PC / Mac)": 862,
-        "Mobile (Smartphone)": 1780,
-        "Tablet (iPad / Android)": 139
+        "Tablet (iPad / Android)": 139,
+        "Mobile (Smartphone)": 1780
       },
       "regions": {
+        "Chittagong Division": 501,
         "Other Divisions": 56,
+        "Rajshahi Division": 306,
         "Khulna Division": 139,
         "Sylhet Division": 195,
-        "Rajshahi Division": 306,
-        "Barisal Division": 83,
-        "Chittagong Division": 501,
-        "Dhaka Division": 1502
+        "Dhaka Division": 1502,
+        "Barisal Division": 83
       },
       "referrers": {
-        "Google Organic Search": 334,
-        "Direct / Bookmarks (bds.org.bd)": 1224,
         "Facebook & Debate Groups": 1057,
-        "University Debate Portals": 167
+        "University Debate Portals": 167,
+        "Google Organic Search": 334,
+        "Direct / Bookmarks (bds.org.bd)": 1224
       },
       "durations": [
         120,
@@ -870,31 +870,31 @@
         "seed_2026-11-07_39"
       ],
       "paths": {
-        "/notices": 315,
-        "/leadership": 95,
         "/tournaments": 1103,
+        "/notices": 315,
         "/resources": 189,
+        "/events": 882,
         "/": 567,
-        "/events": 882
+        "/leadership": 95
       },
       "devices": {
         "Tablet (iPad / Android)": 158,
-        "Mobile (Smartphone)": 2016,
-        "Desktop (PC / Mac)": 977
+        "Desktop (PC / Mac)": 977,
+        "Mobile (Smartphone)": 2016
       },
       "regions": {
         "Other Divisions": 63,
-        "Khulna Division": 158,
-        "Barisal Division": 95,
-        "Rajshahi Division": 347,
         "Chittagong Division": 567,
         "Sylhet Division": 221,
-        "Dhaka Division": 1701
+        "Barisal Division": 95,
+        "Dhaka Division": 1701,
+        "Rajshahi Division": 347,
+        "Khulna Division": 158
       },
       "referrers": {
         "Google Organic Search": 378,
-        "Direct / Bookmarks (bds.org.bd)": 1386,
         "Facebook & Debate Groups": 1197,
+        "Direct / Bookmarks (bds.org.bd)": 1386,
         "University Debate Portals": 189
       },
       "durations": [
@@ -952,32 +952,32 @@
         "seed_2026-11-08_39"
       ],
       "paths": {
+        "/resources": 207,
         "/notices": 345,
+        "/events": 965,
         "/tournaments": 1207,
         "/": 621,
-        "/leadership": 103,
-        "/resources": 207,
-        "/events": 965
+        "/leadership": 103
       },
       "devices": {
-        "Desktop (PC / Mac)": 1069,
         "Tablet (iPad / Android)": 172,
-        "Mobile (Smartphone)": 2207
+        "Mobile (Smartphone)": 2207,
+        "Desktop (PC / Mac)": 1069
       },
       "regions": {
+        "Rajshahi Division": 379,
+        "Chittagong Division": 621,
+        "Other Divisions": 69,
         "Dhaka Division": 1862,
         "Barisal Division": 103,
-        "Chittagong Division": 621,
-        "Rajshahi Division": 379,
-        "Other Divisions": 69,
         "Sylhet Division": 241,
         "Khulna Division": 172
       },
       "referrers": {
         "Direct / Bookmarks (bds.org.bd)": 1517,
-        "University Debate Portals": 207,
         "Google Organic Search": 414,
-        "Facebook & Debate Groups": 1310
+        "Facebook & Debate Groups": 1310,
+        "University Debate Portals": 207
       },
       "durations": [
         120,
@@ -1034,32 +1034,32 @@
         "seed_2026-11-09_39"
       ],
       "paths": {
-        "/tournaments": 1247,
-        "/resources": 214,
-        "/notices": 356,
         "/leadership": 107,
+        "/": 641,
+        "/tournaments": 1247,
         "/events": 998,
-        "/": 641
+        "/resources": 214,
+        "/notices": 356
       },
       "devices": {
-        "Desktop (PC / Mac)": 1105,
+        "Tablet (iPad / Android)": 178,
         "Mobile (Smartphone)": 2280,
-        "Tablet (iPad / Android)": 178
+        "Desktop (PC / Mac)": 1105
       },
       "regions": {
-        "Chittagong Division": 641,
-        "Khulna Division": 178,
-        "Other Divisions": 71,
-        "Dhaka Division": 1924,
+        "Sylhet Division": 249,
         "Barisal Division": 107,
+        "Chittagong Division": 641,
         "Rajshahi Division": 392,
-        "Sylhet Division": 249
+        "Dhaka Division": 1924,
+        "Other Divisions": 71,
+        "Khulna Division": 178
       },
       "referrers": {
-        "Direct / Bookmarks (bds.org.bd)": 1568,
-        "Facebook & Debate Groups": 1354,
         "University Debate Portals": 214,
-        "Google Organic Search": 428
+        "Direct / Bookmarks (bds.org.bd)": 1568,
+        "Google Organic Search": 428,
+        "Facebook & Debate Groups": 1354
       },
       "durations": [
         120,
@@ -1116,32 +1116,32 @@
         "seed_2026-11-10_39"
       ],
       "paths": {
-        "/": 624,
-        "/tournaments": 1214,
-        "/events": 971,
         "/leadership": 104,
-        "/notices": 347,
-        "/resources": 208
+        "/": 624,
+        "/events": 971,
+        "/tournaments": 1214,
+        "/resources": 208,
+        "/notices": 347
       },
       "devices": {
-        "Mobile (Smartphone)": 2220,
         "Desktop (PC / Mac)": 1075,
-        "Tablet (iPad / Android)": 173
+        "Tablet (iPad / Android)": 173,
+        "Mobile (Smartphone)": 2220
       },
       "regions": {
-        "Khulna Division": 173,
         "Dhaka Division": 1873,
-        "Rajshahi Division": 382,
-        "Barisal Division": 104,
-        "Other Divisions": 69,
         "Chittagong Division": 624,
+        "Other Divisions": 69,
+        "Khulna Division": 173,
+        "Barisal Division": 104,
+        "Rajshahi Division": 382,
         "Sylhet Division": 243
       },
       "referrers": {
-        "Facebook & Debate Groups": 1318,
         "University Debate Portals": 208,
-        "Direct / Bookmarks (bds.org.bd)": 1526,
-        "Google Organic Search": 416
+        "Facebook & Debate Groups": 1318,
+        "Google Organic Search": 416,
+        "Direct / Bookmarks (bds.org.bd)": 1526
       },
       "durations": [
         120,
@@ -1204,34 +1204,34 @@
         "v_1794439429589_fna4cg0"
       ],
       "paths": {
-        "/tournaments": 1136,
-        "/notices": 325,
-        "/resources": 194,
-        "/": 583,
         "/events": 911,
-        "/leadership": 97
+        "/leadership": 97,
+        "/": 583,
+        "/resources": 194,
+        "/tournaments": 1136,
+        "/notices": 325
       },
       "devices": {
-        "Mobile (Smartphone)": 2074,
         "Desktop (PC / Mac)": 1004,
+        "Mobile": 4,
+        "Mobile (Smartphone)": 2074,
         "Desktop": 3,
-        "Tablet (iPad / Android)": 162,
-        "Mobile": 4
+        "Tablet (iPad / Android)": 162
       },
       "regions": {
-        "Rajshahi Division": 356,
-        "Other Divisions": 65,
-        "Sylhet Division": 227,
-        "Barisal Division": 97,
-        "Chittagong Division": 583,
         "Khulna Division": 162,
-        "Dhaka Division": 1757
+        "Dhaka Division": 1757,
+        "Rajshahi Division": 356,
+        "Chittagong Division": 583,
+        "Barisal Division": 97,
+        "Other Divisions": 65,
+        "Sylhet Division": 227
       },
       "referrers": {
         "University Debate Portals": 194,
-        "Facebook & Debate Groups": 1232,
+        "Google Organic Search": 389,
         "Direct / Bookmarks (bds.org.bd)": 1432,
-        "Google Organic Search": 389
+        "Facebook & Debate Groups": 1232
       },
       "durations": [
         120,
@@ -1255,8 +1255,8 @@
         "/tournaments": 1
       },
       "devices": {
-        "Tablet": 5,
-        "Mobile": 3
+        "Mobile": 3,
+        "Tablet": 5
       },
       "regions": {
         "Dhaka Division": 8
@@ -1298,15 +1298,15 @@
         "v_1795387683481_7ry6mcf"
       ],
       "paths": {
-        "/notices": 11,
-        "/": 40,
         "/tournaments": 10,
         "/resources": 6,
+        "/notices": 11,
+        "/": 40,
         "/leadership": 2
       },
       "devices": {
-        "Desktop": 24,
-        "Mobile": 45
+        "Mobile": 45,
+        "Desktop": 24
       },
       "regions": {
         "Dhaka Division": 69
@@ -1338,16 +1338,16 @@
         "v_1795476881794_7t8gwgi"
       ],
       "paths": {
+        "/": 99,
         "/leadership": 9,
         "/notices": 27,
         "/resources": 8,
-        "/tournaments": 129,
-        "/": 99
+        "/tournaments": 129
       },
       "devices": {
+        "Tablet": 32,
         "Desktop": 125,
-        "Mobile": 115,
-        "Tablet": 32
+        "Mobile": 115
       },
       "regions": {
         "Dhaka Division": 272
@@ -1360,7 +1360,7 @@
     },
     "2026-11-24": {
       "date": "2026-11-24",
-      "views": 388,
+      "views": 577,
       "visitors": [
         "v_1795380559335_erail04",
         "v_1795535756356_hl8prmn",
@@ -1370,27 +1370,62 @@
         "v_1795548779374_w0892l0",
         "v_1795554474030_apxo674",
         "v_1795555409846_xh1d0xi",
-        "v_1795556612344_gc6uf3i"
+        "v_1795556612344_gc6uf3i",
+        "v_1795558621876_461zs3r",
+        "v_1795560135400_ls6kkeg",
+        "v_1795564332987_js2ccce"
       ],
       "paths": {
-        "/": 165,
+        "/resources": 22,
+        "/notices": 76,
         "/events": 2,
-        "/leadership": 27,
-        "/tournaments": 106,
-        "/notices": 67,
-        "/contact": 8,
-        "/resources": 13
+        "/tournaments": 172,
+        "/contact": 14,
+        "/": 221,
+        "/leadership": 70
       },
       "devices": {
-        "Mobile": 202,
-        "Desktop": 186
+        "Mobile": 302,
+        "Desktop": 275
       },
       "regions": {
-        "Dhaka Division": 388
+        "Dhaka Division": 577
       },
       "referrers": {
-        "Direct / Bookmarks (bds.org.bd)": 387,
+        "Direct / Bookmarks (bds.org.bd)": 576,
         "Referral (localhost)": 1
+      },
+      "durations": [],
+      "singlePageSessions": 0
+    },
+    "2026-11-25": {
+      "date": "2026-11-25",
+      "views": 208,
+      "visitors": [
+        "v_1795564332987_js2ccce",
+        "v_1795560135400_ls6kkeg",
+        "v_1794439429589_fna4cg0",
+        "v_1795597048125_0w491wt",
+        "v_1795074649307_kjz0xks",
+        "v_1795601485832_5lpocb0"
+      ],
+      "paths": {
+        "/tournaments": 67,
+        "/resources": 11,
+        "/notices": 39,
+        "/": 73,
+        "/contact": 3,
+        "/leadership": 15
+      },
+      "devices": {
+        "Mobile": 126,
+        "Desktop": 82
+      },
+      "regions": {
+        "Dhaka Division": 208
+      },
+      "referrers": {
+        "Direct / Bookmarks (bds.org.bd)": 208
       },
       "durations": [],
       "singlePageSessions": 0

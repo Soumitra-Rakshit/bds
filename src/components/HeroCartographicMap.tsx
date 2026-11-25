@@ -35,7 +35,7 @@ function HeroCartographicMap() {
       {/* ================================================================= */}
       <div
         aria-hidden="true"
-        className="block lg:hidden absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[320px] sm:w-[440px] md:w-[540px] h-[400px] sm:h-[520px] md:h-[640px] pointer-events-none select-none overflow-hidden opacity-[0.052] dark:opacity-[0.068] -z-10 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)] [-webkit-mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
+        className="block lg:hidden absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[320px] sm:w-[440px] md:w-[540px] h-[400px] sm:h-[520px] md:h-[640px] pointer-events-none select-none overflow-hidden opacity-[0.038] dark:opacity-[0.052] z-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)] [-webkit-mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
       >
         <svg
           viewBox="0 0 1550.242 2149.604"
@@ -60,7 +60,7 @@ function HeroCartographicMap() {
           </g>
 
           {/* Whispering River Lifelines */}
-          <g className="text-[#4374DA] dark:text-[#96CCDE] opacity-38">
+          <g className="text-[#4374DA] dark:text-[#96CCDE] opacity-[0.35]">
             <path
               d="M 120 740 C 260 760, 420 840, 560 960 C 660 1050, 720 1140, 780 1280"
               stroke="currentColor"
@@ -103,7 +103,7 @@ function HeroCartographicMap() {
       {/* ================================================================= */}
       <div
         aria-hidden="true"
-        className="hidden lg:block absolute top-1/2 -translate-y-1/2 left-0 xl:left-4 w-[540px] xl:w-[640px] h-[600px] xl:h-[680px] pointer-events-none select-none overflow-hidden opacity-[0.056] dark:opacity-[0.074] transition-opacity duration-700 -z-10 [mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)]"
+        className="hidden lg:block absolute top-1/2 -translate-y-1/2 left-0 xl:left-4 w-[540px] xl:w-[640px] h-[600px] xl:h-[680px] pointer-events-none select-none overflow-hidden opacity-[0.046] dark:opacity-[0.06] transition-opacity duration-700 z-0 [mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)]"
       >
         <svg
           viewBox="0 0 1550.242 2149.604"
@@ -112,7 +112,7 @@ function HeroCartographicMap() {
           className="w-full h-full object-contain text-[#0B2545] dark:text-[#96CCDE] -rotate-[3deg]"
         >
           {/* Subtle Coordinate Axis Guides */}
-          <g className="opacity-22">
+          <g className="opacity-[0.20]">
             <line x1="80" y1="1220" x2="1470" y2="1220" stroke="currentColor" strokeWidth="0.7" strokeDasharray="6 10" />
             <line x1="710" y1="180" x2="710" y2="1980" stroke="currentColor" strokeWidth="0.7" strokeDasharray="6 10" />
           </g>

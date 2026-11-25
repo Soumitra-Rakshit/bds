@@ -19,10 +19,10 @@ function HeroArchitecturalBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none select-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)]"
+      className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0 [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_85%,transparent_100%)]"
     >
       <svg
-        className="absolute inset-0 w-full h-full text-[#293581]/[0.052] dark:text-[#96CCDE]/[0.068] transition-colors duration-700"
+        className="absolute inset-0 w-full h-full text-[#293581]/[0.042] dark:text-[#96CCDE]/[0.055] transition-colors duration-700"
         viewBox="0 0 1440 650"
         fill="none"
         preserveAspectRatio="xMidYMid slice"

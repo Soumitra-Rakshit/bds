@@ -18,6 +18,7 @@ function Header() {
   const router = useRouter();
   const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
+  const [isScrolling, setIsScrolling] = useState(false);
   const glassState = useAppleGlassScroll({ topThreshold: 12, deltaThreshold: 6 });
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({
@@ -49,6 +50,16 @@ function Header() {
   useEffect(() => {
     const isDarkMode = document.documentElement.classList.contains("dark");
     setIsDark(isDarkMode);
+  }, []);
+
+  // Shrink header pill whenever scrolled past top (scrollY > 24), full size at top
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolling(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const toggleTheme = () => {
@@ -341,11 +352,13 @@ function Header() {
 
       <header
         data-glass-state={glassState}
-        className="sticky top-2 lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8 transition-all duration-300"
+        className="sticky top-[max(0.5rem,env(safe-area-inset-top))] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8 transition-all duration-300"
       >
         <div
           data-glass-state={glassState}
-          className="duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between shadow-md relative"
+          className={`duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between shadow-md relative ${
+            isScrolling && !isDraggingNav ? "is-scrolling" : ""
+          }`}
         >
           <div
             className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none"
@@ -417,13 +430,20 @@ function Header() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 active:scale-95 transition shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
             >
-              {isDark ? (
-                <Moon className="w-4 h-4 text-[#96CCDE]" />
-              ) : (
-                <Sun className="w-4 h-4 text-[#4374DA]" />
-              )}
+              <span className="relative w-4 h-4 flex items-center justify-center">
+                <Sun
+                  className={`w-4 h-4 text-[#4374DA] absolute transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isDark ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
+                  }`}
+                />
+                <Moon
+                  className={`w-4 h-4 text-[#96CCDE] absolute transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isDark ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
+                  }`}
+                />
+              </span>
             </button>
           </div>
 
@@ -431,13 +451,20 @@ function Header() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 active:scale-95 transition shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
             >
-              {isDark ? (
-                <Moon className="w-4 h-4 text-[#96CCDE]" />
-              ) : (
-                <Sun className="w-4 h-4 text-[#4374DA]" />
-              )}
+              <span className="relative w-4 h-4 flex items-center justify-center">
+                <Sun
+                  className={`w-4 h-4 text-[#4374DA] absolute transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isDark ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
+                  }`}
+                />
+                <Moon
+                  className={`w-4 h-4 text-[#96CCDE] absolute transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    isDark ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
+                  }`}
+                />
+              </span>
             </button>
           </div>
         </div>

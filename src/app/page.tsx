@@ -1,16 +1,23 @@
 "use client";
 
+import type { CircuitTournamentItem } from "@/content/siteContent";
+
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
+import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
+import NoticeNotificationStack from "@/components/NoticeNotificationStack";
+import CorePillarsTree from "@/components/CorePillarsTree";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 
-const BangladeshWaterPortrait = dynamic(() => import("@/components/BangladeshWaterPortrait"), {
+const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
   ssr: false,
-  loading: () => <div className="w-full h-80 rounded-3xl" />,
+  loading: () => (
+    <div className="w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] aspect-[3/4] rounded-[38px]" />
+  ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
 const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
@@ -19,7 +26,6 @@ import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/
 import BlurUpImage from "@/components/BlurUpImage";
 import {
   ArrowRight,
-  ArrowDown,
   Users,
   Calendar,
   MapPin,
@@ -209,15 +215,15 @@ export default function HomePage() {
   const displayedNotices = notices.slice(0, 5);
 
   return (
-    <div className="relative space-y-8 sm:space-y-12 lg:space-y-16">
+    <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
       {/* 🧵 Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
       <SutaMapBackdrop />
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
-      <section ref={heroSectionRef} className="relative pt-1 sm:pt-2 pb-6 sm:pb-10 group/hero">
+      <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
         <div
-          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
+          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-0 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
           aria-hidden="true"
         >
           {/* 1. Seamless Full-Width Atmospheric Wash */}
@@ -238,7 +244,7 @@ export default function HomePage() {
           <HeroArchitecturalBackdrop />
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
-          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.072] dark:opacity-[0.095] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
+          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.06] dark:opacity-[0.075] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
             {/* Track 01: International Relations & Diplomacy */}
             <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
@@ -391,9 +397,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right Column: Bangladesh Cartographic Water Portrait with Living BDS Emblem & Animated Words (Desktop Only; Hidden on Mobile & Tab) */}
+          {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack (Hidden on Mobile & Tab) */}
           <div className="hero-crest-container lg:col-span-5 hidden lg:flex flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
-            <BangladeshWaterPortrait />
+            <HeroMemoriesDeck />
           </div>
         </div>
       </section>
@@ -485,8 +491,12 @@ export default function HomePage() {
                 </div>
               )}
 
-              {/* Remaining 4 Notices (Notice #2 to #5) */}
-              <div className="lg:col-span-7 flex flex-col justify-between gap-2.5 sm:gap-3">
+              {/* Remaining 4 Notices: Lock-Screen Stack on Mobile/Tab, 4-Row List on PC */}
+              <div className="lg:hidden">
+                <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} />
+              </div>
+
+              <div className="hidden lg:flex lg:col-span-7 flex-col justify-between gap-2.5 sm:gap-3">
                 {displayedNotices.slice(1, 5).map((notice) => (
                   <Link
                     key={notice.id}
@@ -555,14 +565,66 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* 3-Column Balanced Editorial Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {/* Mobile & Tablet: Swipeable Wallet Card Deck (No Grid Switcher) */}
+        <div className="lg:hidden">
+          <TournamentSwipeDeck
+            tournaments={unifiedUpcomingTournaments.map((t) => ({
+              id: t.id,
+              title: t.title,
+              organizer: t.organizer,
+              venue: t.venue,
+              city: t.city,
+              dates: t.dates,
+              startDate: t.startDate,
+              endDate: t.endDate,
+              format: t.format,
+              category: t.categories[0] || "Open",
+              categories: t.categories,
+              teamFee: t.teamFee,
+              totalSlots: t.totalSlots,
+              status: t.status,
+              imageUrl: t.imageUrl,
+              facebookEventUrl: t.facebookEventUrl,
+              preRegUrl: t.preRegUrl,
+              locationType: t.locationType,
+              isLocationTba: t.isLocationTba,
+              isFeeTba: t.isFeeTba,
+              isSlotsTba: t.isSlotsTba,
+              isFacebookUrlTba: t.isFacebookUrlTba,
+              isPreRegTba: t.isPreRegTba,
+              isBds: t.source === "bds",
+            }) as CircuitTournamentItem & { isBds?: boolean })}
+            todayStr={todayStr}
+            getTournamentEndDateKey={(t) => (t.endDate || t.startDate || "").trim()}
+            onOpenPreRegister={openPreRegisterModal}
+            showControls={false}
+          />
+        </div>
+
+        {/* PC 3-Column Balanced Editorial Grid */}
+        <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {unifiedUpcomingTournaments.slice(0, 3).map((tournament) => (
             <div
               key={tournament.id}
-              className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-all duration-300 group shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)]"
+              className="relative editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all duration-300 group shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] overflow-hidden"
             >
-              <div className="space-y-4">
+              {/* Subtle Banner Ambient Glow */}
+              <img
+                src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                alt=""
+                aria-hidden="true"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+                style={{
+                  maskImage:
+                    "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+                }}
+                className="absolute inset-0 w-full h-full max-w-none object-cover blur-[48px] saturate-[180%] scale-125 opacity-[0.20] dark:opacity-[0.30] pointer-events-none z-0"
+              />
+              <div className="relative z-10 space-y-4">
                 {/* Visual Banner / Poster (Always uses event cover or official BDS Default Cover) */}
                 <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900 shadow-sm">
                   <BlurUpImage
@@ -665,7 +727,7 @@ export default function HomePage() {
               </div>
 
               {/* Direct Action Links */}
-              <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
+              <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
                 {(() => {
                   const isBds = tournament.source === "bds";
                   const isBdsPreRegOpen = isBds && tournament.status === "Pre-Registration Open";
@@ -819,10 +881,10 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Slogan Manifesto Box & 4 Core Pillars with Sequential Box-to-Box Flow Graphics */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-stretch">
-          {/* Left Slogan & Identity Box (Clean Identity Without Redundant Contact CTA) */}
-          <div className="lg:col-span-5 rounded-3xl p-5 sm:p-7 lg:p-8 bg-gradient-to-br from-[#0B2545] via-[#152950] to-[#293581] text-white shadow-[0_18px_45px_-10px_rgba(11,37,69,0.38)] dark:shadow-[0_24px_55px_-10px_rgba(0,0,0,0.85)] flex flex-col justify-center space-y-5 relative overflow-hidden border border-white/15">
+        {/* Slogan Manifesto Box + Landscape Left-to-Right Core Pillars Tree */}
+        <div className="space-y-5 lg:space-y-0">
+          {/* Slogan & Identity Box */}
+          <div className="rounded-3xl p-5 sm:p-7 lg:p-8 bg-gradient-to-br from-[#0B2545] via-[#152950] to-[#293581] text-white shadow-[0_18px_45px_-10px_rgba(11,37,69,0.38)] dark:shadow-[0_24px_55px_-10px_rgba(0,0,0,0.85)] flex flex-col justify-center space-y-5 relative overflow-hidden border border-white/15">
             {/* Subtle Dot Matrix & Ambient Glow */}
             <div
               className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#96CCDE_1px,transparent_1px)] [background-size:20px_20px]"
@@ -856,14 +918,14 @@ export default function HomePage() {
 
             <div className="space-y-4 relative z-10">
               {/* Expressive Bangla Slogan */}
-              <div className="space-y-2.5">
-                <h3 className="text-2xl sm:text-3xl md:text-[34px] font-bold font-editorial-bn text-white leading-tight tracking-normal">
+              <div className="space-y-2.5 flex flex-col items-center text-center">
+                <h3 className="text-2xl sm:text-3xl md:text-[34px] font-bold font-editorial-bn text-white leading-tight tracking-normal text-center">
                   “বিতর্ক হোক সবার জন্য{" "}
                   <span className="text-[#96CCDE]">উন্মুক্ত</span>”
                 </h3>
 
                 {/* Acoustic Soundwave Divider (Matching Official BDS Artwork) */}
-                <div className="flex items-center gap-1.5 opacity-80" aria-hidden="true">
+                <div className="flex items-center justify-center gap-1.5 opacity-80" aria-hidden="true">
                   <span className="w-8 sm:w-10 h-[1.5px] bg-[#96CCDE]/45 rounded-full" />
                   <span className="w-1 h-2 bg-[#96CCDE] rounded-full animate-[soundwavePulse_1.1s_ease-in-out_infinite]" />
                   <span className="w-1 h-3.5 bg-[#D1E8E7] rounded-full animate-[soundwavePulse_0.9s_ease-in-out_0.2s_infinite]" />
@@ -885,168 +947,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right 4 Core Pillars Grid */}
-          <div className="lg:col-span-7 relative">
-            {/* Continuous Architectural Serpentine Flow Graphic Connecting Box 1 -> 2 -> 3 -> 4 */}
-            <svg
-              className="hidden sm:block absolute inset-0 w-full h-full pointer-events-none select-none z-0 text-[#4374DA]/[0.16] dark:text-[#96CCDE]/[0.18]"
-              viewBox="0 0 600 400"
-              fill="none"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              {/* Top Row Flow (Box 1 -> Box 2) */}
-              <path
-                d="M 140 95 C 240 65, 360 125, 460 95"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeDasharray="6 6"
-              />
-              {/* Diagonal Transition Flow (Box 2 -> Box 3) */}
-              <path
-                d="M 460 115 C 490 195, 110 205, 140 285"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeDasharray="5 5"
-              />
-              {/* Bottom Row Flow (Box 3 -> Box 4) */}
-              <path
-                d="M 140 305 C 240 275, 360 335, 460 305"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeDasharray="6 6"
-              />
-            </svg>
-
-            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-4 lg:gap-5">
-              {/* Box 1 */}
-              <div className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between border-t-4 border-t-[#4374DA] shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-                <svg
-                  className="absolute bottom-0 left-0 right-0 w-full h-10 text-[#4374DA]/[0.07] dark:text-[#96CCDE]/[0.08] pointer-events-none select-none"
-                  viewBox="0 0 300 40"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M0 28 C 90 12, 180 38, 300 18" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M0 35 C 110 20, 200 40, 300 26" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-                </svg>
-                <div className="space-y-2 relative z-10">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE] font-sans">
-                    Core Pillar 01
-                  </div>
-                  <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-[#0B2545] dark:text-white leading-snug tracking-tight">
-                    Tournament Organisation & Collaboration
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-sans leading-relaxed pt-0.5">
-                    Organising our own debating tournaments while collaborating with educational institutions and debating clubs to plan, coordinate, and deliver successful competitions through shared expertise, resources, and organisational support.
-                  </p>
-                </div>
-              </div>
-
-              {/* Mobile Sequential Flow Arrow (Pillar 01 -> Pillar 02) */}
-              <div className="flex sm:hidden flex-col items-center justify-center -my-2 py-0.5" aria-hidden="true">
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#4374DA]/60 to-[#293581]/70 dark:from-[#96CCDE]/50 dark:to-[#96CCDE]/80 rounded-full" />
-                <div className="flex items-center justify-center w-7 h-7 -my-0.5 rounded-full bg-white/95 dark:bg-[#071326]/95 border border-[#4374DA]/35 dark:border-[#96CCDE]/40 shadow-xs text-[#4374DA] dark:text-[#96CCDE]">
-                  <ArrowDown className="w-3.5 h-3.5 animate-bds-down" />
-                </div>
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#293581]/70 to-[#293581]/20 dark:from-[#96CCDE]/80 dark:to-[#96CCDE]/20 rounded-full" />
-              </div>
-
-              {/* Box 2 */}
-              <div className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between border-t-4 border-t-[#293581] dark:border-t-[#96CCDE] shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-                <svg
-                  className="absolute bottom-0 left-0 right-0 w-full h-10 text-[#293581]/[0.07] dark:text-[#96CCDE]/[0.08] pointer-events-none select-none"
-                  viewBox="0 0 300 40"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M0 18 C 110 36, 200 10, 300 28" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M0 26 C 120 40, 210 18, 300 35" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-                </svg>
-                <div className="space-y-2 relative z-10">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#293581] dark:text-[#96CCDE] font-sans">
-                    Core Pillar 02
-                  </div>
-                  <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-[#0B2545] dark:text-white leading-snug tracking-tight">
-                    Workshops & Adjudication Training
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-sans leading-relaxed pt-0.5">
-                    Conducting regular speaker bootcamps, novice clinics, motion analysis sessions, and adjudication accreditation seminars for emerging debaters.
-                  </p>
-                </div>
-              </div>
-
-              {/* Mobile Sequential Flow Arrow (Pillar 02 -> Pillar 03) */}
-              <div className="flex sm:hidden flex-col items-center justify-center -my-2 py-0.5" aria-hidden="true">
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#293581]/60 to-[#293581]/80 dark:from-[#96CCDE]/50 dark:to-[#96CCDE]/80 rounded-full" />
-                <div className="flex items-center justify-center w-7 h-7 -my-0.5 rounded-full bg-white/95 dark:bg-[#071326]/95 border border-[#293581]/35 dark:border-[#96CCDE]/40 shadow-xs text-[#293581] dark:text-[#96CCDE]">
-                  <ArrowDown className="w-3.5 h-3.5 animate-bds-down" />
-                </div>
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#293581]/80 to-[#293581]/20 dark:from-[#96CCDE]/80 dark:to-[#96CCDE]/20 rounded-full" />
-              </div>
-
-              {/* Box 3 */}
-              <div className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between border-t-4 border-t-[#293581] dark:border-t-[#96CCDE] shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-                <svg
-                  className="absolute bottom-0 left-0 right-0 w-full h-10 text-[#293581]/[0.07] dark:text-[#96CCDE]/[0.08] pointer-events-none select-none"
-                  viewBox="0 0 300 40"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M0 28 C 90 12, 180 38, 300 18" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M0 35 C 110 20, 200 40, 300 26" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-                </svg>
-                <div className="space-y-2 relative z-10">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#293581] dark:text-[#96CCDE] font-sans">
-                    Core Pillar 03
-                  </div>
-                  <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-[#0B2545] dark:text-white leading-snug tracking-tight">
-                    Debate Standards & Circuit Development
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-sans leading-relaxed pt-0.5">
-                    Promoting fair adjudication, transparent tabulation, and constructive feedback while adapting international debating best practices to the Bangladeshi context. Working to strengthen local debating standards, encourage a healthy competitive culture, and support the long-term development of the national debate circuit.
-                  </p>
-                </div>
-              </div>
-
-              {/* Mobile Sequential Flow Arrow (Pillar 03 -> Pillar 04) */}
-              <div className="flex sm:hidden flex-col items-center justify-center -my-2 py-0.5" aria-hidden="true">
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#293581]/60 to-[#4374DA]/70 dark:from-[#96CCDE]/50 dark:to-[#96CCDE]/80 rounded-full" />
-                <div className="flex items-center justify-center w-7 h-7 -my-0.5 rounded-full bg-white/95 dark:bg-[#071326]/95 border border-[#4374DA]/35 dark:border-[#96CCDE]/40 shadow-xs text-[#4374DA] dark:text-[#96CCDE]">
-                  <ArrowDown className="w-3.5 h-3.5 animate-bds-down" />
-                </div>
-                <div className="w-0.5 h-3 bg-gradient-to-b from-[#4374DA]/70 to-[#4374DA]/20 dark:from-[#96CCDE]/80 dark:to-[#96CCDE]/20 rounded-full" />
-              </div>
-
-              {/* Box 4 */}
-              <div className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between border-t-4 border-t-[#4374DA] shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-                <svg
-                  className="absolute bottom-0 left-0 right-0 w-full h-10 text-[#4374DA]/[0.07] dark:text-[#96CCDE]/[0.08] pointer-events-none select-none"
-                  viewBox="0 0 300 40"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M0 18 C 110 36, 200 10, 300 28" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M0 26 C 120 40, 210 18, 300 35" stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-                </svg>
-                <div className="space-y-2 relative z-10">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE] font-sans">
-                    Core Pillar 04
-                  </div>
-                  <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-[#0B2545] dark:text-white leading-snug tracking-tight">
-                    Inclusive Debating Culture
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-sans leading-relaxed pt-0.5">
-                    Promoting diverse debating formats, including Asian Parliamentary (AP), British Parliamentary (BP), Australs, and Traditional formats, in both Bangla and English. We strive to make these formats accessible and relevant to students across Bangladesh by embracing local perspectives, linguistic diversity, and the realities of our debating community.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* 4 Core Pillars Landscape Tree */}
+          <CorePillarsTree />
         </div>
       </section>
 

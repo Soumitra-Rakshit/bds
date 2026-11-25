@@ -7,19 +7,31 @@ import React, { useEffect, useRef, useState } from "react";
  * buttons, cards, images) softly blurs as it slides under the header, and
  * clears as it scrolls back out. Nothing is blurred at scroll position 0.
  */
-const mk = (blur: number, solid: number, end: number) => ({
+const mk = (blur: number, solid: number, end: number, saturate: number) => ({
   blur,
+  saturate,
   mask: `linear-gradient(to bottom, #000 0%, #000 ${solid}%, transparent ${end}%)`,
 });
-const FULL_LAYERS = [mk(1, 70, 100), mk(2, 55, 86), mk(4, 40, 72), mk(7, 28, 56), mk(12, 16, 40)];
-const LITE_LAYERS = [mk(2, 60, 92), mk(7, 24, 54)];
+const FULL_LAYERS = [
+  mk(2, 58, 100, 130),
+  mk(7, 36, 76, 165),
+  mk(16, 14, 48, 190),
+];
+const LITE_LAYERS = [mk(3, 55, 100, 140), mk(12, 20, 62, 175)];
 
 export default function ScrollHeaderBlur() {
   const ref = useRef<HTMLDivElement>(null);
+  const lastValueRef = useRef<string>("");
   const [isLite, setIsLite] = useState(false);
 
   useEffect(() => {
-    setIsLite(document.documentElement.dataset.perfTier === "lite");
+    const check = () => {
+      const mobile = window.matchMedia("(max-width: 1023px)").matches;
+      setIsLite(mobile || document.documentElement.dataset.perfTier === "lite");
+    };
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
   }, []);
 
   useEffect(() => {
@@ -31,7 +43,11 @@ export default function ScrollHeaderBlur() {
       if (!el) return;
       const y = window.scrollY || 0;
       const t = Math.max(0, Math.min(1, (y - 6) / 70));
-      el.style.setProperty("--sb", String(t * t * (3 - 2 * t)));
+      const next = (t * t * (3 - 2 * t)).toFixed(3);
+      if (lastValueRef.current !== next) {
+        lastValueRef.current = next;
+        el.style.setProperty("--sb", next);
+      }
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -48,7 +64,7 @@ export default function ScrollHeaderBlur() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[168px] lg:h-[136px]"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[112px] lg:h-[96px]"
       style={{ ["--sb" as string]: 0 } as React.CSSProperties}
     >
       {(isLite ? LITE_LAYERS : FULL_LAYERS).map((l, i) => (
@@ -56,14 +72,19 @@ export default function ScrollHeaderBlur() {
           key={i}
           className="absolute inset-0"
           style={{
-            backdropFilter: `blur(${l.blur}px)`,
-            WebkitBackdropFilter: `blur(${l.blur}px)`,
+            backdropFilter: `blur(${l.blur}px) saturate(${l.saturate}%)`,
+            WebkitBackdropFilter: `blur(${l.blur}px) saturate(${l.saturate}%)`,
             opacity: "var(--sb)",
             maskImage: l.mask,
             WebkitMaskImage: l.mask,
+            transform: "translateZ(0)",
           }}
         />
       ))}
+      <div
+        className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/50 via-[#f6fafc]/15 to-transparent dark:from-[#080E1E]/55 dark:via-[#080E1E]/18 dark:to-transparent"
+        style={{ opacity: "var(--sb)" }}
+      />
     </div>
   );
 }

@@ -4,11 +4,13 @@ import React, { useState } from "react";
 import { useCMS } from "@/context/CMSContext";
 import { LeadershipMember } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
-import { Shield } from "lucide-react";
+import LeadershipTree from "@/components/LeadershipTree";
+import SegmentedToggle from "@/components/SegmentedToggle";
 
 export default function LeadershipPage() {
   const { leadership } = useCMS();
   const [selectedTenure, setSelectedTenure] = useState("all");
+  const [viewMode, setViewMode] = useState<"tree" | "grid">("tree");
 
   const allTenures = React.useMemo(() => {
     const set = new Set<string>();
@@ -53,47 +55,80 @@ export default function LeadershipPage() {
         </div>
       </div>
 
-      {/* Official Executive Committee 2026–27 Side-by-Side Showcase */}
-      <div className="editorial-card rounded-[32px] p-5 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-        <div className="lg:col-span-7 order-1 lg:order-2">
-          <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-lg">
-            <img
-              src="/images/bds-executive-committee-2026-27.jpg"
-              alt="Bangladesh Debaters Society Executive Committee 2026–27"
-              className="w-full h-auto object-contain block"
-              loading="eager"
-              decoding="sync"
-            />
+      {/* Official Executive Committee 2026–27 Side-by-Side Showcase + External Vertical Switcher */}
+      <div className="flex items-center gap-4">
+        <div className="flex-1 min-w-0 editorial-card rounded-[32px] p-5 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          <div className="lg:col-span-7 order-1 lg:order-2">
+            <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-lg">
+              <img
+                src="/images/bds-executive-committee-2026-27.jpg"
+                alt="Bangladesh Debaters Society Executive Committee 2026–27"
+                className="w-full h-auto object-contain block"
+                loading="eager"
+                decoding="sync"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 order-2 lg:order-1 space-y-4 text-left">
+            <blockquote className="pl-4 border-l-4 border-[#4374DA] dark:border-[#96CCDE] text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en leading-snug">
+              “Leadership is not a title; it is a responsibility to maintain what has been accomplished, to improve what is already there, and to create what comes next.”
+            </blockquote>
+
+            <div className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
+              <p>
+                With that responsibility comes the <strong className="text-slate-900 dark:text-white font-semibold">Bangladesh Debaters Society Executive Committee for 2026–27</strong>. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.
+              </p>
+              <p>
+                The next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.
+              </p>
+              <p>
+                This Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.
+              </p>
+            </div>
+
+            <div className="pt-2">
+              <span className="inline-block text-sm sm:text-base font-bold text-[#4374DA] dark:text-[#96CCDE] font-editorial-en tracking-tight">
+                And the next chapter begins.
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="lg:col-span-5 order-2 lg:order-1 space-y-4 text-left">
-          <blockquote className="pl-4 border-l-4 border-[#4374DA] dark:border-[#96CCDE] text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en leading-snug">
-            “Leadership is not a title; it is a responsibility to maintain what has been accomplished, to improve what is already there, and to create what comes next.”
-          </blockquote>
-
-          <div className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-            <p>
-              With that responsibility comes the <strong className="text-slate-900 dark:text-white font-semibold">Bangladesh Debaters Society Executive Committee for 2026–27</strong>. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.
-            </p>
-            <p>
-              The next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.
-            </p>
-            <p>
-              This Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.
-            </p>
-          </div>
-
-          <div className="pt-2">
-            <span className="inline-block text-sm sm:text-base font-bold text-[#4374DA] dark:text-[#96CCDE] font-editorial-en tracking-tight">
-              And the next chapter begins.
-            </span>
-          </div>
+        {/* Draggable Vertical Tree / Grid Switcher beside the entire block (Tablet & PC) */}
+        <div className="hidden sm:flex shrink-0">
+          <SegmentedToggle
+            ariaLabel="Leadership View Mode"
+            orientation="vertical"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: "tree", label: "Tree" },
+              { value: "grid", label: "Grid" },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Leadership Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Mobile Tree / Grid Switcher */}
+      <div className="flex justify-center sm:hidden">
+        <SegmentedToggle
+          ariaLabel="Leadership View Mode"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { value: "tree", label: "Tree" },
+            { value: "grid", label: "Grid" },
+          ]}
+        />
+      </div>
+
+      {/* Leadership Tree or Grid View */}
+      <div key={viewMode} className="bds-tree-view-enter">
+        {viewMode === "tree" ? (
+          <LeadershipTree members={displayMembers} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {displayMembers.map((member) => (
           <div
             key={member.id}
@@ -123,24 +158,10 @@ export default function LeadershipPage() {
             )}
           </div>
         ))}
+          </div>
+        )}
       </div>
 
-      {/* Advisory & Constitution Banner */}
-      <div className="editorial-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 text-left">
-          <div className="w-11 h-11 rounded-2xl bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] flex items-center justify-center border border-[#4374DA]/20 shrink-0">
-            <Shield className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en">
-              Executive Governance Registry
-            </div>
-            <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-              All tenures and executive committee portfolios are officially archived under the BDS Constitution.
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

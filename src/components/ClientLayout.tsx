@@ -11,6 +11,7 @@ import CacheEngineBootstrap from "./CacheEngineBootstrap";
 import HapticsListener from "./HapticsListener";
 import FluidInputListener from "./FluidInputListener";
 import ScrollHeaderBlur from "./ScrollHeaderBlur";
+import SmoothWheelScroll from "./SmoothWheelScroll";
 import PerformanceGuard from "./PerformanceGuard";
 import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
@@ -154,6 +155,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         document.head.appendChild(appleLink);
       }
       appleLink.href = isDark ? "/favicon-dark.png" : "/apple-touch-icon.png";
+
+      const themeColor = isDark ? "#080E1E" : "#f6fafc";
+      document.documentElement.style.backgroundColor = themeColor;
+      const existingMetas = document.querySelectorAll('meta[name="theme-color"]');
+      if (existingMetas.length > 0) {
+        existingMetas.forEach((m) => {
+          m.removeAttribute("media");
+          (m as HTMLMetaElement).content = themeColor;
+        });
+      } else {
+        const themeMeta = document.createElement("meta");
+        themeMeta.id = "bds-dynamic-theme-color";
+        themeMeta.name = "theme-color";
+        themeMeta.content = themeColor;
+        document.head.appendChild(themeMeta);
+      }
     };
 
     setFavicon();
@@ -240,6 +257,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <HapticsListener />
       <FluidInputListener />
       <ScrollHeaderBlur />
+      <SmoothWheelScroll />
       <PerformanceGuard />
       
       <Header />

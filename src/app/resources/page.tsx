@@ -6,13 +6,15 @@ import { useCMS } from "@/context/CMSContext";
 import { searchResourcesWithAI } from "@/lib/resourcesAIBrain";
 
 const ResourceAISearch = dynamic(() => import("@/components/ResourceAISearch"), { ssr: false });
-import { BookOpen, FileText, Download, ExternalLink } from "lucide-react";
+import { BookOpen, FileText, Download, ExternalLink, Search, X } from "lucide-react";
 
 export default function ResourcesPage() {
   const { resources } = useCMS();
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [focusTrigger, setFocusTrigger] = useState(0);
 
   // Dynamically derive category pills from active database resources
   const categories = useMemo(() => {
@@ -52,15 +54,65 @@ export default function ResourcesPage() {
           </p>
         </div>
 
-        <div className="text-xs font-semibold px-3.5 py-2 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 w-fit shrink-0 border border-slate-200/60 dark:border-white/10">
-          Showing <strong>{filteredResources.length}</strong> resources
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="text-xs font-semibold px-3.5 py-2 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 w-fit shrink-0 border border-slate-200/60 dark:border-white/10">
+            Showing <strong>{filteredResources.length}</strong> resources
+          </div>
+          <button
+            type="button"
+            aria-label={isMobileSearchOpen || searchQuery.trim() ? "Close search" : "Open search"}
+            onClick={() => {
+              if (isMobileSearchOpen || searchQuery.trim()) {
+                setSearchQuery("");
+                setIsMobileSearchOpen(false);
+              } else {
+                setIsMobileSearchOpen(true);
+                setFocusTrigger((n) => n + 1);
+              }
+            }}
+            className={`lg:hidden w-9 h-9 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+              isMobileSearchOpen || searchQuery.trim()
+                ? "btn-bds-primary shadow-sm"
+                : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-white/10"
+            }`}
+          >
+            {isMobileSearchOpen || searchQuery.trim() ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+          </button>
         </div>
       </div>
 
-      {/* 2. Filter Pills and AI Predictive Search */}
-      <div className="relative z-20 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Dynamic Category Filter Pills */}
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-2 px-1">
+      {/* Mobile & Tablet Fluid Centered Expandable Search Bar */}
+      <div
+        className={`relative z-30 lg:hidden grid transition-[grid-template-rows,opacity,transform,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isMobileSearchOpen || searchQuery.trim()
+            ? "!mt-2 grid-rows-[1fr] opacity-100 translate-y-0"
+            : "!mt-0 grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none"
+        }`}
+      >
+        <div className={isMobileSearchOpen || searchQuery.trim() ? "overflow-visible" : "overflow-hidden"}>
+          <div className="py-1 px-1">
+            <ResourceAISearch
+              resources={resources}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              selectedCategory={selectedCat}
+              onOpenChange={setIsSearchOpen}
+              autoFocusTrigger={focusTrigger}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Filter Pills and Desktop AI Predictive Search */}
+      <div
+        className={`relative z-10 lg:z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-[filter,opacity] duration-300 ease-out ${
+          isSearchOpen
+            ? "blur-[3px] opacity-65 pointer-events-none select-none lg:blur-0 lg:opacity-100 lg:pointer-events-auto lg:select-auto"
+            : "blur-0 opacity-100"
+        }`}
+      >
+        {/* Dynamic Category Filter Pills (Wraps cleanly without horizontal overflow) */}
+        <div className="w-full min-w-0 flex flex-wrap items-center gap-2 py-1">
           {categories.map((cat) => {
             const isSelected = selectedCat === cat;
             return (
@@ -68,7 +120,7 @@ export default function ResourcesPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCat(cat)}
-                className={`min-h-[40px] px-5 py-2 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer active:scale-95 ${
+                className={`min-h-[36px] px-3.5 py-1.5 lg:min-h-[40px] lg:px-5 lg:py-2 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer active:scale-95 ${
                   isSelected
                     ? "btn-bds-primary text-white font-bold shadow-sm scale-[1.01]"
                     : "bg-white dark:bg-white/[0.06] hover:bg-white/90 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/15 shadow-xs hover:shadow-sm"
@@ -80,14 +132,17 @@ export default function ResourcesPage() {
           })}
         </div>
 
-        {/* Search Bar with Predictive AI Search Component */}
-        <ResourceAISearch
-          resources={resources}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          selectedCategory={selectedCat}
-          onOpenChange={setIsSearchOpen}
-        />
+        {/* Desktop Search Bar */}
+        <div className="hidden lg:block shrink-0">
+          <ResourceAISearch
+            resources={resources}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedCategory={selectedCat}
+            onOpenChange={setIsSearchOpen}
+            desktopExpandable
+          />
+        </div>
       </div>
 
       {/* 3. Resources Grid */}

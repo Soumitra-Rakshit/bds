@@ -675,9 +675,9 @@ body {
 }
 
 /* Card content stays cleanly above pseudo-element */
-.glass-surface-standard > *,
-.editorial-card > *,
-.glass-surface-elevated > * {
+.glass-surface-standard > :not(.absolute),
+.editorial-card > :not(.absolute),
+.glass-surface-elevated > :not(.absolute) {
   position: relative;
   z-index: 2;
 }
@@ -1866,4 +1866,139 @@ html[data-tab-hidden="true"] * {
 
 .desktop-nav.is-dragging #desktop-pill-glider {
   transition: width 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Leadership Tree Animations */
+@keyframes bdsTreeNodeIn {
+  0% { opacity: 0; filter: blur(6px); transform: translate3d(0, 10px, 0) scale(0.97); }
+  100% { opacity: 1; filter: blur(0); transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes bdsTreeViewFade {
+  0% { opacity: 0; filter: blur(4px); }
+  100% { opacity: 1; filter: blur(0); }
+}
+.bds-tree-node {
+  animation: bdsTreeNodeIn 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.bds-tree-view-enter {
+  animation: bdsTreeViewFade 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bds-tree-node, .bds-tree-view-enter { animation: none !important; }
+}
+
+@media (max-width: 1023px) {
+  .glass-tab-bar.is-scrolling {
+    transform: translate3d(0, 6px, 0) scale(0.91) !important;
+    opacity: 0.88;
+  }
+}
+
+/* Header Scroll-Shrink (Prominent on Mobile/Tab, Subtle on PC) */
+.duds-pill-nav {
+  transform-origin: center top;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+@media (max-width: 1023px) {
+  .duds-pill-nav.is-scrolling {
+    transform: translate3d(0, -4px, 0) scale(0.935) !important;
+    opacity: 0.90 !important;
+  }
+}
+@media (min-width: 1024px) {
+  .duds-pill-nav.is-scrolling {
+    transform: translate3d(0, -2px, 0) scale(0.984) !important;
+    opacity: 0.96 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duds-pill-nav.is-scrolling { transform: none !important; opacity: 1 !important; }
+}
+
+@keyframes bdsPillarFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.animate-pillar-flow {
+  animation: bdsPillarFlow 1.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pillar-flow { animation: none !important; }
+}
+
+/* Mobile Stability & GPU Budget */
+html, body {
+  overscroll-behavior-x: none;
+}
+
+section[data-offscreen="true"] .hero-stream-row-1,
+section[data-offscreen="true"] .hero-stream-row-2,
+section[data-offscreen="true"] .hero-stream-row-3,
+section[data-offscreen="true"] .animate-hero-stream-left,
+section[data-offscreen="true"] .animate-hero-stream-left-fast,
+section[data-offscreen="true"] .animate-hero-stream-left-slow,
+section[data-offscreen="true"] .animate-hero-stream-left-steady,
+section[data-offscreen="true"] .animate-hero-stream-right,
+section[data-offscreen="true"] .animate-hero-stream-right-slow {
+  animation-play-state: paused !important;
+}
+
+@media (max-width: 767px) {
+  .hero-stream-row-1,
+  .hero-stream-row-2,
+  .hero-stream-row-3,
+  .animate-hero-stream-left,
+  .animate-hero-stream-left-fast,
+  .animate-hero-stream-left-slow,
+  .animate-hero-stream-left-steady,
+  .animate-hero-stream-right,
+  .animate-hero-stream-right-slow {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .duds-pill-nav,
+  .glass-tab-bar,
+  .mobile-frosted-scrim,
+  .mobile-bottom-frosted-scrim,
+  .editorial-card {
+    -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+    backdrop-filter: blur(12px) saturate(160%) !important;
+  }
+  .bds-tree-node,
+  .bds-tree-view-enter {
+    filter: none !important;
+  }
+}
+
+
+/* ================================================================= */
+/* ✨ LEFT-TO-RIGHT SHINE GLAZE HOVER EFFECT ON BDS ACTION BUTTONS   */
+/* ================================================================= */
+.btn-bds-primary,
+.btn-bds-secondary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-bds-primary::after,
+.btn-bds-secondary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 68%;
+  background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, 0.36) 50%, transparent 85%);
+  transform: translateX(-160%) skewX(-22deg);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0s linear, opacity 160ms ease;
+}
+
+.btn-bds-primary:hover::after,
+.btn-bds-secondary:hover::after {
+  opacity: 1;
+  transform: translateX(250%) skewX(-22deg);
+  transition: transform 1250ms cubic-bezier(0.25, 0.8, 0.25, 1) 160ms, opacity 240ms ease 160ms;
 }
