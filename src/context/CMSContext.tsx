@@ -9,6 +9,7 @@ import {
   LeadershipMember,
   TournamentCategory,
   TournamentFormat,
+  EventFormPhase,
   getTournamentCategories,
   formatDateRange,
   sanitizeFeeDisplay,
@@ -345,7 +346,9 @@ interface CMSContextType {
   // Pre-Registration Modal State (Universal BDS Event Trigger)
   isPreRegisterModalOpen: boolean;
   preRegisterTournamentTitle: string;
-  openPreRegisterModal: (title?: string) => void;
+  preRegisterTournament: TournamentItem | null;
+  preRegisterForcedPhase: EventFormPhase | null;
+  openPreRegisterModal: (titleOrId?: string, phase?: EventFormPhase) => void;
   closePreRegisterModal: () => void;
 
   // Trash & Auto-Purge
@@ -460,7 +463,7 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-1",
     name: "teamName",
-    label: "Official Delegation / Team Name",
+    label: "Team Name",
     type: "text",
     required: true,
     placeholder: "e.g. DUDS Alpha, NDDC Prime",
@@ -471,7 +474,7 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-2",
     name: "institution",
-    label: "Affiliated Institution / Club",
+    label: "Institution / Club",
     type: "text",
     required: true,
     placeholder: "School, College, or University Name",
@@ -482,7 +485,7 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-3",
     name: "division",
-    label: "Circuit Division / Category",
+    label: "Category / Division",
     type: "select",
     required: true,
     options: ["Open", "IC", "ISC (Open)", "ISC (Institutional)", "IV"],
@@ -493,7 +496,7 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-4",
     name: "teamLeaderName",
-    label: "Team Leader / Primary Delegate Name",
+    label: "Team Leader Name",
     type: "text",
     required: true,
     placeholder: "Full Name of Contact Person",
@@ -504,7 +507,7 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-5",
     name: "leaderPhone",
-    label: "Team Leader WhatsApp / Phone",
+    label: "Phone / WhatsApp",
     type: "tel",
     required: true,
     placeholder: "+880 17... / +880 18...",
@@ -515,10 +518,10 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-6",
     name: "leaderEmail",
-    label: "Official Communication Email",
+    label: "Email Address",
     type: "email",
     required: true,
-    placeholder: "leader@institution.edu.bd",
+    placeholder: "name@example.com",
     formType: "pre_registration",
     order: 6,
     enabled: true,
@@ -526,10 +529,10 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-7",
     name: "speaker2Name",
-    label: "Speaker 2 Full Name",
+    label: "Speaker 2 Name",
     type: "text",
     required: true,
-    placeholder: "Roster Member 2",
+    placeholder: "Full Name",
     formType: "pre_registration",
     order: 7,
     enabled: true,
@@ -537,10 +540,10 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-8",
     name: "speaker3Name",
-    label: "Speaker 3 Full Name",
+    label: "Speaker 3 Name",
     type: "text",
     required: true,
-    placeholder: "Roster Member 3",
+    placeholder: "Full Name",
     formType: "pre_registration",
     order: 8,
     enabled: true,
@@ -548,26 +551,13 @@ const initialFormFields: FormFieldConfig[] = [
   {
     id: "fld-9",
     name: "adjudicatorName",
-    label: "Accompanying Institutional Adjudicator",
+    label: "Adjudicator Name",
     type: "text",
     required: false,
-    placeholder: "Name of certified adjudicator (if provided)",
+    placeholder: "Name of adjudicator (optional)",
     formType: "pre_registration",
     order: 9,
     enabled: true,
-    helpText: "Optional: Teams bringing an adjudicator receive priority quota allocation.",
-  },
-  {
-    id: "fld-10",
-    name: "accommodationRequired",
-    label: "Do you require out-of-district accommodation?",
-    type: "select",
-    required: false,
-    options: ["No - Local Delegation", "Yes - Request Executive Host Dorms", "Self-Arranged"],
-    formType: "pre_registration",
-    order: 10,
-    enabled: true,
-    helpText: "Subsidized dorms available for verified district clubs outside Dhaka.",
   },
 ];
 
@@ -648,14 +638,27 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   // Pre-Registration Modal State
   const [isPreRegisterModalOpen, setIsPreRegisterModalOpen] = useState(false);
   const [preRegisterTournamentTitle, setPreRegisterTournamentTitle] = useState("BDS Invitationals 2026");
+  const [preRegisterForcedPhase, setPreRegisterForcedPhase] = useState<EventFormPhase | null>(null);
 
-  const openPreRegisterModal = (title?: string) => {
-    if (title) setPreRegisterTournamentTitle(title);
+  const preRegisterTournament = useMemo(() => {
+    const norm = preRegisterTournamentTitle.trim().toLowerCase();
+    return (
+      tournaments.find((t) => t.id.trim().toLowerCase() === norm || t.title.trim().toLowerCase() === norm) ||
+      tournaments.find((t) => t.status === "Pre-Registration Open") ||
+      tournaments[0] ||
+      null
+    );
+  }, [tournaments, preRegisterTournamentTitle]);
+
+  const openPreRegisterModal = (titleOrId?: string, phase?: EventFormPhase) => {
+    if (titleOrId) setPreRegisterTournamentTitle(titleOrId);
+    setPreRegisterForcedPhase(phase || null);
     setIsPreRegisterModalOpen(true);
   };
 
   const closePreRegisterModal = () => {
     setIsPreRegisterModalOpen(false);
+    setPreRegisterForcedPhase(null);
   };
 
   // Apply a stored / server snapshot onto React state (same normalisation for both sources)
@@ -847,14 +850,14 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    // Load registrations & inquiries only on Admin Desk routes/subdomains
     const isAdminRoute =
       typeof window !== "undefined" &&
-      (window.location.pathname.startsWith("/admin") ||
-        window.location.hostname.toLowerCase().startsWith("desk.") ||
+      (window.location.hostname.toLowerCase().startsWith("desk.") ||
         window.location.hostname.toLowerCase().startsWith("admin.") ||
         window.location.hostname.toLowerCase().startsWith("executive.") ||
-        window.location.search.includes("subdomain=desk"));
+        (process.env.NEXT_PUBLIC_ADMIN_DOMAIN
+          ? window.location.hostname.toLowerCase() === process.env.NEXT_PUBLIC_ADMIN_DOMAIN.toLowerCase()
+          : false));
 
     if (isAdminRoute) {
       adminDataLoadedRef.current = true;
@@ -1751,6 +1754,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
+    preRegisterTournament,
+    preRegisterForcedPhase,
     openPreRegisterModal,
     closePreRegisterModal,
 

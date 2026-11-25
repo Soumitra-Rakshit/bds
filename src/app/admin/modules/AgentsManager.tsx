@@ -426,7 +426,7 @@ export function AgentsManager({ notify }: { notify: Notify }) {
         </div>
       </form>
 
-      {/* Other Backend Agents & AI Brains */}
+      {/* Other Backend Agents & Search Engines */}
       <section className="wp-box">
         <h2 className="wp-box-head">Backend Agents &amp; AI Brains</h2>
         <div className="divide-y divide-[#EFEFF3]">

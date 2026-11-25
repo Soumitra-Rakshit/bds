@@ -198,8 +198,7 @@ export const DEFAULT_RESOURCE_HINTS: ResourceAIHint[] = [
 ];
 
 /**
- * Predicts full word or phrase for ghost text auto-completion
- */
+ * Predicts full word or phrase for ghost text auto-completion */
 export function predictResourceWord(query: string): string {
   if (!query || query.trim().length < 2) return "";
   const cleaned = query.toLowerCase().trim();
@@ -227,8 +226,7 @@ export function predictResourceWord(query: string): string {
 }
 
 /**
- * Generates dynamic AI Hints for Resources
- */
+ * Generates dynamic AI Hints for Resources */
 export function getResourceAIHints(query: string): ResourceAIHint[] {
   if (!query || query.trim().length === 0) {
     return DEFAULT_RESOURCE_HINTS;

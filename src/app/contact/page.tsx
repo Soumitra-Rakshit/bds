@@ -574,7 +574,7 @@ export default function ContactPage() {
                 )}
               </div>
 
-              {/* 7. Enterprise Security Verification (Cloudflare Turnstile) */}
+              {/* 7.  Security Verification (Cloudflare Turnstile) */}
               <div className="pt-1">
                 <TurnstileWidget
                   onVerify={(token) => {

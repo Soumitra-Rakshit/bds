@@ -4,8 +4,11 @@ import type { NextRequest } from "next/server";
 const RECON_PATHS = [
   "/.env",
   "/.git",
+  "/.svn",
+  "/.hg",
   "/wp-admin",
   "/wp-login.php",
+  "/wp-content",
   "/xmlrpc.php",
   "/phpinfo.php",
   "/phpmyadmin",
@@ -16,8 +19,23 @@ const RECON_PATHS = [
   "/graphql",
   "/.ds_store",
   "/backup.sql",
+  "/dump.sql",
   "/config.php",
   "/cgi-bin",
+  "/metrics",
+  "/debug",
+];
+
+const NON_PUBLIC_PREFIXES = [
+  "/admin",
+  "/desk",
+  "/admin-cloaked",
+  "/internal",
+  "/private",
+  "/panel",
+  "/cms",
+  "/dashboard",
+  "/login",
 ];
 
 const SCANNER_UAS = [
@@ -64,24 +82,27 @@ function applyDevCacheBust(request: NextRequest, res: NextResponse, isDev: boole
 }
 
 export function proxy(request: NextRequest) {
+  const method = request.method.toUpperCase();
+  if (method === "TRACE" || method === "TRACK") {
+    return new NextResponse("Method Not Allowed", { status: 405 });
+  }
+
   const host = request.headers.get("host") || "";
+  const hostname = host.split(":")[0].toLowerCase();
   const ua = (request.headers.get("user-agent") || "").toLowerCase();
   const url = request.nextUrl.clone();
   const { pathname } = url;
   const pathLower = pathname.toLowerCase();
   const requestId = crypto.randomUUID();
 
-  // 0. Block offensive scanner User-Agents
   if (SCANNER_UAS.some((sig) => ua.includes(sig))) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  // 0b. Block reconnaissance paths with generic 404 (no framework hints)
   if (RECON_PATHS.some((p) => pathLower === p || pathLower.startsWith(`${p}/`))) {
     return new NextResponse("Not Found", { status: 404 });
   }
 
-  // 1. Pass through static files, next.js internals, and media
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/fonts") ||
@@ -92,7 +113,6 @@ export function proxy(request: NextRequest) {
     return scrubAndDecorate(NextResponse.next(), requestId);
   }
 
-  // 1b. Inject internal proxy trust header for /api/* forwarded to backend
   if (pathname.startsWith("/api")) {
     const reqHeaders = new Headers(request.headers);
     const internalKey = process.env.BDS_INTERNAL_PROXY_KEY;
@@ -105,18 +125,19 @@ export function proxy(request: NextRequest) {
 
   const isDev = process.env.NODE_ENV !== "production";
 
-  // 2. Identify if request is targeting the Dedicated Administrative Subdomain
-  const adminSubdomainParam = url.searchParams.get("subdomain") === "desk";
+  const prefixes = (process.env.ADMIN_SUBDOMAIN_PREFIXES || "desk.,admin.,executive.")
+    .split(",")
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
+
   const hasAdminHeader = request.headers.get("x-bds-subdomain") === "desk";
+  const adminDomain = process.env.ADMIN_DOMAIN?.trim().toLowerCase();
 
   const isAdminSubdomain =
-    host.startsWith("desk.") ||
-    host.startsWith("admin.") ||
-    host.startsWith("executive.") ||
-    (process.env.ADMIN_DOMAIN && host.toLowerCase() === process.env.ADMIN_DOMAIN.toLowerCase()) ||
-    (isDev && (adminSubdomainParam || hasAdminHeader));
+    prefixes.some((prefix) => hostname.startsWith(prefix)) ||
+    (Boolean(adminDomain) && hostname === adminDomain) ||
+    (isDev && hasAdminHeader);
 
-  // 3. Generate per-request CSP nonce
   const nonce = generateNonce();
   let supabaseOrigin = "";
   try {
@@ -148,19 +169,16 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
 
-  // CASE A: PUBLIC WEBSITE DOMAIN
   if (!isAdminSubdomain) {
-    if (pathname.startsWith("/admin") || pathname.startsWith("/desk")) {
-      if (isDev && !adminSubdomainParam) {
-        url.pathname = "/admin-cloaked";
-        const res = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
-        res.headers.set("Content-Security-Policy", cspHeader);
-        return scrubAndDecorate(res, requestId);
-      }
+    const isNonPublic = NON_PUBLIC_PREFIXES.some(
+      (prefix) => pathLower === prefix || pathLower.startsWith(`${prefix}/`)
+    );
 
+    if (isNonPublic) {
       url.pathname = "/not-found";
       const res = NextResponse.rewrite(url, { status: 404, request: { headers: requestHeaders } });
       res.headers.set("Content-Security-Policy", cspHeader);
+      res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
       return scrubAndDecorate(res, requestId);
     }
 
@@ -169,18 +187,21 @@ export function proxy(request: NextRequest) {
     return applyDevCacheBust(request, scrubAndDecorate(res, requestId), isDev);
   }
 
-  // CASE B: DEDICATED ADMIN SUBDOMAIN
   if (pathname === "/" || pathname === "") {
     url.pathname = "/admin";
     const res = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", cspHeader);
+    res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.headers.set("x-bds-portal", "admin");
     return scrubAndDecorate(res, requestId, false);
   }
 
-  if (pathname.startsWith("/admin") || pathname === "/admin-cloaked") {
+  if (pathname.startsWith("/admin")) {
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", cspHeader);
+    res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.headers.set("x-bds-portal", "admin");
     return scrubAndDecorate(res, requestId, false);
   }

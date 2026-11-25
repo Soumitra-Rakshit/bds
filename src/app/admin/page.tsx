@@ -684,9 +684,7 @@ export default function AdminPage() {
     setAuthSuccess("You have been securely logged out from the BDS Executive CMS.");
   };
 
-  // -------------------------------------------------------------
   // PROFILE HANDLER
-  // -------------------------------------------------------------
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     cms.updateCurrentUserProfile({
@@ -699,9 +697,7 @@ export default function AdminPage() {
     setIsProfileModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // USER HANDLERS
-  // -------------------------------------------------------------
   const openUserModal = (u?: AdminUser) => {
     // Access Control: Strictly Super Admin only
     if (!isSuperAdmin) {
@@ -785,9 +781,7 @@ export default function AdminPage() {
     setIsUserModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // FORM BUILDER HANDLERS
-  // -------------------------------------------------------------
   const openFieldModal = (f?: FormFieldConfig) => {
     if (f) {
       setEditingFieldId(f.id);
@@ -848,9 +842,7 @@ export default function AdminPage() {
     setIsFieldModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // NOTICES HANDLERS
-  // -------------------------------------------------------------
   const openNoticeModal = (item?: NoticeItem) => {
     if (item) {
       setEditingNoticeId(item.id);
@@ -888,9 +880,7 @@ export default function AdminPage() {
     setIsNoticeModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // TOURNAMENT HANDLERS
-  // -------------------------------------------------------------
   const openTournamentModal = (item?: TournamentItem) => {
     if (item) {
       setEditingTournamentId(item.id);
@@ -1024,9 +1014,7 @@ export default function AdminPage() {
     setIsTournamentModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // CIRCUIT HANDLERS
-  // -------------------------------------------------------------
   const openCircuitModal = (item?: CircuitTournamentItem) => {
     if (item) {
       setEditingCircuitId(item.id);
@@ -1166,9 +1154,7 @@ export default function AdminPage() {
     setIsCircuitModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // LEADERSHIP HANDLERS
-  // -------------------------------------------------------------
   const openLeaderModal = (item?: LeadershipMember) => {
     if (item) {
       setEditingLeaderId(item.id);
@@ -1207,9 +1193,7 @@ export default function AdminPage() {
     setIsLeaderModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // RESOURCE HANDLERS
-  // -------------------------------------------------------------
   const openResourceModal = (item?: ResourceItem) => {
     if (item) {
       setEditingResourceId(item.id);
@@ -1250,9 +1234,7 @@ export default function AdminPage() {
     setIsResourceModalOpen(false);
   };
 
-  // -------------------------------------------------------------
   // CSV EXPORT
-  // -------------------------------------------------------------
   const exportCSV = () => {
     if (cms.registrations.length === 0) return;
     const headers = [
@@ -1267,40 +1249,48 @@ export default function AdminPage() {
       "Speaker 2",
       "Speaker 3",
       "Adjudicator",
+      "Custom Answers",
       "Status",
       "Created At",
     ];
-    const rows = cms.registrations.map((r) => [
-      `"${r.reference_code}"`,
-      `"${r.tournament_title || "BDS Invitationals 2026"}"`,
-      `"${r.team_name}"`,
-      `"${r.institution}"`,
-      `"${r.division}"`,
-      `"${r.team_leader_name}"`,
-      `"${r.leader_email}"`,
-      `"${r.leader_phone}"`,
-      `"${r.speaker_2_name}"`,
-      `"${r.speaker_3_name}"`,
-      `"${r.adjudicator_name || "N/A"}"`,
-      `"${r.status}"`,
-      `"${r.created_at || ""}"`,
-    ]);
+    const rows = cms.registrations.map((r) => {
+      const customStr = r.custom_answers
+        ? Object.entries(r.custom_answers)
+            .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v ?? "")}`)
+            .join(" | ")
+        : "";
+      const esc = (s?: string) => `"${String(s || "").replace(/"/g, '""')}"`;
+      return [
+        esc(r.reference_code),
+        esc(r.tournament_title || "BDS Invitationals 2026"),
+        esc(r.team_name),
+        esc(r.institution),
+        esc(r.division),
+        esc(r.team_leader_name),
+        esc(r.leader_email),
+        esc(r.leader_phone),
+        esc(r.speaker_2_name),
+        esc(r.speaker_3_name),
+        esc(r.adjudicator_name || "N/A"),
+        esc(customStr),
+        esc(r.status),
+        esc(r.created_at),
+      ];
+    });
 
     const csvText = "\uFEFF" + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
     const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `bds_delegations_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `bds_registrations_${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
-  // -------------------------------------------------------------
-  // INDUSTRIAL ENTERPRISE DATABASE SNAPSHOT & RECOVERY
-  // -------------------------------------------------------------
+  // DATABASE SNAPSHOT & RECOVERY
   const handleExportSnapshot = () => {
     const snapshot = {
       system: "BDS Executive Enterprise CMS",
@@ -1369,12 +1359,8 @@ export default function AdminPage() {
     e.target.value = "";
   };
 
-  // -------------------------------------------------------------
   // LOGIN SCREEN
-  // -------------------------------------------------------------
-  // -------------------------------------------------------------
   // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
-  // -------------------------------------------------------------
   if (!isAuthenticated) {
     return (
       <AdminLoginVault
@@ -1420,9 +1406,7 @@ export default function AdminPage() {
     );
   }
 
-  // -------------------------------------------------------------
   // DEDICATED FULL-SCREEN CMS WORKSPACE (ZERO PUBLIC FOOTER)
-  // -------------------------------------------------------------
   const pendingRegistrationsCount = cms.registrations.filter((r) => r.status === "Pending Verification").length;
   const pendingCircuitCount = cms.circuitTournaments.filter((c) => c.status === "Pending Review").length;
   const unreadInquiriesCount = (cms.inquiries || []).filter((i) => !i.status || i.status === "Unread").length;
@@ -1703,9 +1687,7 @@ export default function AdminPage() {
           {/* MODULE: DASHBOARD */}
           {activeTab === "dashboard" && <DashboardHome go={goTo} canAccess={canAccess as never} />}
 
-          {/* ========================================================= */}
-          {/* MODULE: TRAFFIC & AUDIENCE ANALYTICS                      */}
-          {/* ========================================================= */}
+          {/* MODULE: TRAFFIC & AUDIENCE ANALYTICS */}
           {activeTab === "traffic" && (
             <div className="space-y-6">
               {/* Header Control Strip */}
@@ -1964,9 +1946,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* MODULE: FORM BUILDER & QUESTIONS MANAGER                  */}
-          {/* ========================================================= */}
+          {/* MODULE: FORM BUILDER & QUESTIONS MANAGER */}
           {activeTab === "forms" && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
@@ -2093,9 +2073,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* MODULE: USER MANAGEMENT & ACCESS CONTROL (RBAC)           */}
-          {/* ========================================================= */}
+          {/* MODULE: USER MANAGEMENT & ACCESS CONTROL (RBAC) */}
           {activeTab === "users" && isSuperAdmin && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
@@ -2420,9 +2398,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* MODULE: LOGO & BRAND ASSETS CUSTOMIZER                    */}
-          {/* ========================================================= */}
+          {/* MODULE: LOGO & BRAND ASSETS CUSTOMIZER */}
           {activeTab === "brand" && (
             <div className="space-y-6">
               <div className="bg-[#0B1528] p-4 rounded-2xl border border-white/10">
@@ -2616,9 +2592,7 @@ export default function AdminPage() {
           {/* MODULE: BDS TOURNAMENTS */}
           {activeTab === "tournaments" && <EventsManager kind="bds" notify={notify} autoNew={createReq.tab === "tournaments" ? createReq.n : undefined} />}
 
-          {/* ========================================================= */}
-          {/* MODULE: PRE-REGISTRATIONS & ROSTERS                       */}
-          {/* ========================================================= */}
+          {/* MODULE: PRE-REGISTRATIONS & ROSTERS */}
           {activeTab === "registrations" && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
@@ -2899,10 +2873,17 @@ export default function AdminPage() {
 
                         <div className="space-y-1">
                           <div className="text-xs uppercase font-bold text-slate-500">Roster Members</div>
-                          <div className="text-slate-300">• Speaker 2: <strong className="font-semibold">{r.speaker_2_name}</strong></div>
-                          <div className="text-slate-300">• Speaker 3: <strong className="font-semibold">{r.speaker_3_name}</strong></div>
+                          {r.speaker_2_name && (
+                            <div className="text-slate-300">• Speaker 2: <strong className="font-semibold">{r.speaker_2_name}</strong></div>
+                          )}
+                          {r.speaker_3_name && (
+                            <div className="text-slate-300">• Speaker 3: <strong className="font-semibold">{r.speaker_3_name}</strong></div>
+                          )}
                           {r.adjudicator_name && (
                             <div className="text-slate-300">• Adjudicator: <strong className="font-semibold">{r.adjudicator_name}</strong></div>
+                          )}
+                          {!r.speaker_2_name && !r.speaker_3_name && !r.adjudicator_name && (
+                            <div className="text-slate-400">Custom registration fields</div>
                           )}
                         </div>
                       </div>
@@ -2939,9 +2920,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* MODULE: PUBLIC INQUIRIES & MESSAGES                       */}
-          {/* ========================================================= */}
+          {/* MODULE: PUBLIC INQUIRIES & MESSAGES */}
           {activeTab === "inquiries" && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
@@ -3247,16 +3226,12 @@ export default function AdminPage() {
           {/* MODULE: DEBATE CALENDAR (public submissions + approvals) */}
           {activeTab === "circuit" && <EventsManager kind="circuit" notify={notify} autoNew={createReq.tab === "circuit" ? createReq.n : undefined} />}
 
-          {/* ========================================================= */}
-          {/* MODULE: LEADERSHIP & TENURES                              */}
-          {/* ========================================================= */}
+          {/* MODULE: LEADERSHIP & TENURES */}
           {activeTab === "leadership" && <LeadershipManager notify={notify} autoNew={createReq.tab === "leadership" ? createReq.n : undefined} />}
 
           {activeTab === "resources" && <ResourcesManager notify={notify} autoNew={createReq.tab === "resources" ? createReq.n : undefined} />}
 
-          {/* ========================================================= */}
-          {/* MODULE: SETTINGS                                          */}
-          {/* ========================================================= */}
+          {/* MODULE: SETTINGS */}
           {activeTab === "settings" && (
             <div className="wp-wrap">
               <div className="wp-head">
@@ -3365,9 +3340,7 @@ export default function AdminPage() {
         </main>
       </div>
 
-      {/* ============================================================= */}
-      {/* MODAL: PROFILE EDIT                                           */}
-      {/* ============================================================= */}
+      {/* MODAL: PROFILE EDIT */}
       {isProfileModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
@@ -3448,9 +3421,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ============================================================= */}
-      {/* MODAL: CREATE / EDIT ADMIN USER                               */}
-      {/* ============================================================= */}
+      {/* MODAL: CREATE / EDIT ADMIN USER */}
       {isUserModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
@@ -3666,9 +3637,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ============================================================= */}
-      {/* MODAL: CREATE / EDIT FORM FIELD QUESTION                      */}
-      {/* ============================================================= */}
+      {/* MODAL: CREATE / EDIT FORM FIELD QUESTION */}
       {isFieldModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
@@ -3788,9 +3757,7 @@ export default function AdminPage() {
       )}
 
 
-      {/* ========================================================= */}
-      {/* MODAL: INSPECT REGISTRATION DELEGATION DOSSIER            */}
-      {/* ========================================================= */}
+      {/* MODAL: INSPECT REGISTRATION DELEGATION DOSSIER */}
       {viewingReg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">
@@ -3985,12 +3952,33 @@ export default function AdminPage() {
                   Custom Registration Form Responses
                 </h4>
                 <div className="p-3 bg-slate-900 rounded-2xl border border-white/5 space-y-2 text-xs">
-                  {Object.entries(viewingReg.custom_answers).map(([key, val]) => (
-                    <div key={key} className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
-                      <span className="text-slate-400 font-semibold">{key}:</span>
-                      <span className="text-white font-medium">{String(val)}</span>
-                    </div>
-                  ))}
+                  {Object.entries(viewingReg.custom_answers).map(([key, val]) => {
+                    const strVal = Array.isArray(val) ? val.join(", ") : String(val ?? "");
+                    const parts = strVal.split(",").map((s) => s.trim()).filter(Boolean);
+                    const hasUrls = parts.length > 0 && parts.every((p) => p.startsWith("http://") || p.startsWith("https://") || p.startsWith("/uploads/"));
+                    return (
+                      <div key={key} className="flex justify-between gap-2 border-b border-white/5 pb-1.5">
+                        <span className="text-slate-400 font-semibold">{key}:</span>
+                        {hasUrls ? (
+                          <div className="flex flex-wrap gap-2 justify-end">
+                            {parts.map((url, idx) => (
+                              <a
+                                key={idx}
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-emerald-400 hover:underline font-semibold"
+                              >
+                                View file{parts.length > 1 ? ` ${idx + 1}` : ""}
+                              </a>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-white font-medium text-right">{strVal}</span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -4025,9 +4013,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* MODAL: INSPECT INCOMING INQUIRY MESSAGE                   */}
-      {/* ========================================================= */}
+      {/* MODAL: INSPECT INCOMING INQUIRY MESSAGE */}
       {viewingInquiry && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">

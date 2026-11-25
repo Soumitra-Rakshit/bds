@@ -5,7 +5,6 @@
  * - L2: Persistent IndexedDB (bds-frontend-cache-v1) for instant cold-boot hydration
  * - Cross-Tab & Service Worker Invalidation Bridge
  */
-
 export interface CacheEntry<T = unknown> {
   key: string;
   value: T;
@@ -221,9 +220,9 @@ class FrontendCacheEngine {
     return promise;
   }
 
-  /**
+/**
    * Stale-While-Revalidate fetch across L1 (Memory) -> L2 (IndexedDB) -> Network.
-   */
+ */
   async swrFetch<T>(
     key: string,
     fetcher: () => Promise<{ data: T; version?: number | string }>,

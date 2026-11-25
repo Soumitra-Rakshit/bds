@@ -79,7 +79,7 @@ const notoSerifBengali = localFont({
   ],
   variable: "--font-noto-bengali",
   display: "swap",
-  preload: false,
+  preload: true,
 });
 
 export const viewport: Viewport = {
@@ -187,8 +187,6 @@ export default function RootLayout({
                   where: {
                     and: [
                       { href_matches: "/*" },
-                      { not: { href_matches: "/admin*" } },
-                      { not: { href_matches: "/desk*" } },
                       { not: { href_matches: "/api/*" } },
                       { not: { href_matches: "/uploads/*" } },
                     ],

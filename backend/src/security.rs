@@ -497,6 +497,14 @@ pub async fn security_middleware(
         HeaderValue::from_static("same-origin"),
     );
     headers.insert(
+        "x-permitted-cross-domain-policies",
+        HeaderValue::from_static("none"),
+    );
+    headers.insert(
+        "x-download-options",
+        HeaderValue::from_static("noopen"),
+    );
+    headers.insert(
         CACHE_CONTROL,
         HeaderValue::from_static("no-store, no-cache, must-revalidate"),
     );

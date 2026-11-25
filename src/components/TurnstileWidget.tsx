@@ -99,7 +99,7 @@ export default function TurnstileWidget({
       initWidget();
     }
 
-    // Safety timeout: if Turnstile is blocked or fails to initialize in 3 seconds, gracefully activate silent enterprise protection
+    // Safety timeout: if Turnstile is blocked or fails to initialize in 3 seconds, gracefully activate silent  protection
     const fallbackTimer = setTimeout(() => {
       if (!widgetIdRef.current && !isVerified) {
         triggerSilentFallback();

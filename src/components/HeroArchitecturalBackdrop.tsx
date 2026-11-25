@@ -14,7 +14,6 @@ import React from "react";
  * 5. Curzon Hall (কার্জন হল - Dhaka University Intellectual Debating Cradle)
  * 6. Traditional Jamdani Geometric Weaves & Riverine Soundwaves
  */
-
 function HeroArchitecturalBackdrop() {
   return (
     <div
@@ -42,10 +41,8 @@ function HeroArchitecturalBackdrop() {
           </pattern>
         </defs>
 
-        {/* ================================================================= */}
-        {/* 1. JATIYA SANGSAD BHABAN (জাতীয় সংসদ ভবন - NATIONAL PARLIAMENT)  */}
-        {/* Supreme symbol of parliamentary debate, law & democratic voice    */}
-        {/* ================================================================= */}
+        {/* 1. JATIYA SANGSAD BHABAN (জাতীয় সংসদ ভবন - NATIONAL PARLIAMENT) */}
+        {/* Supreme symbol of parliamentary debate, law & democratic voice */}
         <g transform="translate(680, 80) scale(0.85)" className="animate-bds-arch-float opacity-95">
           {/* Parliament Base Plinth & Crescent Lake Reflection Line */}
           <line x1="20" y1="200" x2="420" y2="200" stroke="currentColor" strokeWidth="1" />
@@ -75,10 +72,8 @@ function HeroArchitecturalBackdrop() {
           <line x1="170" y1="210" x2="270" y2="210" stroke="currentColor" strokeWidth="0.6" />
         </g>
 
-        {/* ================================================================= */}
-        {/* 2. JATIYO SRITI SOUDHO (জাতীয় স্মৃতিসৌধ - MARTYRS' MEMORIAL)      */}
-        {/* 7 Rising Triangular Planes, Symbol of Bangladesh Sovereignty      */}
-        {/* ================================================================= */}
+        {/* 2. JATIYO SRITI SOUDHO (জাতীয় স্মৃতিসৌধ - MARTYRS' MEMORIAL) */}
+        {/* 7 Rising Triangular Planes, Symbol of Bangladesh Sovereignty */}
         <g transform="translate(1120, 120) scale(0.72)" className="animate-bds-arch-float opacity-90" style={{ animationDelay: "3s" }}>
           {/* Central Tower Peak (Rising to 150ft apex) */}
           <polygon points="150,20 142,220 158,220" stroke="currentColor" strokeWidth="1" fill="none" />
@@ -103,10 +98,8 @@ function HeroArchitecturalBackdrop() {
           <path d="M 40 226 C 150 232, 260 226, 260 226" stroke="currentColor" strokeWidth="0.5" strokeDasharray="3 3" />
         </g>
 
-        {/* ================================================================= */}
-        {/* 3. CENTRAL SHAHEED MINAR (কেন্দ্রীয় শহীদ মিনার - 1952 LANGUAGE)   */}
+        {/* 3. CENTRAL SHAHEED MINAR (কেন্দ্রীয় শহীদ মিনার - 1952 LANGUAGE) */}
         {/* Supreme symbol of Bengali expression, voice, and democratic debate*/}
-        {/* ================================================================= */}
         <g transform="translate(60, 260) scale(0.68)" className="opacity-95">
           {/* Base Stepped Altar */}
           <rect x="40" y="190" width="220" height="8" stroke="currentColor" strokeWidth="0.9" />
@@ -130,10 +123,8 @@ function HeroArchitecturalBackdrop() {
           <rect x="206" y="110" width="14" height="72" stroke="currentColor" strokeWidth="0.8" />
         </g>
 
-        {/* ================================================================= */}
-        {/* 4. CURZON HALL (কার্জন হল - HISTORIC ACADEMIC DEBATE CRADLE)        */}
-        {/* Mughal-Gothic arches & domes of Dhaka University                   */}
-        {/* ================================================================= */}
+        {/* 4. CURZON HALL (কার্জন হল - HISTORIC ACADEMIC DEBATE CRADLE) */}
+        {/* Mughal-Gothic arches & domes of Dhaka University */}
         <g transform="translate(340, 360) scale(0.65)" className="opacity-75 hidden md:block">
           {/* Ground Baseline */}
           <line x1="20" y1="180" x2="380" y2="180" stroke="currentColor" strokeWidth="0.9" />
@@ -163,9 +154,7 @@ function HeroArchitecturalBackdrop() {
           <path d="M 354 70 C 354 55, 362 48, 362 40 C 362 48, 370 55, 370 70 Z" stroke="currentColor" strokeWidth="0.7" fill="none" />
         </g>
 
-        {/* ================================================================= */}
-        {/* 5. JAMDANI WEAVE MOTIFS & BENGAL RIVERINE WAVE CONTOURS            */}
-        {/* ================================================================= */}
+        {/* 5. JAMDANI WEAVE MOTIFS & BENGAL RIVERINE WAVE CONTOURS */}
         {/* Subtle Jamdani Diamond Grid Patch in Upper Right */}
         <rect x="1060" y="20" width="220" height="120" fill="url(#heroJamdaniGrid)" opacity="0.26" />
         <rect x="80" y="30" width="180" height="100" fill="url(#heroJamdaniGrid)" opacity="0.22" />

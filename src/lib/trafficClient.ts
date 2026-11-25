@@ -3,7 +3,6 @@
  * Client-Side Telemetry Engine
  * Sends non-blocking beacons on route navigation and maintains active session heartbeats.
  */
-
 const VID_STORAGE_KEY = "bds_telemetry_vid_v2";
 
 export function getOrCreateVisitorId(): string {

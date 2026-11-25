@@ -5,7 +5,6 @@
  * are decoupled here. Modifying text in this file updates the entire platform
  * without altering any UI design, layouts, or CSS.
  */
-
 export interface NavItem {
   id: string;
   label: string;
@@ -207,6 +206,352 @@ export function sanitizeFeeDisplay(feeStr?: string): string {
   return formatFeeString(amount, currency, note, false);
 }
 
+export type PreRegFieldType =
+  | "text"
+  | "textarea"
+  | "radio"
+  | "checkbox"
+  | "select"
+  | "file"
+  | "linear_scale"
+  | "date"
+  | "time"
+  | "email"
+  | "tel"
+  | "number"
+  | "url"
+  | "section"
+  | "title_block"
+  | "image_block";
+
+export type PreRegFileCategory =
+  | "document"
+  | "spreadsheet"
+  | "pdf"
+  | "video"
+  | "presentation"
+  | "drawing"
+  | "image"
+  | "audio";
+
+export const PRE_REG_FILE_TYPE_META: Record<
+  PreRegFileCategory,
+  { label: string; accept: string; extensions: string[] }
+> = {
+  document: {
+    label: "Document",
+    accept: ".doc,.docx,.txt,.rtf,.odt",
+    extensions: ["doc", "docx", "txt", "rtf", "odt"],
+  },
+  spreadsheet: {
+    label: "Spreadsheet",
+    accept: ".xls,.xlsx,.csv,.ods",
+    extensions: ["xls", "xlsx", "csv", "ods"],
+  },
+  pdf: {
+    label: "PDF",
+    accept: ".pdf,application/pdf",
+    extensions: ["pdf"],
+  },
+  video: {
+    label: "Video",
+    accept: "video/*,.mp4,.mov,.webm,.avi",
+    extensions: ["mp4", "mov", "webm", "avi", "mkv"],
+  },
+  presentation: {
+    label: "Presentation",
+    accept: ".ppt,.pptx,.odp,.key",
+    extensions: ["ppt", "pptx", "odp", "key"],
+  },
+  drawing: {
+    label: "Drawing",
+    accept: ".svg,.png,.jpg,.jpeg,.webp",
+    extensions: ["svg", "png", "jpg", "jpeg", "webp"],
+  },
+  image: {
+    label: "Image",
+    accept: "image/*,.png,.jpg,.jpeg,.webp,.gif",
+    extensions: ["png", "jpg", "jpeg", "webp", "gif", "heic"],
+  },
+  audio: {
+    label: "Audio",
+    accept: "audio/*,.mp3,.wav,.m4a,.ogg",
+    extensions: ["mp3", "wav", "m4a", "ogg", "aac"],
+  },
+};
+
+export type PreRegConditionOperator =
+  | "equals"
+  | "not_equals"
+  | "contains"
+  | "is_empty"
+  | "is_not_empty";
+
+export interface PreRegFieldCondition {
+  fieldId: string;
+  operator: PreRegConditionOperator;
+  value?: string;
+}
+
+export interface PreRegFieldLogic {
+  enabled: boolean;
+  match: "all" | "any";
+  rules: PreRegFieldCondition[];
+}
+
+export type EventFormPhase = "pre_registration" | "slot_confirmation";
+
+export interface PreRegFormField {
+  id: string;
+  key: string;
+  label: string;
+  type: PreRegFieldType;
+  required: boolean;
+  placeholder?: string;
+  helpText?: string;
+  options?: string[];
+  enabled: boolean;
+  imageUrl?: string;
+  allowOther?: boolean;
+  fileRestrictTypes?: boolean;
+  allowedFileTypes?: PreRegFileCategory[];
+  maxFiles?: 1 | 5 | 10;
+  maxFileSizeMb?: 1 | 10 | 25 | 50 | 100;
+  scaleMin?: number;
+  scaleMax?: number;
+  scaleMinLabel?: string;
+  scaleMaxLabel?: string;
+  condition?: PreRegFieldLogic;
+}
+
+export interface PreRegFormConfig {
+  title: string;
+  description?: string;
+  headerImageUrl?: string;
+  accentColor?: string;
+  ctaLabel?: string;
+  submitLabel?: string;
+  fields: PreRegFormField[];
+}
+
+export function createDefaultPreRegForm(categories?: TournamentCategory[]): PreRegFormConfig {
+  const divOptions =
+    categories && categories.length > 0 ? [...categories] : [...TOURNAMENT_CATEGORIES];
+
+  return {
+    title: "Pre-Registration Form",
+    description: "",
+    headerImageUrl: "",
+    accentColor: "#4374DA",
+    ctaLabel: "Pre-Register",
+    submitLabel: "Submit",
+    fields: [
+      {
+        id: "pr-team-name",
+        key: "teamName",
+        label: "Team Name",
+        type: "text",
+        required: true,
+        placeholder: "e.g. DUDS Alpha",
+        enabled: true,
+      },
+      {
+        id: "pr-institution",
+        key: "institution",
+        label: "Institution / Club",
+        type: "text",
+        required: true,
+        placeholder: "School, College, or University",
+        enabled: true,
+      },
+      {
+        id: "pr-division",
+        key: "division",
+        label: "Category / Division",
+        type: "select",
+        required: true,
+        options: divOptions,
+        enabled: true,
+      },
+      {
+        id: "pr-leader-name",
+        key: "teamLeaderName",
+        label: "Team Leader Name",
+        type: "text",
+        required: true,
+        placeholder: "Full name of primary contact",
+        enabled: true,
+      },
+      {
+        id: "pr-leader-phone",
+        key: "leaderPhone",
+        label: "Phone / WhatsApp",
+        type: "tel",
+        required: true,
+        placeholder: "+880 1XXX-XXXXXX",
+        enabled: true,
+      },
+      {
+        id: "pr-leader-email",
+        key: "leaderEmail",
+        label: "Email Address",
+        type: "email",
+        required: true,
+        placeholder: "name@example.com",
+        enabled: true,
+      },
+      {
+        id: "pr-speaker-2",
+        key: "speaker2Name",
+        label: "Speaker 2 Name",
+        type: "text",
+        required: true,
+        placeholder: "Full name",
+        enabled: true,
+      },
+      {
+        id: "pr-speaker-3",
+        key: "speaker3Name",
+        label: "Speaker 3 Name",
+        type: "text",
+        required: true,
+        placeholder: "Full name",
+        enabled: true,
+      },
+      {
+        id: "pr-adjudicator",
+        key: "adjudicatorName",
+        label: "Adjudicator Name",
+        type: "text",
+        required: false,
+        placeholder: "Optional",
+        enabled: true,
+      },
+    ],
+  };
+}
+
+export function createDefaultSlotConfirmationForm(categories?: TournamentCategory[]): PreRegFormConfig {
+  const divOptions =
+    categories && categories.length > 0 ? [...categories] : [...TOURNAMENT_CATEGORIES];
+
+  return {
+    title: "Slot Confirmation & Payment Form",
+    description: "Confirm your team's slot by submitting your payment details.",
+    headerImageUrl: "",
+    accentColor: "#059669",
+    ctaLabel: "Confirm Your Slot",
+    submitLabel: "Confirm Slot",
+    fields: [
+      {
+        id: "sc-team-name",
+        key: "teamName",
+        label: "Team Name",
+        type: "text",
+        required: true,
+        placeholder: "e.g. DUDS Alpha",
+        enabled: true,
+      },
+      {
+        id: "sc-ref-code",
+        key: "referenceCode",
+        label: "Pre-Registration Reference Code",
+        type: "text",
+        required: true,
+        placeholder: "e.g. BDS-INV26-1234",
+        enabled: true,
+      },
+      {
+        id: "sc-institution",
+        key: "institution",
+        label: "Institution / Club",
+        type: "text",
+        required: true,
+        placeholder: "School, College, or University",
+        enabled: true,
+      },
+      {
+        id: "sc-division",
+        key: "division",
+        label: "Category / Division",
+        type: "select",
+        required: true,
+        options: divOptions,
+        enabled: true,
+      },
+      {
+        id: "sc-payment-method",
+        key: "paymentMethod",
+        label: "Payment Method",
+        type: "radio",
+        required: true,
+        options: ["bKash", "Nagad", "Rocket", "Bank Transfer"],
+        enabled: true,
+      },
+      {
+        id: "sc-trx-id",
+        key: "transactionId",
+        label: "Transaction ID",
+        type: "text",
+        required: true,
+        placeholder: "Enter payment transaction ID",
+        enabled: true,
+      },
+      {
+        id: "sc-payment-slip",
+        key: "paymentSlip",
+        label: "Payment Screenshot / Receipt",
+        type: "file",
+        required: true,
+        fileRestrictTypes: true,
+        allowedFileTypes: ["image", "pdf"],
+        maxFiles: 1,
+        maxFileSizeMb: 10,
+        enabled: true,
+      },
+      {
+        id: "sc-leader-phone",
+        key: "leaderPhone",
+        label: "Contact Phone / WhatsApp",
+        type: "tel",
+        required: true,
+        placeholder: "+880 1XXX-XXXXXX",
+        enabled: true,
+      },
+    ],
+  };
+}
+
+export function getActiveEventForm(tournament?: TournamentItem | null): {
+  phase: EventFormPhase;
+  config: PreRegFormConfig;
+  ctaLabel: string;
+} {
+  const cats = tournament ? getTournamentCategories(tournament) : undefined;
+  const phase: EventFormPhase =
+    tournament?.activeFormType === "slot_confirmation" ? "slot_confirmation" : "pre_registration";
+
+  if (phase === "slot_confirmation") {
+    const config = tournament?.slotConfirmationForm?.fields
+      ? tournament.slotConfirmationForm
+      : createDefaultSlotConfirmationForm(cats);
+    return {
+      phase,
+      config,
+      ctaLabel: config.ctaLabel?.trim() || "Confirm Your Slot",
+    };
+  }
+
+  const config = tournament?.preRegForm?.fields
+    ? tournament.preRegForm
+    : createDefaultPreRegForm(cats);
+  return {
+    phase,
+    config,
+    ctaLabel: config.ctaLabel?.trim() || "Pre-Register",
+  };
+}
+
 export interface TournamentItem {
   id: string;
   title: string;
@@ -239,6 +584,9 @@ export interface TournamentItem {
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
   isSignature?: boolean;
   description: string;
+  activeFormType?: EventFormPhase;
+  preRegForm?: PreRegFormConfig;
+  slotConfirmationForm?: PreRegFormConfig;
 }
 
 export interface CircuitTournamentItem {

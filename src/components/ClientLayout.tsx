@@ -16,7 +16,7 @@ import PerformanceGuard from "./PerformanceGuard";
 import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
-import { usePortal } from "@/context/PortalContext";
+import { usePortal, isAdminHostname } from "@/context/PortalContext";
 import { recordTrafficHit } from "@/lib/trafficAnalytics";
 import { sendTrafficPing } from "@/lib/trafficClient";
 
@@ -28,27 +28,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isHome = pathname === "/";
   const { isAdminPortal } = usePortal();
 
-  // Multi-tier backend verification: context flag, path, search param, or subdomain host
   const [isClientSubdomain, setIsClientSubdomain] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      const isSub =
-        host.startsWith("desk.") ||
-        host.startsWith("admin.") ||
-        host.startsWith("executive.");
-      const hasParam = window.location.search.includes("subdomain=desk");
-      setIsClientSubdomain(isSub || hasParam);
+      setIsClientSubdomain(isAdminHostname(window.location.hostname));
     }
   }, [pathname]);
 
-  const isAdmin =
-    isAdminPortal ||
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/desk") ||
-    pathname.startsWith("/admin-cloaked") ||
-    isClientSubdomain;
+  const isAdmin = isAdminPortal || isClientSubdomain;
 
   useEffect(() => {
     if (isAdmin) return;
@@ -83,9 +71,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     };
   }, [pathname, isAdmin]);
 
-  // Dynamic Browser Tab Title Synchronization
   useEffect(() => {
     if (typeof document === "undefined") return;
+    if (isAdmin) {
+      document.title = "Admin Desk | Bangladesh Debaters Society";
+      return;
+    }
 
     const PAGE_TITLES: Record<string, string> = {
       "/": "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
@@ -95,7 +86,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       "/resources": "Resources & Motions | Bangladesh Debaters Society",
       "/leadership": "Executive Leadership | Bangladesh Debaters Society",
       "/contact": "Contact Us | Bangladesh Debaters Society",
-      "/admin": "Admin Desk | Bangladesh Debaters Society",
     };
 
     const cleanPath = pathname.split("?")[0].replace(/\/$/, "") || "/";
@@ -116,7 +106,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         : "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত");
 
     document.title = matchedTitle;
-  }, [pathname]);
+  }, [pathname, isAdmin]);
 
   // Adaptive Favicon Synchronization: swaps favicon only when dark/light mode actually changes
   const lastDarkStateRef = useRef<boolean | null>(null);
@@ -196,11 +186,37 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, []);
 
   const {
+    tournaments,
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
+    preRegisterTournament,
+    preRegisterForcedPhase,
     openPreRegisterModal,
     closePreRegisterModal,
   } = useCMS();
+
+  const handledDirectFormRef = useRef<string>("");
+  useEffect(() => {
+    if (typeof window === "undefined" || isAdmin || tournaments.length === 0) return;
+    const search = window.location.search;
+    if (!search || handledDirectFormRef.current === search) return;
+    const params = new URLSearchParams(search);
+    const registerTarget = params.get("register")?.trim();
+    if (!registerTarget) return;
+    const formParam = params.get("form")?.trim();
+    const phase =
+      formParam === "slot_confirmation" || formParam === "pre_registration"
+        ? formParam
+        : undefined;
+    const norm = registerTarget.toLowerCase();
+    const match = tournaments.find(
+      (t) => t.id.toLowerCase() === norm || t.title.toLowerCase() === norm
+    );
+    if (match) {
+      handledDirectFormRef.current = search;
+      openPreRegisterModal(match.id, phase);
+    }
+  }, [tournaments, isAdmin, openPreRegisterModal]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
@@ -215,14 +231,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between bds-shell-clip">
-      {/* 🌌 Ambient Glass Canvas Background Mesh (eliminates flat #FFFFFF, provides optical depth behind cards) */}
+      {/* Ambient Glass Canvas Background Mesh (eliminates flat #FFFFFF, provides optical depth behind cards) */}
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none -z-10 overflow-hidden"
       >
         <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
         
-        {/* 🎨 BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) via zero-blur radial gradients */}
+        {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) via zero-blur radial gradients */}
         <div
           className="absolute -top-[20%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
           style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
@@ -295,14 +311,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         />
       )}
 
-      {/* Phased Pre-Registration Modal (Lazy-loaded when opened) */}
-      {isPreRegisterModalOpen && (
-        <PreRegisterModal
-          isOpen={isPreRegisterModalOpen}
-          tournamentTitle={preRegisterTournamentTitle}
-          onClose={closePreRegisterModal}
-        />
-      )}
+      {/* Phased Pre-Registration Modal */}
+      <PreRegisterModal
+        isOpen={isPreRegisterModalOpen}
+        tournament={preRegisterTournament}
+        tournamentTitle={preRegisterTournamentTitle}
+        forcedPhase={preRegisterForcedPhase}
+        onClose={closePreRegisterModal}
+      />
     </div>
   );
 }

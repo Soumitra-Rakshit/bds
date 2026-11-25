@@ -44,6 +44,14 @@ const securityHeaders = [
     key: "X-Permitted-Cross-Domain-Policies",
     value: "none",
   },
+  {
+    key: "Origin-Agent-Cluster",
+    value: "?1",
+  },
+  {
+    key: "X-Download-Options",
+    value: "noopen",
+  },
 ];
 
 const RUST_BACKEND_URL = process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080";

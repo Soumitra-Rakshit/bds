@@ -6,8 +6,10 @@ import {
   getTournamentCategories,
   formatDateRange,
   sanitizeFeeDisplay,
+  getActiveEventForm,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
+import EventPhotoLightbox from "@/components/EventPhotoLightbox";
 import { haptics } from "@/lib/haptics";
 import {
   Calendar,
@@ -21,6 +23,7 @@ import {
   Globe,
   ChevronLeft,
   ChevronRight,
+  RotateCcw,
 } from "lucide-react";
 
 interface TournamentSwipeDeckProps {
@@ -90,15 +93,23 @@ export default function TournamentSwipeDeck({
   const [isDragging, setIsDragging] = useState(false);
   const [exiting, setExiting] = useState<{ dir: -1 | 1; y: number } | null>(null);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
+  const [flippedId, setFlippedId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
 
   const downRef = useRef(false);
+  const movedRef = useRef(false);
   const lockedRef = useRef<"x" | "y" | null>(null);
   const startRef = useRef({ x: 0, y: 0, t: 0 });
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = useRef(false);
+  const lastBannerTapRef = useRef(0);
+  const bannerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setActiveIndex(0);
     setDrag({ x: 0, y: 0 });
     setExiting(null);
+    setFlippedId(null);
   }, [tournaments.length]);
 
   const total = tournaments.length;
@@ -110,6 +121,7 @@ export default function TournamentSwipeDeck({
       return;
     }
     haptics.medium();
+    setFlippedId(null);
     setExiting({ dir, y: Math.max(-260, Math.min(160, exitY)) });
     setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % total);
@@ -121,13 +133,73 @@ export default function TournamentSwipeDeck({
   const stepPrev = () => {
     if (exiting || total <= 1) return;
     haptics.light();
+    setFlippedId(null);
     setActiveIndex((prev) => (prev - 1 + total) % total);
+  };
+
+  const toggleFlip = (id: string) => {
+    if (movedRef.current || longPressFiredRef.current || exiting) return;
+    haptics.light();
+    setFlippedId((prev) => (prev === id ? null : id));
+  };
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  const handleCardClick = (e: React.MouseEvent, id: string, isTop: boolean) => {
+    if (!isTop || movedRef.current || longPressFiredRef.current || exiting) return;
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    toggleFlip(id);
+  };
+
+  const handleBannerPointerDown = (e: React.PointerEvent, src: string, title: string, isTop: boolean) => {
+    if (!isTop || e.button !== 0) return;
+    longPressFiredRef.current = false;
+    clearHoldTimer();
+    holdTimerRef.current = setTimeout(() => {
+      if (!movedRef.current) {
+        longPressFiredRef.current = true;
+        haptics.medium();
+        setLightbox({ src, title });
+      }
+    }, 420);
+  };
+
+  const handleBannerClick = (e: React.MouseEvent, id: string, src: string, title: string, isTop: boolean) => {
+    e.stopPropagation();
+    if (!isTop || movedRef.current || exiting) return;
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+    const now = performance.now();
+    if (now - lastBannerTapRef.current < 260) {
+      if (bannerTapTimerRef.current) {
+        clearTimeout(bannerTapTimerRef.current);
+        bannerTapTimerRef.current = null;
+      }
+      lastBannerTapRef.current = 0;
+      haptics.medium();
+      setLightbox({ src, title });
+    } else {
+      lastBannerTapRef.current = now;
+      if (bannerTapTimerRef.current) clearTimeout(bannerTapTimerRef.current);
+      bannerTapTimerRef.current = setTimeout(() => {
+        bannerTapTimerRef.current = null;
+        toggleFlip(id);
+      }, 260);
+    }
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (exiting || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button, a")) return;
     downRef.current = true;
+    movedRef.current = false;
     lockedRef.current = null;
     startRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
   };
@@ -136,6 +208,10 @@ export default function TournamentSwipeDeck({
     if (!downRef.current || exiting) return;
     const dx = e.clientX - startRef.current.x;
     const dy = e.clientY - startRef.current.y;
+    if (Math.hypot(dx, dy) > 8) {
+      movedRef.current = true;
+      clearHoldTimer();
+    }
 
     if (!lockedRef.current) {
       if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 0.6) {
@@ -157,6 +233,7 @@ export default function TournamentSwipeDeck({
   };
 
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    clearHoldTimer();
     if (!downRef.current) return;
     downRef.current = false;
     if (lockedRef.current === "x") {
@@ -188,7 +265,7 @@ export default function TournamentSwipeDeck({
     <div className="space-y-4 pt-1 pb-6">
       {/* Stacked Wallet / Tinder Deck with 3D Perspective */}
       <div
-        className="relative h-[556px] sm:h-[580px] pt-10 max-w-[440px] sm:max-w-[490px] mx-auto select-none"
+        className="relative h-[576px] sm:h-[604px] pt-10 max-w-[440px] sm:max-w-[490px] mx-auto select-none"
         style={{ perspective: "1100px" }}
       >
         {Array.from({ length: visibleCount })
@@ -246,6 +323,7 @@ export default function TournamentSwipeDeck({
               );
             const hasPreReg = isBdsPreRegOpen || isCircuitPreReg;
             const [ar, ag, ab] = accents[tournament.id] || hashAccent(tournament.id);
+            const isFlipped = isTop && flippedId === tournament.id;
 
             return (
               <div
@@ -259,25 +337,44 @@ export default function TournamentSwipeDeck({
                   transform,
                   opacity,
                   filter: blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "none",
-                  borderColor: isTop ? `rgba(${ar}, ${ag}, ${ab}, 0.35)` : undefined,
-                  boxShadow: isTop
-                    ? `0 24px 52px -12px rgba(${ar}, ${ag}, ${ab}, 0.34), 0 12px 28px -10px rgba(11, 37, 69, 0.22)`
-                    : undefined,
+                  perspective: "1200px",
                   transition:
                     isTop && isDragging
                       ? "none"
                       : exiting
                       ? "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, filter 280ms ease"
-                      : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, filter 300ms ease, box-shadow 380ms ease",
+                      : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, filter 300ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !exiting ? "auto" : "none",
                   transformOrigin: "center top",
                   willChange: "transform, opacity",
                 }}
-                className={`absolute inset-x-0 top-10 h-[504px] sm:h-[528px] rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_18px_40px_-14px_rgba(11,37,69,0.22)] dark:shadow-[0_20px_44px_-14px_rgba(0,0,0,0.7)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden ${
+                className={`absolute inset-x-0 top-10 h-[524px] sm:h-[552px] ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
+                <div
+                  style={{
+                    transformStyle: "preserve-3d",
+                    transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+                    transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                  className="relative w-full h-full"
+                >
+                  {/* FRONT FACE */}
+                  <div
+                    onClick={(e) => handleCardClick(e, tournament.id, isTop)}
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      borderColor: isTop ? `rgba(${ar}, ${ag}, ${ab}, 0.35)` : undefined,
+                      boxShadow: isTop
+                        ? `0 24px 52px -12px rgba(${ar}, ${ag}, ${ab}, 0.34), 0 12px 28px -10px rgba(11, 37, 69, 0.22)`
+                        : undefined,
+                      pointerEvents: isFlipped ? "none" : "auto",
+                    }}
+                    className="absolute inset-0 rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_18px_40px_-14px_rgba(11,37,69,0.22)] dark:shadow-[0_20px_44px_-14px_rgba(0,0,0,0.7)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
+                  >
                 {/* Banner-Matched Ambient Color Glow + Radial Chromatic Wash */}
                 <img
                   src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
@@ -318,8 +415,27 @@ export default function TournamentSwipeDeck({
                   }}
                 />
 
-                <div className="relative z-10 space-y-3 min-h-0">
-                  <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0">
+                <div className="relative z-10 space-y-2.5 min-h-0">
+                  <div
+                    onPointerDown={(e) =>
+                      handleBannerPointerDown(
+                        e,
+                        tournament.imageUrl || "/images/bds-default-cover.jpg",
+                        tournament.title,
+                        isTop
+                      )
+                    }
+                    onClick={(e) =>
+                      handleBannerClick(
+                        e,
+                        tournament.id,
+                        tournament.imageUrl || "/images/bds-default-cover.jpg",
+                        tournament.title,
+                        isTop
+                      )
+                    }
+                    className="relative w-full h-40 sm:h-44 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0 cursor-pointer"
+                  >
                     <BlurUpImage
                       src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
                       alt={tournament.title}
@@ -327,52 +443,13 @@ export default function TournamentSwipeDeck({
                       className="w-full h-full object-cover"
                       containerClassName="w-full h-full"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-                    <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 pointer-events-none">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {getTournamentCategories(tournament)
-                          .slice(0, 2)
-                          .map((cat) => (
-                            <span
-                              key={cat}
-                              className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider backdrop-blur-md bg-black/65 text-white border border-white/20"
-                            >
-                              {cat}
-                            </span>
-                          ))}
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider backdrop-blur-md bg-[#293581]/90 text-white border border-white/20">
-                          {tournament.format}
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold backdrop-blur-md bg-black/65 border flex items-center gap-1 shrink-0 ${
-                          tournament.status === "Verified" ||
-                          tournament.status === "Pre-Registration Open"
-                            ? "text-emerald-300 border-emerald-400/30"
-                            : "text-amber-300 border-amber-400/30"
-                        }`}
-                      >
-                        {tournament.status === "Verified" ||
-                        tournament.status === "Pre-Registration Open" ? (
-                          <CheckCircle className="w-3 h-3 text-emerald-400" />
-                        ) : (
-                          <Clock className="w-3 h-3 text-amber-400" />
-                        )}
-                        <span>
-                          {tournament.status === "Pre-Registration Open"
-                            ? "Pre-Reg Open"
-                            : tournament.status}
-                        </span>
-                      </span>
-                    </div>
                   </div>
 
                   <div>
                     <h2 className="text-lg sm:text-xl font-bold font-editorial-en tracking-tight line-clamp-2">
                       {tournament.title}
                     </h2>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 leading-snug line-clamp-2">
                       Organized by:{" "}
                       <strong className="text-slate-700 dark:text-slate-200 font-semibold">
                         {tournament.organizer}
@@ -381,6 +458,12 @@ export default function TournamentSwipeDeck({
                   </div>
 
                   <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 p-3 bg-slate-50/90 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400 shrink-0">Category &amp; Format:</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                        {getTournamentCategories(tournament).join(", ")} • {tournament.format || "AP"}
+                      </span>
+                    </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
@@ -440,14 +523,29 @@ export default function TournamentSwipeDeck({
                 {/* Card Footer Actions */}
                 <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2 w-full shrink-0">
                   {isBdsPreRegOpen && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenPreRegister(tournament.title)}
-                      className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
-                    >
-                      <span>Pre-Register</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </button>
+                    tournament.preRegUrl &&
+                    !tournament.isPreRegTba &&
+                    tournament.preRegUrl.trim() !== "" &&
+                    tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
+                      <a
+                        href={tournament.preRegUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+                      >
+                        <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPreRegister(tournament.title)}
+                        className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
+                      >
+                        <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    )
                   )}
                   {isCircuitPreReg && (
                     <a
@@ -486,6 +584,131 @@ export default function TournamentSwipeDeck({
                     </div>
                   )}
                 </div>
+                  </div>
+
+                  {/* BACK FACE (Event Description) */}
+                  <div
+                    onClick={(e) => handleCardClick(e, tournament.id, isTop)}
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(180deg)",
+                      borderColor: isTop ? `rgba(${ar}, ${ag}, ${ab}, 0.35)` : undefined,
+                      boxShadow: isTop
+                        ? `0 24px 52px -12px rgba(${ar}, ${ag}, ${ab}, 0.34), 0 12px 28px -10px rgba(11, 37, 69, 0.22)`
+                        : undefined,
+                      pointerEvents: isFlipped ? "auto" : "none",
+                    }}
+                    className="absolute inset-0 rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_18px_40px_-14px_rgba(11,37,69,0.22)] dark:shadow-[0_20px_44px_-14px_rgba(0,0,0,0.7)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 pointer-events-none z-0"
+                      style={{
+                        background: `radial-gradient(120% 75% at 50% 8%, rgba(${ar}, ${ag}, ${ab}, 0.20) 0%, rgba(${ar}, ${ag}, ${ab}, 0.06) 55%, transparent 100%)`,
+                      }}
+                    />
+
+                    <div className="relative z-10 flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-white/10 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                          alt=""
+                          className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <h3 className="text-sm sm:text-base font-bold font-editorial-en tracking-tight line-clamp-2 leading-snug">
+                            {tournament.title}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                            {tournament.organizer}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleFlip(tournament.id)}
+                        aria-label="Flip card to front"
+                        className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-200 flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar py-3 text-[13.5px] sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line"
+                    >
+                      {tournament.description?.trim()
+                        ? tournament.description
+                        : "No description provided for this tournament yet."}
+                    </div>
+
+                    <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2 w-full shrink-0">
+                      {isBdsPreRegOpen && (
+                        tournament.preRegUrl &&
+                        !tournament.isPreRegTba &&
+                        tournament.preRegUrl.trim() !== "" &&
+                        tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
+                          <a
+                            href={tournament.preRegUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+                          >
+                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onOpenPreRegister(tournament.title)}
+                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
+                          >
+                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </button>
+                        )
+                      )}
+                      {isCircuitPreReg && (
+                        <a
+                          href={tournament.preRegUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+                        >
+                          <span>Pre-Register</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                      )}
+                      {tournament.facebookEventUrl &&
+                      !tournament.isFacebookUrlTba &&
+                      tournament.facebookEventUrl.trim() !== "" &&
+                      tournament.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
+                        <a
+                          href={tournament.facebookEventUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition ${
+                            hasPreReg ? "flex-1 btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
+                          }`}
+                        >
+                          <span>See the Event</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                      ) : (
+                        <div
+                          className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                            hasPreReg ? "flex-1" : "w-full"
+                          }`}
+                        >
+                          <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                          <span>Event Not Launched</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -517,6 +740,13 @@ export default function TournamentSwipeDeck({
         </button>
       </div>
       )}
+
+      <EventPhotoLightbox
+        isOpen={Boolean(lightbox)}
+        src={lightbox?.src || ""}
+        title={lightbox?.title || ""}
+        onClose={() => setLightbox(null)}
+      />
     </div>
   );
 }

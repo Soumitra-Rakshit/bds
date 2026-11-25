@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
+import PreRegFormBuilder from "./PreRegFormBuilder";
 import {
   NoticeItem,
   ResourceItem,
@@ -12,6 +13,10 @@ import {
   CircuitTournamentItem,
   LeadershipMember,
   TournamentCategory,
+  PreRegFormConfig,
+  EventFormPhase,
+  createDefaultPreRegForm,
+  createDefaultSlotConfirmationForm,
   TOURNAMENT_CATEGORIES,
   TOURNAMENT_CATEGORY_META,
   TOURNAMENT_FORMATS,
@@ -27,9 +32,7 @@ import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompress
 
 type Notify = (msg: string) => void;
 
-/* ------------------------------------------------------------------ */
-/* Small shared pieces                                                  */
-/* ------------------------------------------------------------------ */
+/* Small shared pieces */
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -166,9 +169,7 @@ function Notice({ tone, children }: { tone: "error" | "info" | "success"; childr
   return <div className={`wp-notice is-${tone}`} role={tone === "error" ? "alert" : "status"}>{children}</div>;
 }
 
-/* ------------------------------------------------------------------ */
-/* NOTICES                                                              */
-/* ------------------------------------------------------------------ */
+/* NOTICES */
 
 const NOTICE_CATEGORIES = ["General", "Tournament", "Administrative", "Result", "Opportunity"];
 
@@ -340,9 +341,7 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* RESOURCES                                                            */
-/* ------------------------------------------------------------------ */
+/* RESOURCES */
 
 const RESOURCE_CATEGORIES = ["Constitution", "Debate Guidelines", "Directives & Policies", "Educational Resources"];
 
@@ -522,9 +521,7 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* EVENTS (BDS tournaments + public debate calendar with approvals)     */
-/* ------------------------------------------------------------------ */
+/* EVENTS (BDS tournaments + public debate calendar with approvals) */
 
 type Kind = "bds" | "circuit";
 
@@ -555,6 +552,9 @@ interface EventForm {
   description: string;
   status: string;
   isSignature: boolean;
+  activeFormType: EventFormPhase;
+  preRegForm: PreRegFormConfig;
+  slotConfirmationForm: PreRegFormConfig;
 }
 
 const isTba = (v?: string) => (v || "").trim().toUpperCase() === "TBA";
@@ -587,6 +587,9 @@ function blankForm(kind: Kind): EventForm {
     description: "",
     status: kind === "bds" ? "Pre-Registration Open" : "Verified",
     isSignature: false,
+    activeFormType: "pre_registration",
+    preRegForm: createDefaultPreRegForm(["Open"]),
+    slotConfirmationForm: createDefaultSlotConfirmationForm(["Open"]),
   };
 }
 
@@ -622,6 +625,18 @@ function toForm(item: TournamentItem | CircuitTournamentItem, kind: Kind): Event
     description: item.description || "",
     status: item.status,
     isSignature: kind === "bds" ? Boolean((item as TournamentItem).isSignature) : false,
+    activeFormType:
+      kind === "bds" && (item as TournamentItem).activeFormType === "slot_confirmation"
+        ? "slot_confirmation"
+        : "pre_registration",
+    preRegForm:
+      kind === "bds" && (item as TournamentItem).preRegForm
+        ? (item as TournamentItem).preRegForm!
+        : createDefaultPreRegForm(getTournamentCategories(item)),
+    slotConfirmationForm:
+      kind === "bds" && (item as TournamentItem).slotConfirmationForm
+        ? (item as TournamentItem).slotConfirmationForm!
+        : createDefaultSlotConfirmationForm(getTournamentCategories(item)),
   };
 }
 
@@ -659,7 +674,14 @@ function toPayload(f: EventForm, kind: Kind) {
     description: f.description,
   };
   return kind === "bds"
-    ? { ...base, status: f.status as TournamentItem["status"], isSignature: f.isSignature }
+    ? {
+        ...base,
+        status: f.status as TournamentItem["status"],
+        isSignature: f.isSignature,
+        activeFormType: f.activeFormType,
+        preRegForm: f.preRegForm,
+        slotConfirmationForm: f.slotConfirmationForm,
+      }
     : { ...base, status: f.status as CircuitTournamentItem["status"] };
 }
 
@@ -674,6 +696,15 @@ function statusLabel(kind: Kind, s: string) {
   return s;
 }
 
+function buildShareableFormUrl(eventId: string, phase: EventFormPhase): string {
+  const path = `/events?register=${encodeURIComponent(eventId)}&form=${phase}`;
+  if (typeof window === "undefined") return path;
+  const { protocol, hostname, port } = window.location;
+  const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
+  const portPart = port ? `:${port}` : "";
+  return `${protocol}//${publicHost}${portPart}${path}`;
+}
+
 export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: Notify; autoNew?: number }) {
   const cms = useCMS();
   const isBds = kind === "bds";
@@ -684,6 +715,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: EventForm } | null>(null);
+  const [editingFormTab, setEditingFormTab] = useState<EventFormPhase>("pre_registration");
 
   const open = (it?: TournamentItem | CircuitTournamentItem) => {
     setErr("");
@@ -771,13 +803,15 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
     notify("Copy created. Edit its dates and publish when ready.");
   };
 
-  /* ---------------- editor ---------------- */
   if (editor) {
     const f = editor.form;
     const set = (patch: Partial<EventForm>) => setEditor({ ...editor, form: { ...f, ...patch } });
     const original = editor.id ? items.find((i) => i.id === editor.id) : undefined;
     const isPending = !isBds && (original?.status === "Pending Review" || f.status === "Pending Review");
     const physical = f.locationType === "Offline" || f.locationType === "Hybrid";
+    const hasExternalPreRegLink = Boolean(
+      !f.isPreRegTba && f.preRegUrl.trim() && f.preRegUrl.trim().toUpperCase() !== "TBA"
+    );
 
     const actions = (
       <>
@@ -888,7 +922,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                   <span className="wp-hint">{isBds ? "Total · filled so far" : "Total"}</span>
                   <label className="wp-check"><input type="checkbox" checked={f.isSlotsTba} onChange={(e) => set({ isSlotsTba: e.target.checked })} /><span>Slots not announced yet</span></label>
                 </Field>
-                <Field label="Registration link" hint={isBds ? "Leave empty to use BDS’s built-in pre-registration form." : undefined}>
+                <Field label="Registration link" hint={isBds ? "Leave empty to build a custom Pre-Registration Form below. Adding a link hides the built-in form builder." : undefined}>
                   <input disabled={f.isPreRegTba} value={f.preRegUrl} onChange={(e) => set({ preRegUrl: e.target.value })} placeholder="https://forms.gle/…" />
                   <label className="wp-check"><input type="checkbox" checked={f.isPreRegTba} onChange={(e) => set({ isPreRegTba: e.target.checked })} /><span>Not announced yet</span></label>
                 </Field>
@@ -898,6 +932,117 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                 </Field>
               </div>
             </Box>
+
+            {isBds && !hasExternalPreRegLink && (
+              <Box title="Form Builder">
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    padding: "10px 12px",
+                    marginBottom: "12px",
+                    borderRadius: "8px",
+                    border: "1px solid var(--wp-line, #E6E6EA)",
+                    background: "var(--wp-surface, #F8F8F9)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span className="wp-hint" style={{ margin: 0, fontWeight: 600 }}>Editing:</span>
+                    <button
+                      type="button"
+                      className={`wp-btn ${editingFormTab === "pre_registration" ? "wp-btn-primary" : ""}`}
+                      onClick={() => setEditingFormTab("pre_registration")}
+                    >
+                      Pre-Registration Form {f.activeFormType === "pre_registration" ? "• LIVE" : ""}
+                    </button>
+                    <button
+                      type="button"
+                      className={`wp-btn ${editingFormTab === "slot_confirmation" ? "wp-btn-primary" : ""}`}
+                      onClick={() => setEditingFormTab("slot_confirmation")}
+                    >
+                      Slot Confirmation / Payment {f.activeFormType === "slot_confirmation" ? "• LIVE" : ""}
+                    </button>
+                  </div>
+
+                  <label className="wp-field" style={{ margin: 0, minWidth: "210px" }}>
+                    <select
+                      value={f.activeFormType}
+                      aria-label="Active form on website"
+                      onChange={(e) => set({ activeFormType: e.target.value as EventFormPhase })}
+                    >
+                      <option value="pre_registration">Live on Site: Pre-Registration Form</option>
+                      <option value="slot_confirmation">Live on Site: Slot Confirmation / Payment</option>
+                    </select>
+                  </label>
+                </div>
+
+                {/* Shareable Direct Form Link */}
+                {editor.id ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      padding: "8px 12px",
+                      marginBottom: "12px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--wp-line, #E6E6EA)",
+                      background: "var(--wp-card, #FFFFFF)",
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+                      <span className="wp-hint" style={{ margin: 0, display: "block", fontWeight: 600 }}>
+                        Shareable Direct Link ({editingFormTab === "slot_confirmation" ? "Slot Confirmation / Payment" : "Pre-Registration"})
+                      </span>
+                      <code style={{ fontSize: "11px", color: "var(--wp-muted, #6E717A)", wordBreak: "break-all" }}>
+                        {buildShareableFormUrl(editor.id, editingFormTab)}
+                      </code>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => {
+                          const url = buildShareableFormUrl(editor.id!, editingFormTab);
+                          navigator.clipboard?.writeText(url).then(() => notify("Shareable form link copied!")).catch(() => {});
+                        }}
+                      >
+                        Copy Link
+                      </button>
+                      <a
+                        href={buildShareableFormUrl(editor.id, editingFormTab)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="wp-btn"
+                      >
+                        Open
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="wp-hint" style={{ marginBottom: "12px" }}>
+                    Publish this event to generate shareable direct links for both forms.
+                  </p>
+                )}
+
+                <PreRegFormBuilder
+                  value={editingFormTab === "slot_confirmation" ? f.slotConfirmationForm : f.preRegForm}
+                  eventCategories={f.categories}
+                  onChange={(nextForm) =>
+                    set(
+                      editingFormTab === "slot_confirmation"
+                        ? { slotConfirmationForm: nextForm }
+                        : { preRegForm: nextForm }
+                    )
+                  }
+                />
+              </Box>
+            )}
           </div>
 
           <div className="wp-editor-side">
@@ -943,7 +1088,6 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
     );
   }
 
-  /* ---------------- list ---------------- */
   return (
     <div className="wp-wrap">
       <div className="wp-head">
@@ -1013,6 +1157,21 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                           <>
                             <span> | </span>
                             <button type="button" onClick={() => duplicate(it as TournamentItem)}>Duplicate</button>
+                            {!(it.preRegUrl && !it.isPreRegTba && it.preRegUrl.trim() !== "" && it.preRegUrl.trim().toUpperCase() !== "TBA") && (
+                              <>
+                                <span> | </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const phase = (it as TournamentItem).activeFormType || "pre_registration";
+                                    const url = buildShareableFormUrl(it.id, phase);
+                                    navigator.clipboard?.writeText(url).then(() => notify("Form link copied!")).catch(() => {});
+                                  }}
+                                >
+                                  Copy Form Link
+                                </button>
+                              </>
+                            )}
                           </>
                         )}
                         <span> | </span>
@@ -1094,9 +1253,7 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* LEADERSHIP & TENURES                                               */
-/* ------------------------------------------------------------------ */
+/* LEADERSHIP & TENURES */
 
 interface LeaderForm {
   name: string;
@@ -1268,7 +1425,6 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     { id: "trash", label: "Trash", count: leadershipTrashCount },
   ];
 
-  /* ---------------- editor ---------------- */
   if (editor) {
     const f = editor.form;
     const set = (patch: Partial<LeaderForm>) => setEditor({ ...editor, form: { ...f, ...patch } });
@@ -1402,7 +1558,6 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     );
   }
 
-  /* ---------------- list ---------------- */
   return (
     <div className="wp-wrap">
       <div className="wp-head">

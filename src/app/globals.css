@@ -10,7 +10,7 @@
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
 
-    /* 🏛️ BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (LIGHT) */
+    /* BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (LIGHT) */
     --glass-canvas-bg: #f4f7fb;
     --glass-grain-opacity: 0.038;
 
@@ -61,7 +61,7 @@
     --background: 222 47% 5%;
     --foreground: 210 40% 98%;
 
-    /* 🏛️ BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (DARK) */
+    /* BDS GLOBAL APPLE-INSPIRED FROSTED-GRAIN GLASS DESIGN TOKENS (DARK) */
     --glass-canvas-bg: #080E1E;
     --glass-grain-opacity: 0.024;
 
@@ -149,7 +149,7 @@ section[id] {
 }
 
 body {
-  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-inter), 'Inter', var(--font-kalpurush), 'Kalpurush', var(--font-noto-bengali), 'Noto Serif Bengali', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
   touch-action: pan-y;
   text-rendering: optimizeLegibility;
@@ -170,9 +170,7 @@ body {
   scrollbar-width: none;
 }
 
-/* ================================================================= */
-/* 🌊 TRUE SHUTTLETV CLEAR WATER-DROP LIQUID GLASS ARCHITECTURE      */
-/* ================================================================= */
+/* TRUE Liquid-Glass CLEAR WATER-DROP LIQUID GLASS ARCHITECTURE */
 .duds-pill-nav {
   position: relative;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -284,7 +282,7 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.09'/%3E%3C/svg%3E");
 }
 
-/* ⚡ 144Hz Butter-Smooth Unified Mobile Frosted Scrim */
+/* 144Hz Butter-Smooth Unified Mobile Frosted Scrim */
 .mobile-frosted-scrim {
   -webkit-backdrop-filter: blur(28px) saturate(220%);
   backdrop-filter: blur(28px) saturate(220%);
@@ -364,9 +362,7 @@ body {
   -webkit-mask-image: linear-gradient(to top, #000 0%, #000 60%, transparent 100%);
 }
 
-/* ================================================================= */
-/* 🍏 APPLE-INSPIRED DYNAMIC FROSTED GLASS ARCHITECTURE (MOBILE)     */
-/* ================================================================= */
+/* APPLE-INSPIRED DYNAMIC FROSTED GLASS ARCHITECTURE (MOBILE) */
 :root {
   --apple-glass-blur: 16px;
   --apple-glass-saturate: 180%;
@@ -560,7 +556,7 @@ body {
     0 4px 14px 0 rgba(0, 0, 0, 0.50) !important;
 }
 
-/* 🍎 iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Pill Glider) */
+/* iOS-Inspired Draggable Segmented Glider for Mobile Bottom Dock (Pill Glider) */
 #mobile-dock-glider {
   position: absolute;
   left: 0;
@@ -632,9 +628,7 @@ body {
   filter: drop-shadow(0 1px 4px rgba(56, 189, 248, 0.3));
 }
 
-/* ================================================================= */
-/* 💎 BDS GLOBAL FROSTED-GRAIN GLASS HIERARCHY (EXCLUDING NAVIGATION)*/
-/* ================================================================= */
+/* BDS GLOBAL FROSTED-GRAIN GLASS HIERARCHY (EXCLUDING NAVIGATION)*/
 
 /* Level 1: Subtle Glass Surface (Chips, Inputs, Table Rows, Minor Badges) */
 .glass-surface-subtle {
@@ -699,9 +693,7 @@ body {
   overflow: hidden;
 }
 
-/* ================================================================= */
-/* ⚡ PERCEIVED PERFORMANCE: LEFT-TO-RIGHT SHIMMER & BLUR-UP SYSTEM   */
-/* ================================================================= */
+/* PERCEIVED PERFORMANCE: LEFT-TO-RIGHT SHIMMER & BLUR-UP SYSTEM */
 @keyframes shimmerLeftToRight {
   0% {
     transform: translateX(-100%);
@@ -869,9 +861,7 @@ body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="b"] {
   transform: translateY(-1px);
 }
 
-/* ================================================================= */
-/* 🎭 SILKY-SMOOTH REFLOW & TRANSITION ARCHITECTURE                  */
-/* ================================================================= */
+/* SILKY-SMOOTH REFLOW & TRANSITION ARCHITECTURE */
 
 /* Hardware accelerated smooth page transitions */
 @keyframes smoothPageFadeIn {
@@ -890,9 +880,7 @@ body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="b"] {
   will-change: opacity, transform;
 }
 
-/* ================================================================= */
-/* 📱 BUTTER-SMOOTH 120HZ VIEW TRANSITIONS                           */
-/* ================================================================= */
+/* BUTTER-SMOOTH 120HZ VIEW TRANSITIONS */
 
 @keyframes bdsSmoothPageGlide {
   0% {
@@ -918,9 +906,7 @@ body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="b"] {
   }
 }
 
-/* ================================================================= */
-/* 🎭 BDS HERO KINETIC TYPOGRAPHY CINEMATIC OPTICAL MOTION BLUR      */
-/* ================================================================= */
+/* BDS HERO KINETIC TYPOGRAPHY CINEMATIC OPTICAL MOTION BLUR */
 @keyframes bdsKineticWordEnter {
   0% {
     transform: translate3d(0, 18px, 0) scale(0.97);
@@ -1083,7 +1069,7 @@ summary {
   transform: translateY(-1px) translateZ(0) !important;
 }
 
-/* ShuttleTV Clear Water-Drop / Fluid Liquid-Glass Modal Styling */
+/* Liquid-Glass Clear Water-Drop / Fluid Liquid-Glass Modal Styling */
 .water-drop-glass {
   background: rgba(255, 255, 255, 0.88) !important;
   backdrop-filter: blur(28px) saturate(220%) !important;
@@ -1114,10 +1100,8 @@ summary {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
-/* ========================================================= */
-/* STRICT DOM BOUNDARY: BACKEND CMS ISOLATION                */
-/* Eradicates public header, footer, & dock when in backend  */
-/* ========================================================= */
+/* STRICT DOM BOUNDARY: BACKEND CMS ISOLATION */
+/* Eradicates public header, footer, & dock when in backend */
 body:has(#bds-admin-portal),
 body:has(#bds-admin-portal-wrapper) {
   background-color: #F8F8F9 !important;
@@ -1141,9 +1125,7 @@ body:has(#bds-admin-portal-wrapper) main {
   margin: 0 !important;
 }
 
-/* ========================================================= */
-/* 🕊️ DUDS-INSPIRED SMOOTH LIVING LOGO LEVITATION           */
-/* ========================================================= */
+/* Editorial-INSPIRED SMOOTH LIVING LOGO LEVITATION */
 @keyframes smoothLogoFloat {
   0%, 100% {
     transform: translateY(0px) rotate(0deg);
@@ -1329,9 +1311,7 @@ body:has(#bds-admin-portal-wrapper) main {
   animation: banglaWordFloat 8.2s ease-in-out 0.8s infinite;
 }
 
-/* ================================================================= */
-/* 🗺️ BDS CARTOGRAPHIC BANGLADESH MAP & ARCHITECTURE ANIMATIONS       */
-/* ================================================================= */
+/* BDS CARTOGRAPHIC BANGLADESH MAP & ARCHITECTURE ANIMATIONS */
 @keyframes bdsMapCurrentDrift {
   0% {
     stroke-dashoffset: 0;
@@ -1426,11 +1406,9 @@ body:has(#bds-admin-portal-wrapper) main {
 }
 
 
-/* ================================================================= */
-/* 🏛️ BDS VERIFIED ORG COLOR PALETTE BUTTONS & LIQUID-GLASS CHIPS   */
-/* Theme Hexes: #172243 (Navy), #293581 (Royal), #4374DA (Action),   */
-/*              #96CCDE (Ice), #D1E8E7 (Pearl Mint)                 */
-/* ================================================================= */
+/* BDS VERIFIED ORG COLOR PALETTE BUTTONS & LIQUID-GLASS CHIPS */
+/* Theme Hexes: #172243 (Navy), #293581 (Royal), #4374DA (Action), */
+/* #96CCDE (Ice), #D1E8E7 (Pearl Mint) */
 .btn-bds-primary {
   background: linear-gradient(135deg, #4374DA 0%, #293581 100%) !important;
   color: #FFFFFF !important;
@@ -1484,9 +1462,7 @@ body:has(#bds-admin-portal-wrapper) main {
   border-color: rgba(150, 204, 222, 0.45) !important;
 }
 
-/* ================================================================= */
-/* 🏷️ RESOURCES PAGE CATEGORY TAG BUTTONS (Clean, No-Shadow in Light Mode) */
-/* ================================================================= */
+/* RESOURCES PAGE CATEGORY TAG BUTTONS (Clean, No-Shadow in Light Mode) */
 .resource-tag-btn {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
@@ -1519,16 +1495,14 @@ body:has(#bds-admin-portal-wrapper) main {
   box-shadow: var(--glass-subtle-shadow) !important;
 }
 
-/* ================================================================= */
-/* 📱 MOBILE & TABLET INTERACTIVE BANGLA DEBATE TOKENS               */
-/* ================================================================= */
+/* MOBILE & TABLET INTERACTIVE BANGLA DEBATE TOKENS */
 .mobile-debate-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0.35rem 0.8rem;
   border-radius: 9999px;
-  font-family: var(--font-kalpurush), 'Noto Serif Bengali', serif;
+  font-family: var(--font-noto-bengali), 'Noto Serif Bengali', var(--font-kalpurush), 'Kalpurush', serif;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1559,9 +1533,7 @@ body:has(#bds-admin-portal-wrapper) main {
   background: rgba(67, 116, 218, 0.3);
 }
 
-/* ================================================================= */
-/* 🧵 BDS "সুতা" (THREAD) & MAP BACKGROUND ANIMATIONS                */
-/* ================================================================= */
+/* BDS "সুতা" (THREAD) & MAP BACKGROUND ANIMATIONS */
 @keyframes sutaPulseFlow {
   0% { stroke-dashoffset: 0; }
   100% { stroke-dashoffset: -406; }
@@ -1598,9 +1570,7 @@ body:has(#bds-admin-portal-wrapper) main {
   }
 }
 
-/* ================================================================= */
-/* 🌊 RADIATING LOGO WATER RIPPLES & CONCENTRIC CIRCLE PULSES        */
-/* ================================================================= */
+/* RADIATING LOGO WATER RIPPLES & CONCENTRIC CIRCLE PULSES */
 @keyframes waterRipplePulse {
   0% {
     transform: scale(0.85);
@@ -1643,9 +1613,7 @@ body:has(#bds-admin-portal-wrapper) main {
   will-change: transform, opacity;
 }
 
-/* ================================================================= */
-/* 📜 HERO DENSE DEBATE STREAM MARQUEES (LEFT-TO-RIGHT & REVERSE)    */
-/* ================================================================= */
+/* HERO DENSE DEBATE STREAM MARQUEES (LEFT-TO-RIGHT & REVERSE) */
 @keyframes heroStreamLeft {
   0% {
     transform: translate3d(0, 0, 0);
@@ -1769,9 +1737,7 @@ body:has(#bds-admin-portal-wrapper) main {
   animation-play-state: paused !important;
 }
 
-/* ================================================================= */
-/* 📻 BDS ROTARY RADIO DIAL MOBILE MENU (LIQUID GLASS)               */
-/* ================================================================= */
+/* BDS ROTARY RADIO DIAL MOBILE MENU (LIQUID GLASS) */
 .bds-dial-orb {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 244, 255, 0.78) 100%);
   backdrop-filter: blur(22px) saturate(210%);
@@ -1974,9 +1940,7 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
 }
 
 
-/* ================================================================= */
-/* ✨ LEFT-TO-RIGHT SHINE GLAZE HOVER EFFECT ON BDS ACTION BUTTONS   */
-/* ================================================================= */
+/* LEFT-TO-RIGHT SHINE GLAZE HOVER EFFECT ON BDS ACTION BUTTONS */
 .btn-bds-primary,
 .btn-bds-secondary {
   position: relative;
@@ -2001,4 +1965,75 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   opacity: 1;
   transform: translateX(250%) skewX(-22deg);
   transition: transform 1250ms cubic-bezier(0.25, 0.8, 0.25, 1) 160ms, opacity 240ms ease 160ms;
+}
+
+
+
+
+@keyframes bds404Float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes bds404Orbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bds404Pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes bds404FadeUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bds-404-float {
+  animation: bds404Float 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bds-404-orbit {
+  animation: bds404Orbit 28s linear infinite;
+  will-change: transform;
+}
+
+.bds-404-pulse {
+  animation: bds404Pulse 5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.bds-404-fade-up {
+  animation: bds404FadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bds-404-float,
+  .bds-404-orbit,
+  .bds-404-pulse,
+  .bds-404-fade-up {
+    animation: none !important;
+  }
 }

@@ -131,8 +131,7 @@ export const DEFAULT_AI_HINTS: AIHint[] = [
 ];
 
 /**
- * Predicts the full word or phrase for ghost text completion
- */
+ * Predicts the full word or phrase for ghost text completion */
 export function predictWord(query: string): string {
   if (!query || query.trim().length < 2) return "";
   const cleaned = query.toLowerCase().trim();
@@ -162,8 +161,7 @@ export function predictWord(query: string): string {
 }
 
 /**
- * Generates dynamic AI Hints based on current user query
- */
+ * Generates dynamic AI Hints based on current user query */
 export function getAIHints(query: string): AIHint[] {
   if (!query || query.trim().length === 0) {
     return DEFAULT_AI_HINTS;

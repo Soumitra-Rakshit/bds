@@ -2,7 +2,6 @@
  * Client-Side Lossless Image & Document Compression Toolkit
  * Provides effortless client pre-compression, metrics calculation, and upload pipelines.
  */
-
 import { secureFetch } from "@/lib/securityClient";
 
 export interface CompressionResult {
@@ -30,8 +29,7 @@ export function formatBytes(bytes: number, decimals = 1): string {
 
 /**
  * Upload an image or document with automatic server-side lossless compression.
- * Saves to public/uploads or storage and returns URL with compression metrics.
- */
+ * Saves to public/uploads or storage and returns URL with compression metrics. */
 export async function uploadWithLosslessCompression(
   file: File,
   folder: "banners" | "branding" | "resources" | "receipts" | "avatars" | "general" = "general"

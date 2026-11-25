@@ -15,8 +15,7 @@ interface BDSBrandLogoProps {
  * Official Bangladesh Debaters Society (BDS) Brand Logo
  * Dynamically adapts between:
  * - Light Mode: Dark navy BDS lettering over white map outline, green watercolor wash, and red sun
- * - Dark Mode: Ice-blue/white BDS lettering over dark navy map outline, green watercolor wash, and red sun
- */
+ * - Dark Mode: Ice-blue/white BDS lettering over dark navy map outline, green watercolor wash, and red sun */
 export default function BDSBrandLogo({
   className = "w-10 h-10 sm:w-11 sm:h-11",
   size = 48,

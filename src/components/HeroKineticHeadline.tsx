@@ -12,8 +12,7 @@ import React, { useState, useEffect, useRef } from "react";
  * Ethos Cycle:
  * 1. "every voice belongs."
  * 2. "diverse minds connect."
- * 3. "opportunity opens to all."
- */
+ * 3. "opportunity opens to all." */
 const PHRASES = [
   "every voice belongs.",
   "diverse minds connect.",

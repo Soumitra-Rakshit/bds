@@ -93,7 +93,6 @@ function buildAppsScript(secret: string, tabName: string): string {
 // Bangladesh Debaters Society (BDS) — Google Sheets Live Sync & Menu UI
 // Paste into Google Sheets -> Extensions -> Apps Script -> Code.gs
 // Deploy as Web App (Execute as: Me | Who has access: Anyone)
-// ============================================================================
 
 const BDS_SECRET = "${safeSecret}";
 const DEFAULT_TAB_NAME = "${safeTab}";

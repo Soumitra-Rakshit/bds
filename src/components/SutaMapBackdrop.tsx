@@ -9,19 +9,18 @@ import { BANGLADESH_DIVISIONS } from "@/components/BangladeshDivisionalMap";
  *
  * Upgrades & Refinements:
  * 1. Ultra-Low Calibrated Opacity (0.026 - 0.038):
- *    - Faint, delicate, atmospheric background watermark.
- *    - Absolutely ZERO visual clutter, lines never feel "too visible".
+ * - Faint, delicate, atmospheric background watermark.
+ * - Absolutely ZERO visual clutter, lines never feel "too visible".
  * 2. Real-Time Scroll-Driven Line Animations (while scrolling to bottom):
- *    - Dynamic current flow: River streams and suta dashed threads physically surge
- *      downward along the path in synchronization with scroll velocity and position.
- *    - The Grand Lifeline Thread ("জাতীয় বিতর্ক সুতা"): A continuous path that progressively
- *      DRAWS DOWNWARD from northern Tetulia (y=100) through Jamuna (y=620), Goalondo (y=1860),
- *      Chandpur (y=2180), to Bay of Bengal (y=3740) as the user scrolls from 0% to 100%.
- *    - Luminous Traveling Circuit Tracer ("যুক্তির আলোকবিন্দু"): An illuminated glowing node
- *      that travels down the river course in real time along with the scroll position.
+ * - Dynamic current flow: River streams and suta dashed threads physically surge
+ * downward along the path in synchronization with scroll velocity and position.
+ * - The Grand Lifeline Thread ("জাতীয় বিতর্ক সুতা"): A continuous path that progressively
+ * DRAWS DOWNWARD from northern Tetulia (y=100) through Jamuna (y=620), Goalondo (y=1860),
+ * Chandpur (y=2180), to Bay of Bengal (y=3740) as the user scrolls from 0% to 100%.
+ * - Luminous Traveling Circuit Tracer ("যুক্তির আলোকবিন্দু"): An illuminated glowing node
+ * that travels down the river course in real time along with the scroll position.
  * 3. Confluence Illumination on Viewport Proximity (Goalondo, Chandpur, Lower Meghna).
  */
-
 const DIVISION_CIRCUIT_NODES = [
   { id: "Dhaka", nameBn: "ঢাকা", nameEn: "DHAKA", x: 680, y: 880, coord: "23°42'N 90°24'E" },
   { id: "Chattogram", nameBn: "চট্টগ্রাম", nameEn: "CHATTOGRAM", x: 990, y: 1140, coord: "22°20'N 91°50'E" },
@@ -69,10 +68,8 @@ function SutaMapBackdrop() {
           </linearGradient>
         </defs>
 
-        {/* ================================================================= */}
         {/* 1. AUTHENTIC CARTOGRAPHIC PARALLELS & MERIDIANS (COORDINATE GRID) */}
-        {/* Faint, minimal guide lines with zero distracting text clutter      */}
-        {/* ================================================================= */}
+        {/* Faint, minimal guide lines with zero distracting text clutter */}
 
         {/* 26°00' N Parallel (Northern Frontier / Tetulia) */}
         <line x1="30" y1="280" x2="1410" y2="280" stroke="currentColor" strokeWidth="0.4" strokeDasharray="4 12" opacity="0.22" />
@@ -100,9 +97,7 @@ function SutaMapBackdrop() {
         <line x1="720" y1="100" x2="720" y2="3700" stroke="currentColor" strokeWidth="0.6" strokeDasharray="5 12" opacity="0.30" />
         <line x1="1160" y1="100" x2="1160" y2="3700" stroke="currentColor" strokeWidth="0.4" strokeDasharray="3 14" opacity="0.22" />
 
-        {/* ================================================================= */}
-        {/* 2. AUTHENTIC 8-DIVISION MAP WATERMARK OF BANGLADESH                */}
-        {/* ================================================================= */}
+        {/* 2. AUTHENTIC 8-DIVISION MAP WATERMARK OF BANGLADESH */}
         <g
           id="bangladesh-national-divisions-watermark"
           transform="translate(190, 200) scale(0.68)"
@@ -122,9 +117,7 @@ function SutaMapBackdrop() {
           ))}
         </g>
 
-        {/* ================================================================= */}
-        {/* 3. 8 DIVISIONAL CIRCUIT HUBS & CONNECTING DEBATE THREADS ("সুতা")  */}
-        {/* ================================================================= */}
+        {/* 3. 8 DIVISIONAL CIRCUIT HUBS & CONNECTING DEBATE THREADS ("সুতা") */}
         <g className="text-[#4374DA]/[0.07] dark:text-[#96CCDE]/[0.09]">
           <line x1="680" y1="880" x2="440" y2="720" stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 6" />
           <line x1="680" y1="880" x2="500" y2="1060" stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 6" />
@@ -143,10 +136,8 @@ function SutaMapBackdrop() {
           </g>
         ))}
 
-        {/* ================================================================= */}
-        {/* 4. SCROLL-ANIMATED RIVERINE ARTERIES & SUTA LIFELINES             */}
-        {/* Pure riverine vectors with zero distracting text bleed-through   */}
-        {/* ================================================================= */}
+        {/* 4. SCROLL-ANIMATED RIVERINE ARTERIES & SUTA LIFELINES */}
+        {/* Pure riverine vectors with zero distracting text bleed-through */}
 
         {/* River 1: TEESTA & BRAHMAPUTRA / JAMUNA (তিস্তা ও যমুনা নদী অববাহিকা) */}
         <path
@@ -278,9 +269,7 @@ function SutaMapBackdrop() {
           opacity="0.28"
         />
 
-        {/* ================================================================= */}
-        {/* 5. THE CONTINUOUS NATIONAL "সুতা" (DRAWS DOWN AS YOU SCROLL)      */}
-        {/* ================================================================= */}
+        {/* 5. THE CONTINUOUS NATIONAL "সুতা" (DRAWS DOWN AS YOU SCROLL) */}
         <path
           ref={lifelinePathRef}
           d="M 420 120 
@@ -297,9 +286,7 @@ function SutaMapBackdrop() {
           className="opacity-[0.14]"
         />
 
-        {/* ================================================================= */}
-        {/* 6. CARTOGRAPHIC COMPASS ROSE & SCALE BAR                           */}
-        {/* ================================================================= */}
+        {/* 6. CARTOGRAPHIC COMPASS ROSE & SCALE BAR */}
         <g transform="translate(1310, 1840)" className="text-[#006A4E]/[0.06] dark:text-[#96CCDE]/[0.08] hidden md:block">
           <circle cx="0" cy="0" r="50" stroke="currentColor" strokeWidth="0.4" strokeDasharray="3 4" fill="none" />
           <circle cx="0" cy="0" r="36" stroke="currentColor" strokeWidth="0.3" fill="none" />
@@ -315,9 +302,7 @@ function SutaMapBackdrop() {
           <line x1="60" y1="-1.5" x2="60" y2="1.5" stroke="currentColor" strokeWidth="0.4" />
           <line x1="120" y1="-2" x2="120" y2="2" stroke="currentColor" strokeWidth="0.6" />
         </g>
-        {/* ================================================================= */}
         {/* 7. BANGLADESHI CULTURAL HANDWORK: NAKSHI KANTHA, JAMDANI & SHAPLA */}
-        {/* ================================================================= */}
         {/* Double-stitched Nakshi Kantha running-stitch tracks */}
         <path
           d="M 392 125 C 428 285, 490 445, 508 625 C 528 805, 568 985, 598 1185 C 618 1345, 648 1485, 688 1625"

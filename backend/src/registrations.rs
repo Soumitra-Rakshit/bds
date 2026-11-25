@@ -41,14 +41,27 @@ fn generate_hex_secret() -> String {
 pub struct RegistrationRecord {
     #[serde(default)]
     pub id: String,
+    #[serde(default)]
     pub reference_code: String,
     #[serde(default)]
+    pub tournament_id: Option<String>,
+    #[serde(default)]
     pub tournament_title: Option<String>,
+    #[serde(default)]
+    pub form_title: Option<String>,
+    #[serde(default)]
+    pub form_phase: Option<String>,
+    #[serde(default)]
     pub team_name: String,
+    #[serde(default)]
     pub institution: String,
+    #[serde(default)]
     pub division: String,
+    #[serde(default)]
     pub team_leader_name: String,
+    #[serde(default)]
     pub leader_email: String,
+    #[serde(default)]
     pub leader_phone: String,
     #[serde(default)]
     pub speaker_2_name: String,
@@ -363,6 +376,90 @@ pub async fn get_registrations(
     .into_response()
 }
 
+fn is_valid_email(raw: &str) -> bool {
+    let s = raw.trim();
+    if s.is_empty() || s.contains(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = s.split_once('@') else {
+        return false;
+    };
+    !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.') && domain.len() >= 3
+}
+
+fn is_valid_phone(raw: &str) -> bool {
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '(' | ')'))
+        .collect();
+    if cleaned.is_empty() {
+        return false;
+    }
+    let digits = cleaned.strip_prefix('+').unwrap_or(&cleaned);
+    if !(7..=15).contains(&digits.len()) || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let bd_local = if let Some(rest) = cleaned.strip_prefix("+880") {
+        rest
+    } else if let Some(rest) = cleaned.strip_prefix("880") {
+        rest
+    } else {
+        digits
+    };
+    if bd_local.starts_with("01") {
+        return bd_local.len() == 11
+            && matches!(bd_local.as_bytes().get(2), Some(b'3'..=b'9'));
+    }
+    true
+}
+
+fn is_valid_number(raw: &str) -> bool {
+    raw.trim().parse::<f64>().is_ok_and(|n| n.is_finite())
+}
+
+fn is_valid_http_url(raw: &str) -> bool {
+    Url::parse(raw.trim())
+        .is_ok_and(|u| u.scheme() == "http" || u.scheme() == "https")
+}
+
+fn is_valid_date(raw: &str) -> bool {
+    let s = raw.trim();
+    let parts: Vec<&str> = s.split('-').collect();
+    parts.len() == 3
+        && parts[0].len() == 4
+        && parts[1].len() == 2
+        && parts[2].len() == 2
+        && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit()))
+}
+
+fn is_valid_time(raw: &str) -> bool {
+    let s = raw.trim();
+    let parts: Vec<&str> = s.split(':').collect();
+    (parts.len() == 2 || parts.len() == 3)
+        && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_digit()))
+}
+
+fn validate_field_value(field_type: &str, value: &str, label: &str) -> Result<(), String> {
+    if value.trim().is_empty() {
+        return Ok(());
+    }
+    let ok = match field_type {
+        "email" => is_valid_email(value),
+        "tel" => is_valid_phone(value),
+        "number" => is_valid_number(value),
+        "url" => is_valid_http_url(value),
+        "date" => is_valid_date(value),
+        "time" => is_valid_time(value),
+        _ => true,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("Invalid {field_type} format for \"{label}\"."))
+    }
+}
+
 pub async fn post_registration(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -412,18 +509,114 @@ pub async fn post_registration(
         }
     };
 
-    if record.team_name.trim().is_empty()
-        || record.team_leader_name.trim().is_empty()
-        || record.leader_email.trim().is_empty()
-    {
+    let has_identifying_field = !record.team_name.trim().is_empty()
+        || !record.team_leader_name.trim().is_empty()
+        || !record.leader_email.trim().is_empty()
+        || !record.leader_phone.trim().is_empty()
+        || !record.institution.trim().is_empty();
+    let has_custom_answers = record
+        .custom_answers
+        .as_ref()
+        .and_then(|v| v.as_object())
+        .is_some_and(|obj| !obj.is_empty());
+
+    if !has_identifying_field && !has_custom_answers {
         return (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({
                 "success": false,
-                "error": "Team name, leader name, and leader email are required."
+                "error": "Please fill in the required registration fields."
             })),
         )
             .into_response();
+    }
+
+    if !record.leader_email.trim().is_empty() && !is_valid_email(&record.leader_email) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Please enter a valid email address."
+            })),
+        )
+            .into_response();
+    }
+    if !record.leader_phone.trim().is_empty() && !is_valid_phone(&record.leader_phone) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Please enter a valid phone number."
+            })),
+        )
+            .into_response();
+    }
+
+    // Validate dynamic custom_answers against the event's form schema if available
+    let cms_snap = state.cms_state.read_store().await;
+    if let Some(tournaments) = cms_snap
+        .data
+        .as_ref()
+        .and_then(|d| d.get("tournaments"))
+        .and_then(|v| v.as_array())
+    {
+        let matched = tournaments.iter().find(|t| {
+            let id_match = record
+                .tournament_id
+                .as_deref()
+                .is_some_and(|tid| t.get("id").and_then(|v| v.as_str()) == Some(tid));
+            let title_match = record.tournament_title.as_deref().is_some_and(|tt| {
+                t.get("title")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|s| s.eq_ignore_ascii_case(tt.trim()))
+            });
+            id_match || title_match
+        });
+
+        if let Some(tournament) = matched {
+            let phase = record
+                .form_phase
+                .as_deref()
+                .or_else(|| tournament.get("activeFormType").and_then(|v| v.as_str()))
+                .unwrap_or("pre_registration");
+            let form_key = if phase == "slot_confirmation" {
+                "slotConfirmationForm"
+            } else {
+                "preRegForm"
+            };
+            if let Some(fields) = tournament
+                .get(form_key)
+                .and_then(|f| f.get("fields"))
+                .and_then(|v| v.as_array())
+            {
+                for f in fields {
+                    if f.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
+                        continue;
+                    }
+                    let f_type = f.get("type").and_then(|v| v.as_str()).unwrap_or("text");
+                    let f_label = f.get("label").and_then(|v| v.as_str()).unwrap_or("Field");
+                    let f_key = f.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                    let val_opt = match f_key {
+                        "leaderEmail" => Some(record.leader_email.as_str()),
+                        "leaderPhone" => Some(record.leader_phone.as_str()),
+                        _ => record
+                            .custom_answers
+                            .as_ref()
+                            .and_then(|ca| ca.get(f_label))
+                            .and_then(|v| v.as_str()),
+                    };
+                    if let Some(val) = val_opt {
+                        if let Err(msg) = validate_field_value(f_type, val, f_label) {
+                            return (
+                                StatusCode::BAD_REQUEST,
+                                Json(serde_json::json!({ "success": false, "error": msg })),
+                            )
+                                .into_response();
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if record.id.trim().is_empty() {

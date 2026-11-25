@@ -73,7 +73,7 @@ export default function BlurUpImage({
 
   return (
     <div className={`blur-up-container ${containerClassName}`}>
-      {/* ⚡ Perceived Performance: Left-to-Right Shimmer (Only rendered during actual network loading) */}
+      {/* Perceived Performance: Left-to-Right Shimmer (Only rendered during actual network loading) */}
       {!isLoaded && (
         <div
           aria-hidden="true"
@@ -81,7 +81,7 @@ export default function BlurUpImage({
         />
       )}
 
-      {/* 🌊 Progressive Blur-Up Image (Falls back to Official BDS Default Cover if missing/error) */}
+      {/* Progressive Blur-Up Image (Falls back to Official BDS Default Cover if missing/error) */}
       <img
         ref={imgRef}
         src={finalSrc}

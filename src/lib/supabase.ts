@@ -24,10 +24,13 @@ export const supabase = isSupabaseConfigured
 export interface RegistrationRecord {
   id?: string;
   reference_code: string;
+  tournament_id?: string;
   tournament_title?: string;
+  form_title?: string;
+  form_phase?: "pre_registration" | "slot_confirmation";
   team_name: string;
   institution: string;
-  division: "Open" | "IC" | "IS" | "ISC" | "ISC Open";
+  division: string;
   team_leader_name: string;
   leader_email: string;
   leader_phone: string;
@@ -54,7 +57,13 @@ export async function submitRegistration(data: Omit<RegistrationRecord, "id" | "
     if (res.ok && json?.success) {
       return { success: true, refCode: json.refCode || data.reference_code };
     }
-  } catch {
+    if (res.status >= 400 && res.status < 500) {
+      throw new Error(json?.error || "Please check your form details and try again.");
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message && !err.message.toLowerCase().includes("fetch")) {
+      throw err;
+    }
     // Fallback to Supabase / local buffer if Rust backend is unreachable
   }
 

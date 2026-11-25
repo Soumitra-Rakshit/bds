@@ -13,28 +13,24 @@ const PortalContext = createContext<PortalContextType>({
   setIsAdminPortal: () => {},
 });
 
+export function isAdminHostname(host: string): boolean {
+  const normalized = host.toLowerCase();
+  const configuredDomain = process.env.NEXT_PUBLIC_ADMIN_DOMAIN?.trim().toLowerCase();
+  return (
+    normalized.startsWith("desk.") ||
+    normalized.startsWith("admin.") ||
+    normalized.startsWith("executive.") ||
+    (Boolean(configuredDomain) && normalized === configuredDomain)
+  );
+}
+
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isAdminPortal, setIsAdminPortal] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      const isSub =
-        host.startsWith("desk.") ||
-        host.startsWith("admin.") ||
-        host.startsWith("executive.");
-      const hasParam = window.location.search.includes("subdomain=desk");
-      const isPath =
-        pathname.startsWith("/admin") ||
-        pathname.startsWith("/desk") ||
-        pathname.startsWith("/admin-cloaked");
-
-      if (isSub || hasParam || isPath) {
-        setIsAdminPortal(true);
-      } else {
-        setIsAdminPortal(false);
-      }
+      setIsAdminPortal(isAdminHostname(window.location.hostname));
     }
   }, [pathname]);
 

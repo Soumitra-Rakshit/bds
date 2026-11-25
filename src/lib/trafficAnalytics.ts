@@ -3,7 +3,6 @@
  * Institutional Traffic Analytics Engine
  * Tracks page hits, unique visits, device metrics, regional distribution, and referral channels.
  */
-
 import { sendTrafficPing } from "./trafficClient";
 
 export interface PageHit {
@@ -64,15 +63,13 @@ export const INITIAL_TRAFFIC_SUMMARY: TrafficSummary = {
 };
 
 /**
- * Record a page hit by dispatching to the server telemetry pipeline
- */
+ * Record a page hit by dispatching to the server telemetry pipeline */
 export function recordTrafficHit(path: string) {
   sendTrafficPing(path, false);
 }
 
 /**
- * Synchronous fallback summary for immediate render before network responds
- */
+ * Synchronous fallback summary for immediate render before network responds */
 export function getTrafficAnalytics(timeRange: "today" | "7d" | "30d" | "all" = "7d"): TrafficSummary {
   return INITIAL_TRAFFIC_SUMMARY;
 }

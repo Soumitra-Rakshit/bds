@@ -1,6 +1,6 @@
 "use client";
 
-import type { CircuitTournamentItem } from "@/content/siteContent";
+import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteContent";
 
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -216,7 +216,7 @@ export default function HomePage() {
 
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
-      {/* 🧵 Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
+      {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
       <SutaMapBackdrop />
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
@@ -404,13 +404,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 🧵 SUTA (CONNECTING THREAD) CURVEY BRIDGE: HERO -> OFFICIAL BULLETINS */}
+      {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: HERO -> OFFICIAL BULLETINS */}
       <SectionCurveyBridge title="Official Bulletins" theme="blue" />
 
-      {/* OFFICIAL NOTICES & CIRCULARS (DUDS-INSPIRED ARCHITECTURAL SURFACE & SMOOTH ANIMATIONS) */}
+      {/* OFFICIAL NOTICES & CIRCULARS (Editorial-INSPIRED ARCHITECTURAL SURFACE & SMOOTH ANIMATIONS) */}
       {displayedNotices.length > 0 && (
         <section className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
-          {/* Architectural Dot-Matrix Grid Pattern (DUDS-Inspired) */}
+          {/* Architectural Dot-Matrix Grid Pattern (Editorial-Inspired) */}
           <div
             className="absolute inset-0 opacity-[0.14] dark:opacity-[0.12] pointer-events-none bg-[radial-gradient(#4374DA_1px,transparent_1px)] dark:bg-[radial-gradient(#96CCDE_1px,transparent_1px)] [background-size:24px_24px]"
             aria-hidden="true"
@@ -533,7 +533,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 🧵 SUTA (CONNECTING THREAD) CURVEY BRIDGE: NOTICES -> TOURNAMENTS */}
+      {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: NOTICES -> TOURNAMENTS */}
       <SectionCurveyBridge title="Debate Calendar" theme="green" />
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
@@ -634,29 +634,6 @@ export default function HomePage() {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     containerClassName="w-full h-full"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-                  {/* Top Badges */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5 pointer-events-none">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {tournament.categories.slice(0, 2).map((cat) => (
-                        <span
-                          key={cat}
-                          className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md bg-black/65 text-white border border-white/20"
-                        >
-                          {cat}
-                        </span>
-                      ))}
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md bg-[#293581]/90 text-white border border-white/20">
-                        {tournament.format}
-                      </span>
-                    </div>
-
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md bg-black/65 text-emerald-300 border border-emerald-400/30 flex items-center gap-1 shrink-0">
-                      <CheckCircle className="w-3 h-3 text-emerald-400" />
-                      <span>Verified</span>
-                    </span>
-                  </div>
                 </div>
 
                 {/* Title & Host */}
@@ -671,6 +648,15 @@ export default function HomePage() {
 
                 {/* Metadata Box */}
                 <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                      <Tag className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Category &amp; Format:</span>
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                      {tournament.categories.join(", ")} • {tournament.format || "AP"}
+                    </span>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <MapPin className="w-3.5 h-3.5 text-slate-400" />
@@ -736,16 +722,31 @@ export default function HomePage() {
 
                   return (
                     <>
-                      {/* 1. BDS Tournaments Native Registration Form Modal */}
+                      {/* 1. BDS Tournaments Registration (External Link if provided, otherwise Native Form) */}
                       {isBdsPreRegOpen && (
-                        <button
-                          type="button"
-                          onClick={() => openPreRegisterModal(tournament.title)}
-                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
-                        >
-                          <span>Pre-Register</span>
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        </button>
+                        tournament.preRegUrl &&
+                        !tournament.isPreRegTba &&
+                        tournament.preRegUrl.trim() !== "" &&
+                        tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
+                          <a
+                            href={tournament.preRegUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
+                          >
+                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openPreRegisterModal(tournament.title)}
+                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
+                          >
+                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </button>
+                        )
                       )}
 
                       {/* 2. Circuit External Registration Link */}
@@ -799,7 +800,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 🧵 SUTA (CONNECTING THREAD) CURVEY BRIDGE: TOURNAMENTS -> ABOUT */}
+      {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: TOURNAMENTS -> ABOUT */}
       <SectionCurveyBridge title="About the Society" theme="blue" />
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
@@ -952,7 +953,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 🧵 SUTA (CONNECTING THREAD) CURVEY BRIDGE: ABOUT -> LEADERSHIP */}
+      {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: ABOUT -> LEADERSHIP */}
       <SectionCurveyBridge title="Leadership" theme="green" />
 
       {/* EXECUTIVE COMMITTEE 2026–27: REFINED MOBILE, TAB & PC EDITORIAL SHOWCASE */}

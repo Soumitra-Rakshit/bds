@@ -1,7 +1,6 @@
-/* ==========================================================================
-   BDS Executive CMS — Ghost Admin / Payload CMS Monochrome Editorial Theme
-   Strictly scoped to #bds-admin-portal / .wpa (never affects public pages).
-   ========================================================================== */
+/* BDS Executive CMS — Ghost Admin / Payload CMS Monochrome Editorial Theme */
+/* Strictly scoped to #bds-admin-portal / .wpa (never affects public pages). */
+/* ========================================================================== */
 
 html body:has(#bds-admin-portal),
 html.dark body:has(#bds-admin-portal) {
@@ -50,13 +49,12 @@ html.dark body:has(#bds-admin-portal) {
   flex-direction: column;
   background: var(--wp-bg);
   color: var(--wp-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, var(--font-kalpurush), var(--font-noto-bengali), sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, var(--font-noto-bengali), var(--font-kalpurush), sans-serif;
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Top Header Bar ---------- */
 .wpa-bar {
   flex: none;
   height: 52px;
@@ -244,7 +242,6 @@ html.dark body:has(#bds-admin-portal) {
   color: var(--wp-red);
 }
 
-/* ---------- Body / Sidebar ---------- */
 .wpa-body { flex: 1; min-height: 0; display: flex; }
 
 .wpa-side {
@@ -260,7 +257,6 @@ html.dark body:has(#bds-admin-portal) {
 }
 @media (min-width: 1024px) { .wpa-side { display: flex; } }
 
-/* ---------- Inline Header Search ---------- */
 .wpa-search-wrap {
   position: relative;
   display: flex;
@@ -374,7 +370,6 @@ html.dark body:has(#bds-admin-portal) {
   color: var(--wp-muted);
 }
 
-/* ---------- Navigation ---------- */
 .wpa-nav-list {
   position: relative;
   padding-bottom: 12px;
@@ -514,7 +509,6 @@ html.dark body:has(#bds-admin-portal) {
   margin-top: 3px;
 }
 
-/* ---------- Mobile Drawer ---------- */
 @keyframes wpaSlideRight {
   from { transform: translate3d(-100%, 0, 0); }
   to { transform: translate3d(0, 0, 0); }
@@ -610,7 +604,6 @@ html.dark body:has(#bds-admin-portal) {
 }
 .wpa-drawer-actions button:hover { background: var(--wp-surface); color: var(--wp-text); }
 
-/* ---------- Main Workspace ---------- */
 body:has(#bds-admin-portal) main.wpa-main {
   flex: 1;
   min-width: 0;
@@ -625,7 +618,6 @@ body:has(#bds-admin-portal) main.wpa-main {
 }
 .wpa-main > * + * { margin-top: 20px; }
 
-/* ---------- Targeted Remap for Legacy Dark Inline Views ---------- */
 .wpa .bg-\[\#0B1528\],
 .wpa .bg-\[\#0A101D\],
 .wpa .bg-\[\#070D18\],
@@ -761,7 +753,6 @@ body:has(#bds-admin-portal) main.wpa-main {
 .wpa .border-blue-400,
 .wpa .border-purple-500\/30 { border-color: var(--wp-blue-border) !important; }
 
-/* ---------- Crisp Utilitarian Geometry ---------- */
 .wpa .rounded { border-radius: 4px !important; }
 .wpa .rounded-md,
 .wpa .rounded-lg,
@@ -797,7 +788,6 @@ body:has(#bds-admin-portal) main.wpa-main {
   box-shadow: var(--wp-shadow-xs);
 }
 
-/* ---------- Form Controls ---------- */
 .wpa input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.wpa-cmd-input):not(.wpa-search-input),
 .wpa select,
 .wpa textarea {
@@ -850,7 +840,6 @@ body:has(#bds-admin-portal) main.wpa-main {
   outline-offset: 2px;
 }
 
-/* ---------- Tables ---------- */
 .wpa table {
   border-collapse: collapse;
   width: 100%;
@@ -872,7 +861,6 @@ body:has(#bds-admin-portal) main.wpa-main {
 .wpa .overflow-x-auto,
 .wpa [class*="overflow-x-"] { -webkit-overflow-scrolling: touch; }
 
-/* ---------- Modals & Overlays ---------- */
 .wpa .fixed.inset-0[class*="bg-black"] {
   background-color: rgba(15, 23, 42, 0.35) !important;
   backdrop-filter: blur(3px) !important;
@@ -905,9 +893,8 @@ body:has(#bds-admin-portal) main.wpa-main {
   .wpa * { animation: none !important; transition: none !important; }
 }
 
-/* ==========================================================================
-   Editorial CMS Screen Primitives (.wp-*)
-   ========================================================================== */
+/* Editorial CMS Screen Primitives (.wp-*) */
+/* ========================================================================== */
 .wpa .wp-wrap { max-width: 1200px; }
 .wpa .wp-wrap > * + * { margin-top: 14px; }
 .wpa .wp-head {
@@ -1476,9 +1463,8 @@ body:has(#bds-admin-portal) main.wpa-main {
   }
 }
 
-/* ==========================================================================
-   BDS Executive Login — Minimalist Monochrome
-   ========================================================================== */
+/* BDS Executive Login — Minimalist Monochrome */
+/* ========================================================================== */
 @keyframes bdsVaultShake {
   0%, 100% { transform: translate3d(0, 0, 0); }
   20% { transform: translate3d(-6px, 0, 0); }

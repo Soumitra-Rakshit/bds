@@ -22,6 +22,7 @@ import {
   SUPPORTED_CURRENCIES,
   formatFeeString,
   sanitizeFeeDisplay,
+  getActiveEventForm,
 } from "@/content/siteContent";
 import {
   Users,
@@ -93,6 +94,12 @@ export default function TournamentsPage() {
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
   const desktopSearchInputRef = React.useRef<HTMLInputElement>(null);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
+  const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
+  const handleMobileCardFlip = (id: string) => {
+    if (typeof window === "undefined" || window.innerWidth >= 1024) return;
+    haptics.light();
+    setFlippedCardId((prev) => (prev === id ? null : id));
+  };
   const [isSubmitModalRendered, setIsSubmitModalRendered] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -153,6 +160,9 @@ export default function TournamentsPage() {
       isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
       preRegUrl: t.preRegUrl || "",
       isPreRegTba: Boolean(t.isPreRegTba),
+      activeFormType: t.activeFormType,
+      preRegForm: t.preRegForm,
+      slotConfirmationForm: t.slotConfirmationForm,
     }));
 
     const circuitItems = (circuitTournaments || []).filter(
@@ -592,7 +602,7 @@ export default function TournamentsPage() {
           </button>
         </div>
 
-        {/* 🎯 UNIFIED FILTER & SEARCH BAR (Side-by-Side Filters, Upcoming/Past Toggle, and Search) */}
+        {/* UNIFIED FILTER & SEARCH BAR (Side-by-Side Filters, Upcoming/Past Toggle, and Search) */}
         <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Row 1: Primary Controls (Filters + Upcoming/Past + Mobile Cards/Grid + Mobile Search Icon) */}
@@ -878,37 +888,6 @@ export default function TournamentsPage() {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     containerClassName="w-full h-full"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5 pointer-events-none">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {getTournamentCategories(tournament).slice(0, 2).map((cat) => (
-                        <span
-                          key={cat}
-                          className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md bg-black/65 text-white border border-white/20"
-                        >
-                          {cat}
-                        </span>
-                      ))}
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md bg-[#293581]/90 text-white border border-white/20">
-                        {tournament.format}
-                      </span>
-                    </div>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-md bg-black/65 border flex items-center gap-1 shrink-0 ${
-                        tournament.status === "Verified" || tournament.status === "Pre-Registration Open"
-                          ? "text-emerald-300 border-emerald-400/30"
-                          : "text-amber-300 border-amber-400/30"
-                      }`}
-                    >
-                      {tournament.status === "Verified" || tournament.status === "Pre-Registration Open" ? (
-                        <CheckCircle className="w-3 h-3 text-emerald-400" />
-                      ) : (
-                        <Clock className="w-3 h-3 text-amber-400" />
-                      )}
-                      <span>{tournament.status === "Pre-Registration Open" ? "Pre-Reg Open" : tournament.status}</span>
-                    </span>
-                  </div>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
@@ -943,7 +922,10 @@ export default function TournamentsPage() {
               )}
 
               <div>
-                <h2 className="text-lg sm:text-xl font-bold font-editorial-en tracking-tight group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors line-clamp-2">
+                <h2
+                  onClick={() => handleMobileCardFlip(tournament.id)}
+                  className="text-lg sm:text-xl font-bold font-editorial-en tracking-tight group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors line-clamp-2 cursor-pointer lg:cursor-default"
+                >
                   <span>{tournament.title}</span>
                 </h2>
                 <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
@@ -952,6 +934,15 @@ export default function TournamentsPage() {
               </div>
 
               <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2 p-3.5 bg-slate-50/90 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                    <Tag className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Category &amp; Format:</span>
+                  </span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                    {getTournamentCategories(tournament).join(", ")} • {tournament.format || "AP"}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
@@ -1029,16 +1020,31 @@ export default function TournamentsPage() {
 
                 return (
                   <>
-                    {/* 1. BDS Tournaments Native Registration Form Modal */}
+                    {/* 1. BDS Tournaments Registration (External Link if provided, otherwise Native Form) */}
                     {isBdsPreRegOpen && (
-                      <button
-                        type="button"
-                        onClick={() => openPreRegisterModal(tournament.title)}
-                        className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
-                      >
-                        <span>Pre-Register</span>
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
+                      tournament.preRegUrl &&
+                      !tournament.isPreRegTba &&
+                      tournament.preRegUrl.trim() !== "" &&
+                      tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
+                        <a
+                          href={tournament.preRegUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
+                        >
+                          <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openPreRegisterModal(tournament.title)}
+                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
+                        >
+                          <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                        </button>
+                      )
                     )}
 
                     {/* 2. Circuit External Registration Link (e.g. Google Form) */}

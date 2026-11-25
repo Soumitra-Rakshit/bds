@@ -10,14 +10,13 @@ import { haptics } from "@/lib/haptics";
  *
  * Upgrades:
  * 1. Ultra-Low Opacity Background Orbit Lines (text-[#4374DA]/[0.045]):
- *    - Faint, non-distracting, delicate guide lines passing cleanly behind the crest.
+ * - Faint, non-distracting, delicate guide lines passing cleanly behind the crest.
  * 2. Elevated Word Works:
- *    - Curated, prestigious Bengali debate terms reflecting parliamentary debate and democratic thought.
- *    - Water-drop liquid glass styling with delicate category indicator beads.
- *    - Interactive click-to-cycle with smooth motion blur settling.
+ * - Curated, prestigious Bengali debate terms reflecting parliamentary debate and democratic thought.
+ * - Water-drop liquid glass styling with delicate category indicator beads.
+ * - Interactive click-to-cycle with smooth motion blur settling.
  * 3. Independent BDS Logo at centerpiece (z-30).
  */
-
 export interface DebateTermItem {
   text: string;
   category: "political" | "society" | "moral" | "philosophy" | "speaker" | "logic" | "format";
@@ -211,9 +210,7 @@ function BangladeshWaterPortrait({
           : "w-full min-h-[400px] sm:min-h-[460px] lg:min-h-[510px]"
       } ${className}`}
     >
-      {/* ================================================================= */}
-      {/* 1. SOFT AMBIENT AIRY GLOW (ULTRA LOW OPACITY, ZERO CONGESTION)     */}
-      {/* ================================================================= */}
+      {/* 1. SOFT AMBIENT AIRY GLOW (ULTRA LOW OPACITY, ZERO CONGESTION) */}
       <div
         className="absolute inset-0 pointer-events-none -z-10 flex items-center justify-center overflow-visible"
         aria-hidden="true"
@@ -221,10 +218,8 @@ function BangladeshWaterPortrait({
         <div className="absolute w-[300px] h-[300px] sm:w-[380px] sm:h-[380px] lg:w-[450px] lg:h-[450px] rounded-full bg-gradient-to-tr from-[#4374DA]/[0.05] via-[#96CCDE]/[0.06] to-[#293581]/[0.04] dark:from-[#4374DA]/[0.08] dark:via-[#96CCDE]/[0.06] dark:to-[#0D182E]/[0.08] blur-3xl opacity-60" />
       </div>
 
-      {/* ================================================================= */}
-      {/* 🌊 RADIATING CONCENTRIC WATER-RIPPLE WAVES EMANATING FROM BEHIND LOGO */}
+      {/* RADIATING CONCENTRIC WATER-RIPPLE WAVES EMANATING FROM BEHIND LOGO */}
       {/* Very low default opacity (barely visible), smoothly increases on hover, zero harsh borders */}
-      {/* ================================================================= */}
       <div
         className="absolute inset-0 pointer-events-none flex items-center justify-center -z-10 overflow-visible opacity-[0.14] group-hover/crest:opacity-[0.38] transition-opacity duration-700 ease-out"
         aria-hidden="true"
@@ -245,9 +240,7 @@ function BangladeshWaterPortrait({
         <div className="absolute w-[340px] h-[340px] sm:w-[430px] sm:h-[430px] lg:w-[500px] lg:h-[500px] rounded-full border border-[#4374DA]/15 dark:border-[#96CCDE]/20 animate-water-ripple-4 pointer-events-none" />
       </div>
 
-      {/* ================================================================= */}
-      {/* 2. FAINT, DELICATE BACKGROUND ORBITS & THREADS (NOT TOO VISIBLE)   */}
-      {/* ================================================================= */}
+      {/* 2. FAINT, DELICATE BACKGROUND ORBITS & THREADS (NOT TOO VISIBLE) */}
       <div
         className="absolute inset-0 pointer-events-none flex items-center justify-center -z-10 overflow-visible"
         aria-hidden="true"
@@ -287,9 +280,7 @@ function BangladeshWaterPortrait({
         </svg>
       </div>
 
-      {/* ================================================================= */}
-      {/* 3. 7 ELEVATED BENGALI DEBATE WORD CAPSULES (BESPOKE WORD WORKS)    */}
-      {/* ================================================================= */}
+      {/* 3. 7 ELEVATED BENGALI DEBATE WORD CAPSULES (BESPOKE WORD WORKS) */}
       {ORBIT_SLOTS.map((slot, idx) => {
         const poolIdx = slotIndices[idx] ?? idx;
         const item = BANGLA_DEBATE_TERMS_MASTER[poolIdx % BANGLA_DEBATE_TERMS_MASTER.length];
@@ -334,9 +325,7 @@ function BangladeshWaterPortrait({
         );
       })}
 
-      {/* ================================================================= */}
-      {/* 4. OFFICIAL INDEPENDENT BDS BRAND CREST (CENTERPIECE AT Z-30)     */}
-      {/* ================================================================= */}
+      {/* 4. OFFICIAL INDEPENDENT BDS BRAND CREST (CENTERPIECE AT Z-30) */}
       <button
         type="button"
         data-haptic="medium"

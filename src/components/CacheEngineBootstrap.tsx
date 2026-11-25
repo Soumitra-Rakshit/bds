@@ -1,21 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { isAdminHostname } from "@/context/PortalContext";
 
 export default function CacheEngineBootstrap() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
     const host = window.location.hostname.toLowerCase();
-    const path = window.location.pathname;
-    const isAdmin =
-      path.startsWith("/admin") ||
-      path.startsWith("/desk") ||
-      path.startsWith("/admin-cloaked") ||
-      host.startsWith("desk.") ||
-      host.startsWith("admin.") ||
-      host.startsWith("executive.") ||
-      window.location.search.includes("subdomain=desk");
+    const isAdmin = isAdminHostname(host);
 
     if (isAdmin) return;
 
