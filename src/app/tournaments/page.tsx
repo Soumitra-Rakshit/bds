@@ -2,7 +2,10 @@
 
 import { useSheetSwipe } from "@/lib/useSheetSwipe";
 import SegmentedToggle from "@/components/SegmentedToggle";
-import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
+import TournamentCameraShowcase, {
+  ShowcaseModeToggle,
+  ShowcaseMode,
+} from "@/components/TournamentCameraShowcase";
 
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -63,7 +66,7 @@ export default function TournamentsPage() {
   const { tournaments, circuitTournaments, addCircuitTournament, openPreRegisterModal } = useCMS();
   const [mounted, setMounted] = useState(false);
   const [timelineFilter, setTimelineFilter] = useState<"upcoming" | "past">("upcoming");
-  const [mobileViewMode, setMobileViewMode] = useState<"deck" | "grid">("deck");
+  const [viewMode, setViewMode] = useState<ShowcaseMode>("slide");
   const [selectedCats, setSelectedCats] = useState<string[]>(["all"]);
   const [selectedLocations, setSelectedLocations] = useState<string[]>(["all"]);
   const [selectedFormats, setSelectedFormats] = useState<string[]>(["all"]);
@@ -612,7 +615,7 @@ export default function TournamentsPage() {
                 type="button"
                 aria-label="Filters"
                 onClick={() => setShowMobileFilter((prev) => !prev)}
-                className={`h-[40px] min-w-[44px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer shrink-0 ${
+                className={`h-[38px] sm:h-[40px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer shrink-0 ${
                   activeFilterCount > 0
                     ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
                     : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
@@ -639,17 +642,22 @@ export default function TournamentsPage() {
                 ]}
               />
 
-              {/* Mobile & Tablet Cards / Grid Switcher + Expandable Search Icon */}
+              {/* Desktop View Mode Switcher (Slide & Grid only) */}
+              <div className="hidden lg:flex items-center">
+                <ShowcaseModeToggle
+                  value={viewMode === "cards" ? "slide" : viewMode}
+                  onChange={setViewMode}
+                  modes={["slide", "grid"]}
+                />
+              </div>
+
+              {/* Mobile & Tablet View Mode Switcher + Expandable Search Icon */}
               <div className="ml-auto lg:hidden flex items-center gap-2 shrink-0">
-                <SegmentedToggle
-                  ariaLabel="Calendar View Mode"
-                  size="xs"
-                  value={mobileViewMode}
-                  onChange={setMobileViewMode}
-                  options={[
-                    { value: "deck", label: "Cards" },
-                    { value: "grid", label: "Grid" },
-                  ]}
+                <ShowcaseModeToggle
+                  value={viewMode}
+                  onChange={setViewMode}
+                  modes={["slide", "cards", "grid"]}
+                  compact
                 />
 
                 <button
@@ -664,7 +672,7 @@ export default function TournamentsPage() {
                       setTimeout(() => mobileSearchInputRef.current?.focus(), 80);
                     }
                   }}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                  className={`bds-icon-shader-rim w-[38px] h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
                     isMobileSearchOpen || searchQuery.trim()
                       ? "btn-bds-primary shadow-sm"
                       : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-white/10"
@@ -689,7 +697,7 @@ export default function TournamentsPage() {
                     setIsDesktopSearchOpen(true);
                     setTimeout(() => desktopSearchInputRef.current?.focus(), 80);
                   }}
-                  className="w-10 h-10 rounded-full glass-surface-subtle bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl border border-slate-200/80 dark:border-white/12 flex items-center justify-center text-slate-600 dark:text-slate-200 hover:border-[#4374DA]/50 active:scale-95 transition-all shadow-[0_2px_10px_-3px_rgba(11,37,69,0.08)] cursor-pointer"
+                  className="bds-icon-shader-rim w-10 h-10 rounded-full glass-surface-subtle bg-white/80 dark:bg-white/[0.06] backdrop-blur-xl border border-slate-200/80 dark:border-white/12 flex items-center justify-center text-slate-600 dark:text-slate-200 hover:border-[#4374DA]/50 active:scale-95 transition-all shadow-[0_2px_10px_-3px_rgba(11,37,69,0.08)] cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -839,263 +847,17 @@ export default function TournamentsPage() {
         </div>
       </div>
 
-      {/* Mobile & Tablet Wallet Swipe Deck */}
-      {mobileViewMode === "deck" && filteredTournaments.length > 0 && (
-        <div className="lg:hidden -mt-3">
-          <TournamentSwipeDeck
-            tournaments={filteredTournaments}
-            todayStr={todayStr}
-            getTournamentEndDateKey={getTournamentEndDateKey}
-            onOpenPreRegister={openPreRegisterModal}
-          />
-        </div>
+      {/* Unified Camera Slide / Cards / Crosshair Grid Showcase */}
+      {filteredTournaments.length > 0 && (
+        <TournamentCameraShowcase
+          tournaments={filteredTournaments}
+          todayStr={todayStr}
+          getTournamentEndDateKey={getTournamentEndDateKey}
+          onOpenPreRegister={openPreRegisterModal}
+          mode={viewMode}
+          filterKey={`${timelineFilter}-${selectedCats.join(",")}-${selectedLocations.join(",")}-${selectedFormats.join(",")}-${startDateFilter}-${endDateFilter}-${searchQuery}`}
+        />
       )}
-
-      {/* Directory Grid */}
-      <div
-        className={`${
-          mobileViewMode === "deck" ? "hidden lg:grid" : "grid"
-        } grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6`}
-      >
-        {filteredTournaments.map((tournament: CircuitTournamentItem) => (
-          <div
-            key={tournament.id}
-            className="relative bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 gap-4 text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden group transition-all duration-300"
-          >
-            {/* Subtle Banner Ambient Glow */}
-            <img
-              src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-              alt=""
-              aria-hidden="true"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-              }}
-              style={{
-                maskImage:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
-                WebkitMaskImage:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
-              }}
-              className="absolute inset-0 w-full h-full max-w-none object-cover blur-[48px] saturate-[180%] scale-125 opacity-[0.20] dark:opacity-[0.30] pointer-events-none z-0"
-            />
-            <div className="relative z-10 space-y-4">
-              {true ? (
-                <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900">
-                  <BlurUpImage
-                    src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                    alt={tournament.title}
-                    fallbackText={tournament.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    containerClassName="w-full h-full"
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {getTournamentCategories(tournament).slice(0, 2).map((cat) => (
-                      <span
-                        key={cat}
-                        className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#4374DA]/10 text-[#293581] border border-[#4374DA]/20 dark:bg-[#4374DA]/20 dark:text-[#96CCDE] uppercase tracking-wider"
-                      >
-                        {cat}
-                      </span>
-                    ))}
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/10 uppercase tracking-wider">
-                      {tournament.format}
-                    </span>
-                  </div>
-                  <span
-                    className={`text-xs font-bold flex items-center gap-1 shrink-0 ${
-                      tournament.status === "Verified" || tournament.status === "Pre-Registration Open"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-amber-600 dark:text-[#96CCDE]"
-                    }`}
-                  >
-                    {tournament.status === "Verified" || tournament.status === "Pre-Registration Open" ? (
-                      <CheckCircle className="w-3.5 h-3.5" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5" />
-                    )}
-                    <span>{tournament.status === "Pre-Registration Open" ? "Pre-Reg Open" : tournament.status}</span>
-                  </span>
-                </div>
-              )}
-
-              <div>
-                <h2
-                  onClick={() => handleMobileCardFlip(tournament.id)}
-                  className="text-lg sm:text-xl font-bold font-editorial-en tracking-tight group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors line-clamp-2 cursor-pointer lg:cursor-default"
-                >
-                  <span>{tournament.title}</span>
-                </h2>
-                <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-                  Organized by: <strong className="text-slate-700 dark:text-slate-200 font-semibold">{tournament.organizer}</strong>
-                </div>
-              </div>
-
-              <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2 p-3.5 bg-slate-50/90 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <Tag className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Category &amp; Format:</span>
-                  </span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
-                    {getTournamentCategories(tournament).join(", ")} • {tournament.format || "AP"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Location:</span>
-                  </span>
-                  <div className="flex items-center gap-1 font-semibold text-right truncate">
-                    {tournament.isLocationTba || tournament.locationType === "TBA" ? (
-                      <span className="text-amber-600 dark:text-amber-400 font-bold">TBA</span>
-                    ) : tournament.locationType === "Online" ? (
-                      <span className="text-[#4374DA] dark:text-[#96CCDE] font-bold flex items-center gap-1">
-                        <Globe className="w-3.5 h-3.5 shrink-0" />
-                        <span>Online (Virtual)</span>
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-slate-800 dark:text-slate-200 truncate">
-                        <span className="truncate">
-                          {[tournament.venue, tournament.city].filter(Boolean).join(", ") || "Bangladesh"}
-                        </span>
-                        {tournament.venueMapUrl && (
-                          <a
-                            href={tournament.venueMapUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#4374DA] dark:text-[#96CCDE] hover:underline shrink-0 ml-1"
-                            title="Open Google Maps Location"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Schedule:</span>
-                  </span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
-                    {tournament.startDate ? formatDateRange(tournament.startDate, tournament.endDate) : tournament.dates}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <Trophy className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Registration Fee:</span>
-                  </span>
-                  <strong className={`text-right font-bold ${tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "text-amber-600 dark:text-amber-400" : "text-slate-800 dark:text-slate-200"}`}>
-                    {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : sanitizeFeeDisplay(tournament.teamFee || "TBA")}
-                  </strong>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <Users className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Total Slots:</span>
-                  </span>
-                  {tournament.isSlotsTba || String(tournament.totalSlots).toUpperCase() === "TBA" ? (
-                    <strong className="text-amber-600 dark:text-amber-400 font-bold text-right">TBA</strong>
-                  ) : (
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{tournament.totalSlots} Teams Cap</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Direct Action Links: Pre-Register Team & See the Event */}
-            <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
-              {(() => {
-                const endKey = getTournamentEndDateKey(tournament);
-                const isEnded = Boolean(endKey && endKey < todayStr);
-                const isBds = Boolean((tournament as any).isBds || tournament.organizer === "Bangladesh Debaters Society");
-                const isBdsPreRegOpen = !isEnded && isBds && tournament.status === "Pre-Registration Open";
-                const isCircuitPreReg = !isEnded && !isBds && Boolean(tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA");
-                const hasPreReg = isBdsPreRegOpen || isCircuitPreReg;
-
-                return (
-                  <>
-                    {/* 1. BDS Tournaments Registration (External Link if provided, otherwise Native Form) */}
-                    {isBdsPreRegOpen && (
-                      tournament.preRegUrl &&
-                      !tournament.isPreRegTba &&
-                      tournament.preRegUrl.trim() !== "" &&
-                      tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
-                        <a
-                          href={tournament.preRegUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
-                        >
-                          <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openPreRegisterModal(tournament.title)}
-                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
-                        >
-                          <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        </button>
-                      )
-                    )}
-
-                    {/* 2. Circuit External Registration Link (e.g. Google Form) */}
-                    {isCircuitPreReg && (
-                      <a
-                        href={tournament.preRegUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
-                      >
-                        <span>Pre-Register</span>
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </a>
-                    )}
-
-                    {/* 3. Event Announcement Link */}
-                    {tournament.facebookEventUrl &&
-                    !tournament.isFacebookUrlTba &&
-                    tournament.facebookEventUrl.trim() !== "" &&
-                    tournament.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
-                      <a
-                        href={tournament.facebookEventUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition ${
-                          hasPreReg
-                            ? "flex-1 btn-bds-secondary"
-                            : "w-full btn-bds-primary shadow-xs"
-                        }`}
-                      >
-                        <span>See the Event</span>
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      </a>
-                    ) : (
-                      <div
-                        className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium flex items-center justify-center text-center gap-1.5 whitespace-nowrap border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
-                          hasPreReg ? "flex-1" : "w-full"
-                        }`}
-                        title="Official event announcement link will be published soon"
-                      >
-                        <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-                        <span>Event Not Launched</span>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-        ))}
-      </div>
 
       {/* Empty State */}
       {filteredTournaments.length === 0 && (
@@ -1121,7 +883,7 @@ export default function TournamentsPage() {
       {mounted && createPortal(
         <div
           aria-hidden={!showMobileFilter}
-          className={`fixed inset-0 z-[9998] bg-black/60 dark:bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
+          className={`fixed inset-0 z-[9998] bg-black/60 dark:bg-black/80 flex items-end justify-center p-0 sm:px-4 transition-all duration-300 ease-out ${
             showMobileFilter
               ? "opacity-100 backdrop-blur-md pointer-events-auto visible"
               : "opacity-0 backdrop-blur-none pointer-events-none invisible"
@@ -1131,10 +893,10 @@ export default function TournamentsPage() {
           }}
         >
           <div
-            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-white/60 dark:border-white/15 flex flex-col max-h-[85vh] max-h-[85dvh] overflow-hidden transition-all duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`glass-surface-elevated apple-glass-surface bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full sm:max-w-md rounded-t-[28px] shadow-2xl border-t sm:border border-white/60 dark:border-white/15 flex flex-col max-h-[85vh] max-h-[85dvh] overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               showMobileFilter
-                ? "translate-y-0 scale-100 opacity-100"
-                : "translate-y-12 sm:translate-y-4 sm:scale-95 opacity-0"
+                ? "translate-y-0 opacity-100"
+                : "translate-y-full opacity-0"
             }`}
             style={filterSwipe.sheetStyle}
           >
@@ -1342,7 +1104,7 @@ export default function TournamentsPage() {
       {mounted && isSubmitModalRendered && createPortal(
         <div
           aria-hidden={!isSubmitModalOpen}
-          className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-280 ease-out ${
+          className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end justify-center p-0 sm:px-4 transition-opacity duration-280 ease-out ${
             isSubmitModalOpen
               ? "opacity-100 backdrop-blur-sm sm:backdrop-blur-md pointer-events-auto visible"
               : "opacity-0 pointer-events-none invisible"
@@ -1352,10 +1114,10 @@ export default function TournamentsPage() {
           }}
         >
           <div
-            className={`glass-surface-elevated bg-white dark:bg-[#080E1E] sm:backdrop-blur-2xl rounded-t-[28px] sm:rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col border-t sm:border border-white/60 dark:border-white/15 transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+            className={`glass-surface-elevated bg-white dark:bg-[#080E1E] sm:backdrop-blur-2xl rounded-t-[28px] max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col border-t sm:border border-white/60 dark:border-white/15 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
               isSubmitModalOpen
                 ? "translate-y-0 opacity-100"
-                : "translate-y-full sm:translate-y-6 opacity-0 sm:opacity-100"
+                : "translate-y-full opacity-0"
             }`}
             style={{ willChange: "transform", ...submitSwipe.sheetStyle }}
           >

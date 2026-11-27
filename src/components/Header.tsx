@@ -5,10 +5,31 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCMS } from "@/context/CMSContext";
 import { siteContent } from "@/content/siteContent";
-import { Sun, Moon } from "lucide-react";
+import {
+  Sun,
+  Moon,
+  Home,
+  Shield,
+  CalendarDays,
+  Bell,
+  Users,
+  BookOpen,
+  Headphones,
+  type LucideIcon,
+} from "lucide-react";
 import { useAppleGlassScroll } from "@/hooks/useAppleGlassScroll";
 import { haptics } from "@/lib/haptics";
 import BDSBrandLogo from "./BDSBrandLogo";
+
+const NAV_ICON_MAP: Record<string, LucideIcon> = {
+  home: Home,
+  about: Shield,
+  tournaments: CalendarDays,
+  notices: Bell,
+  leadership: Users,
+  resources: BookOpen,
+  contact: Headphones,
+};
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
@@ -164,10 +185,12 @@ function Header() {
   }, [pathname]);
 
   useIsomorphicLayoutEffect(() => {
+    const rawTarget = isDraggingNav && previewHref ? previewHref : activeHref;
+    const targetNavHref = rawTarget === "/events" ? "/tournaments" : rawTarget;
     const updateGlider = () => {
       if (!desktopNavRef.current) return;
       const activeBtn = desktopNavRef.current.querySelector(
-        `[data-nav-href="${activeHref}"]`
+        `[data-nav-href="${targetNavHref}"]`
       ) as HTMLElement | null;
       if (activeBtn && activeBtn.offsetWidth > 0) {
         setGliderStyle({
@@ -191,7 +214,7 @@ function Header() {
       clearTimeout(timeoutId);
       window.removeEventListener("resize", updateGlider);
     };
-  }, [activeHref]);
+  }, [activeHref, isDraggingNav, previewHref]);
 
   const handleNavClick = (href: string, e: React.MouseEvent) => {
     if (suppressClickRef.current) {
@@ -361,6 +384,12 @@ function Header() {
           }`}
         >
           <div
+            aria-hidden="true"
+            className="hidden lg:block dock-shader-rim"
+          >
+            <span className="dock-shader-rotor" />
+          </div>
+          <div
             className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none"
             aria-hidden="true"
           />
@@ -387,24 +416,28 @@ function Header() {
               onPointerUp={handleNavPointerUpOrCancel}
               onPointerCancel={handleNavPointerUpOrCancel}
               onDragStart={(e) => e.preventDefault()}
-              className={`desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[13.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05] border border-slate-900/[0.06] dark:border-white/[0.08] select-none cursor-grab active:cursor-grabbing ${
+              className={`desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[13.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-[#091224]/65 border border-slate-900/[0.06] dark:border-[#96CCDE]/12 select-none cursor-grab active:cursor-grabbing ${
                 isDraggingNav ? "is-dragging" : ""
               }`}
             >
               <div
                 id="desktop-pill-glider"
                 style={{
-                  transform: `translate3d(${dragGlider ? dragGlider.left : gliderStyle.left}px, 0, 0)`,
+                  transform: `translate3d(${gliderStyle.left}px, 0, 0)`,
                   top: `${gliderStyle.top}px`,
-                  width: `${dragGlider ? dragGlider.width : gliderStyle.width}px`,
+                  width: `${gliderStyle.width}px`,
                   height: `${gliderStyle.height}px`,
                   opacity: gliderStyle.opacity,
                 }}
               />
 
               {siteContent.navigation.map((item) => {
+                const currentHref =
+                  isDraggingNav && previewHref ? previewHref : activeHref;
                 const isActive =
-                  (isDraggingNav && previewHref ? previewHref : activeHref) === item.href;
+                  currentHref === item.href ||
+                  (item.href === "/tournaments" && currentHref === "/events");
+                const IconComp = NAV_ICON_MAP[item.id] || Shield;
                 return (
                   <Link
                     key={item.id}
@@ -412,14 +445,21 @@ function Header() {
                     prefetch={true}
                     draggable={false}
                     data-nav-href={item.href}
+                    title={item.label}
+                    aria-label={item.label}
                     onClick={(e) => handleNavClick(item.href, e)}
-                    className={`relative z-10 px-3.5 xl:px-4 py-1.5 min-h-[36px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
+                    className={`relative z-10 min-h-[36px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
                       isActive
-                        ? "text-[#293581] dark:text-white font-bold tracking-tight"
-                        : "text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
+                        ? "px-3.5 py-1.5 gap-1.5 text-[#293581] dark:text-white font-bold tracking-tight"
+                        : "w-9 h-9 text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
                     }`}
                   >
-                    {item.label}
+                    <IconComp className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                    {isActive && (
+                      <span className="animate-[smoothPageFadeIn_180ms_ease]">
+                        {item.label}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -430,7 +470,7 @@ function Header() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
+              className="bds-icon-shader-rim w-10 h-10 rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
             >
               <span className="relative w-4 h-4 flex items-center justify-center">
                 <Sun
@@ -451,7 +491,7 @@ function Header() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-white/80 hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-white/10 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
+              className="bds-icon-shader-rim w-10 h-10 rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
             >
               <span className="relative w-4 h-4 flex items-center justify-center">
                 <Sun

@@ -120,7 +120,7 @@ export default function NotFound() {
         >
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full btn-bds-primary text-xs sm:text-sm font-bold shadow-md active:scale-95 transition"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full btn-bds-shader text-xs sm:text-sm font-bold active:scale-95 transition"
           >
             <Home className="w-4 h-4" strokeWidth={1.8} />
             <span>Return to Homepage</span>

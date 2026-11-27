@@ -42,19 +42,16 @@ export default function Footer() {
   const orgLinks = siteContent.navigation.slice(4);
 
   return (
-    <footer className="bds-cv-auto mt-6 sm:mt-8 lg:mt-10 border-t border-slate-200/80 dark:border-white/10 bg-gradient-to-b from-[#FCFBF8] via-[#FEF4EC] to-[#FCE6D8] dark:from-[#070D1D] dark:via-[#0B152D] dark:to-[#132245] lg:bg-none lg:bg-[#FCFBF8] lg:dark:bg-[#070D1D] text-[#0B2545] dark:text-white relative overflow-hidden transition-colors duration-200">
-      {/* Continuous Subtle Film Grain Across Footer */}
-      <div className="absolute inset-0 bg-grainy-noise opacity-25 dark:opacity-15 pointer-events-none z-[1]" aria-hidden="true" />
-
-      {/* Full-Bleed Illustrated Bangladesh Nature Background (All Breakpoints) */}
+    <footer className="bds-cv-auto mt-6 sm:mt-8 lg:mt-10 border-t border-slate-200/80 dark:border-white/10 bg-[#FCFBF8] dark:bg-[#070D1D] text-[#0B2545] dark:text-white relative overflow-hidden transition-colors duration-200">
+      {/* Full-Bleed Illustrated Footer Background */}
       <div className="absolute inset-0 pointer-events-none select-none z-0" aria-hidden="true">
         <FooterArtwork />
         {/* Protective Upper Sky Gradient for Crisp Text Readability */}
-        <div className="absolute inset-x-0 top-0 h-[68%] lg:h-[56%] bg-gradient-to-b from-[#FCFBF8] via-[#FCFBF8]/92 to-transparent dark:from-[#070D1D] dark:via-[#070D1D]/92 dark:to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-[46%] sm:h-[42%] lg:h-[42%] bg-gradient-to-b from-[#FCFBF8] via-[#FCFBF8]/88 to-transparent dark:from-[#070D1D] dark:via-[#070D1D]/88 dark:to-transparent" />
       </div>
 
       {/* Editorial Links & Copyright Over Upper Sky */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 lg:pt-14 pb-64 sm:pb-72 lg:pb-80">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 lg:pt-14 pb-[148px] sm:pb-[172px] md:pb-[196px] lg:pb-[300px] xl:pb-[360px]">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Col 1: Brand Identity (5 cols) */}
           <div className="lg:col-span-5 space-y-3.5">

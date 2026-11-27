@@ -297,6 +297,12 @@ export default function MobileBottomDock({
       >
         <div
           aria-hidden="true"
+          className="dock-shader-rim"
+        >
+          <span className="dock-shader-rotor" />
+        </div>
+        <div
+          aria-hidden="true"
           className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-25 rounded-full pointer-events-none"
         />
         <div

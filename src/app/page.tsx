@@ -8,9 +8,11 @@ import Link from "next/link";
 import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
+import TournamentCameraShowcase from "@/components/TournamentCameraShowcase";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
 import CorePillarsTree from "@/components/CorePillarsTree";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
+import SectionSlideReveal from "@/components/SectionSlideReveal";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
@@ -388,7 +390,7 @@ export default function HomePage() {
               <div className="flex items-center w-full sm:w-auto">
                 <Link
                   href="/#about"
-                  className="w-full sm:w-auto min-h-[46px] sm:min-h-[46px] px-8 rounded-full btn-bds-primary text-sm font-bold flex items-center justify-center gap-2.5 shadow-md active:scale-[0.98] transition-all group"
+                  className="w-full sm:w-auto min-h-[46px] sm:min-h-[46px] px-8 rounded-full btn-bds-shader text-sm font-bold flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all group"
                 >
                   <span>Discover the Society</span>
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -409,7 +411,8 @@ export default function HomePage() {
 
       {/* OFFICIAL NOTICES & CIRCULARS (Editorial-INSPIRED ARCHITECTURAL SURFACE & SMOOTH ANIMATIONS) */}
       {displayedNotices.length > 0 && (
-        <section className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
+        <SectionSlideReveal>
+          <section className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
           {/* Architectural Dot-Matrix Grid Pattern (Editorial-Inspired) */}
           <div
             className="absolute inset-0 opacity-[0.14] dark:opacity-[0.12] pointer-events-none bg-[radial-gradient(#4374DA_1px,transparent_1px)] dark:bg-[radial-gradient(#96CCDE_1px,transparent_1px)] [background-size:24px_24px]"
@@ -530,14 +533,16 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-        </section>
+          </section>
+        </SectionSlideReveal>
       )}
 
       {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: NOTICES -> TOURNAMENTS */}
       <SectionCurveyBridge title="Debate Calendar" theme="green" />
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
-      <section className="space-y-4 sm:space-y-5">
+      <SectionSlideReveal>
+        <section className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
@@ -565,245 +570,34 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Mobile & Tablet: Swipeable Wallet Card Deck (No Grid Switcher) */}
+        {/* Mobile & Tablet: Cards Mode Only */}
         <div className="lg:hidden">
           <TournamentSwipeDeck
-            tournaments={unifiedUpcomingTournaments.map((t) => ({
-              id: t.id,
-              title: t.title,
-              organizer: t.organizer,
-              venue: t.venue,
-              city: t.city,
-              dates: t.dates,
-              startDate: t.startDate,
-              endDate: t.endDate,
-              format: t.format,
-              category: t.categories[0] || "Open",
-              categories: t.categories,
-              teamFee: t.teamFee,
-              totalSlots: t.totalSlots,
-              status: t.status,
-              imageUrl: t.imageUrl,
-              facebookEventUrl: t.facebookEventUrl,
-              preRegUrl: t.preRegUrl,
-              locationType: t.locationType,
-              isLocationTba: t.isLocationTba,
-              isFeeTba: t.isFeeTba,
-              isSlotsTba: t.isSlotsTba,
-              isFacebookUrlTba: t.isFacebookUrlTba,
-              isPreRegTba: t.isPreRegTba,
-              isBds: t.source === "bds",
-            }) as CircuitTournamentItem & { isBds?: boolean })}
+            tournaments={unifiedUpcomingTournaments as never}
             todayStr={todayStr}
-            getTournamentEndDateKey={(t) => (t.endDate || t.startDate || "").trim()}
+            getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
             onOpenPreRegister={openPreRegisterModal}
-            showControls={false}
           />
         </div>
 
-        {/* PC 3-Column Balanced Editorial Grid */}
-        <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {unifiedUpcomingTournaments.slice(0, 3).map((tournament) => (
-            <div
-              key={tournament.id}
-              className="relative editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all duration-300 group shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)] overflow-hidden"
-            >
-              {/* Subtle Banner Ambient Glow */}
-              <img
-                src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                alt=""
-                aria-hidden="true"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-                style={{
-                  maskImage:
-                    "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
-                  WebkitMaskImage:
-                    "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
-                }}
-                className="absolute inset-0 w-full h-full max-w-none object-cover blur-[48px] saturate-[180%] scale-125 opacity-[0.20] dark:opacity-[0.30] pointer-events-none z-0"
-              />
-              <div className="relative z-10 space-y-4">
-                {/* Visual Banner / Poster (Always uses event cover or official BDS Default Cover) */}
-                <div className="relative w-full h-44 sm:h-48 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-900 shadow-sm">
-                  <BlurUpImage
-                    src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                    alt={tournament.title}
-                    fallbackText={tournament.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    containerClassName="w-full h-full"
-                  />
-                </div>
-
-                {/* Title & Host */}
-                <div>
-                  <h3 className="font-bold text-lg sm:text-xl text-[#0B2545] dark:text-white font-editorial-en group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors line-clamp-2">
-                    {tournament.title}
-                  </h3>
-                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-                    Organized by: <strong className="text-slate-700 dark:text-slate-200 font-semibold">{tournament.organizer}</strong>
-                  </div>
-                </div>
-
-                {/* Metadata Box */}
-                <div className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                      <Tag className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Category &amp; Format:</span>
-                    </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
-                      {tournament.categories.join(", ")} • {tournament.format || "AP"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Location:</span>
-                    </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 text-right truncate">
-                      {tournament.isLocationTba || tournament.locationType === "TBA" ? (
-                        <span className="text-amber-600 dark:text-amber-400 font-bold">TBA</span>
-                      ) : tournament.locationType === "Online" ? (
-                        <span className="text-[#4374DA] dark:text-[#96CCDE] font-bold flex items-center gap-1">
-                          <Globe className="w-3.5 h-3.5 shrink-0" />
-                          <span>{tournament.venue ? `Online (${tournament.venue})` : "Online (Virtual)"}</span>
-                        </span>
-                      ) : (
-                        <span className="truncate">{[tournament.venue, tournament.city].filter(Boolean).join(", ") || "Bangladesh"}</span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Schedule:</span>
-                    </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{tournament.dates}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                      <Tag className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Registration Fee:</span>
-                    </span>
-                    <strong className={`font-bold text-right ${
-                      tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA"
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-slate-800 dark:text-slate-200"
-                    }`}>
-                      {tournament.isFeeTba || tournament.teamFee?.trim().toUpperCase() === "TBA" ? "TBA" : sanitizeFeeDisplay(tournament.teamFee || "TBA")}
-                    </strong>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Total Slots:</span>
-                    </span>
-                    {tournament.isSlotsTba || String(tournament.totalSlots).toUpperCase() === "TBA" ? (
-                      <strong className="text-amber-600 dark:text-amber-400 font-bold text-right">TBA</strong>
-                    ) : (
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{tournament.totalSlots} Teams Cap</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Direct Action Links */}
-              <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
-                {(() => {
-                  const isBds = tournament.source === "bds";
-                  const isBdsPreRegOpen = isBds && tournament.status === "Pre-Registration Open";
-                  const isCircuitPreReg = !isBds && Boolean(tournament.preRegUrl && !tournament.isPreRegTba && tournament.preRegUrl.trim() !== "TBA");
-                  const hasPreReg = isBdsPreRegOpen || isCircuitPreReg;
-
-                  return (
-                    <>
-                      {/* 1. BDS Tournaments Registration (External Link if provided, otherwise Native Form) */}
-                      {isBdsPreRegOpen && (
-                        tournament.preRegUrl &&
-                        !tournament.isPreRegTba &&
-                        tournament.preRegUrl.trim() !== "" &&
-                        tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
-                          <a
-                            href={tournament.preRegUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
-                          >
-                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openPreRegisterModal(tournament.title)}
-                            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
-                          >
-                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </button>
-                        )
-                      )}
-
-                      {/* 2. Circuit External Registration Link */}
-                      {isCircuitPreReg && (
-                        <a
-                          href={tournament.preRegUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
-                        >
-                          <span>Pre-Register</span>
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        </a>
-                      )}
-
-                      {/* 3. Event Announcement Link */}
-                      {tournament.facebookEventUrl &&
-                      !tournament.isFacebookUrlTba &&
-                      tournament.facebookEventUrl.trim() !== "" &&
-                      tournament.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
-                        <a
-                          href={tournament.facebookEventUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition ${
-                            hasPreReg
-                              ? "flex-1 btn-bds-secondary"
-                              : "w-full btn-bds-primary shadow-xs"
-                          }`}
-                        >
-                          <span>See the Event</span>
-                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                        </a>
-                      ) : (
-                        <div
-                          className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium flex items-center justify-center text-center gap-1.5 whitespace-nowrap border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
-                            hasPreReg ? "flex-1" : "w-full"
-                          }`}
-                          title="Official event announcement link will be published soon"
-                        >
-                          <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-                          <span>Event Not Launched</span>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-          ))}
+        {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
+        <div className="hidden lg:block pt-6 pb-2">
+          <TournamentCameraShowcase
+            tournaments={unifiedUpcomingTournaments}
+            todayStr={todayStr}
+            getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
+            onOpenPreRegister={openPreRegisterModal}
+            mode="slide"
+          />
         </div>
       </section>
+      </SectionSlideReveal>
 
       {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: TOURNAMENTS -> ABOUT */}
       <SectionCurveyBridge title="About the Society" theme="blue" />
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
+      <SectionSlideReveal>
       <section id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
@@ -952,11 +746,13 @@ export default function HomePage() {
           <CorePillarsTree />
         </div>
       </section>
+      </SectionSlideReveal>
 
       {/* SUTA (CONNECTING THREAD) CURVEY BRIDGE: ABOUT -> LEADERSHIP */}
       <SectionCurveyBridge title="Leadership" theme="green" />
 
       {/* EXECUTIVE COMMITTEE 2026–27: REFINED MOBILE, TAB & PC EDITORIAL SHOWCASE */}
+      <SectionSlideReveal>
       <section className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -1021,7 +817,8 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </section>
+        </section>
+      </SectionSlideReveal>
     </div>
   );
 }

@@ -116,6 +116,17 @@ export function formatDateRange(start?: string, end?: string): string {
   }
 }
 
+export function formatTournamentDescription(raw?: string): string {
+  if (!raw) return "";
+  let text = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  text = text.replace(
+    /\s+(?=(?:Event Details|Tournament Details|Date|Dates|Schedule|Format|Category|Categories|Structure|Team Cap|Slot Cap|Total Slots|Slots|Registration Fee|Reg Fee|Team Fee|Fee|Venue|Location|Platform|Eligibility|Registration Deadline|Pre-Registration Deadline|Deadline|Payment|Bkash|Nagad|Registration Form|Pre-Registration Link|Registration Link|Contact|For [Qq]ueries)\s*[:\-–—])/g,
+    "\n\n"
+  );
+  text = text.replace(/\n{3,}/g, "\n\n").trim();
+  return text;
+}
+
 export function getTournamentCategories(item: { categories?: TournamentCategory[]; category?: string }): TournamentCategory[] {
   if (item.categories && Array.isArray(item.categories) && item.categories.length > 0) {
     return item.categories;

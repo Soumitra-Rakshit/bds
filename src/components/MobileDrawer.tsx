@@ -7,7 +7,7 @@ import {
   X,
   Home,
   Shield,
-  Calendar,
+  CalendarDays,
   Trophy,
   Bell,
   BookOpen,
@@ -32,7 +32,7 @@ interface DialItem {
 const DIAL_ITEMS: DialItem[] = [
   { id: "home", label: "Home", href: "/", icon: Home },
   { id: "about", label: "About", href: "/#about", icon: Shield },
-  { id: "tournaments", label: "Debate Calendar", href: "/tournaments", icon: Calendar },
+  { id: "tournaments", label: "Debate Calendar", href: "/tournaments", icon: CalendarDays },
   { id: "notices", label: "Notices", href: "/notices", icon: Bell },
   { id: "leadership", label: "Leadership", href: "/leadership", icon: Users },
   { id: "resources", label: "Resources", href: "/resources", icon: BookOpen },

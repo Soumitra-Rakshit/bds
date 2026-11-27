@@ -58,6 +58,11 @@ export const haptics = {
   selection: (): boolean => triggerVibration(8, 25),
 
   /**
+   * Squeeze (10ms): Gentle tactile tap vibration (Silent).
+   */
+  squeeze: (): boolean => triggerVibration(10, 45),
+
+  /**
    * Clock Dial Tick (8ms): Ratchet detent vibration on pull (Silent).
    */
   clockTick: (step?: number): boolean => triggerVibration(8, 20),

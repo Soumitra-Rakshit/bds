@@ -5,6 +5,7 @@ import {
   CircuitTournamentItem,
   getTournamentCategories,
   formatDateRange,
+  formatTournamentDescription,
   sanitizeFeeDisplay,
   getActiveEventForm,
 } from "@/content/siteContent";
@@ -392,17 +393,17 @@ export default function TournamentSwipeDeck({
                   }}
                   style={{
                     maskImage:
-                      "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
                     WebkitMaskImage:
-                      "linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 48%, rgba(0,0,0,0.14) 82%, transparent 100%)",
+                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
                   }}
-                  className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[200%] scale-125 opacity-[0.34] dark:opacity-[0.46] pointer-events-none z-0"
+                  className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.16] dark:opacity-[0.24] pointer-events-none z-0"
                 />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 pointer-events-none z-0"
                   style={{
-                    background: `radial-gradient(120% 75% at 50% 8%, rgba(${ar}, ${ag}, ${ab}, 0.24) 0%, rgba(${ar}, ${ag}, ${ab}, 0.08) 55%, transparent 100%)`,
+                    background: `radial-gradient(75% 58% at 16% 0%, rgba(${ar}, ${ag}, ${ab}, 0.15) 0%, rgba(${ar}, ${ag}, ${ab}, 0.04) 52%, transparent 100%)`,
                   }}
                 />
 
@@ -605,7 +606,7 @@ export default function TournamentSwipeDeck({
                       aria-hidden="true"
                       className="absolute inset-0 pointer-events-none z-0"
                       style={{
-                        background: `radial-gradient(120% 75% at 50% 8%, rgba(${ar}, ${ag}, ${ab}, 0.20) 0%, rgba(${ar}, ${ag}, ${ab}, 0.06) 55%, transparent 100%)`,
+                        background: `radial-gradient(75% 58% at 16% 0%, rgba(${ar}, ${ag}, ${ab}, 0.13) 0%, rgba(${ar}, ${ag}, ${ab}, 0.03) 52%, transparent 100%)`,
                       }}
                     />
 
@@ -639,9 +640,8 @@ export default function TournamentSwipeDeck({
                       onPointerDown={(e) => e.stopPropagation()}
                       className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar py-3 text-[13.5px] sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line"
                     >
-                      {tournament.description?.trim()
-                        ? tournament.description
-                        : "No description provided for this tournament yet."}
+                      {formatTournamentDescription(tournament.description) ||
+                        "No description provided for this tournament yet."}
                     </div>
 
                     <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2 w-full shrink-0">
@@ -726,9 +726,6 @@ export default function TournamentSwipeDeck({
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className="px-3.5 py-1.5 rounded-full text-xs font-bold glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[#0B2545] dark:text-white tabular-nums">
-          {activeIndex + 1} / {total}
-        </span>
         <button
           type="button"
           onClick={() => triggerAdvance(-1)}

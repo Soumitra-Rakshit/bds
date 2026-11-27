@@ -940,9 +940,9 @@ export default function PreRegisterModal({
                 <button
                   type="submit"
                   disabled={submitting || uploadingFieldId !== null}
-                  className="min-h-[44px] px-7 rounded-xl btn-bds-primary text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] px-7 rounded-xl btn-bds-shader font-bold text-xs sm:text-sm active:scale-95 transition disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? "Submitting..." : formConfig.submitLabel || "Submit"}
+                  <span>{submitting ? "Submitting..." : formConfig.submitLabel || "Submit"}</span>
                 </button>
               </div>
             </div>

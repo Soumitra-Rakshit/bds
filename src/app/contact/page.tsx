@@ -598,11 +598,11 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto min-h-[44px] px-8 rounded-full btn-bds-primary font-bold text-xs sm:text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-8 rounded-full btn-bds-shader font-bold text-xs sm:text-sm active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
-                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white dark:border-slate-950/30 dark:border-t-slate-950 rounded-full animate-spin"></span>
+                    <span className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin"></span>
                     <span>Transmitting Message...</span>
                   </>
                 ) : (

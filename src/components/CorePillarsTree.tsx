@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { haptics } from "@/lib/haptics";
+import { setSmoothScrollGate } from "@/components/SmoothWheelScroll";
 
 interface PillarItem {
   badgeNum: string;
@@ -86,27 +87,20 @@ const CORE_PILLARS: PillarItem[] = [
   },
 ];
 
-interface BranchGeometry {
-  trunkD: string;
-  trunkX: number;
-  trunkStemY: number;
-  branches: Array<{
-    d: string;
-    cardCx: number;
-    cardTop: number;
-  }>;
-  width: number;
-  height: number;
-}
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
 export default function CorePillarsTree() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [geometry, setGeometry] = useState<BranchGeometry | null>(null);
-  const [scrollProgress, setScrollProgress] = useState<number>(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [hasEntered, setHasEntered] = useState<boolean>(false);
+  const [revealedCount, setRevealedCount] = useState<number>(1);
+  const revealedRef = useRef<number>(1);
+  const hasEnteredRef = useRef<boolean>(false);
+  const pcDeckRef = useRef<HTMLDivElement>(null);
+  const pcCardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const lockedModeRef = useRef<"none" | "active">("none");
+  const arrivedAtRef = useRef<number>(0);
+  const lastStepAtRef = useRef<number>(0);
+  const completedAtRef = useRef<number>(0);
+  const wheelAccumRef = useRef<number>(0);
+  const lastWheelEventAtRef = useRef<number>(0);
 
   // Mobile & Tablet 3D Right-Peek Swipe Stack state
   const total = CORE_PILLARS.length;
@@ -192,206 +186,244 @@ export default function CorePillarsTree() {
     }
   };
 
-  // Scroll-triggered live progress calculation (drives PC trunk, branches, and cards)
+  useEffect(() => {
+    revealedRef.current = revealedCount;
+  }, [revealedCount]);
+
+  useEffect(() => {
+    hasEnteredRef.current = hasEntered;
+  }, [hasEntered]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setScrollProgress(1);
-      return;
-    }
+    const deckEl = pcDeckRef.current;
+    if (!deckEl) return;
 
-    let rafId = 0;
+    const halt = () => window.dispatchEvent(new CustomEvent("bds:smooth-scroll-halt"));
 
-    const updateProgress = () => {
-      rafId = 0;
-      if (window.innerWidth < 1024) return;
-      const el = containerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
+    const getLockTop = (height: number) => {
       const vh = window.innerHeight || 800;
-      const next = clamp01((vh * 0.9 - rect.top) / (vh * 0.45));
-      setScrollProgress((prev) => (Math.abs(prev - next) < 0.004 ? prev : next));
+      return Math.max(108, Math.min(vh - height - 20, Math.round((vh - height) * 0.52)));
     };
 
-    const onScroll = () => {
-      if (!rafId) {
-        rafId = requestAnimationFrame(updateProgress);
+    const stepPillar = (next: number) => {
+      const prev = revealedRef.current;
+      if (next === prev) return;
+      revealedRef.current = next;
+      setRevealedCount(next);
+      haptics.light();
+    };
+
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting && !hasEnteredRef.current) {
+                  hasEnteredRef.current = true;
+                  setHasEntered(true);
+                }
+              }
+            },
+            { threshold: 0.16 }
+          )
+        : null;
+
+    if (io) io.observe(deckEl);
+    else {
+      hasEnteredRef.current = true;
+      setHasEntered(true);
+    }
+
+    setSmoothScrollGate(({ currentY, proposedTargetY, deltaY }) => {
+      if (window.innerWidth < 1024) return null;
+      const rect = deckEl.getBoundingClientRect();
+      const lockTop = getLockTop(rect.height);
+      const lockScrollY = Math.round(window.scrollY + rect.top - lockTop);
+      const now = performance.now();
+
+      if (deltaY > 0) {
+        if (revealedRef.current < CORE_PILLARS.length) {
+          if (currentY <= lockScrollY + 32 && proposedTargetY >= lockScrollY) {
+            if (!hasEnteredRef.current) {
+              hasEnteredRef.current = true;
+              setHasEntered(true);
+            }
+            if (currentY < lockScrollY - 26) {
+              lockedModeRef.current = "active";
+              arrivedAtRef.current = now;
+              wheelAccumRef.current = 0;
+              return { targetY: lockScrollY, locked: true };
+            }
+            if (lockedModeRef.current === "none") {
+              lockedModeRef.current = "active";
+              arrivedAtRef.current = now;
+              wheelAccumRef.current = 0;
+              return { targetY: lockScrollY, locked: true };
+            }
+            if (now - arrivedAtRef.current >= 180) {
+              if (now - lastWheelEventAtRef.current > 240 || deltaY * wheelAccumRef.current < 0) {
+                wheelAccumRef.current = 0;
+              }
+              lastWheelEventAtRef.current = now;
+              wheelAccumRef.current += deltaY;
+              if (wheelAccumRef.current >= 42 && now - lastStepAtRef.current >= 340) {
+                wheelAccumRef.current = 0;
+                lastStepAtRef.current = now;
+                const next = Math.min(CORE_PILLARS.length, revealedRef.current + 1);
+                stepPillar(next);
+                if (next === CORE_PILLARS.length) {
+                  completedAtRef.current = now;
+                  lockedModeRef.current = "none";
+                }
+              }
+            }
+            return { targetY: lockScrollY, locked: true };
+          }
+        } else if (now - completedAtRef.current < 240 && Math.abs(currentY - lockScrollY) <= 36) {
+          return { targetY: lockScrollY, locked: true };
+        }
+      } else if (deltaY < 0) {
+        if (revealedRef.current > 1) {
+          if (currentY >= lockScrollY - 32 && proposedTargetY <= lockScrollY) {
+            if (!hasEnteredRef.current) {
+              hasEnteredRef.current = true;
+              setHasEntered(true);
+            }
+            if (currentY > lockScrollY + 26) {
+              lockedModeRef.current = "active";
+              arrivedAtRef.current = now;
+              wheelAccumRef.current = 0;
+              return { targetY: lockScrollY, locked: true };
+            }
+            if (lockedModeRef.current === "none") {
+              lockedModeRef.current = "active";
+              arrivedAtRef.current = now;
+              wheelAccumRef.current = 0;
+              return { targetY: lockScrollY, locked: true };
+            }
+            if (now - arrivedAtRef.current >= 180) {
+              if (now - lastWheelEventAtRef.current > 240 || deltaY * wheelAccumRef.current < 0) {
+                wheelAccumRef.current = 0;
+              }
+              lastWheelEventAtRef.current = now;
+              wheelAccumRef.current += deltaY;
+              if (wheelAccumRef.current <= -42 && now - lastStepAtRef.current >= 340) {
+                wheelAccumRef.current = 0;
+                lastStepAtRef.current = now;
+                const next = Math.max(1, revealedRef.current - 1);
+                stepPillar(next);
+                if (next === 1) {
+                  completedAtRef.current = now;
+                  lockedModeRef.current = "none";
+                }
+              }
+            }
+            return { targetY: lockScrollY, locked: true };
+          }
+        } else if (now - completedAtRef.current < 240 && Math.abs(currentY - lockScrollY) <= 36) {
+          return { targetY: lockScrollY, locked: true };
+        }
+      }
+
+      return null;
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (window.innerWidth < 1024) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const isDown = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey);
+      const isUp = e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
+      if (!isDown && !isUp) return;
+
+      const rect = deckEl.getBoundingClientRect();
+      const lockTop = getLockTop(rect.height);
+      const nearLock = Math.abs(rect.top - lockTop) <= 90;
+      if (!nearLock) return;
+
+      const now = performance.now();
+      if (isDown && revealedRef.current < CORE_PILLARS.length) {
+        e.preventDefault();
+        halt();
+        if (Math.abs(rect.top - lockTop) > 3) {
+          window.scrollTo({ top: window.scrollY + (rect.top - lockTop), behavior: "auto" });
+        }
+        if (now - lastStepAtRef.current >= 340) {
+          lastStepAtRef.current = now;
+          const next = Math.min(CORE_PILLARS.length, revealedRef.current + 1);
+          stepPillar(next);
+          if (next === CORE_PILLARS.length) lockedModeRef.current = "none";
+          else lockedModeRef.current = "active";
+        }
+      } else if (isUp && revealedRef.current > 1) {
+        e.preventDefault();
+        halt();
+        if (Math.abs(rect.top - lockTop) > 3) {
+          window.scrollTo({ top: window.scrollY + (rect.top - lockTop), behavior: "auto" });
+        }
+        if (now - lastStepAtRef.current >= 340) {
+          lastStepAtRef.current = now;
+          const next = Math.max(1, revealedRef.current - 1);
+          stepPillar(next);
+          if (next === 1) lockedModeRef.current = "none";
+          else lockedModeRef.current = "active";
+        }
       }
     };
 
-    updateProgress();
+    const onScroll = () => {
+      if (window.innerWidth < 1024) return;
+      const rect = deckEl.getBoundingClientRect();
+      const vh = window.innerHeight || 800;
+      const lockTop = getLockTop(rect.height);
+
+      if (lockedModeRef.current === "active" && Math.abs(rect.top - lockTop) > 180) {
+        lockedModeRef.current = "none";
+      }
+
+      if (rect.top > vh * 0.96) {
+        lockedModeRef.current = "none";
+        if (revealedRef.current !== 1) {
+          revealedRef.current = 1;
+          setRevealedCount(1);
+        }
+        if (rect.top > vh * 1.12 && hasEnteredRef.current) {
+          hasEnteredRef.current = false;
+          setHasEntered(false);
+        }
+      } else if (rect.top < lockTop - 120 && lockedModeRef.current === "none") {
+        if (!hasEnteredRef.current) {
+          hasEnteredRef.current = true;
+          setHasEntered(true);
+        }
+        if (revealedRef.current !== CORE_PILLARS.length) {
+          revealedRef.current = CORE_PILLARS.length;
+          setRevealedCount(CORE_PILLARS.length);
+        }
+      }
+    };
+
+    onScroll();
+
+    window.addEventListener("keydown", onKeyDown);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
+      io?.disconnect();
+      setSmoothScrollGate(null);
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
     };
   }, []);
 
-  // Measure card positions on PC (>= lg) to draw curved tree branches
-  useLayoutEffect(() => {
-    const computeGeometry = () => {
-      if (typeof window !== "undefined" && window.innerWidth < 1024) return;
-      const container = containerRef.current;
-      if (!container) return;
-      const cRect = container.getBoundingClientRect();
-      if (cRect.width === 0) return;
-
-      const trunkX = cRect.width / 2;
-      const boxes = cardRefs.current
-        .slice(0, CORE_PILLARS.length)
-        .map((el) => {
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return {
-            cx: r.left - cRect.left + r.width / 2,
-            top: r.top - cRect.top,
-          };
-        });
-
-      if (boxes.some((b) => !b)) return;
-      const validBoxes = boxes as Array<{ cx: number; top: number }>;
-      const firstRowTop = Math.min(...validBoxes.map((b) => b.top));
-      const trunkStemY = Math.max(18, firstRowTop * 0.42);
-      const trunkD = `M ${trunkX.toFixed(1)} 0 L ${trunkX.toFixed(1)} ${trunkStemY.toFixed(1)}`;
-
-      const branches = validBoxes.map((box) => {
-        const midY = trunkStemY + (box.top - trunkStemY) * 0.55;
-        const d = `M ${trunkX.toFixed(1)} ${trunkStemY.toFixed(1)} C ${trunkX.toFixed(1)} ${midY.toFixed(1)}, ${box.cx.toFixed(1)} ${midY.toFixed(1)}, ${box.cx.toFixed(1)} ${box.top.toFixed(1)}`;
-        return {
-          d,
-          cardCx: box.cx,
-          cardTop: box.top,
-        };
-      });
-
-      setGeometry({
-        trunkD,
-        trunkX,
-        trunkStemY,
-        branches,
-        width: cRect.width,
-        height: cRect.height,
-      });
-    };
-
-    computeGeometry();
-    const raf = requestAnimationFrame(computeGeometry);
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(computeGeometry) : null;
-    if (ro && containerRef.current) ro.observe(containerRef.current);
-    window.addEventListener("resize", computeGeometry);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
-      window.removeEventListener("resize", computeGeometry);
-    };
-  }, []);
-
-  const trunkProg = clamp01(scrollProgress / 0.25);
   const dragProgress = Math.min(1, Math.abs(drag.x) / 140);
 
   return (
     <div
-      ref={containerRef}
-      className="relative lg:pt-16"
+      className="relative"
       onMouseLeave={() => setHoveredIdx(null)}
     >
-      {/* PC Landscape Tree Trunk & Curved Branches (>= lg, matching LeadershipTree) */}
-      {geometry && (
-        <svg
-          width={geometry.width}
-          height={geometry.height}
-          viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-          className="hidden lg:block absolute inset-0 pointer-events-none select-none z-0 overflow-visible"
-          aria-hidden="true"
-        >
-          {/* Central Trunk */}
-          <path
-            d={geometry.trunkD}
-            fill="none"
-            pathLength={1}
-            stroke="currentColor"
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            className="text-[#4374DA]/55 dark:text-[#96CCDE]/55"
-            style={{
-              strokeDasharray: 1,
-              strokeDashoffset: 1 - trunkProg,
-              opacity: trunkProg > 0.02 ? 0.9 : 0,
-            }}
-          />
-
-          {/* Root Anchor & Trunk Junction Nodes */}
-          <circle
-            cx={geometry.trunkX}
-            cy={4}
-            r={3.5}
-            className="fill-[#4374DA] dark:fill-[#96CCDE]"
-            style={{
-              opacity: trunkProg > 0.05 ? 0.9 : 0,
-              transition: "opacity 200ms ease",
-            }}
-          />
-          <circle
-            cx={geometry.trunkX}
-            cy={geometry.trunkStemY}
-            r={4}
-            className="fill-[#293581] dark:fill-[#96CCDE]"
-            style={{
-              opacity: trunkProg > 0.75 ? 0.9 : 0,
-              transition: "opacity 220ms ease",
-            }}
-          />
-
-          {/* 4 Curved Cubic Bézier Branches */}
-          {geometry.branches.map((branch, idx) => {
-            const branchProg = clamp01((scrollProgress - (0.12 + idx * 0.11)) / 0.34);
-            const isHovered = hoveredIdx === idx;
-            const isDimmed = hoveredIdx !== null && !isHovered;
-
-            return (
-              <g key={`pillar-branch-${idx}`}>
-                <path
-                  d={branch.d}
-                  fill="none"
-                  pathLength={1}
-                  stroke={isHovered ? "#4374DA" : "currentColor"}
-                  strokeWidth={isHovered ? 2.6 : 1.75}
-                  strokeLinecap="round"
-                  className={
-                    isHovered
-                      ? "text-[#4374DA] dark:text-[#96CCDE]"
-                      : "text-[#4374DA]/45 dark:text-[#96CCDE]/35"
-                  }
-                  style={{
-                    strokeDasharray: 1,
-                    strokeDashoffset: 1 - branchProg,
-                    opacity: branchProg <= 0.01 ? 0 : isDimmed ? 0.35 : isHovered ? 0.98 : 0.85,
-                    transition: "stroke-width 220ms ease, opacity 220ms ease, stroke 220ms ease",
-                  }}
-                />
-                <circle
-                  cx={branch.cardCx}
-                  cy={branch.cardTop}
-                  r={isHovered ? 4 : 3}
-                  className={
-                    isHovered
-                      ? "fill-[#4374DA] dark:fill-[#96CCDE]"
-                      : "fill-[#4374DA]/75 dark:fill-[#96CCDE]/75"
-                  }
-                  style={{
-                    opacity: branchProg > 0.85 ? (isDimmed ? 0.45 : 0.95) : 0,
-                    transition: "opacity 200ms ease, r 200ms ease",
-                  }}
-                />
-              </g>
-            );
-          })}
-        </svg>
-      )}
 
       {/* Mobile & Tablet (< lg): Full-Width 3D Curvy Gradient Swipe Stack */}
       <div className="lg:hidden w-full space-y-6 select-none">
@@ -540,79 +572,116 @@ export default function CorePillarsTree() {
         </div>
       </div>
 
-      {/* PC (>= lg): Landscape Tree Grid driven by Scroll Progress */}
-      <div className="hidden lg:grid relative z-10 grid-cols-4 gap-5">
-        {CORE_PILLARS.map((pillar, idx) => {
-          const cardProg = clamp01((scrollProgress - (0.16 + idx * 0.11)) / 0.34);
-          const isHovered = hoveredIdx === idx;
-          const isOtherHovered = hoveredIdx !== null && !isHovered;
-          const blurPx = (1 - cardProg) * 5;
-          const translateY = (1 - cardProg) * 20;
-          const scale = 0.95 + cardProg * 0.05;
+      {/* PC (>= lg): Reversible Left-Stack Scroll-Gated Core Pillars Deck */}
+      <div
+        ref={pcDeckRef}
+        className="hidden lg:block pt-5 pb-20 select-none"
+      >
+        <div className="relative z-10 grid grid-cols-4 gap-5 items-stretch">
+          {CORE_PILLARS.map((pillar, idx) => {
+            const isHovered = hoveredIdx === idx;
+            const isRevealed = idx < revealedCount;
+            const stackDepth = idx - revealedCount + 1;
+            const xStackBase = idx === 0 ? "0px" : `${-idx * 100}% - ${idx * 20}px`;
+            const preEnterY = 28 + idx * 14;
+            const stackedY = stackDepth * 10;
+            const stackedFanX = stackDepth * 14;
+            const stackedTilt = stackDepth * 2.8;
+            const stackedScale = 1 - stackDepth * 0.04;
 
-          return (
-            <div
-              key={pillar.number}
-              ref={(el) => {
-                cardRefs.current[idx] = el;
-              }}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              style={{
-                opacity: isOtherHovered ? Math.min(cardProg, 0.88) : cardProg,
-                transform: `translate3d(0, ${translateY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
-                filter: blurPx > 0.15 ? `blur(${blurPx.toFixed(1)}px)` : "none",
-              }}
-              className="h-full transition-[opacity] duration-200"
-            >
+            const cardTransform = !hasEntered
+              ? `translate3d(calc(${xStackBase} + ${idx * 14}px), ${preEnterY}px, 0) scale(${(
+                  1 -
+                  idx * 0.04
+                ).toFixed(3)}) rotate(${(idx * 2.8).toFixed(2)}deg)`
+              : isRevealed
+              ? "translate3d(0, 0, 0) scale(1) rotate(0deg)"
+              : `translate3d(calc(${xStackBase} + ${stackedFanX}px), ${stackedY}px, 0) scale(${stackedScale.toFixed(
+                  3
+                )}) rotate(${stackedTilt.toFixed(2)}deg)`;
+
+            const cardOpacity = !hasEntered
+              ? 0
+              : isRevealed
+              ? 1
+              : Math.max(0.74, 1 - stackDepth * 0.08);
+
+            const cardFilter = !hasEntered
+              ? "blur(8px)"
+              : isRevealed
+              ? "blur(0px)"
+              : `blur(${(stackDepth * 1.6).toFixed(1)}px)`;
+
+            return (
               <div
-                style={{
-                  boxShadow: isHovered
-                    ? `0 22px 46px -12px rgba(${pillar.glowRgb}, 0.48), 0 10px 24px -8px rgba(11, 37, 69, 0.28)`
-                    : `0 14px 32px -10px rgba(${pillar.glowRgb}, 0.28), 0 8px 20px -8px rgba(11, 37, 69, 0.20)`,
+                key={pillar.number}
+                ref={(el) => {
+                  pcCardRefs.current[idx] = el;
                 }}
-                className={`h-full rounded-[30px] p-6 flex flex-col justify-between bg-gradient-to-br ${pillar.stackGradientClass} text-white border border-white/25 ring-1 ring-inset ring-white/15 hover:-translate-y-2 hover:scale-[1.015] transition-all duration-300 relative overflow-hidden`}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                style={{
+                  zIndex: 40 - idx,
+                  transformOrigin: "bottom left",
+                  transform: cardTransform,
+                  opacity: cardOpacity,
+                  filter: cardFilter,
+                  pointerEvents: hasEntered && isRevealed ? "auto" : "none",
+                  transition:
+                    "transform 580ms cubic-bezier(0.22, 1, 0.36, 1), opacity 460ms ease, filter 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+                className="h-full will-change-transform"
               >
-                {/* Ambient Glow Orb */}
                 <div
-                  className={`absolute -top-14 -right-14 w-44 h-44 rounded-full blur-2xl pointer-events-none ${pillar.orbClass}`}
-                  aria-hidden="true"
-                />
-
-                {/* Subtle Watermark Number */}
-                <div
-                  className="absolute bottom-3 right-5 font-editorial-en font-bold text-6xl text-white/[0.08] pointer-events-none select-none leading-none"
-                  aria-hidden="true"
+                  style={{
+                    boxShadow: isHovered
+                      ? `0 22px 46px -12px rgba(${pillar.glowRgb}, 0.48), 0 10px 24px -8px rgba(11, 37, 69, 0.28)`
+                      : `0 14px 32px -10px rgba(${pillar.glowRgb}, 0.28), 0 8px 20px -8px rgba(11, 37, 69, 0.20)`,
+                  }}
+                  className={`h-full rounded-[30px] p-6 flex flex-col justify-between bg-gradient-to-br ${pillar.stackGradientClass} text-white border border-white/25 ring-1 ring-inset ring-white/15 hover:-translate-y-2 hover:scale-[1.015] transition-all duration-300 relative overflow-hidden`}
                 >
-                  {pillar.badgeNum}
-                </div>
+                  {/* Ambient Glow Orb */}
+                  <div
+                    className={`absolute -top-14 -right-14 w-44 h-44 rounded-full blur-2xl pointer-events-none ${pillar.orbClass}`}
+                    aria-hidden="true"
+                  />
 
-                {/* Riverine Wave Accent */}
-                <svg
-                  className="absolute bottom-0 left-0 right-0 w-full h-12 text-white/15 pointer-events-none select-none"
-                  viewBox="0 0 300 40"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d={pillar.wavePath1} stroke="currentColor" strokeWidth="1.6" />
-                  <path d={pillar.wavePath2} stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
-                </svg>
+                  {/* Subtle Watermark Number */}
+                  <div
+                    className="absolute bottom-3 right-5 font-editorial-en font-bold text-6xl text-white/[0.08] pointer-events-none select-none leading-none"
+                    aria-hidden="true"
+                  >
+                    {pillar.badgeNum}
+                  </div>
 
-                <div className="space-y-3 relative z-10">
-                  <span className="inline-block px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
-                    {pillar.number}
-                  </span>
-                  <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-white leading-snug tracking-tight">
-                    {pillar.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-white/90 font-sans leading-relaxed pt-0.5">
-                    {pillar.description}
-                  </p>
+                  {/* Riverine Wave Accent */}
+                  <svg
+                    className="absolute bottom-0 left-0 right-0 w-full h-12 text-white/15 pointer-events-none select-none"
+                    viewBox="0 0 300 40"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d={pillar.wavePath1} stroke="currentColor" strokeWidth="1.6" />
+                    <path d={pillar.wavePath2} stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" />
+                  </svg>
+
+                  {/* Card Content */}
+                  <div className="relative z-10 space-y-3">
+                    <span className="inline-block px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
+                      {pillar.number}
+                    </span>
+                    <h3 className="font-bold text-lg font-editorial-en text-white leading-snug tracking-tight">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-xs text-white/90 font-sans leading-relaxed">
+                      {pillar.description}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );
