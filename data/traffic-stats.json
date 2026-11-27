@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updatedAt": 1795740214357,
-  "totalLifetimeViews": 44978,
-  "totalLifetimeVisitors": 19160,
+  "updatedAt": 1795740503351,
+  "totalLifetimeViews": 44986,
+  "totalLifetimeVisitors": 19161,
   "days": {
     "2026-10-28": {
       "date": "2026-10-28",
@@ -1472,29 +1472,31 @@
     },
     "2026-11-27": {
       "date": "2026-11-27",
-      "views": 19,
+      "views": 27,
       "visitors": [
-        "v_1795733635678_yf2575z"
+        "v_1795733635678_yf2575z",
+        "v_1795725453928_oi7de3p"
       ],
       "paths": {
-        "/tournaments": 5,
+        "/tournaments": 9,
         "/leadership": 1,
-        "/resources": 1,
+        "/resources": 2,
         "/contact": 2,
-        "/": 9,
+        "/": 12,
         "/notices": 1
       },
       "devices": {
-        "Desktop": 19
+        "Desktop": 19,
+        "Mobile": 8
       },
       "regions": {
-        "Dhaka Division": 19
+        "Dhaka Division": 27
       },
       "referrers": {
-        "Direct / Bookmarks (bds.org.bd)": 19
+        "Direct / Bookmarks (bds.org.bd)": 27
       },
       "durations": [],
-      "singlePageSessions": 1
+      "singlePageSessions": 2
     }
   }
 }
