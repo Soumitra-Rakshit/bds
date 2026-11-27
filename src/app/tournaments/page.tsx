@@ -2,6 +2,7 @@
 
 import { useSheetSwipe } from "@/lib/useSheetSwipe";
 import SegmentedToggle from "@/components/SegmentedToggle";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import TournamentCameraShowcase, {
   ShowcaseModeToggle,
   ShowcaseMode,
@@ -588,9 +589,12 @@ export default function TournamentsPage() {
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-              Bangladesh&apos;s Debate Calendar
-            </h1>
+            <LiquidInkHeading
+              as="h1"
+              text="Bangladesh's Debate Calendar"
+              segments={["Bangladesh's", "Debate", "Calendar"]}
+              className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
+            />
             <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
               Unified schedule of debating tournaments, invitationals, and nationals across Bangladesh.
             </p>
@@ -609,26 +613,38 @@ export default function TournamentsPage() {
         <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Row 1: Primary Controls (Filters + Upcoming/Past + Mobile Cards/Grid + Mobile Search Icon) */}
-            <div className="flex items-center gap-2 w-full lg:w-auto flex-nowrap">
-              {/* Filter Trigger Menu Button */}
-              <button
-                type="button"
-                aria-label="Filters"
-                onClick={() => setShowMobileFilter((prev) => !prev)}
-                className={`h-[38px] sm:h-[40px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer shrink-0 ${
-                  activeFilterCount > 0
-                    ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
-                    : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
-                }`}
-              >
-                <SlidersHorizontal className={`w-4 h-4 ${activeFilterCount > 0 ? "text-white" : "text-[#4374DA] dark:text-[#96CCDE]"}`} />
-                <span className="hidden sm:inline">Filters</span>
+            <div className="flex items-center gap-1 min-[430px]:gap-1.5 sm:gap-2 w-full lg:w-auto flex-nowrap min-w-0">
+              {/* Filter Trigger Menu Button (Fixed compact width on mobile with outer floating badge so overflow-hidden on btn-bds-primary never clips it) */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-label="Filters"
+                  onClick={() => setShowMobileFilter((prev) => !prev)}
+                  className={`relative h-[36px] min-[430px]:h-[38px] sm:h-[40px] w-[36px] min-[430px]:w-[38px] sm:w-auto sm:min-w-[44px] px-0 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer ${
+                    activeFilterCount > 0
+                      ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
+                      : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
+                  }`}
+                >
+                  <SlidersHorizontal className={`w-4 h-4 shrink-0 ${activeFilterCount > 0 ? "text-white" : "text-[#4374DA] dark:text-[#96CCDE]"}`} />
+                  <span className="hidden sm:inline">Filters</span>
+                  {activeFilterCount > 0 && (
+                    /* Tablet & Desktop inline badge */
+                    <span className="hidden sm:flex min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold items-center justify-center bg-white text-[#293581] shadow-xs">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
                 {activeFilterCount > 0 && (
-                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-bold flex items-center justify-center bg-white text-[#293581] shadow-xs">
+                  /* Mobile corner badge outside overflow-hidden button so it is never clipped */
+                  <span
+                    aria-hidden="true"
+                    className="sm:hidden absolute -top-1 -right-1 z-10 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold leading-none flex items-center justify-center bg-white text-[#293581] border border-[#4374DA]/40 shadow-sm pointer-events-none"
+                  >
                     {activeFilterCount}
                   </span>
                 )}
-              </button>
+              </div>
 
               {/* Segmented Upcoming / Past Toggle */}
               <SegmentedToggle
@@ -647,12 +663,12 @@ export default function TournamentsPage() {
                 <ShowcaseModeToggle
                   value={viewMode === "cards" ? "slide" : viewMode}
                   onChange={setViewMode}
-                  modes={["slide", "grid"]}
+                  modes={["slide", "cards", "grid"].filter((m) => m !== "cards") as ShowcaseMode[]}
                 />
               </div>
 
               {/* Mobile & Tablet View Mode Switcher + Expandable Search Icon */}
-              <div className="ml-auto lg:hidden flex items-center gap-2 shrink-0">
+              <div className="ml-auto lg:hidden flex items-center gap-1 min-[430px]:gap-1.5 sm:gap-2 shrink-0">
                 <ShowcaseModeToggle
                   value={viewMode}
                   onChange={setViewMode}
@@ -672,7 +688,7 @@ export default function TournamentsPage() {
                       setTimeout(() => mobileSearchInputRef.current?.focus(), 80);
                     }
                   }}
-                  className={`bds-icon-shader-rim w-[38px] h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                  className={`bds-icon-shader-rim w-[36px] h-[36px] min-[430px]:w-[38px] min-[430px]:h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
                     isMobileSearchOpen || searchQuery.trim()
                       ? "btn-bds-primary shadow-sm"
                       : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-white/10"

@@ -187,7 +187,7 @@ export default function SegmentedToggle<T extends string>({
               : size === "xs"
               ? "h-[32px] w-[52px] sm:w-[66px] rounded-full text-[11px]"
               : size === "compact"
-              ? "h-[32px] w-[66px] sm:w-[82px] rounded-full text-[11px] sm:text-xs"
+              ? "h-[30px] sm:h-[32px] w-[52px] min-[430px]:w-[62px] sm:w-[82px] rounded-full text-[10.5px] min-[430px]:text-[11px] sm:text-xs"
               : "min-h-[36px] w-[90px] sm:w-[100px] rounded-full text-xs sm:text-sm"
           } ${
             current === i

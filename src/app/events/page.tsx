@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useCMS } from "@/context/CMSContext";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import TournamentCameraShowcase, {
   ShowcaseModeToggle,
   ShowcaseMode,
@@ -51,9 +52,12 @@ export default function EventsPage() {
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-              BDS Tournaments
-            </h1>
+            <LiquidInkHeading
+              as="h1"
+              text="BDS Tournaments"
+              segments={["BDS", "Tournaments"]}
+              className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
+            />
             <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
               Signature championships, invitationals, and parliamentary tournaments organized by Bangladesh Debaters Society.
             </p>

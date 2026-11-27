@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { siteContent } from "@/content/siteContent";
 import TurnstileWidget from "@/components/TurnstileWidget";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { haptics } from "@/lib/haptics";
 import {
   Phone,
@@ -195,9 +196,12 @@ export default function ContactPage() {
     <div className="space-y-8 sm:space-y-10">
       {/* 1. Contact Us – Clean Header Section */}
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8">
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-          Contact Us
-        </h1>
+        <LiquidInkHeading
+          as="h1"
+          text="Contact Us"
+          segments={["Contact", "Us"]}
+          className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
+        />
         <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
           Official executive contacts, club affiliation inquiries, and debate circuit coordination.
         </p>

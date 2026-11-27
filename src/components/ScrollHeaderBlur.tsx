@@ -13,11 +13,10 @@ const mk = (blur: number, solid: number, end: number, saturate: number) => ({
   mask: `linear-gradient(to bottom, #000 0%, #000 ${solid}%, transparent ${end}%)`,
 });
 const FULL_LAYERS = [
-  mk(2, 58, 100, 130),
-  mk(7, 36, 76, 165),
-  mk(16, 14, 48, 190),
+  mk(4, 52, 98, 145),
+  mk(14, 24, 68, 180),
 ];
-const LITE_LAYERS = [mk(3, 55, 100, 140), mk(12, 20, 62, 175)];
+const LITE_LAYERS = [mk(10, 42, 92, 145)];
 
 export default function ScrollHeaderBlur() {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,11 +30,20 @@ export default function ScrollHeaderBlur() {
     };
     check();
     window.addEventListener("resize", check, { passive: true });
-    return () => window.removeEventListener("resize", check);
+    window.addEventListener("bds:perf-tier-change", check);
+    const obs = new MutationObserver(check);
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-perf-tier"],
+    });
+    return () => {
+      window.removeEventListener("resize", check);
+      window.removeEventListener("bds:perf-tier-change", check);
+      obs.disconnect();
+    };
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
     const update = () => {
       raf = 0;
@@ -64,7 +72,7 @@ export default function ScrollHeaderBlur() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[112px] lg:h-[96px]"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[92px] lg:h-[96px]"
       style={{ ["--sb" as string]: 0 } as React.CSSProperties}
     >
       {(isLite ? LITE_LAYERS : FULL_LAYERS).map((l, i) => (
@@ -82,7 +90,7 @@ export default function ScrollHeaderBlur() {
         />
       ))}
       <div
-        className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/50 via-[#f6fafc]/15 to-transparent dark:from-[#080E1E]/55 dark:via-[#080E1E]/18 dark:to-transparent"
+        className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/58 via-[#f6fafc]/18 to-transparent dark:from-[#080E1E]/64 dark:via-[#080E1E]/22 dark:to-transparent"
         style={{ opacity: "var(--sb)" }}
       />
     </div>

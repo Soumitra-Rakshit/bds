@@ -184,7 +184,11 @@ export function ShowcaseModeToggle({
               compact ? "h-[28px] text-[11px]" : "h-[30px] text-xs"
             } ${
               isActive
-                ? "px-2.5 sm:px-3 gap-1.5 text-[#293581] dark:text-white bg-gradient-to-br from-white to-[#F0F4FF] dark:from-[#4374DA]/35 dark:to-[#141D3A]/60 border border-white/90 dark:border-[#96CCDE]/20 shadow-[0_2px_8px_-1px_rgba(11,37,69,0.16)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                ? compact
+                  ? "px-1.5 min-[430px]:px-2.5 sm:px-3 gap-1 sm:gap-1.5 text-[#293581] dark:text-white bg-gradient-to-br from-white to-[#F0F4FF] dark:from-[#4374DA]/35 dark:to-[#141D3A]/60 border border-white/90 dark:border-[#96CCDE]/20 shadow-[0_2px_8px_-1px_rgba(11,37,69,0.16)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                  : "px-2.5 sm:px-3 gap-1.5 text-[#293581] dark:text-white bg-gradient-to-br from-white to-[#F0F4FF] dark:from-[#4374DA]/35 dark:to-[#141D3A]/60 border border-white/90 dark:border-[#96CCDE]/20 shadow-[0_2px_8px_-1px_rgba(11,37,69,0.16)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                : compact
+                ? "px-1 min-[430px]:px-1.5 sm:px-2 border border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                 : "px-2 border border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >

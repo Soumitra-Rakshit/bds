@@ -13,6 +13,7 @@ import NoticeNotificationStack from "@/components/NoticeNotificationStack";
 import CorePillarsTree from "@/components/CorePillarsTree";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
@@ -23,6 +24,7 @@ const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), 
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
 const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
+const HeroOilyFluidCanvas = dynamic(() => import("@/components/HeroOilyFluidCanvas"), { ssr: false });
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
@@ -245,6 +247,9 @@ export default function HomePage() {
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />
 
+          {/* 5.5. Interactive Blurry Oily Fluid Backdrop Bank (Navier-Stokes + Domain-Warped FBM) */}
+          <HeroOilyFluidCanvas layer="backdrop" />
+
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
           <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.06] dark:opacity-[0.075] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
             {/* Track 01: International Relations & Diplomacy */}
@@ -372,8 +377,8 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left Column (Clean Editorial Typography on Mobile, Tablet & Desktop) */}
-          <div className="lg:col-span-7 space-y-4 sm:space-y-6 text-left">
+          {/* Left Column (Centered on Mobile & Tablet, Left-Aligned Editorial Typography on Desktop) */}
+          <div className="lg:col-span-7 space-y-4 sm:space-y-6 text-center lg:text-left">
             <div className="space-y-1">
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.16] text-[#0B2545] dark:text-white font-editorial-en">
                 Where ideas collide,
@@ -381,13 +386,13 @@ export default function HomePage() {
               <HeroKineticHeadline />
             </div>
 
-            <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl font-sans">
+            <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto lg:mx-0 font-sans">
               Since 2026, the Bangladesh Debaters Society (BDS) has been working to strengthen debating culture across Bangladesh. By connecting students from schools, colleges, and universities across the country, BDS aims to make debate more accessible and inclusive while encouraging critical thinking, confident expression, and the free exchange of ideas.
             </p>
 
             {/* Primary Action Button */}
             <div className="pt-1">
-              <div className="flex items-center w-full sm:w-auto">
+              <div className="flex items-center justify-center lg:justify-start w-full sm:w-auto">
                 <Link
                   href="/#about"
                   className="w-full sm:w-auto min-h-[46px] sm:min-h-[46px] px-8 rounded-full btn-bds-shader text-sm font-bold flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all group"
@@ -403,6 +408,14 @@ export default function HomePage() {
           <div className="hero-crest-container lg:col-span-5 hidden lg:flex flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
             <HeroMemoriesDeck />
           </div>
+        </div>
+
+        {/* Foreground Blurry Oily Fluid Veil (Sponge .veil architecture: floats over hero content & mouse pointer without blocking interactions) */}
+        <div
+          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-20 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)]"
+          aria-hidden="true"
+        >
+          <HeroOilyFluidCanvas layer="veil" />
         </div>
       </section>
 
@@ -432,9 +445,13 @@ export default function HomePage() {
             {/* Section Header (Unified Row on Mobile, Tablet & Desktop) */}
             <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 gap-2 sm:gap-4">
               <div className="space-y-0.5 sm:space-y-1">
-                <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug">
-                  Notices
-                </h2>
+                <LiquidInkHeading
+                  as="h2"
+                  text="Notices"
+                  segments={["Notices"]}
+                  delayMs={85}
+                  className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug"
+                />
               </div>
               <Link
                 href="/notices"
@@ -546,9 +563,13 @@ export default function HomePage() {
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug">
-                Upcoming Debate Tournaments
-              </h2>
+              <LiquidInkHeading
+                as="h2"
+                text="Upcoming Debate Tournaments"
+                segments={["Upcoming", "Debate", "Tournaments"]}
+                delayMs={85}
+                className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug"
+              />
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-sans mt-0.5 sm:mt-1 hidden sm:block">
                 Unified schedule of debating tournaments, invitationals, and nationals across Bangladesh.
               </p>
@@ -659,9 +680,13 @@ export default function HomePage() {
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1 max-w-3xl">
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug">
-                Making Debate Accessible to All
-              </h2>
+              <LiquidInkHeading
+                as="h2"
+                text="Making Debate Accessible to All"
+                segments={["Making Debate", "Accessible", "to All"]}
+                delayMs={85}
+                className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug"
+              />
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-sans leading-relaxed mt-1">
                 BDS believes every voice deserves a platform. We work to make debating accessible to all, bringing together students from schools, colleges, and universities to share ideas, challenge perspectives, and grow through meaningful discourse—regardless of institution or experience.
               </p>
@@ -757,9 +782,13 @@ export default function HomePage() {
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug">
-                Executive Committee <span className="whitespace-nowrap">2026–27</span>
-              </h2>
+              <LiquidInkHeading
+                as="h2"
+                text="Executive Committee 2026–27"
+                segments={["Executive", "Committee", "2026–27"]}
+                delayMs={85}
+                className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug"
+              />
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-sans mt-0.5 sm:mt-1">
                 Stewarding the national debating movement with integrity, equity, and organizational excellence.
               </p>

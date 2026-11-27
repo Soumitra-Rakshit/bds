@@ -15,35 +15,29 @@ export default function FooterArtwork() {
           alt=""
           width={896}
           height={790}
-          loading="eager"
+          loading="lazy"
+          fetchPriority="low"
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover object-bottom dark:brightness-[0.68] dark:contrast-[1.06]"
           draggable={false}
         />
-        <div className="absolute inset-x-0 top-0 h-[34%] bg-gradient-to-b from-[#FCFBF8]/88 via-[#FCFBF8]/45 to-transparent dark:from-[#080E1E]/90 dark:via-[#080E1E]/55 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-[#FCFBF8]/92 via-[#FCFBF8]/55 to-transparent dark:from-[#070D1D]/94 dark:via-[#070D1D]/60 to-transparent" />
       </div>
 
-      {/* Desktop / PC Panoramic Artwork */}
+      {/* Desktop / PC Full-Bleed Panoramic Artwork (Full sky + open door + pier visible with zero white cloud cutout) */}
       <div className="hidden lg:block absolute inset-0">
-        <div
-          className="absolute inset-x-0 bottom-0 w-full flex justify-center"
-          style={{
-            maskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 100%)",
-            WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 18%, black 100%)",
-          }}
-        >
-          <img
-            src="/images/footer-desktop-2k.jpg"
-            alt=""
-            width={1376}
-            height={768}
-            loading="eager"
-            decoding="async"
-            className="w-full h-auto block dark:brightness-[0.68] dark:contrast-[1.06]"
-            draggable={false}
-          />
-        </div>
-        <div className="hidden dark:block absolute inset-x-0 bottom-0 h-[74%] bg-gradient-to-b from-transparent via-[#080E1E]/20 to-[#080E1E]/40" />
+        <img
+          src="/images/footer-desktop-2k.jpg"
+          alt=""
+          width={1376}
+          height={768}
+          loading="lazy"
+          fetchPriority="low"
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-[center_40%] dark:brightness-[0.80] dark:contrast-[1.05]"
+          draggable={false}
+        />
+        <div className="hidden dark:block absolute inset-x-0 top-0 h-[38%] bg-gradient-to-b from-[#070D1D]/55 via-[#070D1D]/22 to-transparent" />
       </div>
     </div>
   );

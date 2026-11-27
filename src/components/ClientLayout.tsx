@@ -147,7 +147,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       appleLink.href = isDark ? "/favicon-dark.png" : "/apple-touch-icon.png";
 
       const themeColor = isDark ? "#080E1E" : "#f6fafc";
-      document.documentElement.style.backgroundColor = themeColor;
+      if (document.documentElement.style.backgroundColor) {
+        document.documentElement.style.backgroundColor = "";
+      }
       const existingMetas = document.querySelectorAll('meta[name="theme-color"]');
       if (existingMetas.length > 0) {
         existingMetas.forEach((m) => {
@@ -230,44 +232,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between bds-shell-clip">
-      {/* Ambient Glass Canvas Background Mesh (eliminates flat #FFFFFF, provides optical depth behind cards) */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none -z-10 overflow-hidden"
-      >
-        <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
-        
-        {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) via zero-blur radial gradients */}
-        <div
-          className="absolute -top-[20%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
-          style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
-        />
-        <div
-          className="absolute -top-[20%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
-          style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
-        />
-        <div
-          className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] dark:hidden"
-          style={{ background: "radial-gradient(circle, rgba(150,204,222,0.16) 0%, rgba(150,204,222,0.04) 45%, transparent 72%)" }}
-        />
-        <div
-          className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] hidden dark:block"
-          style={{ background: "radial-gradient(circle, rgba(67,116,218,0.07) 0%, rgba(67,116,218,0.02) 45%, transparent 72%)" }}
-        />
-        <div
-          className="absolute -bottom-[15%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] dark:hidden"
-          style={{ background: "radial-gradient(circle, rgba(209,232,231,0.26) 0%, rgba(209,232,231,0.08) 45%, transparent 72%)" }}
-        />
-        <div
-          className="absolute -bottom-[15%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] hidden dark:block"
-          style={{ background: "radial-gradient(circle, rgba(13,24,46,0.22) 0%, rgba(13,24,46,0.06) 45%, transparent 72%)" }}
-        />
-        
-        {/* Subtle Ambient Grain Texture across page canvas */}
-        <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />
-      </div>
-
+    <div className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300 bds-shell-clip">
       <RoutePreloader />
       <CacheEngineBootstrap />
       <HapticsListener />
@@ -278,13 +243,56 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       
       <Header />
       
-      <PullToRefresh>
-        <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-2 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-8 lg:pt-10"} pb-4 sm:pb-6 lg:pb-8 flex-1 w-full`}>
-          <MobilePageTransition>
-            {children}
-          </MobilePageTransition>
-        </main>
-      </PullToRefresh>
+      {/* Elevated Gliding Page Sheet (BeeVrac curtain architecture: glides upward with rounded bottom lip & tactile cast shadow to unveil the recessed Footer underneath) */}
+      <div
+        id="bds-gliding-curtain"
+        className="bds-gliding-curtain relative z-10 flex-1 flex flex-col w-full min-h-[calc(100dvh-76px)]"
+      >
+        {/* Ambient Glass Canvas Background Mesh clipped cleanly to the gliding curtain's rounded bottom corners */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none -z-10 overflow-hidden rounded-b-[inherit]"
+        >
+          <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
+
+          {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
+          <div
+            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
+            style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
+          />
+          <div
+            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
+            style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
+          />
+          <div
+            className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] dark:hidden"
+            style={{ background: "radial-gradient(circle, rgba(150,204,222,0.16) 0%, rgba(150,204,222,0.04) 45%, transparent 72%)" }}
+          />
+          <div
+            className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] hidden dark:block"
+            style={{ background: "radial-gradient(circle, rgba(67,116,218,0.07) 0%, rgba(67,116,218,0.02) 45%, transparent 72%)" }}
+          />
+          <div
+            className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] dark:hidden"
+            style={{ background: "radial-gradient(circle, rgba(209,232,231,0.26) 0%, rgba(209,232,231,0.08) 45%, transparent 72%)" }}
+          />
+          <div
+            className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] hidden dark:block"
+            style={{ background: "radial-gradient(circle, rgba(13,24,46,0.22) 0%, rgba(13,24,46,0.06) 45%, transparent 72%)" }}
+          />
+
+          {/* Subtle Ambient Grain Texture across page sheet */}
+          <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />
+        </div>
+
+        <PullToRefresh>
+          <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-2 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-8 lg:pt-10"} pb-12 sm:pb-16 lg:pb-20 flex-1 w-full`}>
+            <MobilePageTransition>
+              {children}
+            </MobilePageTransition>
+          </main>
+        </PullToRefresh>
+      </div>
 
       <Footer />
 

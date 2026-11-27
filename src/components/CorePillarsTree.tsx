@@ -96,6 +96,9 @@ export default function CorePillarsTree() {
   const pcDeckRef = useRef<HTMLDivElement>(null);
   const pcCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const lockedModeRef = useRef<"none" | "active">("none");
+  const lockedScrollYRef = useRef<number>(0);
+  const deckDocTopRef = useRef<number>(0);
+  const deckHeightRef = useRef<number>(320);
   const arrivedAtRef = useRef<number>(0);
   const lastStepAtRef = useRef<number>(0);
   const completedAtRef = useRef<number>(0);
@@ -206,6 +209,25 @@ export default function CorePillarsTree() {
       return Math.max(108, Math.min(vh - height - 20, Math.round((vh - height) * 0.52)));
     };
 
+    // Transform-immune document offset calculation (unaffected by SectionSlideReveal translate3d or fractional scrollY)
+    const measureDeckGeometry = () => {
+      let top = 0;
+      let node: HTMLElement | null = deckEl;
+      while (node) {
+        top += node.offsetTop || 0;
+        node = node.offsetParent as HTMLElement | null;
+      }
+      const h = deckEl.offsetHeight || deckEl.getBoundingClientRect().height || 320;
+      deckDocTopRef.current = top;
+      deckHeightRef.current = h;
+    };
+
+    const computeLockScrollY = () => {
+      if (deckDocTopRef.current <= 0) measureDeckGeometry();
+      const lockTop = getLockTop(deckHeightRef.current);
+      return Math.max(0, Math.round(deckDocTopRef.current - lockTop));
+    };
+
     const stepPillar = (next: number) => {
       const prev = revealedRef.current;
       if (next === prev) return;
@@ -213,6 +235,20 @@ export default function CorePillarsTree() {
       setRevealedCount(next);
       haptics.light();
     };
+
+    measureDeckGeometry();
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            measureDeckGeometry();
+            if (lockedModeRef.current === "active") {
+              lockedScrollYRef.current = computeLockScrollY();
+            }
+          })
+        : null;
+    ro?.observe(deckEl);
+    ro?.observe(document.body);
 
     const io =
       typeof IntersectionObserver !== "undefined"
@@ -235,93 +271,128 @@ export default function CorePillarsTree() {
       setHasEntered(true);
     }
 
+    const STEP_THRESHOLD = 36;
+    const UNLOCK_THRESHOLD = 26;
+    const STEP_COOLDOWN_MS = 310;
+    const RELEASE_HOLD_MS = 350;
+
     setSmoothScrollGate(({ currentY, proposedTargetY, deltaY }) => {
       if (window.innerWidth < 1024) return null;
-      const rect = deckEl.getBoundingClientRect();
-      const lockTop = getLockTop(rect.height);
-      const lockScrollY = Math.round(window.scrollY + rect.top - lockTop);
+      const lockScrollY =
+        lockedModeRef.current === "active" ? lockedScrollYRef.current : computeLockScrollY();
       const now = performance.now();
 
-      if (deltaY > 0) {
-        if (revealedRef.current < CORE_PILLARS.length) {
-          if (currentY <= lockScrollY + 32 && proposedTargetY >= lockScrollY) {
-            if (!hasEnteredRef.current) {
-              hasEnteredRef.current = true;
-              setHasEntered(true);
-            }
-            if (currentY < lockScrollY - 26) {
-              lockedModeRef.current = "active";
-              arrivedAtRef.current = now;
-              wheelAccumRef.current = 0;
-              return { targetY: lockScrollY, locked: true };
-            }
-            if (lockedModeRef.current === "none") {
-              lockedModeRef.current = "active";
-              arrivedAtRef.current = now;
-              wheelAccumRef.current = 0;
-              return { targetY: lockScrollY, locked: true };
-            }
-            if (now - arrivedAtRef.current >= 180) {
-              if (now - lastWheelEventAtRef.current > 240 || deltaY * wheelAccumRef.current < 0) {
-                wheelAccumRef.current = 0;
-              }
-              lastWheelEventAtRef.current = now;
-              wheelAccumRef.current += deltaY;
-              if (wheelAccumRef.current >= 42 && now - lastStepAtRef.current >= 340) {
-                wheelAccumRef.current = 0;
-                lastStepAtRef.current = now;
-                const next = Math.min(CORE_PILLARS.length, revealedRef.current + 1);
-                stepPillar(next);
-                if (next === CORE_PILLARS.length) {
-                  completedAtRef.current = now;
-                  lockedModeRef.current = "none";
-                }
-              }
-            }
-            return { targetY: lockScrollY, locked: true };
-          }
-        } else if (now - completedAtRef.current < 240 && Math.abs(currentY - lockScrollY) <= 36) {
+      // 1. ALREADY LOCKED: handle both forward (1->2->3->4) and reverse (4->3->2->1) strictly one-by-one
+      //    with zero position drift and zero skipped cards!
+      if (lockedModeRef.current === "active") {
+        // Safety escape only if user jumped far away via scrollbar thumb
+        if (Math.abs(currentY - lockScrollY) > 280) {
+          lockedModeRef.current = "none";
+          wheelAccumRef.current = 0;
+          return null;
+        }
+
+        if (!hasEnteredRef.current) {
+          hasEnteredRef.current = true;
+          setHasEntered(true);
+        }
+
+        // Wait briefly only on initial glide-in (never re-extended by continuous wheel ticks!)
+        if (now - arrivedAtRef.current < 85) {
           return { targetY: lockScrollY, locked: true };
         }
-      } else if (deltaY < 0) {
-        if (revealedRef.current > 1) {
-          if (currentY >= lockScrollY - 32 && proposedTargetY <= lockScrollY) {
-            if (!hasEnteredRef.current) {
-              hasEnteredRef.current = true;
-              setHasEntered(true);
-            }
-            if (currentY > lockScrollY + 26) {
-              lockedModeRef.current = "active";
-              arrivedAtRef.current = now;
+
+        if (now - lastWheelEventAtRef.current > 650 || deltaY * wheelAccumRef.current < 0) {
+          wheelAccumRef.current = 0;
+        }
+        lastWheelEventAtRef.current = now;
+        wheelAccumRef.current += deltaY;
+
+        if (deltaY > 0) {
+          if (revealedRef.current < CORE_PILLARS.length) {
+            if (
+              wheelAccumRef.current >= STEP_THRESHOLD &&
+              now - lastStepAtRef.current >= STEP_COOLDOWN_MS
+            ) {
               wheelAccumRef.current = 0;
-              return { targetY: lockScrollY, locked: true };
-            }
-            if (lockedModeRef.current === "none") {
-              lockedModeRef.current = "active";
-              arrivedAtRef.current = now;
-              wheelAccumRef.current = 0;
-              return { targetY: lockScrollY, locked: true };
-            }
-            if (now - arrivedAtRef.current >= 180) {
-              if (now - lastWheelEventAtRef.current > 240 || deltaY * wheelAccumRef.current < 0) {
-                wheelAccumRef.current = 0;
-              }
-              lastWheelEventAtRef.current = now;
-              wheelAccumRef.current += deltaY;
-              if (wheelAccumRef.current <= -42 && now - lastStepAtRef.current >= 340) {
-                wheelAccumRef.current = 0;
-                lastStepAtRef.current = now;
-                const next = Math.max(1, revealedRef.current - 1);
-                stepPillar(next);
-                if (next === 1) {
-                  completedAtRef.current = now;
-                  lockedModeRef.current = "none";
-                }
+              lastStepAtRef.current = now;
+              const next = Math.min(CORE_PILLARS.length, revealedRef.current + 1);
+              stepPillar(next);
+              if (next === CORE_PILLARS.length) {
+                completedAtRef.current = now;
               }
             }
             return { targetY: lockScrollY, locked: true };
           }
-        } else if (now - completedAtRef.current < 240 && Math.abs(currentY - lockScrollY) <= 36) {
+
+          // All 4 pillars revealed: hold briefly so card 04 visibly fans out, then unlock downward
+          if (now - completedAtRef.current >= RELEASE_HOLD_MS && wheelAccumRef.current >= UNLOCK_THRESHOLD) {
+            lockedModeRef.current = "none";
+            wheelAccumRef.current = 0;
+            return null;
+          }
+          return { targetY: lockScrollY, locked: true };
+        }
+
+        if (deltaY < 0) {
+          if (revealedRef.current > 1) {
+            if (
+              wheelAccumRef.current <= -STEP_THRESHOLD &&
+              now - lastStepAtRef.current >= STEP_COOLDOWN_MS
+            ) {
+              wheelAccumRef.current = 0;
+              lastStepAtRef.current = now;
+              const next = Math.max(1, revealedRef.current - 1);
+              stepPillar(next);
+              if (next === 1) {
+                completedAtRef.current = now;
+              }
+            }
+            return { targetY: lockScrollY, locked: true };
+          }
+
+          // Back to Pillar 01: hold briefly so card 02 visibly finishes collecting onto card 01, then unlock upward
+          if (now - completedAtRef.current >= RELEASE_HOLD_MS && wheelAccumRef.current <= -UNLOCK_THRESHOLD) {
+            lockedModeRef.current = "none";
+            wheelAccumRef.current = 0;
+            return null;
+          }
+          return { targetY: lockScrollY, locked: true };
+        }
+
+        return { targetY: lockScrollY, locked: true };
+      }
+
+      // 2. UNLOCKED -> CAPTURE ENTRY FROM ABOVE (Forward: 01 -> 02 -> 03 -> 04)
+      if (deltaY > 0 && revealedRef.current < CORE_PILLARS.length) {
+        if (currentY <= lockScrollY + 110 && proposedTargetY >= lockScrollY - 8) {
+          if (!hasEnteredRef.current) {
+            hasEnteredRef.current = true;
+            setHasEntered(true);
+          }
+          lockedModeRef.current = "active";
+          lockedScrollYRef.current = lockScrollY;
+          const dist = Math.abs(currentY - lockScrollY);
+          arrivedAtRef.current = dist > 28 ? now : now - 90;
+          wheelAccumRef.current = 0;
+          lastWheelEventAtRef.current = now;
+          return { targetY: lockScrollY, locked: true };
+        }
+      }
+
+      // 3. UNLOCKED -> CAPTURE ENTRY FROM BELOW (Reverse collecting: 04 -> 03 -> 02 -> 01)
+      if (deltaY < 0 && revealedRef.current > 1) {
+        if (currentY >= lockScrollY - 110 && proposedTargetY <= lockScrollY + 8) {
+          if (!hasEnteredRef.current) {
+            hasEnteredRef.current = true;
+            setHasEntered(true);
+          }
+          lockedModeRef.current = "active";
+          lockedScrollYRef.current = lockScrollY;
+          const dist = Math.abs(currentY - lockScrollY);
+          arrivedAtRef.current = dist > 28 ? now : now - 90;
+          wheelAccumRef.current = 0;
+          lastWheelEventAtRef.current = now;
           return { targetY: lockScrollY, locked: true };
         }
       }
@@ -338,37 +409,36 @@ export default function CorePillarsTree() {
       const isUp = e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
       if (!isDown && !isUp) return;
 
-      const rect = deckEl.getBoundingClientRect();
-      const lockTop = getLockTop(rect.height);
-      const nearLock = Math.abs(rect.top - lockTop) <= 90;
+      const lockScrollY = computeLockScrollY();
+      const nearLock = Math.abs(window.scrollY - lockScrollY) <= 120;
       if (!nearLock) return;
 
       const now = performance.now();
       if (isDown && revealedRef.current < CORE_PILLARS.length) {
         e.preventDefault();
         halt();
-        if (Math.abs(rect.top - lockTop) > 3) {
-          window.scrollTo({ top: window.scrollY + (rect.top - lockTop), behavior: "auto" });
+        if (Math.abs(window.scrollY - lockScrollY) > 2) {
+          window.scrollTo(0, lockScrollY);
         }
-        if (now - lastStepAtRef.current >= 340) {
+        if (now - lastStepAtRef.current >= STEP_COOLDOWN_MS) {
           lastStepAtRef.current = now;
           const next = Math.min(CORE_PILLARS.length, revealedRef.current + 1);
           stepPillar(next);
-          if (next === CORE_PILLARS.length) lockedModeRef.current = "none";
-          else lockedModeRef.current = "active";
+          lockedScrollYRef.current = lockScrollY;
+          lockedModeRef.current = next === CORE_PILLARS.length ? "none" : "active";
         }
       } else if (isUp && revealedRef.current > 1) {
         e.preventDefault();
         halt();
-        if (Math.abs(rect.top - lockTop) > 3) {
-          window.scrollTo({ top: window.scrollY + (rect.top - lockTop), behavior: "auto" });
+        if (Math.abs(window.scrollY - lockScrollY) > 2) {
+          window.scrollTo(0, lockScrollY);
         }
-        if (now - lastStepAtRef.current >= 340) {
+        if (now - lastStepAtRef.current >= STEP_COOLDOWN_MS) {
           lastStepAtRef.current = now;
           const next = Math.max(1, revealedRef.current - 1);
           stepPillar(next);
-          if (next === 1) lockedModeRef.current = "none";
-          else lockedModeRef.current = "active";
+          lockedScrollYRef.current = lockScrollY;
+          lockedModeRef.current = next === 1 ? "none" : "active";
         }
       }
     };
@@ -377,14 +447,17 @@ export default function CorePillarsTree() {
       if (window.innerWidth < 1024) return;
       const rect = deckEl.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      const lockTop = getLockTop(rect.height);
+      const lockScrollY = computeLockScrollY();
 
-      if (lockedModeRef.current === "active" && Math.abs(rect.top - lockTop) > 180) {
-        lockedModeRef.current = "none";
+      if (lockedModeRef.current === "active") {
+        if (Math.abs(window.scrollY - lockedScrollYRef.current) > 280) {
+          lockedModeRef.current = "none";
+        } else {
+          return;
+        }
       }
 
       if (rect.top > vh * 0.96) {
-        lockedModeRef.current = "none";
         if (revealedRef.current !== 1) {
           revealedRef.current = 1;
           setRevealedCount(1);
@@ -393,7 +466,7 @@ export default function CorePillarsTree() {
           hasEnteredRef.current = false;
           setHasEntered(false);
         }
-      } else if (rect.top < lockTop - 120 && lockedModeRef.current === "none") {
+      } else if (window.scrollY > lockScrollY + 180) {
         if (!hasEnteredRef.current) {
           hasEnteredRef.current = true;
           setHasEntered(true);
@@ -405,15 +478,25 @@ export default function CorePillarsTree() {
       }
     };
 
+    const onResize = () => {
+      measureDeckGeometry();
+      if (lockedModeRef.current === "active") {
+        lockedScrollYRef.current = computeLockScrollY();
+      }
+    };
+
     onScroll();
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
+      ro?.disconnect();
       io?.disconnect();
       setSmoothScrollGate(null);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
     };
   }, []);
 

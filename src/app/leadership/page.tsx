@@ -6,6 +6,7 @@ import { LeadershipMember } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
 import LeadershipTree from "@/components/LeadershipTree";
 import SegmentedToggle from "@/components/SegmentedToggle";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 
 export default function LeadershipPage() {
   const { leadership } = useCMS();
@@ -29,9 +30,12 @@ export default function LeadershipPage() {
     <div className="space-y-8 sm:space-y-10">
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-6 sm:pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-            Executive Committee & Tenures
-          </h1>
+          <LiquidInkHeading
+            as="h1"
+            text="Executive Committee & Tenures"
+            segments={["Executive", "Committee", "& Tenures"]}
+            className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
+          />
           <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
             Official leadership registry and executive governance of the Bangladesh Debaters Society.
           </p>

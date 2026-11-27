@@ -7,6 +7,7 @@ import { NoticeItem } from "@/content/siteContent";
 import { searchNoticesWithAI } from "@/lib/noticeAIBrain";
 import SegmentedToggle from "@/components/SegmentedToggle";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 
 const NoticeAISearch = dynamic(() => import("@/components/NoticeAISearch"), { ssr: false });
 import {
@@ -38,9 +39,12 @@ export default function NoticesPage() {
       {/* Header */}
       <div className="border-b border-slate-200/80 dark:border-white/10 pb-4 sm:pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight">
-            Notices & Circulars
-          </h1>
+          <LiquidInkHeading
+            as="h1"
+            text="Notices & Circulars"
+            segments={["Notices", "& Circulars"]}
+            className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
+          />
           <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
             Official executive notices, directives, tournament circulars, and updates.
           </p>

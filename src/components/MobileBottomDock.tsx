@@ -68,33 +68,8 @@ export default function MobileBottomDock({
   const routeActiveIndex = getActiveIndexFromPath(pathname);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const [nearFooter, setNearFooter] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-
-  // Shrink dock whenever scrolled past top (scrollY > 24), full size at top
-  useEffect(() => {
-    const onScroll = () => {
-      setIsScrolling(window.scrollY > 24);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Hide the bottom frosted scrim once the page end / footer is reached
-  useEffect(() => {
-    const check = () => {
-      const doc = document.documentElement;
-      const atEnd = window.scrollY + window.innerHeight >= doc.scrollHeight - 200;
-      setNearFooter(atEnd);
-    };
-    check();
-    window.addEventListener("scroll", check, { passive: true });
-    window.addEventListener("resize", check);
-    return () => {
-      window.removeEventListener("scroll", check);
-      window.removeEventListener("resize", check);
-    };
-  }, [pathname]);
+  const navRef = useRef<HTMLElement>(null);
+  const holdFullRef = useRef(false);
   const activeIndex = isDrawerOpen ? 3 : (pendingIndex ?? routeActiveIndex);
 
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
@@ -103,6 +78,116 @@ export default function MobileBottomDock({
   const [isDragging, setIsDragging] = useState(false);
   const [dragTranslateX, setDragTranslateX] = useState<number | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number>(activeIndex);
+
+  // Continuous spring-damped top-proximity dock zoom (0px -> 88px) + coalesced nearFooter check (zero synchronous scrollHeight reflows)
+  useEffect(() => {
+    holdFullRef.current = isDrawerOpen || isDragging;
+  }, [isDrawerOpen, isDragging]);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    let footerRafId = 0;
+    let lastTs = 0;
+    let smoothP = Math.max(0, Math.min(1, (window.scrollY || 0) / 88));
+    let targetP = smoothP;
+    let cachedDocHeight = document.documentElement.scrollHeight;
+    let lastAtEnd = false;
+
+    const applyTransform = (p: number) => {
+      if (!navRef.current) return;
+      if (p <= 0.0008) {
+        navRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        navRef.current.style.opacity = "1";
+        return;
+      }
+      const dy = 5.5 * p;
+      const sc = 1 - 0.085 * p;
+      const op = 1 - 0.10 * p;
+      navRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      navRef.current.style.opacity = op.toFixed(3);
+    };
+
+    const tick = (now: number) => {
+      if (!lastTs) lastTs = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const goal = holdFullRef.current ? 0 : targetP;
+      const alpha = 1 - Math.exp(-22.0 * dt);
+      smoothP += (goal - smoothP) * alpha;
+
+      if (Math.abs(goal - smoothP) < 0.0025) {
+        smoothP = goal;
+        applyTransform(smoothP);
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+
+      applyTransform(smoothP);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const checkFooter = () => {
+      footerRafId = 0;
+      const atEnd = (window.scrollY || 0) + window.innerHeight >= cachedDocHeight - 200;
+      if (atEnd !== lastAtEnd) {
+        lastAtEnd = atEnd;
+        setNearFooter(atEnd);
+      }
+    };
+
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY || 0);
+      const raw = Math.min(1, y / 88);
+      targetP = raw * raw * (3 - 2 * raw);
+      const goal = holdFullRef.current ? 0 : targetP;
+      if (Math.abs(goal - smoothP) > 0.0008 && !rafId) {
+        lastTs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+      if (!footerRafId) {
+        footerRafId = window.requestAnimationFrame(checkFooter);
+      }
+    };
+
+    const onResize = () => {
+      cachedDocHeight = document.documentElement.scrollHeight;
+      if (!footerRafId) {
+        footerRafId = window.requestAnimationFrame(checkFooter);
+      }
+    };
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            cachedDocHeight = document.documentElement.scrollHeight;
+            if (!footerRafId) {
+              footerRafId = window.requestAnimationFrame(checkFooter);
+            }
+          })
+        : null;
+    ro?.observe(document.documentElement);
+
+    applyTransform(holdFullRef.current ? 0 : smoothP);
+    checkFooter();
+    if (Math.abs((holdFullRef.current ? 0 : targetP) - smoothP) > 0.0008 && !rafId) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (footerRafId) window.cancelAnimationFrame(footerRafId);
+    };
+  }, [pathname, isDrawerOpen, isDragging]);
 
   const isPointerDownRef = useRef<boolean>(false);
   const pointerStartX = useRef<number>(0);
@@ -289,9 +374,10 @@ export default function MobileBottomDock({
       </div>
 
       <nav
+        ref={navRef}
         className={`glass-tab-bar lg:hidden z-50 px-1 py-1 shadow-2xl select-none ${
           isDragging ? "is-dragging" : ""
-        } ${isScrolling && !isDrawerOpen && !isDragging ? "is-scrolling" : ""}`}
+        }`}
         aria-label="Mobile Navigation Dock"
         style={{ touchAction: "pan-y" }}
       >

@@ -173,7 +173,9 @@ body {
 /* TRUE Liquid-Glass CLEAR WATER-DROP LIQUID GLASS ARCHITECTURE */
 .duds-pill-nav {
   position: relative;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center top;
+  transform: translate3d(0, 0, 0);
+  transition: box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
 }
 
 /* STRICT MOBILE & TABLET NAVIGATION DOCK (Sticky Viewport-Pinned Liquid Glass Island) */
@@ -189,8 +191,9 @@ body {
     margin-right: auto !important;
     border-radius: 9999px !important;
     z-index: 50 !important;
-    transform: translateZ(0) !important;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    transform-origin: center bottom;
+    transform: translate3d(0, 0, 0);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
   }
 }
 
@@ -282,45 +285,52 @@ body {
   padding: 1px;
 }
 
+@keyframes bdsDockShimmerSlide {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
 .dock-shader-rotor {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(180%, 1600px);
-  aspect-ratio: 1 / 1;
+  inset: -1px;
+  width: 200%;
+  height: calc(100% + 2px);
   margin: 0;
-  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  transform: translate3d(-50%, 0, 0);
   pointer-events: none;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 45deg,
-    rgba(255, 255, 255, 0.90) 90deg,
-    rgba(150, 204, 222, 0.72) 122deg,
-    transparent 175deg,
-    transparent 225deg,
-    rgba(226, 232, 240, 0.85) 270deg,
-    rgba(150, 204, 222, 0.60) 302deg,
-    transparent 345deg
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.88) 14%,
+    rgba(150, 204, 222, 0.68) 22%,
+    transparent 36%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.88) 64%,
+    rgba(150, 204, 222, 0.68) 72%,
+    transparent 86%,
+    transparent 100%
   );
-  will-change: transform;
-  animation: bdsButtonShaderRotor 12s linear infinite;
+  animation: bdsDockShimmerSlide 11s linear infinite;
 }
 
 .dark .dock-shader-rotor {
-  background: conic-gradient(
-    from 0deg,
-    rgba(150, 204, 222, 0.04) 0deg,
-    rgba(150, 204, 222, 0.10) 42deg,
-    rgba(186, 230, 253, 0.58) 88deg,
-    rgba(226, 242, 255, 0.72) 108deg,
-    rgba(96, 165, 250, 0.34) 142deg,
-    rgba(150, 204, 222, 0.04) 185deg,
-    rgba(150, 204, 222, 0.08) 225deg,
-    rgba(186, 230, 253, 0.52) 268deg,
-    rgba(226, 242, 255, 0.64) 290deg,
-    rgba(67, 116, 218, 0.28) 325deg,
-    rgba(150, 204, 222, 0.04) 360deg
+  background: linear-gradient(
+    90deg,
+    rgba(150, 204, 222, 0.06) 0%,
+    rgba(186, 230, 253, 0.62) 14%,
+    rgba(226, 242, 255, 0.74) 19%,
+    rgba(67, 116, 218, 0.30) 28%,
+    rgba(150, 204, 222, 0.06) 42%,
+    rgba(150, 204, 222, 0.06) 50%,
+    rgba(186, 230, 253, 0.62) 64%,
+    rgba(226, 242, 255, 0.74) 69%,
+    rgba(67, 116, 218, 0.30) 78%,
+    rgba(150, 204, 222, 0.06) 92%,
+    rgba(150, 204, 222, 0.06) 100%
   );
 }
 
@@ -1846,15 +1856,37 @@ html.dark .bds-dial-orb-active {
 
 
 
-/* Smooth light/dark theme cross-fade without overriding interactive glider/header transforms */
+/* Atomic GPU-composited Light <-> Dark View Transition (zero flicker across gradients, cards, SVGs & shaders) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+html.theme-instant,
+html.theme-instant *,
+html.theme-instant *::before,
+html.theme-instant *::after {
+  transition: none !important;
+}
+
+/* Synchronized fallback when View Transitions API is unavailable */
+html.theme-switching,
 html.theme-switching body,
+html.theme-switching .bds-shell-clip,
+html.theme-switching .bds-gliding-curtain,
 html.theme-switching main,
 html.theme-switching footer,
 html.theme-switching .editorial-card,
 html.theme-switching .glass-surface-standard,
 html.theme-switching .glass-surface-subtle,
 html.theme-switching .glass-surface-elevated {
-  transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 @keyframes bdsInkBloom {
@@ -1873,7 +1905,7 @@ html.theme-switching .glass-surface-elevated {
   .bds-ink-bloom { animation: none !important; display: none !important; }
 }
 
-/* Adaptive Performance & Off-Screen Rendering */
+/* Adaptive Performance & Low-End Device GPU Budget (PC, Tablet & Mobile) */
 .editorial-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 240px;
@@ -1883,11 +1915,55 @@ html[data-perf-tier="lite"] .glass-tab-bar,
 html[data-perf-tier="lite"] .mobile-frosted-scrim,
 html[data-perf-tier="lite"] .mobile-bottom-frosted-scrim,
 html[data-perf-tier="lite"] #mobile-dock-glider {
-  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
-  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(145%) !important;
+  backdrop-filter: blur(10px) saturate(145%) !important;
 }
+/* Eliminate scroll-time per-card backdrop-filter blur repaints on low-end GPUs while preserving identical frosted gradient appearance */
+html[data-perf-tier="lite"] .editorial-card,
+html[data-perf-tier="lite"] .glass-surface-standard,
+html[data-perf-tier="lite"] .glass-surface-subtle,
+html[data-perf-tier="lite"] .glass-btn-secondary,
+html[data-perf-tier="lite"] .btn-bds-secondary {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-perf-tier="lite"]:not(.dark) .editorial-card,
+html[data-perf-tier="lite"]:not(.dark) .glass-surface-standard {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(244, 248, 255, 0.90) 100%) !important;
+}
+html[data-perf-tier="lite"].dark .editorial-card,
+html[data-perf-tier="lite"].dark .glass-surface-standard {
+  background: linear-gradient(135deg, rgba(13, 24, 48, 0.92) 0%, rgba(9, 17, 36, 0.88) 100%) !important;
+}
+html[data-perf-tier="lite"] .editorial-card::before,
+html[data-perf-tier="lite"] .glass-surface-standard::before,
 html[data-perf-tier="lite"] .bg-grainy-noise {
   display: none !important;
+}
+/* Pause non-essential infinite decorative animations on low-end PCs & mobile devices */
+html[data-perf-tier="lite"] .dock-shader-rotor,
+html[data-perf-tier="lite"] .btn-bds-shader::before,
+html[data-perf-tier="lite"] .bds-icon-shader-rim::before,
+html[data-perf-tier="lite"] .hero-stream-row-1,
+html[data-perf-tier="lite"] .hero-stream-row-2,
+html[data-perf-tier="lite"] .hero-stream-row-3,
+html[data-perf-tier="lite"] .animate-hero-stream-left,
+html[data-perf-tier="lite"] .animate-hero-stream-left-fast,
+html[data-perf-tier="lite"] .animate-hero-stream-left-slow,
+html[data-perf-tier="lite"] .animate-hero-stream-left-steady,
+html[data-perf-tier="lite"] .animate-hero-stream-right,
+html[data-perf-tier="lite"] .animate-hero-stream-right-slow,
+html[data-perf-tier="lite"] .animate-water-ripple-1,
+html[data-perf-tier="lite"] .animate-water-ripple-2,
+html[data-perf-tier="lite"] .animate-water-ripple-3,
+html[data-perf-tier="lite"] .animate-water-ripple-4,
+html[data-perf-tier="lite"] .animate-bds-flow-line,
+html[data-perf-tier="lite"] .animate-bds-map-beacon,
+html[data-perf-tier="lite"] .animate-bds-arch-float,
+html[data-perf-tier="lite"] .animate-suta-flow,
+html[data-perf-tier="lite"] .animate-suta-flow-fast,
+html[data-perf-tier="lite"] .animate-suta-compass {
+  animation: none !important;
 }
 html[data-perf-tier="lite"] * {
   will-change: auto !important;
@@ -1917,34 +1993,6 @@ html[data-tab-hidden="true"] * {
 }
 @media (prefers-reduced-motion: reduce) {
   .bds-tree-node, .bds-tree-view-enter { animation: none !important; }
-}
-
-@media (max-width: 1023px) {
-  .glass-tab-bar.is-scrolling {
-    transform: translate3d(0, 6px, 0) scale(0.91) !important;
-    opacity: 0.88;
-  }
-}
-
-/* Header Scroll-Shrink (Compact when scrolled down, full size when back at top) */
-.duds-pill-nav {
-  transform-origin: center top;
-  will-change: transform;
-  transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease !important;
-}
-@media (max-width: 1023px) {
-  .duds-pill-nav.is-scrolling {
-    transform: translate3d(0, -4px, 0) scale(0.935) !important;
-    opacity: 0.94 !important;
-  }
-}
-@media (min-width: 1024px) {
-  .duds-pill-nav.is-scrolling {
-    transform: translate3d(0, -3px, 0) scale(0.935) !important;
-    opacity: 0.97 !important;
-  }
 }
 
 @keyframes bdsPillarFlow {
@@ -2440,4 +2488,81 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
     rgba(226, 242, 255, 0.68) 298deg,
     rgba(150, 204, 222, 0.08) 360deg
   );
+}
+
+/* ==========================================================================
+   BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
+   ========================================================================== */
+:root {
+  --bds-curtain-radius: 28px;
+  --bds-footer-height: 0px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --bds-curtain-radius: 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --bds-curtain-radius: 44px;
+  }
+}
+
+.bds-gliding-curtain {
+  position: relative;
+  z-index: 10;
+  background-color: #f6fafc;
+  border-bottom-left-radius: var(--bds-curtain-radius);
+  border-bottom-right-radius: var(--bds-curtain-radius);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.42);
+  box-shadow:
+    0 24px 52px -12px rgba(11, 37, 69, 0.16),
+    0 8px 20px -6px rgba(11, 37, 69, 0.09);
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.dark .bds-gliding-curtain {
+  background-color: #080E1E;
+  border-bottom-color: rgba(150, 204, 222, 0.16);
+  box-shadow:
+    0 30px 64px -10px rgba(0, 0, 0, 0.85),
+    0 12px 28px -6px rgba(0, 0, 0, 0.62);
+}
+
+/* Fixed Recessed Reveal Mode (engages when footer fits cleanly inside viewport) */
+html[data-footer-curtain="fixed"] .bds-gliding-curtain {
+  margin-bottom: calc(var(--bds-footer-height, 0px) - var(--bds-curtain-radius, 0px));
+}
+
+html[data-footer-curtain="fixed"] .bds-reveal-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+}
+
+/* Natural Flow Fallback Mode (SSR initial paint or ultra-tiny viewports) */
+html:not([data-footer-curtain="fixed"]) .bds-gliding-curtain {
+  margin-bottom: 0;
+}
+
+html:not([data-footer-curtain="fixed"]) .bds-reveal-footer {
+  position: relative;
+  z-index: 0;
+  margin-top: calc(var(--bds-curtain-radius, 0px) * -1);
+}
+
+/* Dedicated Tactile Film-Grain Overlay for Footer Blur-Reveal & Blur-Close (active on PC, Tablet & Mobile, never stripped by lite perf tier) */
+.bds-footer-reveal-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='bdsFooterGrain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncG type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncB type='linear' slope='2.2' intercept='-0.6'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23bdsFooterGrain)' opacity='0.72'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 140px 140px;
+  mix-blend-mode: multiply;
+}
+
+.dark .bds-footer-reveal-grain {
+  mix-blend-mode: overlay;
 }

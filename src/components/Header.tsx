@@ -17,7 +17,6 @@ import {
   Headphones,
   type LucideIcon,
 } from "lucide-react";
-import { useAppleGlassScroll } from "@/hooks/useAppleGlassScroll";
 import { haptics } from "@/lib/haptics";
 import BDSBrandLogo from "./BDSBrandLogo";
 
@@ -39,8 +38,8 @@ function Header() {
   const router = useRouter();
   const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const glassState = useAppleGlassScroll({ topThreshold: 12, deltaThreshold: 6 });
+  const pillRef = React.useRef<HTMLDivElement>(null);
+  const isDraggingNavRef = React.useRef(false);
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({
     left: 0,
@@ -69,34 +68,132 @@ function Header() {
   const previewHrefRef = React.useRef<string | null>(null);
 
   useEffect(() => {
-    const isDarkMode = document.documentElement.classList.contains("dark");
-    setIsDark(isDarkMode);
+    isDraggingNavRef.current = isDraggingNav;
+  }, [isDraggingNav]);
+
+  useEffect(() => {
+    const syncDark = () => {
+      const dark = document.documentElement.classList.contains("dark");
+      setIsDark(dark);
+    };
+    syncDark();
+    const obs = new MutationObserver(syncDark);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
   }, []);
 
-  // Shrink header pill whenever scrolled past top (scrollY > 24), full size at top
+  // Continuous spring-damped top-proximity header zoom (0px -> 88px), zero React state re-renders, 0% CPU once settled
   useEffect(() => {
-    const onScroll = () => {
-      setIsScrolling(window.scrollY > 24);
+    const el = pillRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    let lastTs = 0;
+    let smoothP = Math.max(0, Math.min(1, (window.scrollY || 0) / 88));
+    let targetP = smoothP;
+    let isCompact = window.innerWidth < 1024;
+
+    const applyTransform = (p: number) => {
+      if (!pillRef.current) return;
+      if (p <= 0.0008) {
+        pillRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        pillRef.current.style.opacity = "1";
+        return;
+      }
+      const dy = (isCompact ? -3.8 : -3.0) * p;
+      const sc = 1 - 0.062 * p;
+      const op = 1 - (isCompact ? 0.05 : 0.025) * p;
+      pillRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      pillRef.current.style.opacity = op.toFixed(3);
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+
+    const tick = (now: number) => {
+      if (!lastTs) lastTs = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const goal = isDraggingNavRef.current ? 0 : targetP;
+      const alpha = 1 - Math.exp(-22.0 * dt);
+      smoothP += (goal - smoothP) * alpha;
+
+      if (Math.abs(goal - smoothP) < 0.0025) {
+        smoothP = goal;
+        applyTransform(smoothP);
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+
+      applyTransform(smoothP);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const schedule = () => {
+      const y = Math.max(0, window.scrollY || 0);
+      const raw = Math.min(1, y / 88);
+      targetP = raw * raw * (3 - 2 * raw);
+      const goal = isDraggingNavRef.current ? 0 : targetP;
+      if (Math.abs(goal - smoothP) > 0.0008 && !rafId) {
+        lastTs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onResize = () => {
+      isCompact = window.innerWidth < 1024;
+      applyTransform(smoothP);
+    };
+
+    applyTransform(smoothP);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", onResize);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isDraggingNav]);
 
   const toggleTheme = () => {
     haptics.medium();
     const html = document.documentElement;
-    html.classList.add("theme-switching");
-    window.setTimeout(() => html.classList.remove("theme-switching"), 600);
-    if (html.classList.contains("dark")) {
-      html.classList.remove("dark");
-      html.classList.add("light");
-      setIsDark(false);
-    } else {
-      html.classList.remove("light");
-      html.classList.add("dark");
-      setIsDark(true);
+    const nextDark = !html.classList.contains("dark");
+
+    const applyDomTheme = () => {
+      if (nextDark) {
+        html.classList.remove("light");
+        html.classList.add("dark");
+      } else {
+        html.classList.remove("dark");
+        html.classList.add("light");
+      }
+      setIsDark(nextDark);
+    };
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+    const reduced =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
+    if (typeof docWithVT.startViewTransition === "function" && !reduced) {
+      html.classList.add("theme-instant");
+      try {
+        const vt = docWithVT.startViewTransition(() => {
+          applyDomTheme();
+        });
+        vt.finished.finally(() => {
+          html.classList.remove("theme-instant");
+        });
+        return;
+      } catch {
+        html.classList.remove("theme-instant");
+      }
     }
+
+    html.classList.add("theme-switching");
+    applyDomTheme();
+    window.setTimeout(() => html.classList.remove("theme-switching"), 320);
   };
 
   // Sync activeHref with pathname, hash, and scroll-spy for #about
@@ -362,26 +459,12 @@ function Header() {
 
   return (
     <>
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed top-0 left-0 right-0 h-[80px] lg:h-[94px] z-30 overflow-hidden transition-opacity duration-300 ease-out ${
-          glassState === "top" ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        <div className="absolute inset-0 mobile-frosted-scrim backdrop-blur-md" />
-        <div className="absolute inset-0 apple-blur-tint" />
-        <div className="absolute inset-0 bg-grainy-noise opacity-15 [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]" />
-      </div>
-
       <header
-        data-glass-state={glassState}
-        className="sticky top-[max(0.5rem,env(safe-area-inset-top))] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8 transition-all duration-300"
+        className="sticky top-[max(0.5rem,env(safe-area-inset-top))] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8"
       >
         <div
-          data-glass-state={glassState}
-          className={`duds-pill-nav apple-glass-header apple-glass-surface rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between shadow-md relative ${
-            isScrolling && !isDraggingNav ? "is-scrolling" : ""
-          }`}
+          ref={pillRef}
+          className="duds-pill-nav rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between shadow-md relative"
         >
           <div
             aria-hidden="true"
