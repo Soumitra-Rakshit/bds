@@ -1,0 +1,15 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping BDS Rust Backend Health Endpoint
+        run: |
+          curl -fsS --max-time 60 --retry 2 https://bds-backend-932j.onrender.com/api/health
+          echo ""
