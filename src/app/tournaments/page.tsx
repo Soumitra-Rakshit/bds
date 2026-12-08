@@ -98,6 +98,16 @@ export default function TournamentsPage() {
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
   const desktopSearchInputRef = React.useRef<HTMLInputElement>(null);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
+  const [isMobileFilterRendered, setIsMobileFilterRendered] = useState(false);
+
+  useEffect(() => {
+    if (showMobileFilter) {
+      setIsMobileFilterRendered(true);
+      return;
+    }
+    const t = setTimeout(() => setIsMobileFilterRendered(false), 300);
+    return () => clearTimeout(t);
+  }, [showMobileFilter]);
   const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
   const handleMobileCardFlip = (id: string) => {
     if (typeof window === "undefined" || window.innerWidth >= 1024) return;
@@ -896,7 +906,7 @@ export default function TournamentsPage() {
       )}
 
       {/* Mobile Filter Drawer / Bottom Sheet with Liquid Glass & Fluid Animation */}
-      {mounted && createPortal(
+      {mounted && isMobileFilterRendered && createPortal(
         <div
           aria-hidden={!showMobileFilter}
           className={`fixed inset-0 z-[9998] bg-black/60 dark:bg-black/80 flex items-end justify-center p-0 sm:px-4 transition-all duration-300 ease-out ${

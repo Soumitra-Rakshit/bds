@@ -21,6 +21,7 @@ interface TournamentTapeRollCanvasProps {
   orbitYRef: React.MutableRefObject<number>;
   filterBlur: number;
   onFallbackNeeded?: () => void;
+  onReady?: () => void;
 }
 
 interface CachedPosterEntry {
@@ -39,7 +40,7 @@ function resolveSameOriginImageUrl(rawUrl?: string): string {
     return url;
   }
   if (url.startsWith("http://") || url.startsWith("https://")) {
-    return `/_next/image?url=${encodeURIComponent(url)}&w=1080&q=85`;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=1024&q=85`;
   }
   return url;
 }
@@ -318,19 +319,23 @@ void main() {
   vec4 accG = vec4(0.0);
   vec4 accB = vec4(0.0);
 
-  // 16-tap Golden-Angle Vogel Disk Blur for creamy bokeh blending
-  for (int i = 0; i < 16; i++) {
+  // 8-tap Golden-Angle Vogel Disk on G + 4-tap on R/B (16 fetches/px vs 48)
+  for (int i = 0; i < 8; i++) {
     float fi = float(i);
-    float r = sqrt((fi + 0.5) / 16.0);
+    float r = sqrt((fi + 0.5) / 8.0);
     float ang = fi * 2.39996323;
     vec2 off = vec2(cos(ang), sin(ang)) * r * rad;
-    accR += sampleScene(uvR + off);
     accG += sampleScene(uvG + off);
-    accB += sampleScene(uvB + off);
+    if (i < 4) {
+      float r4 = sqrt((fi + 0.5) / 4.0);
+      vec2 off4 = vec2(cos(ang), sin(ang)) * r4 * rad;
+      accR += sampleScene(uvR + off4);
+      accB += sampleScene(uvB + off4);
+    }
   }
-  accR /= 16.0;
-  accG /= 16.0;
-  accB /= 16.0;
+  accR /= 4.0;
+  accG /= 8.0;
+  accB /= 4.0;
 
   vec3 premul = vec3(accR.r, accG.g, accB.b);
   float outA = max(max(accR.a, accG.a), accB.a);
@@ -425,9 +430,11 @@ export default function TournamentTapeRollCanvas({
   orbitYRef,
   filterBlur,
   onFallbackNeeded,
+  onReady,
 }: TournamentTapeRollCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
   const propsRef = useRef({
     items,
@@ -439,8 +446,11 @@ export default function TournamentTapeRollCanvas({
   });
   propsRef.current = { items, cardW, cardH, stageW, stageH, filterBlur };
 
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+
   useEffect(() => {
-    for (const item of items) {
+    for (const item of items.slice(0, 5)) {
       getOrLoadPoster(item.imageUrl, item.title);
     }
   }, [items]);
@@ -448,6 +458,18 @@ export default function TournamentTapeRollCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    let disposed = false;
+    let bootRafId = 0;
+    let teardownWebGL: (() => void) | null = null;
+    let inView = false;
+    let hasBooted = false;
+    let startLoop: (() => void) | null = null;
+    let stopLoop: (() => void) | null = null;
+
+    const bootWebGL = () => {
+      if (disposed || hasBooted) return;
+      hasBooted = true;
 
     const gl = (canvas.getContext("webgl", {
       alpha: true,
@@ -475,7 +497,7 @@ export default function TournamentTapeRollCanvas({
       return;
     }
 
-    const gridData = buildSubdividedGrid(40, 14);
+    const gridData = buildSubdividedGrid(24, 2);
     const gridVertexCount = gridData.length / 2;
     const gridBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
@@ -582,9 +604,13 @@ export default function TournamentTapeRollCanvas({
     };
 
     let rafId = 0;
+    let readySignaled = false;
     const startTime = performance.now();
 
     const renderFrame = (now: number) => {
+      rafId = 0;
+      if (disposed || !inView || document.hidden) return;
+
       const {
         items: curItems,
         cardW: cW,
@@ -596,7 +622,8 @@ export default function TournamentTapeRollCanvas({
 
       const count = curItems.length;
       if (count > 0 && sW > 0 && sH > 0) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const isLite = document.documentElement.dataset.perfTier === "lite";
+        const dpr = isLite ? 1 : Math.min(window.devicePixelRatio || 1, sW >= 1280 ? 1.5 : 1.75);
         const bufW = Math.max(2, Math.round(sW * dpr));
         const bufH = Math.max(2, Math.round(sH * dpr));
 
@@ -703,15 +730,35 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p2Loc.uMaxFlare, maxFlare);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        if (!readySignaled) {
+          readySignaled = true;
+          setIsReady(true);
+          onReadyRef.current?.();
+        }
       }
 
-      rafId = requestAnimationFrame(renderFrame);
+      if (!disposed && inView && !document.hidden) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
+    startLoop = () => {
+      if (!disposed && inView && !document.hidden && !rafId) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
-    return () => {
-      cancelAnimationFrame(rafId);
+    startLoop();
+
+    teardownWebGL = () => {
+      stopLoop?.();
       if (fbo) gl.deleteFramebuffer(fbo);
       if (fboTex) gl.deleteTexture(fboTex);
       if (gridBuf) gl.deleteBuffer(gridBuf);
@@ -722,6 +769,49 @@ export default function TournamentTapeRollCanvas({
       glTexMap.clear();
       gl.deleteProgram(prog1);
       gl.deleteProgram(prog2);
+    };
+    }; // end bootWebGL
+
+    const scheduleBoot = () => {
+      if (disposed || hasBooted || bootRafId) return;
+      bootRafId = requestAnimationFrame(() => {
+        bootRafId = 0;
+        bootWebGL();
+      });
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop?.();
+      else if (inView) startLoop?.();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          inView = Boolean(entries[0]?.isIntersecting);
+          if (inView) {
+            if (!hasBooted) scheduleBoot();
+            else startLoop?.();
+          } else {
+            stopLoop?.();
+          }
+        },
+        { rootMargin: "320px 0px" }
+      );
+      io.observe(canvas);
+    } else {
+      inView = true;
+      scheduleBoot();
+    }
+
+    return () => {
+      disposed = true;
+      if (bootRafId) cancelAnimationFrame(bootRafId);
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      teardownWebGL?.();
     };
   }, [offsetRef, velocityRef, pullRef, orbitXRef, orbitYRef, onFallbackNeeded]);
 
@@ -738,7 +828,9 @@ export default function TournamentTapeRollCanvas({
         WebkitMaskImage:
           "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 7%, #000 16%, #000 84%, rgba(0,0,0,0.65) 93%, transparent 100%)",
       }}
-      className="relative z-10 block w-full h-full pointer-events-none select-none"
+      className={`relative z-10 block w-full h-full pointer-events-none select-none transition-opacity duration-200 ${
+        isReady ? "opacity-100" : "opacity-0"
+      }`}
     />
   );
 }

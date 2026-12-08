@@ -225,6 +225,9 @@ interface TournamentCameraShowcaseProps {
   filterKey?: string;
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 const RELATIVE_SLOTS = [-3, -2, -1, 0, 1, 2, 3];
 
 export default function TournamentCameraShowcase({
@@ -280,12 +283,14 @@ export default function TournamentCameraShowcase({
   const baseIdxRef = useRef(0);
 
   const [dims, setDims] = useState({ vw: 1280, cardW: 438, cardH: 272, pitch: 468 });
+  const [dimsReady, setDimsReady] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
   const handleWebglFallback = useCallback(() => setUseDomFallback(true), []);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const updateDims = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -303,11 +308,16 @@ export default function TournamentCameraShowcase({
         const cardW = Math.round(cardH * 1.613);
         setDims({ vw, cardW, cardH, pitch: cardW + 26 });
       }
+      setDimsReady(true);
     };
     updateDims();
     window.addEventListener("resize", updateDims);
     return () => window.removeEventListener("resize", updateDims);
   }, []);
+
+  useEffect(() => {
+    if (renderedMode !== "slide") setCanvasReady(false);
+  }, [renderedMode]);
 
   // Mode transition state machine (Slide <-> Grid <-> Cards)
   useEffect(() => {
@@ -464,14 +474,18 @@ export default function TournamentCameraShowcase({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [renderedMode, count, stepBy]);
 
-  // 60-144fps Critically-Damped Spring + Velocity Camera Pull RAF Loop
+  // 60-144fps Critically-Damped Spring + Velocity Camera Pull RAF Loop (pauses when offscreen or hidden)
   useEffect(() => {
     if (renderedMode !== "slide" || count === 0) return;
 
     let rafId = 0;
     let lastTime = performance.now();
+    let inView = true;
+    let disposed = false;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || !inView || document.hidden) return;
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
@@ -528,11 +542,52 @@ export default function TournamentCameraShowcase({
         applySlotTransforms();
       }
 
-      rafId = requestAnimationFrame(tick);
+      if (!disposed && inView && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (!disposed && inView && !document.hidden && !rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else if (inView) startLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    let io: IntersectionObserver | null = null;
+    const stageEl = stageRef.current;
+    if (stageEl && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          inView = Boolean(entries[0]?.isIntersecting);
+          if (inView) startLoop();
+          else stopLoop();
+        },
+        { rootMargin: "240px 0px" }
+      );
+      io.observe(stageEl);
+    } else {
+      startLoop();
+    }
+
+    return () => {
+      disposed = true;
+      stopLoop();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [renderedMode, count, applySlotTransforms, useDomFallback]);
 
   // Subtle vertical image parallax in Grid mode
@@ -1010,20 +1065,41 @@ export default function TournamentCameraShowcase({
         />
 
         {!useDomFallback ? (
-          <TournamentTapeRollCanvas
-            items={tournaments}
-            cardW={dims.cardW}
-            cardH={dims.cardH}
-            stageW={dims.vw}
-            stageH={stageH}
-            offsetRef={offsetRef}
-            velocityRef={velocityRef}
-            pullRef={pullRef}
-            orbitXRef={orbitXRef}
-            orbitYRef={orbitYRef}
-            filterBlur={filterPulse ? 1 : 0}
-            onFallbackNeeded={handleWebglFallback}
-          />
+          <>
+            {!canvasReady && (
+              <div
+                aria-hidden="true"
+                style={{
+                  width: `${dims.cardW}px`,
+                  height: `${dims.cardH}px`,
+                }}
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[15px] overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shadow-lg z-[5]"
+              >
+                <img
+                  src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            {dimsReady && (
+              <TournamentTapeRollCanvas
+                items={tournaments}
+                cardW={dims.cardW}
+                cardH={dims.cardH}
+                stageW={dims.vw}
+                stageH={stageH}
+                offsetRef={offsetRef}
+                velocityRef={velocityRef}
+                pullRef={pullRef}
+                orbitXRef={orbitXRef}
+                orbitYRef={orbitYRef}
+                filterBlur={filterPulse ? 1 : 0}
+                onFallbackNeeded={handleWebglFallback}
+                onReady={() => setCanvasReady(true)}
+              />
+            )}
+          </>
         ) : (
           <div
             ref={orbitRef}
