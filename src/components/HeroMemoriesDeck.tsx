@@ -70,7 +70,6 @@ function HeroMemoriesDeck({
 }: HeroMemoriesDeckProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
   const [flipState, setFlipState] = useState<{
     phase: "out" | "tuck";
     dir: -1 | 1;
@@ -95,14 +94,12 @@ function HeroMemoriesDeck({
   const total = memories.length;
 
   const triggerStep = useCallback(
-    (dir: -1 | 1, exitY = 0, silent = false) => {
+    (dir: -1 | 1, exitY = 0) => {
       if (flipState || total <= 1) return;
-      if (!silent) {
-        if (dir === -1) {
-          haptics.medium();
-        } else {
-          haptics.light();
-        }
+      if (dir === -1) {
+        haptics.medium();
+      } else {
+        haptics.light();
       }
       const clampedY = Math.max(-120, Math.min(100, exitY));
       setFlipState({ phase: "out", dir, y: clampedY });
@@ -136,20 +133,6 @@ function HeroMemoriesDeck({
       }
     });
   }, [activeIndex, memories, total]);
-
-  // Gentle auto-advance every 5.5s (desktop only; pauses on hover, drag, hidden tab, or reduced motion)
-  useEffect(() => {
-    if (total <= 1 || isHovered || isDragging || flipState) return;
-    if (typeof window !== "undefined") {
-      if (window.matchMedia?.("(max-width: 1023px)")?.matches) return;
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
-    }
-    const timer = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      triggerStep(-1, -14, true);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, [total, isHovered, isDragging, flipState, triggerStep]);
 
   useEffect(() => {
     return () => {
@@ -330,9 +313,7 @@ function HeroMemoriesDeck({
   return (
     <div
       className={`relative w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] mx-auto select-none flex flex-col items-center gap-4 group/crest focus:outline-none ${className}`}
-      onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
-        setIsHovered(false);
         if (!isDragging && !flipState) resetDomTransforms();
       }}
       onWheel={onWheel}
