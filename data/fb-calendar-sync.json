@@ -1,13 +1,13 @@
 {
   "sourceUrl": "https://www.facebook.com/share/p/192DGXpdVi/",
   "intervalHours": 48,
-  "lastRunAt": 1795640593648,
-  "nextRunAt": 1795813393648,
-  "lastFoundLinks": 41,
+  "lastRunAt": 1796670266056,
+  "nextRunAt": 1796843066056,
+  "lastFoundLinks": 42,
   "lastImportedCount": 1,
-  "lastSkippedDuplicates": 40,
+  "lastSkippedDuplicates": 41,
   "lastFailedCount": 0,
-  "totalImportedLifetime": 42,
+  "totalImportedLifetime": 43,
   "isRunning": false,
   "lastError": null
 }

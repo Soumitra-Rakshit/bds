@@ -97,7 +97,12 @@ const nextConfig: NextConfig = {
           destination: `${RUST_BACKEND_URL}/api/:path*`,
         },
       ],
-      afterFiles: [],
+      afterFiles: [
+        {
+          source: "/uploads/:path*",
+          destination: `${RUST_BACKEND_URL}/uploads/:path*`,
+        },
+      ],
       fallback: [],
     };
   },

@@ -6,6 +6,17 @@ import Link from "next/link";
 import Image from "next/image";
 import "./admin-theme.css";
 import { AdminLoginVault } from "./modules/AdminLoginVault";
+import BDSBrandLogo from "@/components/BDSBrandLogo";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
+import {
+  AdminBulkBar,
+  AdminExpandableSearch,
+  AdminMainScroller,
+  AdminThemeToggle,
+  AdminToast,
+  AdminViewsBar,
+  useSidebarGlider,
+} from "./components/AdminPolish";
 
 const NoticesManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.NoticesManager), { ssr: false });
 const ResourcesManager = dynamic(() => import("./modules/ContentManagers").then((m) => m.ResourcesManager), { ssr: false });
@@ -16,6 +27,7 @@ const GlobalTrashManager = dynamic(() => import("./modules/TrashManager").then((
 const TrashSection = dynamic(() => import("./modules/TrashManager").then((m) => m.TrashSection), { ssr: false });
 const AgentsManager = dynamic(() => import("./modules/AgentsManager").then((m) => m.AgentsManager), { ssr: false });
 const GoogleSheetsSyncPanel = dynamic(() => import("./modules/GoogleSheetsSyncPanel").then((m) => m.GoogleSheetsSyncPanel), { ssr: false });
+const AuditHistoryManager = dynamic(() => import("./modules/AuditHistoryManager").then((m) => m.AuditHistoryManager), { ssr: false });
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -51,15 +63,19 @@ import {
 } from "@/content/siteContent";
 import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
+import { haptics } from "@/lib/haptics";
 import {
   Lock,
-  LayoutDashboard,
+  LayoutGrid,
   Trophy,
   FileText,
   Users,
+  UsersRound,
   Compass,
   BookOpen,
+  FolderKanban,
   Settings,
+  SlidersHorizontal,
   Plus,
   Trash2,
   Edit3,
@@ -103,9 +119,13 @@ import {
   Activity,
   MapPin,
   Globe,
+  Globe2,
+  Newspaper,
   Radio,
   Inbox,
+  ClipboardList,
   MessageSquare,
+  MessageSquareMore,
   Calendar,
   Filter,
   BarChart3,
@@ -120,8 +140,12 @@ import {
   Cloud,
   HardDrive,
   Zap,
+  Sparkles,
   Key,
   Cpu,
+  History,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { getTrafficAnalytics, fetchTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
 import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
@@ -142,6 +166,7 @@ type CMSTab =
   | "brand"
   | "settings"
   | "agents"
+  | "audit"
   | "trash";
 
 export default function AdminPage() {
@@ -218,8 +243,133 @@ export default function AdminPage() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [isSearchingAjax, setIsSearchingAjax] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isRefreshingRegs, setIsRefreshingRegs] = useState(false);
+  const [isRefreshingInq, setIsRefreshingInq] = useState(false);
+  const [selectedRegIds, setSelectedRegIds] = useState<string[]>([]);
+  const [selectedInquiryIds, setSelectedInquiryIds] = useState<string[]>([]);
+  const [selectedFieldIds, setSelectedFieldIds] = useState<string[]>([]);
+  const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+  const [isOnlineExpanded, setIsOnlineExpanded] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const searchBoxRef = React.useRef<HTMLDivElement>(null);
+  const mainRef = React.useRef<HTMLElement>(null);
+  const headerRef = React.useRef<HTMLElement>(null);
+  const sideNavRef = React.useRef<HTMLElement>(null);
+  const sidebarGlider = useSidebarGlider(sideNavRef, activeTab, isSidebarCollapsed);
+
+  // Flexible draggable selector state for desktop sidebar (matches Header & Mobile dock)
+  const [isSideDragging, setIsSideDragging] = useState(false);
+  const [sideDragGlider, setSideDragGlider] = useState<{ top: number; height: number } | null>(null);
+  const [sidePreviewTab, setSidePreviewTab] = useState<CMSTab | null>(null);
+  const sidePointerDownRef = React.useRef(false);
+  const sideHasDraggedRef = React.useRef(false);
+  const sideSuppressClickRef = React.useRef(false);
+  const sideStartYRef = React.useRef(0);
+  const sideGrabOffsetYRef = React.useRef(0);
+  const sideNavTopRef = React.useRef(0);
+  const sidePreviewRef = React.useRef<CMSTab | null>(null);
+  const sideItemsRectsRef = React.useRef<{ tab: CMSTab; top: number; height: number; center: number }[]>([]);
+
+  const handleSidePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || !sideNavRef.current) return;
+    const navEl = sideNavRef.current;
+    const navRect = navEl.getBoundingClientRect();
+    const btns = Array.from(navEl.querySelectorAll<HTMLElement>("[data-nav-tab]"));
+    if (btns.length === 0) return;
+
+    sideItemsRectsRef.current = btns.map((btn) => {
+      const bRect = btn.getBoundingClientRect();
+      const top = bRect.top - navRect.top + navEl.scrollTop;
+      return {
+        tab: btn.dataset.navTab as CMSTab,
+        top,
+        height: bRect.height,
+        center: top + bRect.height / 2,
+      };
+    });
+
+    const pointerYInNav = e.clientY - navRect.top + navEl.scrollTop;
+    const insideActive =
+      pointerYInNav >= sidebarGlider.top &&
+      pointerYInNav <= sidebarGlider.top + sidebarGlider.height;
+    sideGrabOffsetYRef.current = insideActive
+      ? pointerYInNav - sidebarGlider.top
+      : (sidebarGlider.height || 36) / 2;
+
+    sidePointerDownRef.current = true;
+    sideHasDraggedRef.current = false;
+    sideStartYRef.current = e.clientY;
+    sideNavTopRef.current = navRect.top;
+    sidePreviewRef.current = activeTab;
+    setSidePreviewTab(activeTab);
+  };
+
+  const handleSidePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!sidePointerDownRef.current || !sideNavRef.current) return;
+    const dy = e.clientY - sideStartYRef.current;
+    if (!sideHasDraggedRef.current && Math.abs(dy) > 4) {
+      sideHasDraggedRef.current = true;
+      setIsSideDragging(true);
+      try {
+        sideNavRef.current.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    if (!sideHasDraggedRef.current) return;
+
+    const items = sideItemsRectsRef.current;
+    if (!items.length) return;
+    const firstTop = items[0].top;
+    const last = items[items.length - 1];
+    const lastBottom = last.top + last.height;
+
+    const pointerYInNav = e.clientY - sideNavTopRef.current + sideNavRef.current.scrollTop;
+    let closest = items[0];
+    let minDist = Infinity;
+    for (const item of items) {
+      const d = Math.abs(pointerYInNav - item.center);
+      if (d < minDist) {
+        minDist = d;
+        closest = item;
+      }
+    }
+
+    const rawTop = pointerYInNav - sideGrabOffsetYRef.current;
+    const clampedTop = Math.max(firstTop, Math.min(lastBottom - closest.height, rawTop));
+    setSideDragGlider({ top: clampedTop, height: closest.height });
+
+    if (closest.tab !== sidePreviewRef.current) {
+      sidePreviewRef.current = closest.tab;
+      setSidePreviewTab(closest.tab);
+      haptics.selection();
+    }
+  };
+
+  const handleSidePointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (!sidePointerDownRef.current) return;
+    sidePointerDownRef.current = false;
+    if (sideNavRef.current && sideHasDraggedRef.current) {
+      try {
+        sideNavRef.current.releasePointerCapture(e.pointerId);
+      } catch {}
+    }
+
+    const didDrag = sideHasDraggedRef.current;
+    const targetTab = sidePreviewRef.current;
+    setIsSideDragging(false);
+    setSideDragGlider(null);
+    setSidePreviewTab(null);
+
+    if (didDrag && targetTab) {
+      sideSuppressClickRef.current = true;
+      window.setTimeout(() => {
+        sideSuppressClickRef.current = false;
+      }, 150);
+      haptics.light();
+      setActiveTab(targetTab);
+    }
+  };
 
   // Fetch real traffic telemetry when authenticated and range changes, polling every 20s
   React.useEffect(() => {
@@ -257,31 +407,51 @@ export default function AdminPage() {
     };
   }, []);
 
-  // Live Debounce for Simple Admin Search
+  // Live AJAX Search across CMS & synchronized registrations/inquiries
   React.useEffect(() => {
-    if (!searchQuery.trim()) {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
       setSearchResults([]);
+      setIsSearchingAjax(false);
       return;
     }
-    const timer = setTimeout(() => {
-      const results = performAdminAISearch(
-        searchQuery,
-        {
-          tournaments: cms.tournaments,
-          circuitTournaments: cms.circuitTournaments,
-          notices: cms.notices,
-          registrations: cms.registrations,
-          leadership: cms.leadership,
-          resources: cms.resources,
-          inquiries: cms.inquiries,
-          users: cms.users,
-        },
-        "all"
-      );
-      setSearchResults(results.slice(0, 8));
-    }, 35);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    setIsSearchingAjax(true);
+    const timer = setTimeout(async () => {
+      try {
+        const localResults = performAdminAISearch(
+          trimmed,
+          {
+            tournaments: cms.tournaments,
+            circuitTournaments: cms.circuitTournaments,
+            notices: cms.notices,
+            registrations: cms.registrations,
+            leadership: cms.leadership,
+            resources: cms.resources,
+            inquiries: cms.inquiries,
+            users: cms.users,
+          },
+          "all"
+        );
+        if (!cancelled) {
+          setSearchResults(localResults.slice(0, 10));
+        }
+      } finally {
+        if (!cancelled) setIsSearchingAjax(false);
+      }
+    }, 60);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery, cms]);
+
+  // Clear bulk selection whenever active tab or filters change
+  React.useEffect(() => {
+    setSelectedRegIds([]);
+    setSelectedInquiryIds([]);
+    setSelectedFieldIds([]);
+  }, [activeTab]);
 
   // Role-Based Privilege & Visibility Enforcement
   const isSuperAdmin = cms.currentUser.role === "Super Admin";
@@ -292,11 +462,15 @@ export default function AdminPage() {
 
   // Strictly redirect if activeTab is not permitted for the logged-in administrator
   React.useEffect(() => {
+    if (activeTab === "audit" && !isSuperAdmin) {
+      setActiveTab("dashboard");
+      return;
+    }
     const effectivePerm = activeTab === "agents" ? "settings" : activeTab;
-    if (activeTab !== "trash" && !canAccess(effectivePerm as CMSModulePermission)) {
+    if (activeTab !== "trash" && activeTab !== "audit" && !canAccess(effectivePerm as CMSModulePermission)) {
       setActiveTab("dashboard");
     }
-  }, [cms.currentUser, activeTab]);
+  }, [cms.currentUser, activeTab, isSuperAdmin]);
 
   // Search and Filter States
   const [regFilter, setRegFilter] = useState<"ALL" | RegistrationRecord["status"]>("ALL");
@@ -333,10 +507,12 @@ export default function AdminPage() {
 
   // Profile Modal State
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [profileFormData, setProfileFormData] = useState({
     name: cms.currentUser.name,
     email: cms.currentUser.email,
     designation: cms.currentUser.designation,
+    avatarUrl: cms.currentUser.avatarUrl || "",
     newPassword: "",
   });
 
@@ -351,6 +527,7 @@ export default function AdminPage() {
     designation: "Executive Officer",
     status: "Active",
     lastLogin: "Never",
+    avatarUrl: "",
     password: "",
     permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
   });
@@ -473,10 +650,10 @@ export default function AdminPage() {
     updatedAt: "2026",
   });
 
-  const notify = (msg: string) => {
+  const notify = React.useCallback((msg: string) => {
     setNotification(msg);
     setTimeout(() => setNotification(""), 3000);
-  };
+  }, []);
 
   // Load saved session / lockout state
   React.useEffect(() => {
@@ -685,12 +862,34 @@ export default function AdminPage() {
   };
 
   // PROFILE HANDLER
+  const handleAvatarUpload = async (file: File | null | undefined, target: "profile" | "user") => {
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    try {
+      const res = await uploadWithLosslessCompression(file, "banners");
+      const uploadedUrl = res.url;
+      if (res.success && uploadedUrl) {
+        if (target === "profile") {
+          setProfileFormData((prev) => ({ ...prev, avatarUrl: uploadedUrl }));
+        } else {
+          setUserFormData((prev) => ({ ...prev, avatarUrl: uploadedUrl }));
+        }
+        notify("Profile picture uploaded.");
+      } else {
+        notify(res.error || "Could not upload profile picture.");
+      }
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     cms.updateCurrentUserProfile({
       name: profileFormData.name,
       email: profileFormData.email,
       designation: profileFormData.designation,
+      avatarUrl: profileFormData.avatarUrl || "",
       ...(profileFormData.newPassword ? { password: profileFormData.newPassword } : {}),
     });
     notify("Profile and security credentials updated!");
@@ -715,6 +914,7 @@ export default function AdminPage() {
         designation: u.designation,
         status: u.status,
         lastLogin: u.lastLogin,
+        avatarUrl: u.avatarUrl || "",
         password: "",
         permissions: u.permissions && u.permissions.length > 0 ? u.permissions : DEFAULT_ROLE_PERMISSIONS[u.role] || [],
       });
@@ -728,6 +928,7 @@ export default function AdminPage() {
         designation: "Executive Officer",
         status: "Active",
         lastLogin: "Never",
+        avatarUrl: "",
         password: "",
         permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
       });
@@ -1418,43 +1619,70 @@ export default function AdminPage() {
     {
       label: "",
       items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, show: canAccess("dashboard") },
-        { id: "traffic", label: "Traffic Analytics", icon: TrendingUp, show: canAccess("traffic") },
+        { id: "dashboard", label: "Dashboard", icon: LayoutGrid, show: canAccess("dashboard") },
+        { id: "traffic", label: "Traffic Analytics", icon: BarChart3, show: canAccess("traffic") },
       ],
     },
     {
       label: "Content",
       items: [
         { id: "tournaments", label: "BDS Tournaments", icon: Trophy, show: canAccess("tournaments"), badge: cms.tournaments.length },
-        { id: "circuit", label: "External Tournaments", icon: Compass, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
-        { id: "notices", label: "Notices & Circulars", icon: FileText, show: canAccess("notices"), badge: cms.notices.length },
-        { id: "resources", label: "Resources", icon: BookOpen, show: canAccess("resources") },
-        { id: "leadership", label: "Leadership Tenures", icon: Users, show: canAccess("leadership") },
+        { id: "circuit", label: "External Tournaments", icon: Globe2, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
+        { id: "notices", label: "Notices & Circulars", icon: Newspaper, show: canAccess("notices"), badge: cms.notices.length },
+        { id: "resources", label: "Resources", icon: FolderKanban, show: canAccess("resources") },
+        { id: "leadership", label: "Leadership Tenures", icon: UsersRound, show: canAccess("leadership") },
       ],
     },
     {
       label: "Submissions",
       items: [
-        { id: "registrations", label: "Pre-Registrations", icon: Inbox, show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
-        { id: "inquiries", label: "Public Inquiries", icon: MessageSquare, show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
+        { id: "registrations", label: "Pre-Registrations", icon: ClipboardList, show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
+        { id: "inquiries", label: "Public Inquiries", icon: MessageSquareMore, show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
       ],
     },
     {
       label: "Administration",
       items: [
-        { id: "users", label: "Users", icon: Shield, show: isSuperAdmin },
-        { id: "agents", label: "Agents & AI", icon: Cpu, show: canAccess("settings") },
+        { id: "users", label: "Users", icon: ShieldCheck, show: isSuperAdmin },
+        { id: "audit", label: "Change History", icon: History, show: isSuperAdmin },
+        { id: "agents", label: "Agents & AI", icon: Sparkles, show: canAccess("settings") },
         { id: "trash", label: "Trash", icon: Trash2, show: true, badge: cms.trash.length },
-        { id: "settings", label: "Settings", icon: Settings, show: canAccess("settings") },
+        { id: "settings", label: "Settings", icon: SlidersHorizontal, show: canAccess("settings") },
       ],
     },
   ];
 
-  const renderNav = (closeDrawer: boolean) => (
+  const renderNav = (closeDrawer: boolean) => {
+    const collapsed = !closeDrawer && isSidebarCollapsed;
+    const gliderTop = !closeDrawer && isSideDragging && sideDragGlider ? sideDragGlider.top : sidebarGlider.top;
+    const gliderHeight = !closeDrawer && isSideDragging && sideDragGlider ? sideDragGlider.height : sidebarGlider.height;
+    return (
     <nav
+      ref={!closeDrawer ? sideNavRef : undefined}
+      onPointerDown={!closeDrawer ? handleSidePointerDown : undefined}
+      onPointerMove={!closeDrawer ? handleSidePointerMove : undefined}
+      onPointerUp={!closeDrawer ? handleSidePointerUp : undefined}
+      onPointerCancel={!closeDrawer ? handleSidePointerUp : undefined}
       aria-label="Admin menu"
       className="wpa-nav-list"
     >
+      {!closeDrawer && (
+        <div
+          aria-hidden="true"
+          className={`wpa-side-glider ${isSideDragging ? "is-dragging" : sidebarGlider.morphing ? "is-morphing" : ""}`}
+          style={{
+            transform: `translate3d(0, ${gliderTop}px, 0) ${
+              isSideDragging
+                ? "scaleY(1.06) scaleX(0.98)"
+                : sidebarGlider.morphing
+                ? "scaleY(1.16) scaleX(0.93)"
+                : "scaleY(1) scaleX(1)"
+            }`,
+            height: `${gliderHeight}px`,
+            opacity: sidebarGlider.opacity,
+          }}
+        />
+      )}
       {navGroups.map((group, gi) => {
         const items = group.items.filter((i) => i.show);
         if (items.length === 0) return null;
@@ -1463,22 +1691,33 @@ export default function AdminPage() {
             {group.label && <div className="wpa-group-label">{group.label}</div>}
             {items.map((item) => {
               const Icon = item.icon;
+              const showBadge = item.badge !== undefined && (item.alert ? item.badge > 0 : item.badge > 0 || item.id !== "trash");
+              const isDragTarget = !closeDrawer && isSideDragging && sidePreviewTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
+                  data-nav-tab={item.id}
+                  onClick={(e) => {
+                    if (!closeDrawer && sideSuppressClickRef.current) {
+                      e.preventDefault();
+                      return;
+                    }
                     setActiveTab(item.id);
                     if (closeDrawer) setIsMobileMenuOpen(false);
                   }}
+                  title={collapsed ? item.label : undefined}
                   aria-current={activeTab === item.id ? "page" : undefined}
-                  className={`wpa-nav ${activeTab === item.id ? "is-active" : ""}`}
+                  className={`wpa-nav ${activeTab === item.id ? "is-active" : ""} ${isDragTarget ? "is-drag-target" : ""}`}
                 >
                   <span className="wpa-nav-main">
                     <Icon className="wpa-nav-icon" />
-                    <span>{item.label}</span>
+                    <span className="wpa-nav-label">{item.label}</span>
                   </span>
-                  {item.badge !== undefined && (item.alert ? item.badge > 0 : item.badge > 0 || item.id !== "trash") && (
+                  {collapsed && item.alert && (item.badge || 0) > 0 && (
+                    <span className="wpa-nav-alert-dot" aria-hidden="true" />
+                  )}
+                  {showBadge && (
                     <span className={`wpa-badge ${item.alert ? "is-alert" : ""}`}>{item.badge}</span>
                   )}
                 </button>
@@ -1488,13 +1727,15 @@ export default function AdminPage() {
         );
       })}
     </nav>
-  );
+    );
+  };
 
   const openProfile = () => {
     setProfileFormData({
       name: cms.currentUser.name,
       email: cms.currentUser.email,
       designation: cms.currentUser.designation,
+      avatarUrl: cms.currentUser.avatarUrl || "",
       newPassword: "",
     });
     setIsProfileModalOpen(true);
@@ -1510,8 +1751,19 @@ export default function AdminPage() {
 
   return (
     <div id="bds-admin-portal" className="wpa">
-      {/* Admin bar */}
-      <header className="wpa-bar">
+      {/* Ambient Liquid-Glass Canvas Glows & Film Grain */}
+      <div aria-hidden="true" className="wpa-ambient">
+        <div className="wpa-ambient-glow-1" />
+        <div className="wpa-ambient-glow-2" />
+        <div className="absolute inset-0 bg-grainy-noise opacity-25 dark:opacity-15" />
+      </div>
+
+      {/* Liquid-Glass Floating Pill Admin Header (Matches PC Frontend Header) */}
+      <header ref={headerRef} className={`wpa-bar duds-pill-nav ${isSearchOpen ? "!z-[85]" : ""}`}>
+        <div aria-hidden="true" className="dock-shader-rim">
+          <span className="dock-shader-rotor" />
+        </div>
+        <div aria-hidden="true" className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none" />
         <button
           type="button"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -1521,89 +1773,159 @@ export default function AdminPage() {
         >
           <span /><span /><span />
         </button>
-        <Link href="/" target="_blank" className="wpa-bar-item wpa-bar-brand" title="Visit public site">
-          <span className="wpa-brand-mark" aria-hidden="true">
-            <Image
-              src="/bds-logo-dark-trimmed.png"
-              alt="BDS"
-              width={18}
-              height={18}
-              className="w-4 h-4 object-contain"
-            />
+        <Link
+          href="/"
+          target="_blank"
+          className="group flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-[var(--wp-surface-hover)] transition shrink-0"
+          title="Visit public website"
+        >
+          <BDSBrandLogo className="h-9 sm:h-10 w-auto aspect-[565/728] shrink-0" size={72} priority />
+          <span className="wpa-bar-item wpa-hide-sm wpa-icon-shader !h-8 !px-2 text-xs transition-all duration-200">
+            <ExternalLink className="w-3.5 h-3.5 opacity-80 relative z-[2] shrink-0" />
+            <span className="relative z-[2] inline-block overflow-hidden whitespace-nowrap max-w-0 opacity-0 group-hover:max-w-[78px] group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-200">
+              Visit Site
+            </span>
           </span>
-          <span>
-            BDS<span className="wpa-bar-brand-sub hidden sm:inline"> Dashboard</span>
-          </span>
-        </Link>
-        <Link href="/" target="_blank" className="wpa-bar-item wpa-hide-sm">
-          <ExternalLink className="w-3.5 h-3.5 opacity-75" />
-          <span>Visit Site</span>
         </Link>
         <div ref={searchBoxRef} className="wpa-search-wrap">
-          <div className="wpa-search-box">
-            <Search className="w-3.5 h-3.5 opacity-75 shrink-0" strokeWidth={1.75} />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={searchQuery}
-              onFocus={() => setIsSearchOpen(true)}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
+          {!isSearchOpen && !searchQuery.trim() ? (
+            <button
+              type="button"
+              onClick={() => {
                 setIsSearchOpen(true);
+                setTimeout(() => searchInputRef.current?.focus(), 60);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && searchResults.length > 0) {
-                  setActiveTab(searchResults[0].targetTab as CMSTab);
-                  setSearchQuery("");
-                  setIsSearchOpen(false);
-                }
-              }}
-              placeholder="Search…"
               aria-label="Search admin"
-              className="wpa-search-input"
-            />
-            {searchQuery ? (
+              title="Search admin"
+              className="wpa-search-trigger wpa-icon-shader"
+            >
+              <Search className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+            </button>
+          ) : (
+            <div className="wpa-search-box">
+              <div aria-hidden="true" className="dock-shader-rim">
+                <span className="dock-shader-rotor" />
+              </div>
+              <Search className="w-3.5 h-3.5 opacity-75 shrink-0 relative z-[2]" strokeWidth={1.75} />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onFocus={() => setIsSearchOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && searchResults.length > 0) {
+                    setActiveTab(searchResults[0].targetTab as CMSTab);
+                    setSearchQuery("");
+                    setIsSearchOpen(false);
+                  } else if (e.key === "Escape") {
+                    setSearchQuery("");
+                    setIsSearchOpen(false);
+                    searchInputRef.current?.blur();
+                  }
+                }}
+                aria-label="Search admin"
+                className="wpa-search-input relative z-[2]"
+              />
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
-                  searchInputRef.current?.focus();
+                  setIsSearchOpen(false);
                 }}
-                aria-label="Clear search"
-                className="wpa-search-clear"
+                aria-label="Close search"
+                className="wpa-search-clear relative z-[2]"
               >
                 <X className="w-3 h-3" strokeWidth={2} />
               </button>
-            ) : (
-              <span className="wpa-hide-sm wpa-kbd">Ctrl K</span>
-            )}
-          </div>
-          {isSearchOpen && searchQuery.trim() && (
-            <div className="wpa-search-dropdown" role="listbox">
-              {searchResults.length === 0 ? (
-                <div className="wpa-search-empty">No matching records found.</div>
-              ) : (
-                searchResults.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.targetTab as CMSTab);
-                      setSearchQuery("");
-                      setIsSearchOpen(false);
-                      setIsMobileMenuOpen(false);
-                    }}
-                    className="wpa-search-item"
-                  >
-                    <span className="wpa-search-item-title">{item.title}</span>
-                    <span className="wpa-search-item-meta">{item.categoryLabel}</span>
-                  </button>
-                ))
-              )}
             </div>
           )}
+          {isSearchOpen && (
+            <>
+              <div
+                className="wpa-search-backdrop"
+                onClick={() => setIsSearchOpen(false)}
+                aria-hidden="true"
+              />
+              <div className="wpa-search-dropdown" role="listbox">
+                {searchQuery.trim() ? (
+                  isSearchingAjax ? (
+                    <div className="wpa-search-empty flex items-center justify-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 wpa-spin" />
+                      <span>Searching...</span>
+                    </div>
+                  ) : searchResults.length === 0 ? (
+                    <div className="wpa-search-empty">No matching records found.</div>
+                  ) : (
+                    searchResults.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setActiveTab(item.targetTab as CMSTab);
+                          setSearchQuery("");
+                          setIsSearchOpen(false);
+                          setIsMobileMenuOpen(false);
+                        }}
+                        className="wpa-search-item"
+                      >
+                        <span className="wpa-search-item-title">{item.title}</span>
+                        <span className="wpa-search-item-meta">{item.categoryLabel}</span>
+                      </button>
+                    ))
+                  )
+                ) : (
+                  (() => {
+                    const liveQuickItems: { id: string; title: string; meta: string; tab: CMSTab }[] = [
+                      ...cms.tournaments.slice(0, 2).map((t) => ({
+                        id: `qt-${t.id}`,
+                        title: t.title,
+                        meta: "BDS Tournament",
+                        tab: "tournaments" as CMSTab,
+                      })),
+                      ...cms.notices.slice(0, 2).map((n) => ({
+                        id: `qn-${n.id}`,
+                        title: n.title,
+                        meta: "Notice",
+                        tab: "notices" as CMSTab,
+                      })),
+                      ...cms.registrations.slice(0, 2).map((r) => ({
+                        id: `qr-${r.id || r.reference_code}`,
+                        title: `${r.team_name} · ${r.institution}`,
+                        meta: "Pre-Registration",
+                        tab: "registrations" as CMSTab,
+                      })),
+                      { id: "qs-regs", title: "Pre-Registrations & Rosters", meta: `${cms.registrations.length} teams`, tab: "registrations" },
+                      { id: "qs-inq", title: "Public Inquiries", meta: `${(cms.inquiries || []).length} messages`, tab: "inquiries" },
+                      { id: "qs-trash", title: "Trash & Recovery", meta: `${cms.trash.length} items`, tab: "trash" },
+                    ];
+                    return liveQuickItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setActiveTab(item.tab);
+                          setSearchQuery("");
+                          setIsSearchOpen(false);
+                          setIsMobileMenuOpen(false);
+                        }}
+                        className="wpa-search-item"
+                      >
+                        <span className="wpa-search-item-title">{item.title}</span>
+                        <span className="wpa-search-item-meta">{item.meta}</span>
+                      </button>
+                    ));
+                  })()
+                )}
+              </div>
+            </>
+          )}
         </div>
-        {notification && <span className="wpa-bar-notice max-w-[110px] sm:max-w-xs truncate" role="status">{notification}</span>}
         {cms.syncState !== "idle" && (
           <span className={`wpa-sync is-${cms.syncState}`} role="status">
             <span className="hidden sm:inline">
@@ -1617,34 +1939,146 @@ export default function AdminPage() {
         <span className="wpa-spacer" />
         <button
           type="button"
-          onClick={() => setActiveTab("traffic")}
-          className="wpa-bar-item wpa-hide-md"
-          title="Open Traffic Analytics"
+          onClick={() => {
+            setIsOnlineExpanded((prev) => {
+              const next = !prev;
+              if (next) setActiveTab("traffic");
+              return next;
+            });
+          }}
+          className={`group wpa-bar-item wpa-hide-md wpa-icon-shader !h-9 !px-2.5 transition-all duration-200 ${
+            isOnlineExpanded ? "!border-[var(--wp-blue-border)]" : ""
+          }`}
+          title={isOnlineExpanded ? "Collapse online counter" : "Show online users & open Traffic Analytics"}
         >
-          <span className="wpa-online-dot" aria-hidden="true" />
-          <span>{trafficData.activeNow} online</span>
+          <span className="wpa-online-dot relative z-[2] shrink-0" aria-hidden="true" />
+          <Activity className="w-3.5 h-3.5 relative z-[2] shrink-0 opacity-85" />
+          <span
+            className={`relative z-[2] inline-block overflow-hidden whitespace-nowrap transition-all duration-200 ${
+              isOnlineExpanded
+                ? "max-w-[110px] opacity-100 ml-1"
+                : "max-w-0 opacity-0 group-hover:max-w-[110px] group-hover:opacity-100 group-hover:ml-1"
+            }`}
+          >
+            {trafficData.activeNow} online
+          </span>
         </button>
-        <button type="button" onClick={openProfile} className="wpa-bar-item" title="Edit your profile">
-          <span className="wpa-avatar" aria-hidden="true">{userInitials}</span>
-          <span className="hidden sm:inline font-medium">{cms.currentUser.name}</span>
+        <AdminThemeToggle />
+        <button
+          type="button"
+          onClick={openProfile}
+          className={`group wpa-bar-item !h-9 !px-1.5 transition-all duration-200 shrink-0 ${
+            isProfileModalOpen ? "!border-[var(--wp-blue-border)]" : ""
+          }`}
+          title={`Profile: ${cms.currentUser.name}`}
+        >
+          {cms.currentUser.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={cms.currentUser.avatarUrl}
+              alt={cms.currentUser.name}
+              className="wpa-avatar object-cover shrink-0"
+            />
+          ) : (
+            <span className="wpa-avatar shrink-0" aria-hidden="true">{userInitials}</span>
+          )}
+          <span
+            className={`hidden sm:inline-block overflow-hidden whitespace-nowrap font-medium transition-all duration-200 ${
+              isProfileModalOpen
+                ? "max-w-[340px] opacity-100 ml-1.5 pr-1.5"
+                : "max-w-0 opacity-0 group-hover:max-w-[340px] group-hover:opacity-100 group-hover:ml-1.5 group-hover:pr-1.5"
+            }`}
+          >
+            {cms.currentUser.name}
+          </span>
         </button>
-        <button type="button" onClick={handleLogout} className="wpa-bar-item hidden sm:inline-flex" title="Log Out">
-          <LogOut className="w-3.5 h-3.5 opacity-75" />
-          <span>Log Out</span>
+        <button
+          type="button"
+          onClick={() => setIsLogoutDialogOpen(true)}
+          className={`group wpa-bar-item wpa-icon-shader !h-9 !px-2.5 transition-all duration-200 ${isLogoutDialogOpen ? "!border-rose-500/40" : ""}`}
+          title="Log Out"
+        >
+          <LogOut className="w-3.5 h-3.5 opacity-80 relative z-[2] shrink-0" />
+          <span
+            className={`relative z-[2] hidden sm:inline-block overflow-hidden whitespace-nowrap transition-all duration-200 ${
+              isLogoutDialogOpen
+                ? "max-w-[68px] opacity-100 ml-1.5"
+                : "max-w-0 opacity-0 group-hover:max-w-[68px] group-hover:opacity-100 group-hover:ml-1.5"
+            }`}
+          >
+            Log Out
+          </span>
         </button>
       </header>
 
-      <div className="wpa-body">
-        {/* Desktop menu */}
-        <aside className="wpa-side" aria-label="Primary">
-          {renderNav(false)}
-          <div className="wpa-side-foot">
-            <div className="wpa-side-role">{cms.currentUser.role}</div>
-            <div className="wpa-db-row">
-              <span className={`wpa-online-dot ${isSupabaseConfigured ? "" : "is-local"}`} aria-hidden="true" />
-              <span>{isSupabaseConfigured ? "Rust API · Live" : "Rust API · Local"}</span>
+      <AdminToast message={notification} />
+
+      {/* Logout Confirmation Dialog with Blurred Background */}
+      {isLogoutDialogOpen && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm logout"
+        >
+          <div
+            className="absolute inset-0 bg-slate-950/55 backdrop-blur-md"
+            onClick={() => setIsLogoutDialogOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
+            <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-rose-500/15 flex items-center justify-center">
+              <LogOut className="w-5 h-5 text-rose-500" />
+            </div>
+            <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
+              Sign out of Executive CMS?
+            </h3>
+            <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
+              Your current session will be ended. You'll need to sign in again to access the admin workspace.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsLogoutDialogOpen(false)}
+                className="wp-btn wp-btn-shader min-w-[90px]"
+              >
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogoutDialogOpen(false);
+                  handleLogout();
+                }}
+                className="wp-btn min-w-[90px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-700"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Log Out</span>
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      <div className="wpa-body">
+        {/* Desktop menu */}
+        <aside className={`wpa-side ${isSidebarCollapsed ? "is-collapsed" : ""}`} aria-label="Primary">
+          <div className="wpa-side-top">
+            <span className="wpa-side-top-label">Workspace</span>
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+              className="wpa-side-toggle"
+              aria-label={isSidebarCollapsed ? "Expand sidebar" : "Shrink sidebar"}
+              title={isSidebarCollapsed ? "Expand sidebar" : "Shrink sidebar"}
+            >
+              {isSidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" strokeWidth={1.85} />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" strokeWidth={1.85} />
+              )}
+            </button>
+          </div>
+          {renderNav(false)}
         </aside>
 
         {/* Mobile & tablet drawer */}
@@ -1653,8 +2087,8 @@ export default function AdminPage() {
             <div className="wpa-scrim" onClick={() => setIsMobileMenuOpen(false)} />
             <div className="wpa-drawer" role="dialog" aria-label="Menu">
               <div className="wpa-drawer-head">
-                <div>
-                  <div className="wpa-drawer-title">BDS Dashboard</div>
+                <div className="flex items-center gap-2.5">
+                  <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
                   <div className="wpa-drawer-sub">{cms.currentUser.name} · {cms.currentUser.role}</div>
                 </div>
                 <button type="button" onClick={() => setIsMobileMenuOpen(false)} className="wpa-drawer-close" aria-label="Close menu">
@@ -1664,7 +2098,7 @@ export default function AdminPage() {
               </div>
               {renderNav(true)}
               <div className="wpa-drawer-actions">
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); }}>
+                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); setTimeout(() => searchInputRef.current?.focus(), 60); }}>
                   <Search className="w-3.5 h-3.5" />
                   <span>Search</span>
                 </button>
@@ -1672,7 +2106,10 @@ export default function AdminPage() {
                   <Users className="w-3.5 h-3.5" />
                   <span>Profile</span>
                 </button>
-                <button type="button" onClick={handleLogout}>
+                <div className="flex items-center justify-center bg-[var(--wp-card-solid)]">
+                  <AdminThemeToggle compact />
+                </div>
+                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Log Out</span>
                 </button>
@@ -1682,50 +2119,51 @@ export default function AdminPage() {
         )}
 
 
-        <main className="wpa-main">
+        <main ref={mainRef} className="wpa-main">
+          <AdminMainScroller scrollRef={mainRef} headerRef={headerRef} />
           <div key={activeTab} className="wpa-view-enter">
           {/* MODULE: DASHBOARD */}
           {activeTab === "dashboard" && <DashboardHome go={goTo} canAccess={canAccess as never} />}
 
           {/* MODULE: TRAFFIC & AUDIENCE ANALYTICS */}
           {activeTab === "traffic" && (
-            <div className="space-y-6">
+            <div className="space-y-6 min-w-0">
               {/* Header Control Strip */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm">
                 <div>
-                  <h2 className="wp-h1">
-                    Traffic &amp; Audience
-                  </h2>
+                  <LiquidInkHeading
+                    as="h1"
+                    text="Traffic & Audience"
+                    segments={["Traffic", "& Audience"]}
+                    className="wp-h1"
+                    delayMs={40}
+                    staggerMs={110}
+                  />
                 </div>
 
                 {/* Time Range Filter Bar */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   <button
                     type="button"
                     onClick={() => loadTrafficData(trafficRange)}
                     disabled={isTrafficLoading}
-                    className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                    className="wp-btn wp-btn-shader"
                     title="Refresh Live Telemetry"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isTrafficLoading ? "animate-spin text-emerald-400" : ""}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 ${isTrafficLoading ? "animate-spin" : ""}`} />
                     <span className="hidden sm:inline">Refresh</span>
                   </button>
-                  <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar scrollbar-none">
-                  {(["today", "7d", "30d", "all"] as const).map((range) => (
-                    <button
-                      key={range}
-                      type="button"
-                      onClick={() => setTrafficRange(range)}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                        trafficRange === range
-                          ? "bg-slate-800 text-white font-bold shadow-xs border border-slate-700"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      {range === "today" ? "Today" : range === "7d" ? "7 Days" : range === "30d" ? "30 Days" : "All Time"}
-                    </button>
-                  ))}
-                  </div>
+                  <AdminViewsBar
+                    variant="pill"
+                    current={trafficRange}
+                    onChange={(v) => setTrafficRange(v as "today" | "7d" | "30d" | "all")}
+                    views={[
+                      { id: "today", label: "Today" },
+                      { id: "7d", label: "7 Days" },
+                      { id: "30d", label: "30 Days" },
+                      { id: "all", label: "All Time" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1782,9 +2220,9 @@ export default function AdminPage() {
               </div>
 
               {/* Section 2: Top Visited Routes & Daily Trend Chart */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
                 {/* Top Pages List */}
-                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
+                <div className="lg:col-span-7 min-w-0 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
                       
@@ -1810,7 +2248,7 @@ export default function AdminPage() {
                         </div>
                         <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                            className="h-full rounded-full wpa-keep-gradient bg-gradient-to-r from-[#4374DA] to-emerald-400 transition-all duration-500"
                             style={{ width: `${Math.min(route.percent * 2, 100)}%` }}
                           />
                         </div>
@@ -1819,38 +2257,54 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Daily 7-Day Trend Bars */}
-                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4 flex flex-col justify-between">
+                {/* Daily Volume Trend Bars */}
+                <div className="lg:col-span-5 min-w-0 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4 flex flex-col justify-between overflow-hidden">
                   <div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                        
-                        <span>7-Day Volume Trend</span>
+                        <span>
+                          {trafficRange === "today"
+                            ? "Today's Volume"
+                            : trafficRange === "7d"
+                            ? "7-Day Volume Trend"
+                            : trafficRange === "30d"
+                            ? "30-Day Volume Trend"
+                            : "All-Time Volume Trend"}
+                        </span>
                       </h3>
-                      <span className="text-xs text-emerald-400 font-mono font-semibold">+18.2%</span>
+                      <span className="text-xs text-emerald-400 font-mono font-semibold shrink-0">
+                        {trafficData.dailyTrend.length} {trafficData.dailyTrend.length === 1 ? "day" : "days"}
+                      </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-0.5">Daily page hits recorded across all devices</p>
                   </div>
 
-                  <div className="flex items-end justify-between gap-2 h-44 pt-4 border-b border-slate-800/80 pb-2">
-                    {trafficData.dailyTrend.map((day) => {
-                      const maxDaily = Math.max(...trafficData.dailyTrend.map((d) => d.views), 1);
-                      const heightPercent = Math.max(Math.round((day.views / maxDaily) * 100), 5);
-                      return (
-                        <div key={day.date} className="flex-1 flex flex-col items-center gap-1.5 group">
-                          <div className="text-xs font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                            {day.views}
-                          </div>
-                          <div className="w-full bg-slate-900 rounded-t-lg overflow-hidden flex flex-col justify-end h-32">
+                  <div className="w-full overflow-x-auto pb-1">
+                    <div className="flex items-end justify-between gap-2 h-44 pt-4 border-b border-slate-800/80 pb-2 min-w-full w-max">
+                      {(() => {
+                        const maxDaily = Math.max(...trafficData.dailyTrend.map((d) => d.views), 1);
+                        return trafficData.dailyTrend.map((day) => {
+                          const heightPercent = Math.max(Math.round((day.views / maxDaily) * 100), 6);
+                          return (
                             <div
-                              className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-lg group-hover:from-emerald-500 group-hover:to-teal-300 transition-all duration-300"
-                              style={{ height: `${heightPercent}%` }}
-                            />
-                          </div>
-                          <span className="text-xs font-mono text-slate-400">{day.date}</span>
-                        </div>
-                      );
-                    })}
+                              key={day.date}
+                              className="flex-1 min-w-[40px] sm:min-w-[44px] max-w-[68px] flex flex-col items-center gap-1.5 group shrink-0"
+                            >
+                              <div className="text-[11px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity tabular-nums">
+                                {day.views.toLocaleString()}
+                              </div>
+                              <div className="w-full bg-slate-900 rounded-t-lg overflow-hidden flex flex-col justify-end h-32">
+                                <div
+                                  className="w-full wpa-keep-gradient bg-gradient-to-t from-[#293581] via-[#4374DA] to-[#96CCDE] rounded-t-lg transition-all duration-500"
+                                  style={{ height: `${heightPercent}%` }}
+                                />
+                              </div>
+                              <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">{day.date}</span>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
@@ -1860,11 +2314,10 @@ export default function AdminPage() {
                         : null;
                       return (
                         <span>
-                          Cycle Peak: <strong>{peakDay ? `${peakDay.date} (${peakDay.views.toLocaleString()} hits)` : "Live telemetry"}</strong>
+                          Cycle Peak: <strong>{peakDay ? `${peakDay.date} (${peakDay.views.toLocaleString()} hits)` : "No data"}</strong>
                         </span>
                       );
                     })()}
-                    <span className="text-emerald-400 font-semibold">99.98% Uptime</span>
                   </div>
                 </div>
               </div>
@@ -1951,35 +2404,35 @@ export default function AdminPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
-                  <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-blue-400" strokeWidth={1.75} />
-                    <span>Event Registration Form Builder</span>
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[var(--wp-blue)] shrink-0" strokeWidth={1.85} />
+                    <LiquidInkHeading
+                      as="h1"
+                      text="Event Registration Form Builder"
+                      segments={["Event Registration", "Form Builder"]}
+                      className="wp-h1"
+                      delayMs={40}
+                      staggerMs={110}
+                    />
+                  </div>
                   <p className="text-xs text-slate-400">
                     Add custom questions, edit labels, change field types, or toggle required flags on participant registration forms.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setFormsView("active")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${formsView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Active ({cms.formFields.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormsView("trash")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${formsView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Trash ({cms.trash.filter((t) => t.entityType === "formField").length})
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <AdminViewsBar
+                    variant="pill"
+                    current={formsView}
+                    onChange={(v) => setFormsView(v as "active" | "trash")}
+                    views={[
+                      { id: "active", label: "Active", count: cms.formFields.length },
+                      { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "formField").length },
+                    ]}
+                  />
                   <button
                     onClick={() => openFieldModal()}
-                    className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm active:scale-95 transition shrink-0"
+                    className="wp-btn wp-btn-primary shrink-0"
                   >
                     <span>Add Question / Field</span>
                   </button>
@@ -1987,21 +2440,55 @@ export default function AdminPage() {
               </div>
 
               {formsView === "trash" ? (
-                <TrashSection entityType="formField" notify={notify} />
+                <div key="forms-trash" className="wpa-subview-enter">
+                  <TrashSection entityType="formField" notify={notify} />
+                </div>
               ) : (
-                <div className="wpa-subview-enter space-y-2.5">
-                {cms.formFields
-                  .sort((a, b) => a.order - b.order)
-                  .map((field, idx) => (
-                    <div
-                      key={field.id}
-                      className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-amber-300 font-bold">
-                            #{idx + 1}
-                          </span>
+                <div key="forms-active" className="wpa-subview-enter space-y-2.5">
+                {(() => {
+                  const sortedFields = [...cms.formFields].sort((a, b) => a.order - b.order);
+                  const visibleIds = sortedFields.map((f) => f.id);
+                  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedFieldIds.includes(id));
+                  return (
+                    <>
+                      <AdminBulkBar
+                        totalCount={visibleIds.length}
+                        selectedCount={selectedFieldIds.filter((id) => visibleIds.includes(id)).length}
+                        allSelected={allSelected}
+                        onToggleAll={() => setSelectedFieldIds(allSelected ? [] : visibleIds)}
+                        onClear={() => setSelectedFieldIds([])}
+                        onBulkTrash={async () => {
+                          const targetIds = selectedFieldIds.filter((id) => visibleIds.includes(id));
+                          if (targetIds.length === 0) return;
+                          if (!confirm(`Move ${targetIds.length} selected question(s) to Trash?`)) return;
+                          const moved = await cms.bulkDeleteToTrash("formField", targetIds);
+                          setSelectedFieldIds([]);
+                          notify(`Moved ${moved} form question(s) to Trash.`);
+                        }}
+                      />
+                      {sortedFields.map((field, idx) => (
+                        <div
+                          key={field.id}
+                          className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                className="wpa-checkbox"
+                                aria-label={`Select question ${field.label}`}
+                                checked={selectedFieldIds.includes(field.id)}
+                                onChange={(e) => {
+                                  setSelectedFieldIds((prev) =>
+                                    e.target.checked
+                                      ? Array.from(new Set([...prev, field.id]))
+                                      : prev.filter((id) => id !== field.id)
+                                  );
+                                }}
+                              />
+                              <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-amber-300 font-bold">
+                                #{idx + 1}
+                              </span>
                           <span className="text-xs uppercase font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
                             Type: {field.type}
                           </span>
@@ -2068,6 +2555,9 @@ export default function AdminPage() {
                       </div>
                     </div>
                   ))}
+                    </>
+                  );
+                })()}
               </div>
               )}
             </div>
@@ -2078,55 +2568,36 @@ export default function AdminPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
-                  <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Executive Access Control & Security Firewall</span>
-                  </h2>
+                  <LiquidInkHeading
+                    as="h1"
+                    text="Executive Access Control & Security Firewall"
+                    segments={["Executive Access Control", "& Security Firewall"]}
+                    className="wp-h1"
+                    delayMs={40}
+                    staggerMs={110}
+                  />
                   <p className="text-xs text-slate-400">
                     Manage executive administrator credentials, role-based access, and real-time security intrusion audit logs. (Super Admin Only)
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs overflow-x-auto no-scrollbar">
-                    <button
-                      onClick={() => setUserSubTab("accounts")}
-                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition ${
-                        userSubTab === "accounts"
-                          ? "bg-amber-400 text-slate-950 shadow-sm"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      Admin Accounts ({cms.users.length})
-                    </button>
-                    <button
-                      onClick={() => setUserSubTab("security")}
-                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-                        userSubTab === "security"
-                          ? "bg-amber-400 text-slate-950 shadow-sm"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      <span>Security & IP Firewall ({cms.securityLogs.length})</span>
-                    </button>
-                    <button
-                      onClick={() => setUserSubTab("trash")}
-                      className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-                        userSubTab === "trash"
-                          ? "bg-amber-400 text-slate-950 shadow-sm"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      <span>Trash ({cms.trash.filter((t) => t.entityType === "user").length})</span>
-                    </button>
-                  </div>
+                  <AdminViewsBar
+                    variant="pill"
+                    current={userSubTab}
+                    onChange={(v) => setUserSubTab(v as "accounts" | "security" | "trash")}
+                    views={[
+                      { id: "accounts", label: "Admin Accounts", count: cms.users.length },
+                      { id: "security", label: "Security & IP Firewall", count: cms.securityLogs.length },
+                      { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "user").length },
+                    ]}
+                  />
 
                   {userSubTab === "accounts" && (
                     <button
                       onClick={() => openUserModal()}
-                      className="px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition shrink-0"
+                      className="wp-btn wp-btn-primary shrink-0"
                     >
-                      
                       <span>Create Admin</span>
                     </button>
                   )}
@@ -2145,9 +2616,18 @@ export default function AdminPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30">
-                              {u.name.slice(0, 2).toUpperCase()}
-                            </div>
+                            {u.avatarUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={u.avatarUrl}
+                                alt={u.name}
+                                className="w-10 h-10 rounded-full object-cover border border-[var(--wp-line-strong)] shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-400/30 shrink-0">
+                                {u.name.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
                             <div>
                               <div className="font-bold text-sm text-white font-editorial-en flex items-center gap-1.5">
                                 <span>{u.name}</span>
@@ -2337,8 +2817,8 @@ export default function AdminPage() {
                       </button>
                     </div>
 
-                    <span className="text-xs text-slate-400 font-mono">
-                      Real-Time Event Stream • TLS 1.3
+                    <span className="text-xs text-slate-400">
+                      Security Audit Log
                     </span>
                   </div>
 
@@ -2402,10 +2882,14 @@ export default function AdminPage() {
           {activeTab === "brand" && (
             <div className="space-y-6">
               <div className="bg-[#0B1528] p-4 rounded-2xl border border-white/10">
-                <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                  
-                  <span>Logo & Institutional Identity Customizer</span>
-                </h2>
+                <LiquidInkHeading
+                  as="h1"
+                  text="Logo & Institutional Identity Customizer"
+                  segments={["Logo & Institutional", "Identity Customizer"]}
+                  className="wp-h1"
+                  delayMs={40}
+                  staggerMs={110}
+                />
                 <p className="text-xs text-slate-400">
                   Update official crests, custom uploaded logo URL, slogans, mottoes, and founding tags.
                 </p>
@@ -2597,100 +3081,111 @@ export default function AdminPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
-                  <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    <span>Pre-Registrations</span>
-                  </h2>
+                  <LiquidInkHeading
+                    as="h1"
+                    text="Pre-Registrations"
+                    segments={["Pre-Registrations"]}
+                    className="wp-h1"
+                    delayMs={40}
+                    staggerMs={110}
+                  />
                 </div>
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setRegView("active")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Active ({cms.registrations.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRegView("sheets")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "sheets" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Google Sheets Sync
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRegView("trash")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${regView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Trash ({cms.trash.filter((t) => t.entityType === "registration").length})
-                    </button>
-                  </div>
+                  <AdminViewsBar
+                    variant="pill"
+                    current={regView}
+                    onChange={(v) => setRegView(v as "active" | "sheets" | "trash")}
+                    views={[
+                      { id: "active", label: "Active", count: cms.registrations.length },
+                      { id: "sheets", label: "Google Sheets Sync" },
+                      { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "registration").length },
+                    ]}
+                  />
                   <button
-                    onClick={() => cms.refreshRegistrations()}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 transition"
+                    onClick={async () => {
+                      if (isRefreshingRegs) return;
+                      setIsRefreshingRegs(true);
+                      try {
+                        await cms.refreshRegistrations();
+                        notify("Pre-registrations refreshed.");
+                      } finally {
+                        setIsRefreshingRegs(false);
+                      }
+                    }}
+                    disabled={isRefreshingRegs}
+                    className="wp-btn wpa-icon-shader !w-9 !h-9 !p-0"
                     title="Refresh registrations"
                   >
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className={`w-3.5 h-3.5 relative z-[2] ${isRefreshingRegs ? "wpa-spin" : ""}`} />
                   </button>
                   <button
                     onClick={exportCSV}
-                    className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95"
+                    className="wp-btn wp-btn-shader"
                   >
                     <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Export CSV Spreadsheet</span>
+                    <span>Export CSV</span>
                   </button>
                 </div>
               </div>
 
               {regView === "sheets" ? (
-                <GoogleSheetsSyncPanel
-                  notify={notify}
-                  totalRegistrations={cms.registrations.length}
-                  tournaments={cms.tournaments}
-                  registrations={cms.registrations}
-                />
+                <div key="reg-sheets" className="wpa-subview-enter">
+                  <GoogleSheetsSyncPanel
+                    notify={notify}
+                    totalRegistrations={cms.registrations.length}
+                    tournaments={cms.tournaments}
+                    registrations={cms.registrations}
+                  />
+                </div>
               ) : regView === "trash" ? (
-                <TrashSection entityType="registration" notify={notify} />
+                <div key="reg-trash" className="wpa-subview-enter">
+                  <TrashSection entityType="registration" notify={notify} />
+                </div>
               ) : (
-                <div className="wpa-subview-enter space-y-4">
+                <div key="reg-active" className="wpa-subview-enter space-y-4">
 
               {/* Advanced Filter and Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  <div className="relative md:col-span-2">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
-                    <input
-                      type="text"
-                      placeholder="Search delegations by team, school/institution, ref code, leader, phone..."
-                      value={regSearch}
-                      onChange={(e) => setRegSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50"
-                    />
-                    {regSearch && (
-                      <button
-                        onClick={() => setRegSearch("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="flex-1 min-w-0">
                     <select
                       value={regTournamentFilter}
                       onChange={(e) => setRegTournamentFilter(e.target.value)}
+                      aria-label="Select BDS tournament"
                       className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400/50"
                     >
                       <option value="ALL">All BDS Tournaments</option>
-                      {Array.from(new Set(cms.registrations.map((r) => r.tournament_title || "BDS Invitationals 2026"))).map(
-                        (title) => (
-                          <option key={title} value={title}>
-                            {title}
-                          </option>
-                        )
-                      )}
+                      {Array.from(
+                        new Set([
+                          ...cms.tournaments.map((t) => t.title).filter(Boolean),
+                          ...cms.registrations
+                            .map((r) => r.tournament_title || "")
+                            .filter(Boolean),
+                        ])
+                      ).map((title) => (
+                        <option key={title} value={title}>
+                          {title}
+                        </option>
+                      ))}
                     </select>
+                  </div>
+                  <div className="flex items-center justify-end shrink-0">
+                    <AdminExpandableSearch
+                      ariaLabel="Search delegations"
+                      value={regSearch}
+                      onChange={setRegSearch}
+                      options={cms.registrations.map((r) => ({
+                        id: r.id || r.reference_code,
+                        title: `${r.team_name} · ${r.institution}`,
+                        meta: `${r.reference_code} · ${r.status}`,
+                      }))}
+                      onSelectOption={(opt) => {
+                        const target = cms.registrations.find(
+                          (r) => (r.id || r.reference_code) === opt.id
+                        );
+                        if (target) setViewingReg(target);
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -2719,10 +3214,12 @@ export default function AdminPage() {
                     <strong className="text-amber-400">
                       {
                         cms.registrations.filter((r) => {
+                          const matchedTourn = cms.tournaments.find((t) => t.title === regTournamentFilter);
                           const matchesStatus = regFilter === "ALL" || r.status === regFilter;
                           const matchesTournament =
                             regTournamentFilter === "ALL" ||
-                            (r.tournament_title && r.tournament_title === regTournamentFilter);
+                            r.tournament_title === regTournamentFilter ||
+                            (matchedTourn && r.tournament_id === matchedTourn.id);
                           const q = regSearch.toLowerCase();
                           const matchesSearch =
                             !regSearch ||
@@ -2744,35 +3241,71 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Registrations List */}
-              <div className="space-y-3">
-                {cms.registrations
-                  .filter((r) => {
-                    const matchesStatus = regFilter === "ALL" || r.status === regFilter;
-                    const matchesTournament =
-                      regTournamentFilter === "ALL" ||
-                      (r.tournament_title && r.tournament_title === regTournamentFilter);
-                    const q = regSearch.toLowerCase();
-                    const matchesSearch =
-                      !regSearch ||
-                      r.team_name.toLowerCase().includes(q) ||
-                      r.institution.toLowerCase().includes(q) ||
-                      r.reference_code.toLowerCase().includes(q) ||
-                      r.team_leader_name.toLowerCase().includes(q) ||
-                      (r.leader_email && r.leader_email.toLowerCase().includes(q)) ||
-                      (r.leader_phone && r.leader_phone.toLowerCase().includes(q)) ||
-                      (r.speaker_2_name && r.speaker_2_name.toLowerCase().includes(q)) ||
-                      (r.speaker_3_name && r.speaker_3_name.toLowerCase().includes(q)) ||
-                      (r.adjudicator_name && r.adjudicator_name.toLowerCase().includes(q));
-                    return matchesStatus && matchesTournament && matchesSearch;
-                  })
-                  .map((r) => (
+              {/* Registrations List + Select All Bulk Bar */}
+              {(() => {
+                const matchedTourn = cms.tournaments.find((t) => t.title === regTournamentFilter);
+                const filteredRegs = cms.registrations.filter((r) => {
+                  const matchesStatus = regFilter === "ALL" || r.status === regFilter;
+                  const matchesTournament =
+                    regTournamentFilter === "ALL" ||
+                    r.tournament_title === regTournamentFilter ||
+                    (matchedTourn && r.tournament_id === matchedTourn.id);
+                  const q = regSearch.toLowerCase();
+                  const matchesSearch =
+                    !regSearch ||
+                    r.team_name.toLowerCase().includes(q) ||
+                    r.institution.toLowerCase().includes(q) ||
+                    r.reference_code.toLowerCase().includes(q) ||
+                    r.team_leader_name.toLowerCase().includes(q) ||
+                    (r.leader_email && r.leader_email.toLowerCase().includes(q)) ||
+                    (r.leader_phone && r.leader_phone.toLowerCase().includes(q)) ||
+                    (r.speaker_2_name && r.speaker_2_name.toLowerCase().includes(q)) ||
+                    (r.speaker_3_name && r.speaker_3_name.toLowerCase().includes(q)) ||
+                    (r.adjudicator_name && r.adjudicator_name.toLowerCase().includes(q));
+                  return matchesStatus && matchesTournament && matchesSearch;
+                });
+                const selectableIds = filteredRegs.map((r) => r.id).filter((id): id is string => Boolean(id));
+                const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedRegIds.includes(id));
+                return (
+                  <div className="space-y-3">
+                    <AdminBulkBar
+                      totalCount={selectableIds.length}
+                      selectedCount={selectedRegIds.filter((id) => selectableIds.includes(id)).length}
+                      allSelected={allSelected}
+                      onToggleAll={() => setSelectedRegIds(allSelected ? [] : selectableIds)}
+                      onClear={() => setSelectedRegIds([])}
+                      onBulkTrash={async () => {
+                        const targetIds = selectedRegIds.filter((id) => selectableIds.includes(id));
+                        if (targetIds.length === 0) return;
+                        if (!confirm(`Move ${targetIds.length} selected pre-registration(s) to Trash?`)) return;
+                        const moved = await cms.bulkDeleteToTrash("registration", targetIds);
+                        setSelectedRegIds([]);
+                        notify(`Moved ${moved} pre-registration(s) to Trash.`);
+                      }}
+                    />
+                    {filteredRegs.map((r) => (
                     <div
                       key={r.id || r.reference_code}
                       className="p-5 rounded-2xl bg-[#0B1528] border border-white/10 space-y-3 hover:border-amber-400/20 transition"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <div className="flex flex-wrap items-center gap-2">
+                          {r.id && (
+                            <input
+                              type="checkbox"
+                              className="wpa-checkbox"
+                              aria-label={`Select registration ${r.reference_code}`}
+                              checked={selectedRegIds.includes(r.id)}
+                              onChange={(e) => {
+                                const rid = r.id!;
+                                setSelectedRegIds((prev) =>
+                                  e.target.checked
+                                    ? Array.from(new Set([...prev, rid]))
+                                    : prev.filter((id) => id !== rid)
+                                );
+                              }}
+                            />
+                          )}
                           <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-amber-300">
                             {r.reference_code}
                           </span>
@@ -2890,31 +3423,14 @@ export default function AdminPage() {
                     </div>
                   ))}
 
-                {cms.registrations.filter((r) => {
-                  const matchesStatus = regFilter === "ALL" || r.status === regFilter;
-                  const matchesTournament =
-                    regTournamentFilter === "ALL" ||
-                    (r.tournament_title && r.tournament_title === regTournamentFilter);
-                  const q = regSearch.toLowerCase();
-                  const matchesSearch =
-                    !regSearch ||
-                    r.team_name.toLowerCase().includes(q) ||
-                    r.institution.toLowerCase().includes(q) ||
-                    r.reference_code.toLowerCase().includes(q) ||
-                    r.team_leader_name.toLowerCase().includes(q) ||
-                    (r.leader_email && r.leader_email.toLowerCase().includes(q)) ||
-                    (r.leader_phone && r.leader_phone.toLowerCase().includes(q)) ||
-                    (r.speaker_2_name && r.speaker_2_name.toLowerCase().includes(q)) ||
-                    (r.speaker_3_name && r.speaker_3_name.toLowerCase().includes(q)) ||
-                    (r.adjudicator_name && r.adjudicator_name.toLowerCase().includes(q));
-                  return matchesStatus && matchesTournament && matchesSearch;
-                }).length === 0 && (
+                {filteredRegs.length === 0 && (
                   <div className="p-8 text-center bg-[#0B1528] rounded-2xl border border-white/10 text-slate-400 text-xs space-y-2">
-                    
                     <div>No team pre-registrations match your search filters.</div>
                   </div>
                 )}
               </div>
+                  );
+                })()}
               </div>
               )}
             </div>
@@ -2925,72 +3441,59 @@ export default function AdminPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
                 <div>
-                  <h2 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Public Inquiries & Delegation Messages</span>
-                  </h2>
+                  <LiquidInkHeading
+                    as="h1"
+                    text="Public Inquiries & Delegation Messages"
+                    segments={["Public Inquiries", "& Delegation Messages"]}
+                    className="wp-h1"
+                    delayMs={40}
+                    staggerMs={110}
+                  />
                   <p className="text-xs text-slate-400">
                     Review and triage incoming inquiries from institutional clubs, educators, media, and debaters.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="flex items-center p-1 bg-slate-900 rounded-xl border border-white/10 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setInquiryView("active")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${inquiryView === "active" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Active ({cms.inquiries.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInquiryView("trash")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition ${inquiryView === "trash" ? "bg-amber-400 text-slate-950" : "text-slate-400 hover:text-white"}`}
-                    >
-                      Trash ({cms.trash.filter((t) => t.entityType === "inquiry").length})
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <AdminViewsBar
+                    variant="pill"
+                    current={inquiryView}
+                    onChange={(v) => setInquiryView(v as "active" | "trash")}
+                    views={[
+                      { id: "active", label: "Active", count: cms.inquiries.length },
+                      { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "inquiry").length },
+                    ]}
+                  />
                   <button
-                    onClick={() => {
-                      cms.refreshInquiries();
-                      notify("Inquiries refreshed.");
+                    onClick={async () => {
+                      if (isRefreshingInq) return;
+                      setIsRefreshingInq(true);
+                      try {
+                        await cms.refreshInquiries();
+                        notify("Inquiries refreshed.");
+                      } finally {
+                        setIsRefreshingInq(false);
+                      }
                     }}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 transition"
+                    disabled={isRefreshingInq}
+                    className="wp-btn wpa-icon-shader !w-9 !h-9 !p-0"
                     title="Refresh inquiries"
                   >
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className={`w-3.5 h-3.5 relative z-[2] ${isRefreshingInq ? "wpa-spin" : ""}`} />
                   </button>
                 </div>
               </div>
 
               {inquiryView === "trash" ? (
-                <TrashSection entityType="inquiry" notify={notify} />
+                <div key="inq-trash" className="wpa-subview-enter">
+                  <TrashSection entityType="inquiry" notify={notify} />
+                </div>
               ) : (
-                <div className="wpa-subview-enter space-y-4">
+                <div key="inq-active" className="wpa-subview-enter space-y-4">
 
               {/* Inquiry Filters & Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  <div className="relative md:col-span-2">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
-                    <input
-                      type="text"
-                      placeholder="Search inquiries by sender name, organization, subject, message body..."
-                      value={inquirySearch}
-                      onChange={(e) => setInquirySearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50"
-                    />
-                    {inquirySearch && (
-                      <button
-                        onClick={() => setInquirySearch("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="flex-1 min-w-0">
                     <select
                       value={inquiryTypeFilter}
                       onChange={(e) => setInquiryTypeFilter(e.target.value)}
@@ -3003,6 +3506,22 @@ export default function AdminPage() {
                       <option value="Institutional Membership">Institutional Membership</option>
                       <option value="Sponsorship & Media">Sponsorship & Media</option>
                     </select>
+                  </div>
+                  <div className="flex items-center justify-end shrink-0">
+                    <AdminExpandableSearch
+                      ariaLabel="Search inquiries"
+                      value={inquirySearch}
+                      onChange={setInquirySearch}
+                      options={(cms.inquiries || []).map((inq) => ({
+                        id: inq.id,
+                        title: inq.subject || inq.fullName,
+                        meta: `${inq.fullName} · ${inq.status || "Unread"}`,
+                      }))}
+                      onSelectOption={(opt) => {
+                        const target = (cms.inquiries || []).find((i) => i.id === opt.id);
+                        if (target) setViewingInquiry(target);
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -3053,26 +3572,44 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Inquiries Cards */}
-              <div className="space-y-3">
-                {cms.inquiries
-                  .filter((inq) => {
-                    const matchesStatus =
-                      inquiryStatusFilter === "ALL" || inq.status === inquiryStatusFilter;
-                    const matchesType =
-                      inquiryTypeFilter === "ALL" || inq.inquiryType === inquiryTypeFilter;
-                    const q = inquirySearch.toLowerCase();
-                    const matchesSearch =
-                      !inquirySearch ||
-                      inq.fullName.toLowerCase().includes(q) ||
-                      inq.email.toLowerCase().includes(q) ||
-                      inq.phone.toLowerCase().includes(q) ||
-                      (inq.specifyYourQuery && inq.specifyYourQuery.toLowerCase().includes(q)) ||
-                      inq.subject.toLowerCase().includes(q) ||
-                      inq.message.toLowerCase().includes(q);
-                    return matchesStatus && matchesType && matchesSearch;
-                  })
-                  .map((inq) => (
+              {/* Inquiries Cards + Select All Bulk Bar */}
+              {(() => {
+                const filteredInquiries = cms.inquiries.filter((inq) => {
+                  const matchesStatus =
+                    inquiryStatusFilter === "ALL" || inq.status === inquiryStatusFilter;
+                  const matchesType =
+                    inquiryTypeFilter === "ALL" || inq.inquiryType === inquiryTypeFilter;
+                  const q = inquirySearch.toLowerCase();
+                  const matchesSearch =
+                    !inquirySearch ||
+                    inq.fullName.toLowerCase().includes(q) ||
+                    inq.email.toLowerCase().includes(q) ||
+                    inq.phone.toLowerCase().includes(q) ||
+                    (inq.specifyYourQuery && inq.specifyYourQuery.toLowerCase().includes(q)) ||
+                    inq.subject.toLowerCase().includes(q) ||
+                    inq.message.toLowerCase().includes(q);
+                  return matchesStatus && matchesType && matchesSearch;
+                });
+                const visibleIds = filteredInquiries.map((i) => i.id);
+                const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedInquiryIds.includes(id));
+                return (
+                  <div className="space-y-3">
+                    <AdminBulkBar
+                      totalCount={visibleIds.length}
+                      selectedCount={selectedInquiryIds.filter((id) => visibleIds.includes(id)).length}
+                      allSelected={allSelected}
+                      onToggleAll={() => setSelectedInquiryIds(allSelected ? [] : visibleIds)}
+                      onClear={() => setSelectedInquiryIds([])}
+                      onBulkTrash={async () => {
+                        const targetIds = selectedInquiryIds.filter((id) => visibleIds.includes(id));
+                        if (targetIds.length === 0) return;
+                        if (!confirm(`Move ${targetIds.length} selected inquiry message(s) to Trash?`)) return;
+                        const moved = await cms.bulkDeleteToTrash("inquiry", targetIds);
+                        setSelectedInquiryIds([]);
+                        notify(`Moved ${moved} inquiry message(s) to Trash.`);
+                      }}
+                    />
+                    {filteredInquiries.map((inq) => (
                     <div
                       key={inq.id}
                       className={`p-5 rounded-2xl bg-[#0B1528] border transition space-y-3 ${
@@ -3083,6 +3620,19 @@ export default function AdminPage() {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="wpa-checkbox"
+                            aria-label={`Select inquiry from ${inq.fullName}`}
+                            checked={selectedInquiryIds.includes(inq.id)}
+                            onChange={(e) => {
+                              setSelectedInquiryIds((prev) =>
+                                e.target.checked
+                                  ? Array.from(new Set([...prev, inq.id]))
+                                  : prev.filter((id) => id !== inq.id)
+                              );
+                            }}
+                          />
                           <span
                             className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase flex items-center gap-1.5 ${
                               inq.status === "Unread"
@@ -3196,28 +3746,14 @@ export default function AdminPage() {
                     </div>
                   ))}
 
-                {cms.inquiries.filter((inq) => {
-                  const matchesStatus =
-                    inquiryStatusFilter === "ALL" || inq.status === inquiryStatusFilter;
-                  const matchesType =
-                    inquiryTypeFilter === "ALL" || inq.inquiryType === inquiryTypeFilter;
-                  const q = inquirySearch.toLowerCase();
-                  const matchesSearch =
-                    !inquirySearch ||
-                    inq.fullName.toLowerCase().includes(q) ||
-                    inq.email.toLowerCase().includes(q) ||
-                    inq.phone.toLowerCase().includes(q) ||
-                    (inq.specifyYourQuery && inq.specifyYourQuery.toLowerCase().includes(q)) ||
-                    inq.subject.toLowerCase().includes(q) ||
-                    inq.message.toLowerCase().includes(q);
-                  return matchesStatus && matchesType && matchesSearch;
-                }).length === 0 && (
+                {filteredInquiries.length === 0 && (
                   <div className="p-8 text-center bg-[#0B1528] rounded-2xl border border-white/10 text-slate-400 text-xs space-y-2">
-                    
                     <div>No incoming messages or inquiries match your filter criteria.</div>
                   </div>
                 )}
               </div>
+                  );
+                })()}
               </div>
               )}
             </div>
@@ -3235,7 +3771,7 @@ export default function AdminPage() {
           {activeTab === "settings" && (
             <div className="wp-wrap">
               <div className="wp-head">
-                <h1 className="wp-h1">Settings</h1>
+                <LiquidInkHeading as="h1" text="Settings" className="wp-h1" delayMs={40} staggerMs={110} />
               </div>
 
               <div className="wp-dash">
@@ -3332,8 +3868,10 @@ export default function AdminPage() {
               </section>
             </div>
           )}
-          {/* MODULE: TRASH & RECOVERY */}
+          {/* MODULE: AGENTS, AUDIT LEDGER & TRASH */}
           {activeTab === "agents" && <AgentsManager notify={notify} />}
+
+          {activeTab === "audit" && isSuperAdmin && <AuditHistoryManager notify={notify} />}
 
           {activeTab === "trash" && <GlobalTrashManager notify={notify} />}
           </div>
@@ -3358,6 +3896,48 @@ export default function AdminPage() {
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-3.5 text-xs">
+              <div className="flex items-center gap-3.5 pb-2 border-b border-white/10">
+                {profileFormData.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profileFormData.avatarUrl}
+                    alt={profileFormData.name}
+                    className="w-14 h-14 rounded-full object-cover border border-[var(--wp-line-strong)] shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-base border border-amber-400/30 shrink-0">
+                    {(profileFormData.name || "A").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="space-y-1.5 min-w-0">
+                  <div className="font-semibold text-[var(--wp-text)]">Profile Picture</div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className={`wp-btn !min-h-[30px] !px-3 text-xs cursor-pointer ${isUploadingAvatar ? "is-busy" : ""}`}>
+                      <span>{isUploadingAvatar ? "Uploading…" : profileFormData.avatarUrl ? "Change Photo" : "Upload Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isUploadingAvatar}
+                        hidden
+                        onChange={(e) => {
+                          void handleAvatarUpload(e.target.files?.[0], "profile");
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {profileFormData.avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setProfileFormData({ ...profileFormData, avatarUrl: "" })}
+                        className="wp-link wp-danger text-xs"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block font-bold mb-1 text-slate-300">Full Name *</label>
                 <input
@@ -3439,6 +4019,48 @@ export default function AdminPage() {
             </div>
 
             <form onSubmit={handleSaveUser} className="space-y-3.5 text-xs">
+              <div className="flex items-center gap-3.5 pb-2 border-b border-white/10">
+                {userFormData.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={userFormData.avatarUrl}
+                    alt={userFormData.name || "User"}
+                    className="w-14 h-14 rounded-full object-cover border border-[var(--wp-line-strong)] shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-amber-400/20 text-amber-300 font-bold flex items-center justify-center text-base border border-amber-400/30 shrink-0">
+                    {(userFormData.name || "U").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="space-y-1.5 min-w-0">
+                  <div className="font-semibold text-[var(--wp-text)]">Account Avatar</div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className={`wp-btn !min-h-[30px] !px-3 text-xs cursor-pointer ${isUploadingAvatar ? "is-busy" : ""}`}>
+                      <span>{isUploadingAvatar ? "Uploading…" : userFormData.avatarUrl ? "Change Photo" : "Upload Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isUploadingAvatar}
+                        hidden
+                        onChange={(e) => {
+                          void handleAvatarUpload(e.target.files?.[0], "user");
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {userFormData.avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setUserFormData({ ...userFormData, avatarUrl: "" })}
+                        className="wp-link wp-danger text-xs"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block font-bold mb-1 text-slate-300">Full Name *</label>
                 <input
@@ -3451,7 +4073,7 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Username (for CMS Login) *</label>
                   <input
@@ -3481,7 +4103,7 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Role / Access Level</label>
                   <select

@@ -370,6 +370,31 @@ pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bo
     !revoked.contains_key(&payload.jti)
 }
 
+pub async fn resolve_session_actor(
+    headers: &HeaderMap,
+    state: &AppState,
+) -> Option<(String, String, String, String)> {
+    let token = extract_session_cookie_value(headers, state.auth_state.cookie_secure)?;
+    let payload = verify_session_token(&token, &state.auth_state.session_secret)?;
+    {
+        let revoked = state.auth_state.revoked_jtis.read().await;
+        if revoked.contains_key(&payload.jti) {
+            return None;
+        }
+    }
+    let users = state.auth_state.users.read().await;
+    if let Some(u) = users.iter().find(|u| u.id == payload.user_id) {
+        Some((u.id.clone(), u.name.clone(), u.email.clone(), u.role.clone()))
+    } else {
+        Some((
+            payload.user_id,
+            payload.email.clone(),
+            payload.email,
+            payload.role,
+        ))
+    }
+}
+
 fn build_session_cookie_header(value: &str, max_age: i64, secure: bool) -> String {
     let name = session_cookie_name(secure);
     let secure_attr = if secure { "; Secure" } else { "" };
@@ -588,10 +613,23 @@ pub async fn login(
         resp.headers_mut().append(SET_COOKIE, hv);
     }
 
+    crate::audit::record_system_action(
+        &state,
+        Some(peer),
+        &headers,
+        (&user.id, &user.name, &user.email, &user.role),
+        "LOGIN",
+        "Auth",
+        format!("Signed in to executive desk ({})", user.role),
+        Some(user.id.clone()),
+    )
+    .await;
+
     resp
 }
 
 pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let actor = resolve_session_actor(&headers, &state).await;
     if let Some(token) = extract_session_cookie_value(&headers, state.auth_state.cookie_secure) {
         if let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) {
             let mut revoked = state.auth_state.revoked_jtis.write().await;
@@ -601,6 +639,20 @@ pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R
             }
             revoked.insert(payload.jti, payload.exp);
         }
+    }
+
+    if let Some((uid, uname, uemail, urole)) = actor {
+        crate::audit::record_system_action(
+            &state,
+            None,
+            &headers,
+            (&uid, &uname, &uemail, &urole),
+            "LOGOUT",
+            "Auth",
+            "Signed out from executive desk",
+            Some(uid.clone()),
+        )
+        .await;
     }
 
     let cookie_val = build_session_cookie_header("", 0, state.auth_state.cookie_secure);

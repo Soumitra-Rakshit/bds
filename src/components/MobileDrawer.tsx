@@ -6,9 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   X,
   Home,
-  Shield,
+  Info,
   CalendarDays,
-  Trophy,
   Bell,
   BookOpen,
   Users,
@@ -31,7 +30,7 @@ interface DialItem {
 
 const DIAL_ITEMS: DialItem[] = [
   { id: "home", label: "Home", href: "/", icon: Home },
-  { id: "about", label: "About", href: "/#about", icon: Shield },
+  { id: "about", label: "About", href: "/#about", icon: Info },
   { id: "tournaments", label: "Debate Calendar", href: "/tournaments", icon: CalendarDays },
   { id: "notices", label: "Notices", href: "/notices", icon: Bell },
   { id: "leadership", label: "Leadership", href: "/leadership", icon: Users },

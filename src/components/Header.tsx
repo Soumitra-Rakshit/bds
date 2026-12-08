@@ -9,7 +9,7 @@ import {
   Sun,
   Moon,
   Home,
-  Shield,
+  Info,
   CalendarDays,
   Bell,
   Users,
@@ -22,7 +22,7 @@ import BDSBrandLogo from "./BDSBrandLogo";
 
 const NAV_ICON_MAP: Record<string, LucideIcon> = {
   home: Home,
-  about: Shield,
+  about: Info,
   tournaments: CalendarDays,
   notices: Bell,
   leadership: Users,
@@ -520,7 +520,7 @@ function Header() {
                 const isActive =
                   currentHref === item.href ||
                   (item.href === "/tournaments" && currentHref === "/events");
-                const IconComp = NAV_ICON_MAP[item.id] || Shield;
+                const IconComp = NAV_ICON_MAP[item.id] || Info;
                 return (
                   <Link
                     key={item.id}

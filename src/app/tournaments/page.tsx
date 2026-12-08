@@ -620,7 +620,7 @@ export default function TournamentsPage() {
                   type="button"
                   aria-label="Filters"
                   onClick={() => setShowMobileFilter((prev) => !prev)}
-                  className={`relative h-[36px] min-[430px]:h-[38px] sm:h-[40px] w-[36px] min-[430px]:w-[38px] sm:w-auto sm:min-w-[44px] px-0 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer ${
+                  className={`relative h-[34px] min-[430px]:h-[38px] sm:h-[40px] w-[34px] min-[430px]:w-[38px] sm:w-auto sm:min-w-[44px] px-0 sm:px-4 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 shadow-sm cursor-pointer ${
                     activeFilterCount > 0
                       ? "btn-bds-primary shadow-md shadow-[#4374DA]/25"
                       : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#4374DA]/40 hover:bg-white dark:hover:bg-white/10"
@@ -688,7 +688,7 @@ export default function TournamentsPage() {
                       setTimeout(() => mobileSearchInputRef.current?.focus(), 80);
                     }
                   }}
-                  className={`bds-icon-shader-rim w-[36px] h-[36px] min-[430px]:w-[38px] min-[430px]:h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                  className={`bds-icon-shader-rim w-[34px] h-[34px] min-[430px]:w-[38px] min-[430px]:h-[38px] rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
                     isMobileSearchOpen || searchQuery.trim()
                       ? "btn-bds-primary shadow-sm"
                       : "glass-surface-subtle bg-white/80 dark:bg-white/5 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-white/10"

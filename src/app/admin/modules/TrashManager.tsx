@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Trash2, RotateCcw, Clock, Search, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Trash2, RotateCcw, Clock, CheckCircle2 } from "lucide-react";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS, TrashEntry, TrashEntityType } from "@/context/CMSContext";
+import { AdminBulkBar, AdminExpandableSearch, AdminViewsBar } from "../components/AdminPolish";
 
 type Notify = (msg: string) => void;
 
@@ -117,6 +119,11 @@ export function TrashSection({
 }) {
   const cms = useCMS();
   const [q, setQ] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [entityType, q]);
 
   const items = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -142,7 +149,7 @@ export function TrashSection({
   };
 
   return (
-    <div className="wpa-subview-enter space-y-4">
+    <div key={entityType || "all"} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <span className="wp-count">
@@ -179,12 +186,15 @@ export function TrashSection({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
-          <input
-            type="search"
-            placeholder="Search trash..."
+          <AdminExpandableSearch
+            ariaLabel="Search trash"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            style={{ maxWidth: "220px" }}
+            onChange={setQ}
+            options={items.map((entry) => {
+              const m = getTrashItemMeta(entry);
+              return { id: entry.id, title: m.title, meta: m.typeLabel };
+            })}
+            onSelectOption={(opt) => setQ(opt.title)}
           />
           {items.length > 0 && (
             <button type="button" className="wp-btn wp-danger" onClick={handleEmpty}>
@@ -195,89 +205,160 @@ export function TrashSection({
         </div>
       </div>
 
-      <table className="wp-table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            {showTypeBadge && <th>Type</th>}
-            <th>Deleted</th>
-            <th>Auto-Delete</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((entry) => {
-            const meta = getTrashItemMeta(entry);
-            const daysLeft = getDaysRemaining(entry.deletedAt, cms.trashRetentionDays);
-            return (
-              <tr key={entry.id}>
-                <td data-label="Item">
-                  <div style={{ fontWeight: 600, color: "var(--wp-text)" }}>{meta.title}</div>
-                  <div style={{ fontSize: "12px", color: "var(--wp-muted)" }}>{meta.subtitle}</div>
-                </td>
-                {showTypeBadge && (
-                  <td data-label="Type">
-                    <span className="wp-tag" style={{ marginLeft: 0 }}>
-                      {meta.typeLabel}
-                    </span>
-                  </td>
-                )}
-                <td data-label="Deleted">
-                  <div>{formatDeletedDate(entry.deletedAt)}</div>
-                  {entry.deletedBy && (
-                    <div style={{ fontSize: "11.5px", color: "var(--wp-muted)" }}>by {entry.deletedBy}</div>
-                  )}
-                </td>
-                <td data-label="Auto-Delete">
-                  <span className={`wp-status ${daysLeft <= 3 ? "is-pending" : ""}`}>
-                    {daysLeft === 0 ? "Expires today" : `In ${daysLeft}d`}
-                  </span>
-                </td>
-                <td data-label="Actions">
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+      {(() => {
+        const visibleIds = items.map((entry) => entry.id);
+        const selectedVisible = selectedIds.filter((id) => visibleIds.includes(id));
+        const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+        return (
+          <>
+            <AdminBulkBar
+              totalCount={visibleIds.length}
+              selectedCount={selectedVisible.length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              onClear={() => setSelectedIds([])}
+              extraActions={
+                selectedVisible.length > 0 ? (
+                  <>
                     <button
                       type="button"
-                      className="wp-btn"
-                      style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
+                      className="wpa-bulk-pill is-primary"
                       onClick={async () => {
-                        await cms.restoreFromTrash(entry.id);
-                        notify(`Restored “${meta.title}”.`);
+                        const restored = await cms.bulkRestoreFromTrash(selectedVisible);
+                        setSelectedIds([]);
+                        notify(`Restored ${restored} item(s).`);
                       }}
                     >
-                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      <span>Restore</span>
+                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Restore ({selectedVisible.length})</span>
                     </button>
                     <button
                       type="button"
-                      className="wp-btn wp-danger"
-                      style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
+                      className="wpa-bulk-pill is-danger"
                       onClick={() => {
-                        if (confirm(`Permanently delete “${meta.title}”? This cannot be undone.`)) {
-                          cms.permanentlyDeleteFromTrash(entry.id);
-                          notify("Permanently deleted.");
-                        }
+                        if (!confirm(`Permanently delete ${selectedVisible.length} selected item(s)? This cannot be undone.`)) return;
+                        const removed = cms.bulkPermanentlyDeleteFromTrash(selectedVisible);
+                        setSelectedIds([]);
+                        notify(`Permanently deleted ${removed} item(s).`);
                       }}
                     >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      <span>Delete Forever</span>
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Delete Forever ({selectedVisible.length})</span>
                     </button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-          {items.length === 0 && (
-            <tr>
-              <td colSpan={showTypeBadge ? 5 : 4} className="wp-empty">
-                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                  <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
-                  <span>{q ? "No trashed items match your search." : "Trash is empty."}</span>
-                </div>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+                  </>
+                ) : null
+              }
+            />
+            <table className="wp-table">
+              <thead>
+                <tr>
+                  <th className="wp-check-cell">
+                    <input
+                      type="checkbox"
+                      className="wpa-checkbox"
+                      aria-label="Select all trashed items"
+                      checked={allSelected}
+                      onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
+                    />
+                  </th>
+                  <th>Item</th>
+                  {showTypeBadge && <th>Type</th>}
+                  <th>Deleted</th>
+                  <th>Auto-Delete</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((entry) => {
+                  const meta = getTrashItemMeta(entry);
+                  const daysLeft = getDaysRemaining(entry.deletedAt, cms.trashRetentionDays);
+                  return (
+                    <tr key={entry.id}>
+                      <td className="wp-check-cell">
+                        <input
+                          type="checkbox"
+                          className="wpa-checkbox"
+                          aria-label={`Select ${meta.title}`}
+                          checked={selectedIds.includes(entry.id)}
+                          onChange={(e) => {
+                            setSelectedIds((prev) =>
+                              e.target.checked
+                                ? Array.from(new Set([...prev, entry.id]))
+                                : prev.filter((id) => id !== entry.id)
+                            );
+                          }}
+                        />
+                      </td>
+                      <td data-label="Item">
+                        <div style={{ fontWeight: 600, color: "var(--wp-text)" }}>{meta.title}</div>
+                        <div style={{ fontSize: "12px", color: "var(--wp-muted)" }}>{meta.subtitle}</div>
+                      </td>
+                      {showTypeBadge && (
+                        <td data-label="Type">
+                          <span className="wp-tag" style={{ marginLeft: 0 }}>
+                            {meta.typeLabel}
+                          </span>
+                        </td>
+                      )}
+                      <td data-label="Deleted">
+                        <div>{formatDeletedDate(entry.deletedAt)}</div>
+                        {entry.deletedBy && (
+                          <div style={{ fontSize: "11.5px", color: "var(--wp-muted)" }}>by {entry.deletedBy}</div>
+                        )}
+                      </td>
+                      <td data-label="Auto-Delete">
+                        <span className={`wp-status ${daysLeft <= 3 ? "is-pending" : ""}`}>
+                          {daysLeft === 0 ? "Expires today" : `In ${daysLeft}d`}
+                        </span>
+                      </td>
+                      <td data-label="Actions">
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="wp-btn"
+                            style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
+                            onClick={async () => {
+                              await cms.restoreFromTrash(entry.id);
+                              notify(`Restored “${meta.title}”.`);
+                            }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="wp-btn wp-danger"
+                            style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
+                            onClick={() => {
+                              if (confirm(`Permanently delete “${meta.title}”? This cannot be undone.`)) {
+                                cms.permanentlyDeleteFromTrash(entry.id);
+                                notify("Permanently deleted.");
+                              }
+                            }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            <span>Delete Forever</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {items.length === 0 && (
+                  <tr>
+                    <td colSpan={showTypeBadge ? 6 : 5} className="wp-empty">
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                        <span>{q ? "No trashed items match your search." : "Trash is empty."}</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
     </div>
   );
 }
@@ -311,28 +392,27 @@ export function GlobalTrashManager({ notify }: { notify: Notify }) {
     <div className="wp-wrap">
       <div className="wp-head">
         <div>
-          <h1 className="wp-h1">Trash &amp; Recovery</h1>
+          <LiquidInkHeading
+            as="h1"
+            text="Trash & Recovery"
+            segments={["Trash", "& Recovery"]}
+            className="wp-h1"
+            delayMs={40}
+            staggerMs={110}
+          />
           <p className="wp-subtitle">
             Restore deleted items or configure automatic permanent deletion after {cms.trashRetentionDays} days.
           </p>
         </div>
       </div>
 
-      <ul className="wp-views">
-        {filterTabs
+      <AdminViewsBar
+        views={filterTabs
           .filter((t) => t.id === "all" || (counts[t.id] || 0) > 0)
-          .map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                className={filter === t.id ? "is-current" : ""}
-                onClick={() => setFilter(t.id)}
-              >
-                {t.label} <span className="wp-views-count">({counts[t.id] || 0})</span>
-              </button>
-            </li>
-          ))}
-      </ul>
+          .map((t) => ({ id: t.id, label: t.label, count: counts[t.id] || 0 }))}
+        current={filter}
+        onChange={(id) => setFilter(id as TrashEntityType | "all")}
+      />
 
       <TrashSection
         key={filter}

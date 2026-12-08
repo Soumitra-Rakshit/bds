@@ -556,6 +556,16 @@ pub async fn patch_contact(
                 )
                     .into_response();
             }
+            crate::audit::record_admin_action(
+                &state,
+                &headers,
+                "RESTORE",
+                "Inquiries",
+                format!("Restored public inquiry {}", restore_id),
+                Some(restore_id),
+            )
+            .await;
+
             return Json(serde_json::json!({
                 "success": true,
                 "message": "Inquiry restored from trash",
@@ -579,7 +589,10 @@ pub async fn patch_contact(
             .into_response();
     };
 
-    if !matches!(status.as_str(), "Unread" | "Read" | "Replied" | "Archived" | "Resolved") {
+    if !matches!(
+        status.as_str(),
+        "Unread" | "In Review" | "Read" | "Replied" | "Archived" | "Resolved"
+    ) {
         return (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({
@@ -634,6 +647,16 @@ pub async fn patch_contact(
         )
             .into_response();
     }
+
+    crate::audit::record_admin_action(
+        &state,
+        &headers,
+        "STATUS",
+        "Inquiries",
+        format!("Marked inquiry {} -> {}", id, status),
+        Some(id),
+    )
+    .await;
 
     Json(serde_json::json!({
         "success": true,
@@ -703,6 +726,16 @@ pub async fn delete_contact(
         )
             .into_response();
     }
+
+    crate::audit::record_admin_action(
+        &state,
+        &headers,
+        "TRASH",
+        "Inquiries",
+        format!("Moved inquiry {} to Trash", target_id),
+        Some(target_id),
+    )
+    .await;
 
     Json(serde_json::json!({
         "success": true,

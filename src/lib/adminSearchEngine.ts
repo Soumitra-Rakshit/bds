@@ -285,6 +285,54 @@ export function performAdminAISearch(
     }
   });
 
+  // 6b. Index Public Inquiries
+  (sources.inquiries || []).forEach((inq: any) => {
+    const nameScore = scoreText(inq.fullName);
+    const subjScore = scoreText(inq.subject);
+    const emailScore = scoreText(inq.email);
+    const typeScore = scoreText(inq.inquiryType);
+    const msgScore = scoreText(inq.message);
+
+    const totalScore = Math.max(nameScore * 1.25, subjScore * 1.2, emailScore, typeScore, msgScore * 0.65);
+
+    if (totalScore >= 20) {
+      results.push({
+        id: `inq-${inq.id}`,
+        title: inq.subject || inq.fullName,
+        subtitle: `${inq.fullName} • ${inq.inquiryType || "Inquiry"}`,
+        category: "inquiry",
+        categoryLabel: "Public Inquiry",
+        badge: inq.status || "Unread",
+        targetTab: "inquiries",
+        score: totalScore,
+        snippet: inq.message ? String(inq.message).slice(0, 110) : undefined,
+      });
+    }
+  });
+
+  // 6c. Index Admin Users
+  (sources.users || []).forEach((u) => {
+    const nameScore = scoreText(u.name);
+    const emailScore = scoreText(u.email);
+    const roleScore = scoreText(u.role);
+    const desigScore = scoreText(u.designation);
+
+    const totalScore = Math.max(nameScore * 1.25, emailScore * 1.15, roleScore, desigScore);
+
+    if (totalScore >= 20) {
+      results.push({
+        id: `user-${u.id}`,
+        title: u.name,
+        subtitle: `${u.role} • ${u.email}`,
+        category: "user",
+        categoryLabel: "Admin User",
+        badge: u.role,
+        targetTab: "users",
+        score: totalScore,
+      });
+    }
+  });
+
   // 7. Index CMS Quick Actions & Modules
   const SYSTEM_ACTIONS = [
     { title: "Traffic Analytics Dashboard", subtitle: "Inspect real-time visitors, page views, and regional breakdown", tab: "traffic", keywords: "traffic analytics visitors stats views audience metrics" },

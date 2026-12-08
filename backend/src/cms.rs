@@ -311,6 +311,8 @@ pub async fn put_cms(
 
     let _guard = state.cms_state.write_lock.lock().await;
     let prev = state.cms_state.read_store().await;
+    let prev_data_snapshot = prev.data.clone().unwrap_or_default();
+    let prev_trash_snapshot = prev.trash.clone();
     let mut data = prev.data.unwrap_or_default();
 
     for &key in PUBLIC_KEYS {
@@ -362,6 +364,8 @@ pub async fn put_cms(
     purge_expired_trash(&mut trash, trash_retention_days, now_millis());
 
     let version = now_millis().max(prev.version + 1);
+    let diff_summary = summarize_cms_changes(&prev_data_snapshot, &data, &prev_trash_snapshot, &trash);
+
     if let Err(err) = state
         .cms_state
         .write_store(CmsSnapshot {
@@ -384,6 +388,10 @@ pub async fn put_cms(
             .into_response();
     }
 
+    if let Some((module, summary)) = diff_summary {
+        crate::audit::record_admin_action(&state, &headers, "UPDATE", &module, summary, None).await;
+    }
+
     let resp = Json(serde_json::json!({
         "success": true,
         "version": version,
@@ -391,6 +399,67 @@ pub async fn put_cms(
     .into_response();
 
     with_no_store(resp)
+}
+
+fn summarize_cms_changes(
+    prev_data: &Map<String, Value>,
+    next_data: &Map<String, Value>,
+    prev_trash: &[TrashEntry],
+    next_trash: &[TrashEntry],
+) -> Option<(String, String)> {
+    let key_labels = [
+        ("tournaments", "BDS Tournaments"),
+        ("circuitTournaments", "External Tournaments"),
+        ("notices", "Notices"),
+        ("leadership", "Leadership"),
+        ("resources", "Resources"),
+        ("users", "Users"),
+        ("formFields", "Form Builder"),
+        ("brand", "Brand Identity"),
+        ("contact", "Settings"),
+        ("socials", "Settings"),
+        ("integrations", "Settings"),
+    ];
+    let mut changed_modules: Vec<&str> = Vec::new();
+    let mut details: Vec<String> = Vec::new();
+
+    for (key, label) in key_labels {
+        let p = prev_data.get(key);
+        let n = next_data.get(key);
+        if p != n {
+            if !changed_modules.contains(&label) {
+                changed_modules.push(label);
+            }
+            if let (Some(Value::Array(pa)), Some(Value::Array(na))) = (p, n) {
+                if na.len() > pa.len() {
+                    details.push(format!("{label}: +{} added ({} total)", na.len() - pa.len(), na.len()));
+                } else if na.len() < pa.len() {
+                    details.push(format!("{label}: -{} removed ({} remaining)", pa.len() - na.len(), na.len()));
+                } else {
+                    details.push(format!("{label}: updated ({} items)", na.len()));
+                }
+            } else {
+                details.push(format!("{label}: updated configuration"));
+            }
+        }
+    }
+
+    if next_trash.len() != prev_trash.len() {
+        if next_trash.len() > prev_trash.len() {
+            details.push(format!("Trash: +{} item(s) moved to trash", next_trash.len() - prev_trash.len()));
+        } else {
+            details.push(format!("Trash: {} item(s) restored or purged", prev_trash.len() - next_trash.len()));
+        }
+        if changed_modules.is_empty() {
+            changed_modules.push("Trash");
+        }
+    }
+
+    if details.is_empty() {
+        return None;
+    }
+    let primary = changed_modules.first().copied().unwrap_or("CMS").to_string();
+    Some((primary, details.join(" · ")))
 }
 
 fn clean_str(val: Option<&Value>, max_chars: usize) -> String {

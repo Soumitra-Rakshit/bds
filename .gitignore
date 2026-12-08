@@ -36,3 +36,6 @@ next-env.d.ts
 
 # rust backend build artifacts
 /backend/target
+
+# temporary scratch files
+/scratch

@@ -1,4 +1,5 @@
 mod agents;
+mod audit;
 mod auth;
 mod cms;
 mod compression;
@@ -19,6 +20,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, options, post};
 use axum::{Json, Router};
 use tower_http::compression::CompressionLayer;
+use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
@@ -146,6 +148,7 @@ async fn main() {
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "127.0.0.1".to_string());
     let port: u16 = std::env::var("RUST_BACKEND_PORT")
+        .or_else(|_| std::env::var("PORT"))
         .ok()
         .and_then(|s| s.trim().parse().ok())
         .unwrap_or(8080);
@@ -160,6 +163,8 @@ async fn main() {
         .layer(DefaultBodyLimit::max(32 * 1024 * 1024));
 
     let is_prod = state.security_state.is_production;
+
+    let uploads_dir = state.uploads_dir.clone();
 
     let app = Router::new()
         .route("/api/health", get(health))
@@ -181,6 +186,7 @@ async fn main() {
             "/api/agents/config",
             get(agents::get_agents_config).put(agents::put_agents_config),
         )
+        .route("/api/audit-history", get(audit::get_audit_history))
         .route(
             "/api/registrations",
             get(registrations::get_registrations)
@@ -223,6 +229,7 @@ async fn main() {
         .route("/api/traffic/hit/", options(traffic::hit_options))
         .merge(cms_routes)
         .merge(upload_routes)
+        .nest_service("/uploads", ServeDir::new(uploads_dir))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             security::security_middleware,

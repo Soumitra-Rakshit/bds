@@ -42,7 +42,7 @@ export default function SegmentedToggle<T extends string>({
   const PAD = 4;
 
   const slotSize = () => {
-    const size = isVertical ? ref.current?.offsetHeight ?? 0 : ref.current?.offsetWidth ?? 0;
+    const size = isVertical ? ref.current?.clientHeight ?? 0 : ref.current?.clientWidth ?? 0;
     return (size - PAD * 2) / 2;
   };
 
@@ -187,7 +187,7 @@ export default function SegmentedToggle<T extends string>({
               : size === "xs"
               ? "h-[32px] w-[52px] sm:w-[66px] rounded-full text-[11px]"
               : size === "compact"
-              ? "h-[30px] sm:h-[32px] w-[52px] min-[430px]:w-[62px] sm:w-[82px] rounded-full text-[10.5px] min-[430px]:text-[11px] sm:text-xs"
+              ? "h-[28px] min-[430px]:h-[30px] sm:h-[32px] w-[60px] min-[430px]:w-[66px] sm:w-[82px] rounded-full text-[10px] min-[430px]:text-[11px] sm:text-xs"
               : "min-h-[36px] w-[90px] sm:w-[100px] rounded-full text-xs sm:text-sm"
           } ${
             current === i

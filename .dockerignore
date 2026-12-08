@@ -1,0 +1,8 @@
+node_modules
+.next
+backend/target
+.git
+.env
+.env.local
+scratch
+docs

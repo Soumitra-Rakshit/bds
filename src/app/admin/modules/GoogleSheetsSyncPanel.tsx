@@ -15,6 +15,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { secureFetch } from "@/lib/securityClient";
+import { AdminViewsBar } from "../components/AdminPolish";
 
 type Notify = (msg: string) => void;
 
@@ -219,7 +220,7 @@ function showBDSSidebar() {
   const lastRow = sheet.getLastRow();
   const total = Math.max(0, lastRow - 1);
   const html = HtmlService.createHtmlOutput(
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;padding:12px;color:#15171A;">' +
+    '<div style="font-family:Inter,sans-serif;padding:12px;color:#15171A;">' +
     '<h3 style="margin:0 0 6px;">BDS Registrations</h3>' +
     '<p style="font-size:13px;color:#6E717A;margin:0 0 12px;">Live synced from BDS Rust Backend</p>' +
     '<div style="padding:12px;border:1px solid #E6E6EA;border-radius:8px;background:#F8F8F9;">' +
@@ -593,26 +594,16 @@ export function GoogleSheetsSyncPanel({
       )}
 
       {/* Event / Sheet Route Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedTarget("default")}
-            className={`wp-btn ${selectedTarget === "default" ? "wp-btn-primary" : ""}`}
-          >
-            <span>Default Sheet</span>
-          </button>
-          {config.tournamentRoutes.map((route) => (
-            <button
-              key={route.id}
-              type="button"
-              onClick={() => setSelectedTarget(route.id)}
-              className={`wp-btn ${selectedTarget === route.id ? "wp-btn-primary" : ""}`}
-            >
-              <span>{route.tournamentTitle}</span>
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <AdminViewsBar
+          variant="pill"
+          current={selectedTarget}
+          onChange={setSelectedTarget}
+          views={[
+            { id: "default", label: "Default Sheet" },
+            ...config.tournamentRoutes.map((r) => ({ id: r.id, label: r.tournamentTitle })),
+          ]}
+        />
         <div className="flex items-center gap-1.5">
           <select
             value={newRouteTitle}
@@ -642,7 +633,7 @@ export function GoogleSheetsSyncPanel({
       <form onSubmit={handleSave} className="wp-box">
         <div className="wp-box-head flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <FileSpreadsheet className="w-4 h-4 text-[#15171A] shrink-0" strokeWidth={1.75} />
+            <FileSpreadsheet className="w-4 h-4 text-[var(--wp-text)] shrink-0" strokeWidth={1.75} />
             <span className="truncate">
               {activeRoute
                 ? `${activeRoute.tournamentTitle} — Google Sheet`
@@ -685,16 +676,16 @@ export function GoogleSheetsSyncPanel({
                   `Google Sheets Auto-Sync turned ${nextEnabled ? "ON" : "OFF"}.`
                 );
               }}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:opacity-50 ${
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-all duration-200 active:scale-95 disabled:opacity-50 ${
                 activeFields.enabled
-                  ? "bg-[#15171A] border-[#15171A]"
-                  : "bg-[#E6E6EA] border-[#D4D4DC]"
+                  ? "bg-gradient-to-r from-[#4374DA] to-[#293581] border-[#4374DA]/60 shadow-sm"
+                  : "bg-[var(--wp-surface)] border-[var(--wp-line-strong)]"
               }`}
-              style={{ minHeight: "20px", padding: "1px" }}
+              style={{ minHeight: "24px", padding: "2px" }}
             >
               <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                  activeFields.enabled ? "translate-x-4" : "translate-x-0.5"
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeFields.enabled ? "translate-x-5" : "translate-x-0"
                 }`}
               />
             </button>
@@ -792,18 +783,18 @@ export function GoogleSheetsSyncPanel({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-[#EFEFF3] text-[12px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3 border-t border-[var(--wp-line-soft)] text-[12px]">
             <div>
-              <div className="text-[#6E717A]">Last Sync</div>
-              <div className="font-medium text-[#15171A] mt-0.5">{formatTime(config.lastSyncAt)}</div>
+              <div className="text-[var(--wp-muted)]">Last Sync</div>
+              <div className="font-medium text-[var(--wp-text)] mt-0.5">{formatTime(config.lastSyncAt)}</div>
             </div>
             <div>
-              <div className="text-[#6E717A]">Total Rows Pushed</div>
-              <div className="font-mono font-semibold text-[#15171A] mt-0.5">{config.totalSynced}</div>
+              <div className="text-[var(--wp-muted)]">Total Rows Pushed</div>
+              <div className="font-mono font-semibold text-[var(--wp-text)] mt-0.5">{config.totalSynced}</div>
             </div>
             <div>
-              <div className="text-[#6E717A]">Last Result</div>
-              <div className="font-medium text-[#15171A] mt-0.5">
+              <div className="text-[var(--wp-muted)]">Last Result</div>
+              <div className="font-medium text-[var(--wp-text)] mt-0.5">
                 {config.lastSyncOk === null
                   ? "Not tested"
                   : config.lastSyncOk
@@ -860,7 +851,7 @@ export function GoogleSheetsSyncPanel({
         </div>
         {showScript && (
           <div className="wp-box-body">
-            <pre className="p-3 rounded-[6px] bg-[#F8F8F9] border border-[#E6E6EA] text-[11.5px] font-mono text-[#15171A] overflow-x-auto max-h-64 m-0">
+            <pre className="p-3.5 rounded-xl bg-[var(--wp-surface)] border border-[var(--wp-line)] text-[11.5px] font-mono text-[var(--wp-text)] overflow-x-auto max-h-64 m-0">
               <code>{appsScriptCode}</code>
             </pre>
           </div>

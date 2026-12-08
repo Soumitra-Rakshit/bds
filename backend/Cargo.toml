@@ -8,7 +8,7 @@ description = "Bangladesh Debaters Society (BDS) Digital Platform - Native Rust 
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["full"] }
 tower = "0.5"
-tower-http = { version = "0.7", features = ["cors", "trace", "limit", "compression-br", "compression-gzip", "compression-deflate"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "limit", "fs", "compression-br", "compression-gzip", "compression-deflate"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }

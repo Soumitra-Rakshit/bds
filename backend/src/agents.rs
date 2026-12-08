@@ -273,6 +273,21 @@ pub async fn put_agents_config(
         )
         .await;
 
+    crate::audit::record_admin_action(
+        &state,
+        &headers,
+        "CONFIG",
+        "Agents & AI",
+        format!(
+            "Updated automation settings (FB sync: {}, Verifier: {}, Auto-Purge: {})",
+            updated_cfg.fb_calendar_sync_enabled,
+            updated_cfg.ai_submission_verifier_enabled,
+            updated_cfg.auto_trash_purger_enabled
+        ),
+        None,
+    )
+    .await;
+
     let sync_status = state.fb_calendar_sync.get_status().await;
 
     Json(serde_json::json!({

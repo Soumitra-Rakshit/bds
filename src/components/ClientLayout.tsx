@@ -225,7 +225,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   if (isAdmin) {
     return (
-      <div id="bds-admin-portal-wrapper" className="min-h-screen min-h-[100dvh] w-full bg-[#F8F8F9] text-[#15171A] antialiased">
+      <div
+        id="bds-admin-portal-wrapper"
+        className="min-h-screen min-h-[100dvh] w-full bg-[#F4F7FB] dark:bg-[#080E1E] text-[#0F172A] dark:text-[#F1F5F9] antialiased transition-colors duration-300"
+      >
+        <PerformanceGuard />
+        <HapticsListener />
+        <FluidInputListener />
         {children}
       </div>
     );

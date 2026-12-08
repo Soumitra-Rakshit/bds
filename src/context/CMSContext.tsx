@@ -157,6 +157,7 @@ export interface AdminUser {
   status: "Active" | "Inactive";
   lastLogin: string;
   createdAt: string;
+  avatarUrl?: string;
   permissions?: CMSModulePermission[];
 }
 
@@ -358,6 +359,9 @@ interface CMSContextType {
   restoreFromTrash: (trashId: string) => Promise<void>;
   permanentlyDeleteFromTrash: (trashId: string) => void;
   emptyTrash: (entityType?: TrashEntityType) => void;
+  bulkDeleteToTrash: (entityType: TrashEntityType, ids: string[]) => Promise<number>;
+  bulkRestoreFromTrash: (trashIds: string[]) => Promise<number>;
+  bulkPermanentlyDeleteFromTrash: (trashIds: string[]) => number;
 }
 
 const STORAGE_KEY = "bds_cms_master_data_v5";
@@ -1334,6 +1338,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       if (target) moveToTrash("registration", target);
       return prev.filter((r) => r.id !== id);
     });
+    secureFetch("/api/registrations", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch((e) => console.warn("Failed to delete registration on server:", e));
   };
 
   // Inquiries
@@ -1419,7 +1428,14 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const updateCurrentUserProfile = (p: Partial<AdminUser>) => {
     setCurrentUser((prev) => {
       const updated = { ...prev, ...p };
-      saveAll({ currentUser: updated });
+      const currentUsers = (latestRef.current.users as AdminUser[]) || users;
+      const updatedUsers = currentUsers.map((u) =>
+        u.id === updated.id || u.email.toLowerCase() === prev.email.toLowerCase()
+          ? { ...u, ...p }
+          : u
+      );
+      setUsers(updatedUsers);
+      saveAll({ currentUser: updated, users: updatedUsers });
       return updated;
     });
   };
@@ -1455,16 +1471,24 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (res.ok && data.success && data.user) {
-        setCurrentUser(data.user);
-        saveAll({ currentUser: data.user });
+        const storedUsers = (latestRef.current.users as AdminUser[]) || users;
+        const storedMatch = storedUsers.find(
+          (u) => u.id === data.user.id || u.email.toLowerCase() === String(data.user.email || "").toLowerCase()
+        );
+        const hydratedUser: AdminUser = {
+          ...data.user,
+          ...(storedMatch?.avatarUrl ? { avatarUrl: storedMatch.avatarUrl } : {}),
+        };
+        setCurrentUser(hydratedUser);
+        saveAll({ currentUser: hydratedUser });
         addSecurityLog({
           event: "LOGIN_SUCCESS",
           ipAddress: "127.0.0.1",
-          targetUser: data.user.email,
+          targetUser: hydratedUser.email,
           status: "SECURE",
-          details: `User "${data.user.name}" authenticated via secure server token.`,
+          details: `User "${hydratedUser.name}" authenticated via secure server token.`,
         });
-        return { success: true, user: data.user };
+        return { success: true, user: hydratedUser };
       }
       addSecurityLog({
         event: data.isLocked ? "IP_BLOCKED" : "LOGIN_FAILED",
@@ -1608,6 +1632,15 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       case "registration":
         setRegistrations((prev) => [item, ...prev.filter((x) => x.id !== item.id)]);
         saveAll({ trash: remainingTrash });
+        try {
+          await secureFetch("/api/registrations", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "restore", record: item }),
+          });
+        } catch (e) {
+          console.warn("Failed to restore registration on server:", e);
+        }
         break;
       case "inquiry":
         setInquiries((prev) => [item, ...prev.filter((x) => x.id !== item.id)]);
@@ -1653,6 +1686,252 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       saveAll({ trash: updated });
       return updated;
     });
+  };
+
+  const bulkDeleteToTrash = async (entityType: TrashEntityType, ids: string[]): Promise<number> => {
+    const idSet = new Set(ids.filter(Boolean));
+    if (idSet.size === 0) return 0;
+
+    const deletedBy = latestRef.current.currentUser?.name || "Admin";
+    const now = Date.now();
+    const makeEntries = (items: any[]): TrashEntry[] =>
+      items.map((item, idx) => ({
+        id: `trash-${entityType}-${item.id || now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        entityType,
+        item,
+        deletedAt: now,
+        deletedBy,
+      }));
+
+    let removedCount = 0;
+    let newEntries: TrashEntry[] = [];
+
+    switch (entityType) {
+      case "tournament": {
+        const current = (latestRef.current.tournaments as TournamentItem[]) || tournaments;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setTournaments(updated);
+        setTrash(nextTrash);
+        saveAll({ tournaments: updated, trash: nextTrash });
+        break;
+      }
+      case "circuit": {
+        const current = (latestRef.current.circuitTournaments as CircuitTournamentItem[]) || circuitTournaments;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setCircuitTournaments(updated);
+        setTrash(nextTrash);
+        saveAll({ circuitTournaments: updated, trash: nextTrash });
+        break;
+      }
+      case "notice": {
+        const current = (latestRef.current.notices as NoticeItem[]) || notices;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setNotices(updated);
+        setTrash(nextTrash);
+        saveAll({ notices: updated, trash: nextTrash });
+        break;
+      }
+      case "resource": {
+        const current = (latestRef.current.resources as ResourceItem[]) || resources;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setResources(updated);
+        setTrash(nextTrash);
+        saveAll({ resources: updated, trash: nextTrash });
+        break;
+      }
+      case "leadership": {
+        const current = (latestRef.current.leadership as LeadershipMember[]) || leadership;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setLeadership(updated);
+        setTrash(nextTrash);
+        saveAll({ leadership: updated, trash: nextTrash });
+        break;
+      }
+      case "formField": {
+        const current = (latestRef.current.formFields as FormFieldConfig[]) || formFields;
+        const targets = current.filter((x) => idSet.has(x.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        const updated = current.filter((x) => !idSet.has(x.id));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setFormFields(updated);
+        setTrash(nextTrash);
+        saveAll({ formFields: updated, trash: nextTrash });
+        break;
+      }
+      case "registration": {
+        const targets = registrations.filter((r) => (r.id ? idSet.has(r.id) : idSet.has(r.reference_code)));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        setRegistrations((prev) => prev.filter((r) => !(r.id ? idSet.has(r.id) : idSet.has(r.reference_code))));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setTrash(nextTrash);
+        saveAll({ trash: nextTrash });
+        await Promise.all(
+          targets
+            .filter((t) => t.id)
+            .map((t) =>
+              secureFetch("/api/registrations", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: t.id }),
+              }).catch(() => {})
+            )
+        );
+        break;
+      }
+      case "inquiry": {
+        const targets = inquiries.filter((inq) => idSet.has(inq.id));
+        removedCount = targets.length;
+        newEntries = makeEntries(targets);
+        setInquiries((prev) => prev.filter((inq) => !idSet.has(inq.id)));
+        const nextTrash = [...newEntries, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+        setTrash(nextTrash);
+        saveAll({ trash: nextTrash });
+        await Promise.all(
+          targets.map((t) =>
+            secureFetch(`/api/contact?id=${encodeURIComponent(t.id)}`, { method: "DELETE" }).catch(() => {})
+          )
+        );
+        break;
+      }
+      default:
+        break;
+    }
+
+    return removedCount;
+  };
+
+  const bulkRestoreFromTrash = async (trashIds: string[]): Promise<number> => {
+    const idSet = new Set(trashIds.filter(Boolean));
+    if (idSet.size === 0) return 0;
+
+    const currentTrash = (latestRef.current.trash as TrashEntry[]) || trash;
+    const entries = currentTrash.filter((t) => idSet.has(t.id));
+    if (entries.length === 0) return 0;
+
+    const remainingTrash = currentTrash.filter((t) => !idSet.has(t.id));
+    const patch: Record<string, any> = { trash: remainingTrash };
+
+    const byType = new Map<TrashEntityType, any[]>();
+    entries.forEach((e) => {
+      const list = byType.get(e.entityType) || [];
+      list.push(e.item);
+      byType.set(e.entityType, list);
+    });
+
+    if (byType.has("tournament")) {
+      const items = byType.get("tournament")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...items, ...((latestRef.current.tournaments as TournamentItem[]) || tournaments).filter((x) => !ids.has(x.id))];
+      setTournaments(updated);
+      patch.tournaments = updated;
+    }
+    if (byType.has("circuit")) {
+      const items = byType.get("circuit")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...items, ...((latestRef.current.circuitTournaments as CircuitTournamentItem[]) || circuitTournaments).filter((x) => !ids.has(x.id))];
+      setCircuitTournaments(updated);
+      patch.circuitTournaments = updated;
+    }
+    if (byType.has("notice")) {
+      const items = byType.get("notice")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...items, ...((latestRef.current.notices as NoticeItem[]) || notices).filter((x) => !ids.has(x.id))];
+      setNotices(updated);
+      patch.notices = updated;
+    }
+    if (byType.has("resource")) {
+      const items = byType.get("resource")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...items, ...((latestRef.current.resources as ResourceItem[]) || resources).filter((x) => !ids.has(x.id))];
+      setResources(updated);
+      patch.resources = updated;
+    }
+    if (byType.has("leadership")) {
+      const items = byType.get("leadership")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...items, ...((latestRef.current.leadership as LeadershipMember[]) || leadership).filter((x) => !ids.has(x.id))];
+      setLeadership(updated);
+      patch.leadership = updated;
+    }
+    if (byType.has("registration")) {
+      const items = byType.get("registration")!;
+      const ids = new Set(items.map((x) => x.id));
+      setRegistrations((prev) => [...items, ...prev.filter((x) => !ids.has(x.id))]);
+      await Promise.all(
+        items.map((item) =>
+          secureFetch("/api/registrations", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "restore", record: item }),
+          }).catch(() => {})
+        )
+      );
+    }
+    if (byType.has("inquiry")) {
+      const items = byType.get("inquiry")!;
+      const ids = new Set(items.map((x) => x.id));
+      setInquiries((prev) => [...items, ...prev.filter((x) => !ids.has(x.id))]);
+      await Promise.all(
+        items.map((item) =>
+          secureFetch("/api/contact", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "restore", inquiry: item }),
+          }).catch(() => {})
+        )
+      );
+    }
+    if (byType.has("formField")) {
+      const items = byType.get("formField")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...((latestRef.current.formFields as FormFieldConfig[]) || formFields).filter((x) => !ids.has(x.id)), ...items];
+      setFormFields(updated);
+      patch.formFields = updated;
+    }
+    if (byType.has("user")) {
+      const items = byType.get("user")!;
+      const ids = new Set(items.map((x) => x.id));
+      const updated = [...((latestRef.current.users as AdminUser[]) || users).filter((x) => !ids.has(x.id)), ...items];
+      setUsers(updated);
+      patch.users = updated;
+    }
+
+    setTrash(remainingTrash);
+    saveAll(patch);
+    return entries.length;
+  };
+
+  const bulkPermanentlyDeleteFromTrash = (trashIds: string[]): number => {
+    const idSet = new Set(trashIds.filter(Boolean));
+    if (idSet.size === 0) return 0;
+    const currentTrash = (latestRef.current.trash as TrashEntry[]) || trash;
+    const updated = currentTrash.filter((t) => !idSet.has(t.id));
+    const removed = currentTrash.length - updated.length;
+    setTrash(updated);
+    saveAll({ trash: updated });
+    return removed;
   };
 
   const updateIntegrations = (i: Partial<CloudIntegrations>) => {
@@ -1765,6 +2044,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     restoreFromTrash,
     permanentlyDeleteFromTrash,
     emptyTrash,
+    bulkDeleteToTrash,
+    bulkRestoreFromTrash,
+    bulkPermanentlyDeleteFromTrash,
   }), [
     syncState,
     brand,

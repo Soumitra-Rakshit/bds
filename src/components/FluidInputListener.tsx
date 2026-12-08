@@ -16,7 +16,13 @@ const TEXT_INPUT_TYPES = new Set([
 function isFluidTextField(el: EventTarget | null): el is HTMLInputElement | HTMLTextAreaElement {
   if (!(el instanceof HTMLElement)) return false;
   if (el.getAttribute("data-fluid-input") === "none") return false;
-  if (el.closest("#bds-admin-portal, #bds-admin-portal-wrapper")) return false;
+  if (
+    el.classList.contains("wpa-search-input") ||
+    el.classList.contains("wpa-exp-search-input") ||
+    el.classList.contains("wpa-simple-search-input")
+  ) {
+    return false;
+  }
   if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
   if (el instanceof HTMLInputElement) {
     const type = (el.getAttribute("type") || "text").toLowerCase();

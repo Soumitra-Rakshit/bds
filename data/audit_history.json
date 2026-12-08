@@ -1,0 +1,39 @@
+[
+  {
+    "id": "aud-1795905107894-178c",
+    "timestamp": 1795905107894,
+    "actorId": "usr-3",
+    "actorName": "Executive Administrator",
+    "actorEmail": "admin@bds.org.bd",
+    "actorRole": "Super Admin",
+    "action": "UPDATE",
+    "module": "Notices",
+    "summary": "Notices: -1 removed (5 remaining) · Trash: +2 item(s) moved to trash",
+    "ipAddress": "127.0.0.1"
+  },
+  {
+    "id": "aud-1795904316861-ea29",
+    "timestamp": 1795904316861,
+    "actorId": "usr-3",
+    "actorName": "Executive Administrator",
+    "actorEmail": "admin@bds.org.bd",
+    "actorRole": "Super Admin",
+    "action": "UPDATE",
+    "module": "Trash",
+    "summary": "Trash: +2 item(s) moved to trash",
+    "ipAddress": "::1"
+  },
+  {
+    "id": "aud-1795904189540-dc3b",
+    "timestamp": 1795904189540,
+    "actorId": "usr-3",
+    "actorName": "Executive Administrator",
+    "actorEmail": "admin@bds.org.bd",
+    "actorRole": "Super Admin",
+    "action": "LOGIN",
+    "module": "Auth",
+    "summary": "Signed in to executive desk (Super Admin)",
+    "targetId": "usr-3",
+    "ipAddress": "::1"
+  }
+]

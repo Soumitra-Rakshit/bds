@@ -3,9 +3,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
 import PreRegFormBuilder from "./PreRegFormBuilder";
+import { AdminBulkBar, AdminExpandableSearch, AdminViewsBar } from "../components/AdminPolish";
 import {
   NoticeItem,
   ResourceItem,
@@ -63,18 +65,7 @@ function Views({
   current: string;
   onChange: (id: string) => void;
 }) {
-  return (
-    <ul className="wp-views">
-      {views.map((v, i) => (
-        <li key={v.id}>
-          <button type="button" className={current === v.id ? "is-current" : ""} onClick={() => onChange(v.id)}>
-            {v.label} <span className="wp-views-count">({v.count})</span>
-          </button>
-          {i < views.length - 1 && <span className="wp-views-sep"> | </span>}
-        </li>
-      ))}
-    </ul>
-  );
+  return <AdminViewsBar variant="pill" views={views} current={current} onChange={onChange} />;
 }
 
 function Upload({
@@ -177,9 +168,14 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
   const cms = useCMS();
   const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<NoticeItem, "id" | "date">; iso: string } | null>(null);
   const trashCount = cms.trash.filter((t) => t.entityType === "notice").length;
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [view, q]);
 
   const open = (n?: NoticeItem) => {
     setErr("");
@@ -278,8 +274,10 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">Notices</h1>
-        <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
+        <LiquidInkHeading as="h1" text="Notices" className="wp-h1" delayMs={40} staggerMs={110} />
+        <button type="button" className="wp-btn wp-btn-shader" onClick={() => open()}>
+          <span>Add New</span>
+        </button>
       </div>
       <Views
         views={[
@@ -290,51 +288,115 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
         onChange={(v) => setView(v as "all" | "trash")}
       />
       {view === "trash" ? (
-        <TrashSection entityType="notice" notify={notify} />
+        <div key="notice-trash" className="wpa-subview-enter">
+          <TrashSection entityType="notice" notify={notify} />
+        </div>
       ) : (
-        <div className="wpa-subview-enter space-y-4">
+        <div key={`notice-${view}`} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
-        <input type="search" placeholder="Search notices" value={q} onChange={(e) => setQ(e.target.value)} />
+        <AdminExpandableSearch
+          ariaLabel="Search notices"
+          value={q}
+          onChange={setQ}
+          options={list.map((n) => ({
+            id: n.id,
+            title: n.title,
+            meta: `${n.category || "Notice"} · ${n.date}`,
+          }))}
+          onSelectOption={(opt) => {
+            const target = list.find((n) => n.id === opt.id);
+            if (target) open(target);
+          }}
+        />
       </div>
-      <table className="wp-table">
-        <thead>
-          <tr><th>Title</th><th>Category</th><th>Date</th><th>File</th></tr>
-        </thead>
-        <tbody>
-          {list.map((n) => (
-            <tr key={n.id}>
-              <td data-label="Title">
-                <button type="button" className="wp-rowtitle" onClick={() => open(n)}>{n.title}</button>
-                <div className="wp-actions">
-                  <button type="button" onClick={() => open(n)}>Edit</button>
-                  <span> | </span>
-                  <button
-                    type="button"
-                    className="wp-danger"
-                    onClick={() => {
-                      if (confirm(`Move “${n.title}” to Trash?`)) {
-                        cms.deleteNotice(n.id);
-                        notify(`Notice moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
-                      }
-                    }}
-                  >
-                    Move to Trash
-                  </button>
-                  <span> | </span>
-                  <Link href="/notices" target="_blank">View</Link>
-                </div>
-              </td>
-              <td data-label="Category">{n.category || "—"}</td>
-              <td data-label="Date">{n.date}</td>
-              <td data-label="File">{n.fileUrl ? <a href={n.fileUrl} target="_blank" rel="noopener noreferrer">Open</a> : "—"}</td>
-            </tr>
-          ))}
-          {list.length === 0 && (
-            <tr><td colSpan={4} className="wp-empty">{q ? "No notices match your search." : "No notices yet. Use Add New to publish the first one."}</td></tr>
-          )}
-        </tbody>
-      </table>
+      {(() => {
+        const visibleIds = list.map((n) => n.id);
+        const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+        return (
+          <>
+            <AdminBulkBar
+              totalCount={visibleIds.length}
+              selectedCount={selectedIds.filter((id) => visibleIds.includes(id)).length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              onClear={() => setSelectedIds([])}
+              onBulkTrash={async () => {
+                const targetIds = selectedIds.filter((id) => visibleIds.includes(id));
+                if (targetIds.length === 0) return;
+                if (!confirm(`Move ${targetIds.length} selected notice(s) to Trash?`)) return;
+                const moved = await cms.bulkDeleteToTrash("notice", targetIds);
+                setSelectedIds([]);
+                notify(`Moved ${moved} notice(s) to Trash.`);
+              }}
+            />
+            <table className="wp-table">
+              <thead>
+                <tr>
+                  <th className="wp-check-cell">
+                    <input
+                      type="checkbox"
+                      className="wpa-checkbox"
+                      aria-label="Select all notices"
+                      checked={allSelected}
+                      onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
+                    />
+                  </th>
+                  <th>Title</th><th>Category</th><th>Date</th><th>File</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((n) => (
+                  <tr key={n.id}>
+                    <td className="wp-check-cell">
+                      <input
+                        type="checkbox"
+                        className="wpa-checkbox"
+                        aria-label={`Select ${n.title}`}
+                        checked={selectedIds.includes(n.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) =>
+                            e.target.checked
+                              ? Array.from(new Set([...prev, n.id]))
+                              : prev.filter((id) => id !== n.id)
+                          );
+                        }}
+                      />
+                    </td>
+                    <td data-label="Title">
+                      <button type="button" className="wp-rowtitle" onClick={() => open(n)}>{n.title}</button>
+                      <div className="wp-actions">
+                        <button type="button" onClick={() => open(n)}>Edit</button>
+                        <span> | </span>
+                        <button
+                          type="button"
+                          className="wp-danger"
+                          onClick={() => {
+                            if (confirm(`Move “${n.title}” to Trash?`)) {
+                              cms.deleteNotice(n.id);
+                              notify(`Notice moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                            }
+                          }}
+                        >
+                          Move to Trash
+                        </button>
+                        <span> | </span>
+                        <Link href="/notices" target="_blank">View</Link>
+                      </div>
+                    </td>
+                    <td data-label="Category">{n.category || "—"}</td>
+                    <td data-label="Date">{n.date}</td>
+                    <td data-label="File">{n.fileUrl ? <a href={n.fileUrl} target="_blank" rel="noopener noreferrer">Open</a> : "—"}</td>
+                  </tr>
+                ))}
+                {list.length === 0 && (
+                  <tr><td colSpan={5} className="wp-empty">{q ? "No notices match your search." : "No notices yet. Use Add New to publish the first one."}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
         </div>
       )}
     </div>
@@ -350,9 +412,14 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<ResourceItem, "id" | "updatedAt"> } | null>(null);
   const trashCount = cms.trash.filter((t) => t.entityType === "resource").length;
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [view, q, cat]);
 
   const open = (r?: ResourceItem) => {
     setErr("");
@@ -458,8 +525,10 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">Resources</h1>
-        <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
+        <LiquidInkHeading as="h1" text="Resources" className="wp-h1" delayMs={40} staggerMs={110} />
+        <button type="button" className="wp-btn wp-btn-shader" onClick={() => open()}>
+          <span>Add New</span>
+        </button>
       </div>
       <Views
         views={[
@@ -470,51 +539,117 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
         onChange={(v) => setView(v as "all" | "trash")}
       />
       {view === "trash" ? (
-        <TrashSection entityType="resource" notify={notify} />
+        <div key="resource-trash" className="wpa-subview-enter">
+          <TrashSection entityType="resource" notify={notify} />
+        </div>
       ) : (
-        <div className="wpa-subview-enter space-y-4">
+        <div key={`resource-${view}`} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
           <option value="all">All categories</option>
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
-        <input type="search" placeholder="Search resources" value={q} onChange={(e) => setQ(e.target.value)} />
+        <AdminExpandableSearch
+          ariaLabel="Search resources"
+          value={q}
+          onChange={setQ}
+          options={list.map((r) => ({
+            id: r.id,
+            title: r.title,
+            meta: `${r.category} · ${r.format}`,
+          }))}
+          onSelectOption={(opt) => {
+            const target = list.find((r) => r.id === opt.id);
+            if (target) open(target);
+          }}
+        />
       </div>
-      <table className="wp-table">
-        <thead><tr><th>Title</th><th>Category</th><th>Format</th><th>Updated</th></tr></thead>
-        <tbody>
-          {list.map((r) => (
-            <tr key={r.id}>
-              <td data-label="Title">
-                <button type="button" className="wp-rowtitle" onClick={() => open(r)}>{r.title}</button>
-                <div className="wp-actions">
-                  <button type="button" onClick={() => open(r)}>Edit</button>
-                  <span> | </span>
-                  <button
-                    type="button"
-                    className="wp-danger"
-                    onClick={() => {
-                      if (confirm(`Move “${r.title}” to Trash?`)) {
-                        cms.deleteResource(r.id);
-                        notify(`Resource moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
-                      }
-                    }}
-                  >
-                    Move to Trash
-                  </button>
-                  <span> | </span>
-                  {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open file</a> : <span className="wp-muted">No file</span>}
-                </div>
-              </td>
-              <td data-label="Category">{r.category}</td>
-              <td data-label="Format">{r.format}</td>
-              <td data-label="Updated">{r.updatedAt}</td>
-            </tr>
-          ))}
-          {list.length === 0 && <tr><td colSpan={4} className="wp-empty">{q || cat !== "all" ? "No resources match." : "No resources yet. Use Add New to upload one."}</td></tr>}
-        </tbody>
-      </table>
+      {(() => {
+        const visibleIds = list.map((r) => r.id);
+        const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+        return (
+          <>
+            <AdminBulkBar
+              totalCount={visibleIds.length}
+              selectedCount={selectedIds.filter((id) => visibleIds.includes(id)).length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              onClear={() => setSelectedIds([])}
+              onBulkTrash={async () => {
+                const targetIds = selectedIds.filter((id) => visibleIds.includes(id));
+                if (targetIds.length === 0) return;
+                if (!confirm(`Move ${targetIds.length} selected resource(s) to Trash?`)) return;
+                const moved = await cms.bulkDeleteToTrash("resource", targetIds);
+                setSelectedIds([]);
+                notify(`Moved ${moved} resource(s) to Trash.`);
+              }}
+            />
+            <table className="wp-table">
+              <thead>
+                <tr>
+                  <th className="wp-check-cell">
+                    <input
+                      type="checkbox"
+                      className="wpa-checkbox"
+                      aria-label="Select all resources"
+                      checked={allSelected}
+                      onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
+                    />
+                  </th>
+                  <th>Title</th><th>Category</th><th>Format</th><th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((r) => (
+                  <tr key={r.id}>
+                    <td className="wp-check-cell">
+                      <input
+                        type="checkbox"
+                        className="wpa-checkbox"
+                        aria-label={`Select ${r.title}`}
+                        checked={selectedIds.includes(r.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) =>
+                            e.target.checked
+                              ? Array.from(new Set([...prev, r.id]))
+                              : prev.filter((id) => id !== r.id)
+                          );
+                        }}
+                      />
+                    </td>
+                    <td data-label="Title">
+                      <button type="button" className="wp-rowtitle" onClick={() => open(r)}>{r.title}</button>
+                      <div className="wp-actions">
+                        <button type="button" onClick={() => open(r)}>Edit</button>
+                        <span> | </span>
+                        <button
+                          type="button"
+                          className="wp-danger"
+                          onClick={() => {
+                            if (confirm(`Move “${r.title}” to Trash?`)) {
+                              cms.deleteResource(r.id);
+                              notify(`Resource moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                            }
+                          }}
+                        >
+                          Move to Trash
+                        </button>
+                        <span> | </span>
+                        {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open file</a> : <span className="wp-muted">No file</span>}
+                      </div>
+                    </td>
+                    <td data-label="Category">{r.category}</td>
+                    <td data-label="Format">{r.format}</td>
+                    <td data-label="Updated">{r.updatedAt}</td>
+                  </tr>
+                ))}
+                {list.length === 0 && <tr><td colSpan={5} className="wp-empty">{q || cat !== "all" ? "No resources match." : "No resources yet. Use Add New to upload one."}</td></tr>}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
         </div>
       )}
     </div>
@@ -713,9 +848,14 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
 
   const [view, setView] = useState("all");
   const [q, setQ] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: EventForm } | null>(null);
   const [editingFormTab, setEditingFormTab] = useState<EventFormPhase>("pre_registration");
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [view, q, kind]);
 
   const open = (it?: TournamentItem | CircuitTournamentItem) => {
     setErr("");
@@ -949,22 +1089,23 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
                     background: "var(--wp-surface, #F8F8F9)",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     <span className="wp-hint" style={{ margin: 0, fontWeight: 600 }}>Editing:</span>
-                    <button
-                      type="button"
-                      className={`wp-btn ${editingFormTab === "pre_registration" ? "wp-btn-primary" : ""}`}
-                      onClick={() => setEditingFormTab("pre_registration")}
-                    >
-                      Pre-Registration Form {f.activeFormType === "pre_registration" ? "• LIVE" : ""}
-                    </button>
-                    <button
-                      type="button"
-                      className={`wp-btn ${editingFormTab === "slot_confirmation" ? "wp-btn-primary" : ""}`}
-                      onClick={() => setEditingFormTab("slot_confirmation")}
-                    >
-                      Slot Confirmation / Payment {f.activeFormType === "slot_confirmation" ? "• LIVE" : ""}
-                    </button>
+                    <AdminViewsBar
+                      variant="pill"
+                      current={editingFormTab}
+                      onChange={(v) => setEditingFormTab(v as EventFormPhase)}
+                      views={[
+                        {
+                          id: "pre_registration",
+                          label: `Pre-Registration Form${f.activeFormType === "pre_registration" ? " • LIVE" : ""}`,
+                        },
+                        {
+                          id: "slot_confirmation",
+                          label: `Slot Confirmation / Payment${f.activeFormType === "slot_confirmation" ? " • LIVE" : ""}`,
+                        },
+                      ]}
+                    />
                   </div>
 
                   <label className="wp-field" style={{ margin: 0, minWidth: "210px" }}>
@@ -1091,8 +1232,17 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">{isBds ? "BDS Tournaments" : "External Tournaments"}</h1>
-        <button type="button" className="wp-btn wp-btn-ghost" onClick={() => open()}>Add New</button>
+        <LiquidInkHeading
+          as="h1"
+          text={isBds ? "BDS Tournaments" : "External Tournaments"}
+          segments={isBds ? ["BDS", "Tournaments"] : ["External", "Tournaments"]}
+          className="wp-h1"
+          delayMs={40}
+          staggerMs={110}
+        />
+        <button type="button" className="wp-btn wp-btn-shader" onClick={() => open()}>
+          <span>Add New</span>
+        </button>
       </div>
 
       {!isBds && pending.length > 0 && view !== "Pending Review" && (
@@ -1104,17 +1254,83 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
 
       <Views views={views} current={view} onChange={setView} />
       {view === "trash" ? (
-        <TrashSection entityType={trashEntityType} notify={notify} />
+        <div key="events-trash" className="wpa-subview-enter">
+          <TrashSection entityType={trashEntityType} notify={notify} />
+        </div>
       ) : (
-        <div className="wpa-subview-enter space-y-4">
+        <div key={`events-${view}`} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
-        <input type="search" placeholder={`Search ${isBds ? "tournaments" : "external tournaments"}`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <AdminExpandableSearch
+          ariaLabel={`Search ${isBds ? "tournaments" : "external tournaments"}`}
+          value={q}
+          onChange={setQ}
+          options={list.map((it) => ({
+            id: it.id,
+            title: it.title,
+            meta: `${isBds ? it.dates || "Date TBA" : it.organizer || "External"} · ${it.status}`,
+          }))}
+          onSelectOption={(opt) => {
+            const target = list.find((it) => it.id === opt.id);
+            if (target) open(target);
+          }}
+        />
       </div>
+
+      {(() => {
+        const visibleIds = list.map((it) => it.id);
+        const selectedVisible = selectedIds.filter((id) => visibleIds.includes(id));
+        const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+        const selectedPendingCount = !isBds
+          ? list.filter((it) => selectedVisible.includes(it.id) && it.status === "Pending Review").length
+          : 0;
+        return (
+          <>
+            <AdminBulkBar
+              totalCount={visibleIds.length}
+              selectedCount={selectedVisible.length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              onClear={() => setSelectedIds([])}
+              extraActions={
+                selectedPendingCount > 0 ? (
+                  <button
+                    type="button"
+                    className="wpa-bulk-pill is-primary"
+                    onClick={() => {
+                      const pendingIds = list
+                        .filter((it) => selectedVisible.includes(it.id) && it.status === "Pending Review")
+                        .map((it) => it.id);
+                      pendingIds.forEach((id) => cms.approveCircuitTournament(id));
+                      setSelectedIds([]);
+                      notify(`Approved ${pendingIds.length} external tournament(s)!`);
+                    }}
+                  >
+                    <span>Approve Selected ({selectedPendingCount})</span>
+                  </button>
+                ) : null
+              }
+              onBulkTrash={async () => {
+                if (selectedVisible.length === 0) return;
+                if (!confirm(`Move ${selectedVisible.length} selected ${noun}(s) to Trash?`)) return;
+                const moved = await cms.bulkDeleteToTrash(trashEntityType, selectedVisible);
+                setSelectedIds([]);
+                notify(`Moved ${moved} ${noun}(s) to Trash.`);
+              }}
+            />
 
       <table className="wp-table">
         <thead>
           <tr>
+            <th className="wp-check-cell">
+              <input
+                type="checkbox"
+                className="wpa-checkbox"
+                aria-label={`Select all ${noun}s`}
+                checked={allSelected}
+                onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              />
+            </th>
             <th>Title</th>
             <th>{isBds ? "Dates" : "Organizer"}</th>
             <th>{isBds ? "Place" : "Dates · place"}</th>
@@ -1126,6 +1342,21 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
             const isPending = !isBds && it.status === "Pending Review";
             return (
               <tr key={it.id} className={isPending ? "is-pending" : ""}>
+                <td className="wp-check-cell">
+                  <input
+                    type="checkbox"
+                    className="wpa-checkbox"
+                    aria-label={`Select ${it.title}`}
+                    checked={selectedIds.includes(it.id)}
+                    onChange={(e) => {
+                      setSelectedIds((prev) =>
+                        e.target.checked
+                          ? Array.from(new Set([...prev, it.id]))
+                          : prev.filter((id) => id !== it.id)
+                      );
+                    }}
+                  />
+                </td>
                 <td data-label="Title">
                   <button type="button" className="wp-rowtitle" onClick={() => open(it)}>{it.title}</button>
                   {isBds && (it as TournamentItem).isSignature && <span className="wp-tag">Signature</span>}
@@ -1240,13 +1471,16 @@ export function EventsManager({ kind, notify, autoNew }: { kind: Kind; notify: N
           })}
           {list.length === 0 && (
             <tr>
-              <td colSpan={4} className="wp-empty">
+              <td colSpan={5} className="wp-empty">
                 {q || view !== "all" ? `No ${noun}s match.` : `No ${noun}s yet. Use Add New to create the first one.`}
               </td>
             </tr>
           )}
         </tbody>
       </table>
+          </>
+        );
+      })()}
         </div>
       )}
     </div>
@@ -1284,6 +1518,11 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const cms = useCMS();
   const [q, setQ] = useState("");
   const [selectedTenure, setSelectedTenure] = useState("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [selectedTenure, q]);
   const [isAddingTenure, setIsAddingTenure] = useState(false);
   const [newTenureInput, setNewTenureInput] = useState("");
   const [customTenures, setCustomTenures] = useState<string[]>([]);
@@ -1561,7 +1800,14 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">Executive Leadership &amp; Tenures</h1>
+        <LiquidInkHeading
+          as="h1"
+          text="Executive Leadership & Tenures"
+          segments={["Executive Leadership", "& Tenures"]}
+          className="wp-h1"
+          delayMs={40}
+          staggerMs={110}
+        />
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
           <button
             type="button"
@@ -1616,92 +1862,148 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       <Views views={views} current={selectedTenure} onChange={setSelectedTenure} />
 
       {selectedTenure === "trash" ? (
-        <TrashSection entityType="leadership" notify={notify} />
+        <div key="leadership-trash" className="wpa-subview-enter">
+          <TrashSection entityType="leadership" notify={notify} />
+        </div>
       ) : (
-        <div className="wpa-subview-enter space-y-4">
+        <div key={`leadership-${selectedTenure}`} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "leader" : "leaders"}</span>
-        <input
-          type="search"
-          placeholder="Search by name, role, institution, bio..."
+        <AdminExpandableSearch
+          ariaLabel="Search leadership"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={setQ}
+          options={list.map((l) => ({
+            id: l.id,
+            title: l.name,
+            meta: `${l.role} · ${l.tenure}`,
+          }))}
+          onSelectOption={(opt) => {
+            const target = list.find((l) => l.id === opt.id);
+            if (target) open(target);
+          }}
         />
       </div>
-
-      <table className="wp-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Role / Designation</th>
-            <th>Tenure</th>
-            <th>Institution / Circuit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((l) => (
-            <tr key={l.id}>
-              <td data-label="Name">
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <div
-                    style={{
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "50%",
-                      backgroundColor: "#2271b1",
-                      color: "#fff",
-                      fontWeight: "bold",
-                      fontSize: "11px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {l.initials || l.name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <button type="button" className="wp-rowtitle" onClick={() => open(l)}>
-                      {l.name}
-                    </button>
-                    <div className="wp-actions">
-                      <button type="button" onClick={() => open(l)}>Edit</button>
-                      <span> | </span>
-                      <button
-                        type="button"
-                        className="wp-danger"
-                        onClick={() => remove(l)}
-                      >
-                        Delete
-                      </button>
-                      <span> | </span>
-                      <Link href="/leadership" target="_blank">View Public</Link>
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td data-label="Role / Designation">
-                <strong style={{ color: "var(--wp-text)" }}>{l.role}</strong>
-              </td>
-              <td data-label="Tenure">
-                <span className="wp-tag">{l.tenure}</span>
-              </td>
-              <td data-label="Institution / Circuit">
-                {l.institution || "—"}
-              </td>
-            </tr>
-          ))}
-          {list.length === 0 && (
-            <tr>
-              <td colSpan={4} className="wp-empty">
-                {q || selectedTenure !== "all"
-                  ? "No executive leaders found for this filter."
-                  : "No leadership records found. Click 'Add Executive Member' to add one."}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      {(() => {
+        const visibleIds = list.map((l) => l.id);
+        const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+        return (
+          <>
+            <AdminBulkBar
+              totalCount={visibleIds.length}
+              selectedCount={selectedIds.filter((id) => visibleIds.includes(id)).length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : visibleIds)}
+              onClear={() => setSelectedIds([])}
+              onBulkTrash={async () => {
+                const targetIds = selectedIds.filter((id) => visibleIds.includes(id));
+                if (targetIds.length === 0) return;
+                if (!confirm(`Move ${targetIds.length} selected leader profile(s) to Trash?`)) return;
+                const moved = await cms.bulkDeleteToTrash("leadership", targetIds);
+                setSelectedIds([]);
+                notify(`Moved ${moved} leader profile(s) to Trash.`);
+              }}
+            />
+            <table className="wp-table">
+              <thead>
+                <tr>
+                  <th className="wp-check-cell">
+                    <input
+                      type="checkbox"
+                      className="wpa-checkbox"
+                      aria-label="Select all leaders"
+                      checked={allSelected}
+                      onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
+                    />
+                  </th>
+                  <th>Name</th>
+                  <th>Role / Designation</th>
+                  <th>Tenure</th>
+                  <th>Institution / Circuit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((l) => (
+                  <tr key={l.id}>
+                    <td className="wp-check-cell">
+                      <input
+                        type="checkbox"
+                        className="wpa-checkbox"
+                        aria-label={`Select ${l.name}`}
+                        checked={selectedIds.includes(l.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) =>
+                            e.target.checked
+                              ? Array.from(new Set([...prev, l.id]))
+                              : prev.filter((id) => id !== l.id)
+                          );
+                        }}
+                      />
+                    </td>
+                    <td data-label="Name">
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <div
+                          style={{
+                            width: "30px",
+                            height: "30px",
+                            borderRadius: "50%",
+                            background: "linear-gradient(135deg, #4374DA 0%, #293581 100%)",
+                            color: "#fff",
+                            fontWeight: 700,
+                            fontSize: "11px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {l.initials || l.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <button type="button" className="wp-rowtitle" onClick={() => open(l)}>
+                            {l.name}
+                          </button>
+                          <div className="wp-actions">
+                            <button type="button" onClick={() => open(l)}>Edit</button>
+                            <span> | </span>
+                            <button
+                              type="button"
+                              className="wp-danger"
+                              onClick={() => remove(l)}
+                            >
+                              Delete
+                            </button>
+                            <span> | </span>
+                            <Link href="/leadership" target="_blank">View Public</Link>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Role / Designation">
+                      <strong style={{ color: "var(--wp-text)" }}>{l.role}</strong>
+                    </td>
+                    <td data-label="Tenure">
+                      <span className="wp-tag">{l.tenure}</span>
+                    </td>
+                    <td data-label="Institution / Circuit">
+                      {l.institution || "—"}
+                    </td>
+                  </tr>
+                ))}
+                {list.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="wp-empty">
+                      {q || selectedTenure !== "all"
+                        ? "No executive leaders found for this filter."
+                        : "No leadership records found. Click 'Add Executive Member' to add one."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
         </div>
       )}
     </div>

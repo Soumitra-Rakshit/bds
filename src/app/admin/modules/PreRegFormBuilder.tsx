@@ -261,11 +261,12 @@ export default function PreRegFormBuilder({
       {/* Google-Forms-Style Header & Theme Card */}
       <div
         style={{
-          padding: "14px",
-          borderRadius: "10px",
+          padding: "16px",
+          borderRadius: "14px",
           border: "1px solid var(--wp-line, #E6E6EA)",
           borderTop: `5px solid ${accentColor}`,
           background: "var(--wp-card, #FFFFFF)",
+          boxShadow: "var(--wp-shadow-sm)",
           display: "flex",
           flexDirection: "column",
           gap: "12px",
@@ -286,7 +287,7 @@ export default function PreRegFormBuilder({
                   height: "20px",
                   borderRadius: "999px",
                   background: c.value,
-                  border: accentColor === c.value ? "2px solid #15171A" : "2px solid transparent",
+                  border: accentColor === c.value ? "2px solid var(--wp-text, #15171A)" : "2px solid transparent",
                   cursor: "pointer",
                 }}
               />
@@ -404,16 +405,18 @@ export default function PreRegFormBuilder({
               key={field.id}
               onClick={() => setActiveId(field.id)}
               style={{
-                padding: "12px",
-                borderRadius: "10px",
+                padding: "14px",
+                borderRadius: "14px",
                 border: "1px solid var(--wp-line, #E6E6EA)",
                 borderLeft: isActive ? `4px solid ${accentColor}` : "1px solid var(--wp-line, #E6E6EA)",
                 borderTop: isSection ? `4px solid ${accentColor}` : undefined,
                 background: field.enabled ? "var(--wp-card, #FFFFFF)" : "var(--wp-surface, #F8F8F9)",
+                boxShadow: isActive ? "var(--wp-shadow-sm)" : "var(--wp-shadow-xs)",
                 opacity: field.enabled ? 1 : 0.7,
                 display: "flex",
                 flexDirection: "column",
                 gap: "10px",
+                transition: "box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1)",
               }}
             >
               {/* Header Row */}
@@ -503,7 +506,7 @@ export default function PreRegFormBuilder({
 
               {/* Image Block Uploader */}
               {isImageBlock && (
-                <div style={{ paddingLeft: "26px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div className="pl-0 sm:pl-6 flex flex-col gap-2">
                   <label className="wp-btn" style={{ alignSelf: "flex-start", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
                     <ImageIcon className="w-3.5 h-3.5" />
                     <span>{uploadingId === field.id ? "Uploading..." : field.imageUrl ? "Change Image" : "Upload Image"}</span>
@@ -522,7 +525,7 @@ export default function PreRegFormBuilder({
 
               {/* Attached Image Preview */}
               {field.imageUrl && (
-                <div style={{ paddingLeft: "26px", position: "relative", maxWidth: "360px" }}>
+                <div className="pl-0 sm:pl-6 relative max-w-[360px]">
                   <img
                     src={field.imageUrl}
                     alt={field.label || "Question attachment"}
@@ -541,7 +544,7 @@ export default function PreRegFormBuilder({
 
               {/* Section / Title Block Description */}
               {(isSection || isTitleBlock) && (
-                <div style={{ paddingLeft: "26px" }}>
+                <div className="pl-0 sm:pl-6">
                   <textarea
                     rows={2}
                     value={field.helpText || ""}
@@ -553,7 +556,7 @@ export default function PreRegFormBuilder({
 
               {/* Choice Options Editor (Radio / Checkbox / Select) */}
               {hasChoices && (
-                <div style={{ paddingLeft: "26px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div className="pl-0 sm:pl-6 flex flex-col gap-1.5">
                   {(field.options || []).map((opt, optIdx) => (
                     <div key={optIdx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                       <span style={{ fontSize: "12px", color: "var(--wp-muted, #6E717A)", width: "16px" }}>
@@ -618,16 +621,7 @@ export default function PreRegFormBuilder({
               {/* File Upload Settings (Google Forms style) */}
               {field.type === "file" && (
                 <div
-                  style={{
-                    marginLeft: "26px",
-                    padding: "10px 12px",
-                    borderRadius: "8px",
-                    background: "var(--wp-surface, #F8F8F9)",
-                    border: "1px solid var(--wp-line, #E6E6EA)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                  }}
+                  className="ml-0 sm:ml-6 p-3 rounded-xl bg-[var(--wp-surface)] border border-[var(--wp-line)] flex flex-col gap-2.5"
                 >
                   <label className="wp-check" style={{ margin: 0 }}>
                     <input
@@ -693,7 +687,7 @@ export default function PreRegFormBuilder({
 
               {/* Linear Scale Settings */}
               {field.type === "linear_scale" && (
-                <div style={{ paddingLeft: "26px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div className="pl-0 sm:pl-6 flex flex-col gap-2">
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     <select
                       value={field.scaleMin ?? 1}
@@ -733,7 +727,7 @@ export default function PreRegFormBuilder({
 
               {/* Placeholder / Helper Note for standard inputs */}
               {!isLayoutBlock && !hasChoices && field.type !== "linear_scale" && (
-                <div className="wp-grid" style={{ paddingLeft: "26px" }}>
+                <div className="wp-grid pl-0 sm:pl-6">
                   {field.type !== "file" && field.type !== "date" && field.type !== "time" && (
                     <input
                       type="text"
@@ -769,16 +763,7 @@ export default function PreRegFormBuilder({
 
                 return (
                   <div
-                    style={{
-                      marginLeft: "26px",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      background: "var(--wp-surface, #F8F8F9)",
-                      border: "1px solid var(--wp-line, #E6E6EA)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "8px",
-                    }}
+                    className="ml-0 sm:ml-6 p-3 rounded-xl bg-[var(--wp-surface)] border border-[var(--wp-line)] flex flex-col gap-2"
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
                       <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--wp-text, #15171A)", display: "inline-flex", alignItems: "center", gap: "6px" }}>

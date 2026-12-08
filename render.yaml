@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: bds-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BDS_PROJECT_ROOT
+        value: /app
+      - key: RUST_BACKEND_HOST
+        value: 0.0.0.0
+      - key: BDS_SESSION_SECRET
+        generateValue: true
+      - key: BDS_AUTH_PEPPER
+        generateValue: true
+      - key: BDS_CSRF_SECRET
+        generateValue: true
+      - key: BDS_POW_SECRET
+        generateValue: true
+      - key: ANTI_SPAM_SECRET
+        generateValue: true
+      - key: BDS_ALLOWED_ORIGINS
+        sync: false
+      - key: BDS_CHAIRMAN_PASSWORD
+        sync: false
+      - key: BDS_DEPUTY_PASSWORD
+        sync: false
+      - key: BDS_ADMIN_INITIAL_PASSWORD
+        sync: false

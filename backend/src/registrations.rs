@@ -687,8 +687,14 @@ pub async fn post_registration(
 
 #[derive(Debug, Deserialize)]
 struct PatchRegistrationReq {
-    id: String,
-    status: String,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    record: Option<RegistrationRecord>,
 }
 
 pub async fn patch_registration(
@@ -722,16 +728,72 @@ pub async fn patch_registration(
         }
     };
 
+    if req.action.as_deref() == Some("restore") {
+        let Some(mut restored) = req.record else {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Restored registration payload is required." })),
+            )
+                .into_response();
+        };
+        if restored.id.trim().is_empty() {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Restored registration must include an id." })),
+            )
+                .into_response();
+        }
+        if restored.status.trim().is_empty() {
+            restored.status = default_status();
+        }
+        let mut records = state.registrations_state.records.write().await;
+        records.retain(|r| r.id != restored.id && (restored.reference_code.is_empty() || r.reference_code != restored.reference_code));
+        records.insert(0, restored.clone());
+        if let Err(err) = state.registrations_state.persist_records(&records).await {
+            tracing::error!("[Registrations] Failed to persist restored record: {err}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "success": false, "error": "Failed to restore registration." })),
+            )
+                .into_response();
+        }
+        crate::audit::record_admin_action(
+            &state,
+            &headers,
+            "RESTORE",
+            "Pre-Registrations",
+            format!("Restored delegation \"{}\" ({})", restored.team_name, restored.reference_code),
+            Some(restored.id.clone()),
+        )
+        .await;
+        return Json(serde_json::json!({
+            "success": true,
+            "record": restored,
+        }))
+        .into_response();
+    }
+
+    let (Some(req_id), Some(req_status)) = (
+        req.id.filter(|s| !s.trim().is_empty()),
+        req.status.filter(|s| !s.trim().is_empty()),
+    ) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "Registration ID and status are required." })),
+        )
+            .into_response();
+    };
+
     let updated = {
         let mut records = state.registrations_state.records.write().await;
-        let Some(rec) = records.iter_mut().find(|r| r.id == req.id) else {
+        let Some(rec) = records.iter_mut().find(|r| r.id == req_id) else {
             return (
                 StatusCode::NOT_FOUND,
                 Json(serde_json::json!({ "success": false, "error": "Registration not found." })),
             )
                 .into_response();
         };
-        rec.status = req.status.clone();
+        rec.status = req_status.clone();
         let cloned = rec.clone();
         if let Err(err) = state.registrations_state.persist_records(&records).await {
             tracing::error!("[Registrations] Failed to persist status update: {err}");
@@ -764,6 +826,19 @@ pub async fn patch_registration(
             });
         }
     }
+
+    crate::audit::record_admin_action(
+        &state,
+        &headers,
+        "STATUS",
+        "Pre-Registrations",
+        format!(
+            "Updated \"{}\" ({}) -> {}",
+            updated.team_name, updated.reference_code, updated.status
+        ),
+        Some(updated.id.clone()),
+    )
+    .await;
 
     Json(serde_json::json!({
         "success": true,
@@ -809,10 +884,27 @@ pub async fn delete_registration(
     };
 
     let mut records = state.registrations_state.records.write().await;
+    let removed_info = records
+        .iter()
+        .find(|r| r.id == req.id)
+        .map(|r| format!("{} ({})", r.team_name, r.reference_code));
     let before = records.len();
     records.retain(|r| r.id != req.id);
     if records.len() < before {
         let _ = state.registrations_state.persist_records(&records).await;
+    }
+    drop(records);
+
+    if let Some(info) = removed_info {
+        crate::audit::record_admin_action(
+            &state,
+            &headers,
+            "TRASH",
+            "Pre-Registrations",
+            format!("Moved pre-registration {info} to Trash"),
+            Some(req.id),
+        )
+        .await;
     }
 
     Json(serde_json::json!({ "success": true })).into_response()

@@ -1176,7 +1176,11 @@ summary {
 /* Eradicates public header, footer, & dock when in backend */
 body:has(#bds-admin-portal),
 body:has(#bds-admin-portal-wrapper) {
-  background-color: #F8F8F9 !important;
+  background-color: #F4F7FB !important;
+}
+html.dark body:has(#bds-admin-portal),
+html.dark body:has(#bds-admin-portal-wrapper) {
+  background-color: #080E1E !important;
 }
 
 body:has(#bds-admin-portal) header:not(#bds-admin-portal header),
@@ -1990,6 +1994,10 @@ html[data-tab-hidden="true"] * {
 }
 .bds-tree-view-enter {
   animation: bdsTreeViewFade 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bds-leadership-card {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .bds-tree-node, .bds-tree-view-enter { animation: none !important; }

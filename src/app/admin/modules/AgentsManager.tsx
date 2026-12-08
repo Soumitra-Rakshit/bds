@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, Play, Layers, AlertCircle } from "lucide-react";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { secureFetch } from "@/lib/securityClient";
 
 type Notify = (msg: string) => void;
@@ -78,16 +79,16 @@ function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:opacity-50 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-all duration-200 active:scale-95 disabled:opacity-50 ${
         checked
-          ? "bg-[#15171A] border-[#15171A]"
-          : "bg-[#E6E6EA] border-[#D4D4DC]"
+          ? "bg-gradient-to-r from-[#4374DA] to-[#293581] border-[#4374DA]/60 shadow-sm"
+          : "bg-[var(--wp-surface)] border-[var(--wp-line-strong)]"
       }`}
-      style={{ minHeight: "20px", padding: "1px" }}
+      style={{ minHeight: "24px", padding: "2px" }}
     >
       <span
-        className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-          checked ? "translate-x-4" : "translate-x-0.5"
+        className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          checked ? "translate-x-5" : "translate-x-0"
         }`}
       />
     </button>
@@ -252,7 +253,14 @@ export function AgentsManager({ notify }: { notify: Notify }) {
   return (
     <div className="wp-wrap">
       <div className="wp-head">
-        <h1 className="wp-h1">Agents &amp; AI</h1>
+        <LiquidInkHeading
+          as="h1"
+          text="Agents & AI"
+          segments={["Agents", "& AI"]}
+          className="wp-h1"
+          delayMs={40}
+          staggerMs={110}
+        />
         <button
           type="button"
           className="wp-btn"
@@ -268,6 +276,20 @@ export function AgentsManager({ notify }: { notify: Notify }) {
         <div className="wp-notice is-error" role="alert">
           <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
+        </div>
+      )}
+
+      {loading && (
+        <div className="wp-box p-4 space-y-3" aria-busy="true" aria-label="Loading agent status">
+          <div className="h-5 w-48 rounded-lg skeleton-shimmer" />
+          <div className="h-10 w-full rounded-xl skeleton-shimmer" />
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+          </div>
         </div>
       )}
 
@@ -353,34 +375,34 @@ export function AgentsManager({ notify }: { notify: Notify }) {
           </label>
 
           {syncStatus && (
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-[#EFEFF3] text-[12px]">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-[var(--wp-line-soft)] text-[12px]">
               <div>
-                <div className="text-[#6E717A]">Last Run</div>
-                <div className="font-medium text-[#15171A] mt-0.5">
+                <div className="text-[var(--wp-muted)]">Last Run</div>
+                <div className="font-medium text-[var(--wp-text)] mt-0.5">
                   {formatTime(syncStatus.lastRunAt)}
                 </div>
               </div>
               <div>
-                <div className="text-[#6E717A]">Links Found</div>
-                <div className="font-mono font-semibold text-[#15171A] mt-0.5">
+                <div className="text-[var(--wp-muted)]">Links Found</div>
+                <div className="font-mono font-semibold text-[var(--wp-text)] mt-0.5">
                   {syncStatus.lastFoundLinks}
                 </div>
               </div>
               <div>
-                <div className="text-[#6E717A]">Imported</div>
-                <div className="font-mono font-semibold text-[#15171A] mt-0.5">
+                <div className="text-[var(--wp-muted)]">Imported</div>
+                <div className="font-mono font-semibold text-[var(--wp-text)] mt-0.5">
                   {syncStatus.lastImportedCount}
                 </div>
               </div>
               <div>
-                <div className="text-[#6E717A]">Duplicates Skipped</div>
-                <div className="font-mono font-semibold text-[#15171A] mt-0.5">
+                <div className="text-[var(--wp-muted)]">Duplicates Skipped</div>
+                <div className="font-mono font-semibold text-[var(--wp-text)] mt-0.5">
                   {syncStatus.lastSkippedDuplicates}
                 </div>
               </div>
               <div>
-                <div className="text-[#6E717A]">Lifetime Imported</div>
-                <div className="font-mono font-semibold text-[#15171A] mt-0.5">
+                <div className="text-[var(--wp-muted)]">Lifetime Imported</div>
+                <div className="font-mono font-semibold text-[var(--wp-text)] mt-0.5">
                   {syncStatus.totalImportedLifetime}
                 </div>
               </div>
@@ -429,17 +451,17 @@ export function AgentsManager({ notify }: { notify: Notify }) {
       {/* Other Backend Agents & Search Engines */}
       <section className="wp-box">
         <h2 className="wp-box-head">Backend Agents &amp; AI Brains</h2>
-        <div className="divide-y divide-[#EFEFF3]">
+        <div className="divide-y divide-[var(--wp-line-soft)]">
           {otherAgents.map((agent) => {
             const enabled = config[agent.key];
             return (
               <div
                 key={agent.key}
-                className="flex items-center justify-between gap-4 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-[var(--wp-surface)] transition-colors"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13.5px] font-semibold text-[#15171A]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[13.5px] font-semibold text-[var(--wp-text)]">
                       {agent.name}
                     </span>
                     <span
@@ -448,7 +470,7 @@ export function AgentsManager({ notify }: { notify: Notify }) {
                       {enabled ? "ON" : "OFF"}
                     </span>
                   </div>
-                  <p className="text-[12.5px] text-[#6E717A] mt-0.5 m-0">
+                  <p className="text-[12.5px] text-[var(--wp-muted)] mt-0.5 m-0">
                     {agent.description}
                   </p>
                 </div>

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use axum::http::HeaderMap;
 
 use crate::agents::AgentsState;
+use crate::audit::AuditState;
 use crate::auth::AuthState;
 use crate::cms::CmsState;
 use crate::contact::ContactState;
@@ -30,6 +31,7 @@ pub struct AppState {
     pub fb_calendar_sync: FbCalendarSyncState,
     pub agents_state: AgentsState,
     pub registrations_state: RegistrationsState,
+    pub audit_state: AuditState,
 }
 
 impl AppState {
@@ -63,6 +65,7 @@ impl AppState {
         let agents_state = AgentsState::new(&data_dir);
         let fb_calendar_sync = FbCalendarSyncState::new(&data_dir);
         let registrations_state = RegistrationsState::new(&data_dir);
+        let audit_state = AuditState::new(&data_dir);
 
         Arc::new(Self {
             project_root,
@@ -79,6 +82,7 @@ impl AppState {
             fb_calendar_sync,
             agents_state,
             registrations_state,
+            audit_state,
         })
     }
 }
