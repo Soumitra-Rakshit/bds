@@ -170,6 +170,19 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", cspHeader);
 
   if (!isAdminSubdomain) {
+    const allowDirectAdmin =
+      process.env.ALLOW_ADMIN_PATH === "true" &&
+      (pathLower === "/admin" || pathLower.startsWith("/admin/"));
+
+    if (allowDirectAdmin) {
+      const res = NextResponse.next({ request: { headers: requestHeaders } });
+      res.headers.set("Content-Security-Policy", cspHeader);
+      res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.headers.set("x-bds-portal", "admin");
+      return scrubAndDecorate(res, requestId, false);
+    }
+
     const isNonPublic = NON_PUBLIC_PREFIXES.some(
       (prefix) => pathLower === prefix || pathLower.startsWith(`${prefix}/`)
     );
