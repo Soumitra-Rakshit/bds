@@ -55,7 +55,7 @@ impl AppState {
             .expect("Failed to initialize reqwest HTTP client");
 
         let security_state = SecurityState::new();
-        let auth_state = AuthState::new();
+        let auth_state = AuthState::new(&data_dir);
         let cms_state = CmsState::new(&data_dir);
         let contact_state = ContactState::new(&data_dir);
         let fb_preview_state = FbPreviewState::new();

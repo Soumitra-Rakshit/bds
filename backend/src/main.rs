@@ -6,6 +6,7 @@ mod compression;
 mod contact;
 mod fb_calendar_sync;
 mod fb_preview;
+mod mailer;
 mod registrations;
 mod resources;
 mod security;

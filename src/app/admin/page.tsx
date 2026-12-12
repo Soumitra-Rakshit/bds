@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import "./admin-theme.css";
-import { AdminLoginVault } from "./modules/AdminLoginVault";
+import { AdminLoginVault, AuthView } from "./modules/AdminLoginVault";
 import BDSBrandLogo from "@/components/BDSBrandLogo";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import {
@@ -177,7 +177,7 @@ export default function AdminPage() {
   }, [setIsAdminPortal]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authView, setAuthView] = useState<"login" | "lost_password" | "reset_password">("login");
+  const [authView, setAuthView] = useState<AuthView>("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -195,15 +195,13 @@ export default function AdminPage() {
   const [ipLockoutUntil, setIpLockoutUntil] = useState<number | null>(null);
   const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
 
-  // Password Reset / Email Integration State
+  // Password Reset / Email OTP State
   const [resetIdentifier, setResetIdentifier] = useState("");
-  const [generatedResetCode, setGeneratedResetCode] = useState("");
   const [inputResetCode, setInputResetCode] = useState("");
   const [newResetPassword, setNewResetPassword] = useState("");
   const [confirmResetPassword, setConfirmResetPassword] = useState("");
   const [showResetPassword, setShowResetPassword] = useState(false);
-  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
-  const [dispatchedEmail, setDispatchedEmail] = useState<any>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   // User Management Sub-Tab
   const [userSubTab, setUserSubTab] = useState<"accounts" | "security" | "trash">("accounts");
@@ -694,13 +692,13 @@ export default function AdminPage() {
     setAuthSuccess("");
 
     if (ipLockoutUntil && ipLockoutUntil > Date.now()) {
-      setAuthError(`SECURITY LOCKOUT: This IP (${CLIENT_IP}) is temporarily blocked. Please wait.`);
+      setAuthError("Too many failed attempts. Please wait.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
 
     if (!usernameOrEmail.trim() || !loginPassword.trim()) {
-      setAuthError("ERROR: Please enter both username/email and password.");
+      setAuthError("Please enter both email/username and password.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
@@ -741,14 +739,22 @@ export default function AdminPage() {
     }
   };
 
-  const handleRequestPasswordReset = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Resend OTP cooldown ticker
+  React.useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [resendCooldown]);
+
+  const requestResetOtp = async (identifier: string) => {
     setAuthError("");
     setAuthNotice("");
     setAuthSuccess("");
 
-    if (!resetIdentifier.trim()) {
-      setAuthError("ERROR: Please enter your username or registered email address.");
+    if (!identifier.trim()) {
+      setAuthError("Please enter your email or username.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
@@ -758,19 +764,71 @@ export default function AdminPage() {
       const res = await secureFetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: resetIdentifier.trim(), action: "request" }),
+        body: JSON.stringify({ identifier: identifier.trim(), action: "request" }),
       });
       const data = await res.json();
 
       if (data.success) {
-        setAuthNotice(data.message || "If an executive account matches that identifier, a 6-digit verification code has been dispatched.");
-        setAuthView("reset_password");
+        setResendCooldown(typeof data.cooldownSeconds === "number" ? data.cooldownSeconds : 45);
+        setAuthNotice(data.message || "If an account matches, a 6-digit code has been sent.");
+        setAuthView("verify_otp");
       } else {
-        setAuthError(data.error || "Unable to process password reset request.");
+        if (typeof data.retryAfter === "number" && data.retryAfter > 0) {
+          setResendCooldown(data.retryAfter);
+        }
+        setAuthError(data.error || "Unable to send verification code.");
         setAuthShakeCount((c) => c + 1);
       }
     } catch {
-      setAuthError("Password reset service unavailable. Please try again later.");
+      setAuthError("Password reset service unavailable. Please try again.");
+      setAuthShakeCount((c) => c + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await requestResetOtp(resetIdentifier);
+  };
+
+  const handleResendResetOtp = async () => {
+    if (resendCooldown > 0 || isSubmitting) return;
+    await requestResetOtp(resetIdentifier);
+  };
+
+  const handleVerifyResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthNotice("");
+
+    const code = inputResetCode.trim();
+    if (code.length !== 6 || !/^\d{6}$/.test(code)) {
+      setAuthError("Please enter the 6-digit verification code.");
+      setAuthShakeCount((c) => c + 1);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await secureFetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          action: "VERIFY_OTP",
+          code,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAuthView("reset_password");
+      } else {
+        setAuthError(data.error || "Invalid or expired verification code.");
+        setAuthShakeCount((c) => c + 1);
+      }
+    } catch {
+      setAuthError("Verification service unavailable. Please try again.");
       setAuthShakeCount((c) => c + 1);
     } finally {
       setIsSubmitting(false);
@@ -783,19 +841,19 @@ export default function AdminPage() {
     setAuthNotice("");
 
     if (!inputResetCode.trim() || inputResetCode.trim().length !== 6) {
-      setAuthError("ERROR: Please enter the 6-digit verification code.");
+      setAuthError("Please enter the 6-digit verification code.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
 
-    if (!newResetPassword || newResetPassword.length < 10) {
-      setAuthError("ERROR: New password must be at least 10 characters long.");
+    if (!newResetPassword || newResetPassword.length < 8) {
+      setAuthError("Password must be at least 8 characters long.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
 
     if (newResetPassword !== confirmResetPassword) {
-      setAuthError("ERROR: Passwords do not match. Please re-enter both password fields.");
+      setAuthError("Passwords do not match.");
       setAuthShakeCount((c) => c + 1);
       return;
     }
@@ -1553,9 +1611,7 @@ export default function AdminPage() {
         isSubmitting={isSubmitting}
         isUnlocking={isUnlocking}
         authShakeCount={authShakeCount}
-        clientIp={CLIENT_IP}
         ipLockoutUntil={ipLockoutUntil}
-        setIpLockoutUntil={setIpLockoutUntil}
         lockoutRemainingSeconds={lockoutRemainingSeconds}
         resetIdentifier={resetIdentifier}
         setResetIdentifier={setResetIdentifier}
@@ -1567,11 +1623,11 @@ export default function AdminPage() {
         setConfirmResetPassword={setConfirmResetPassword}
         showResetPassword={showResetPassword}
         setShowResetPassword={setShowResetPassword}
-        isEmailModalOpen={isEmailModalOpen}
-        setIsEmailModalOpen={setIsEmailModalOpen}
-        dispatchedEmail={dispatchedEmail}
+        resendCooldown={resendCooldown}
         onLogin={handleLogin}
         onRequestPasswordReset={handleRequestPasswordReset}
+        onVerifyResetOtp={handleVerifyResetOtp}
+        onResendResetOtp={handleResendResetOtp}
         onCompletePasswordReset={handleCompletePasswordReset}
       />
     );

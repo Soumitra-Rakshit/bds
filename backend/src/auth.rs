@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, State};
@@ -24,7 +25,7 @@ use crate::security::{
     build_csrf_cookie_header, constant_time_eq, extract_verified_client_ip,
     is_dev_localhost_exempt, issue_csrf_token, load_or_generate_secret, random_hex,
 };
-use crate::state::{now_millis, AppState};
+use crate::state::{atomic_write_json, now_millis, AppState};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -36,7 +37,10 @@ const REMEMBER_ME_TTL_MS: i64 = REMEMBER_ME_TTL_SECS * 1000;
 const LOGIN_MAX_ATTEMPTS: u32 = 5;
 const LOGIN_LOCKOUT_MS: i64 = 15 * 60 * 1000;
 const RESET_TTL_MS: i64 = 10 * 60 * 1000;
-const RESET_MAX_ATTEMPTS: u32 = 3;
+const RESET_MAX_ATTEMPTS: u32 = 5;
+const RESET_REQUEST_MAX_PER_WINDOW: u32 = 5;
+const RESET_RESEND_COOLDOWN_MS: i64 = 45 * 1000;
+const RESET_MIN_PASSWORD_LEN: usize = 8;
 
 #[derive(Clone, Debug)]
 pub struct ServerAdminUser {
@@ -44,6 +48,7 @@ pub struct ServerAdminUser {
     pub name: String,
     pub username: String,
     pub email: String,
+    pub recovery_email: String,
     pub role: String,
     pub designation: String,
     pub status: String,
@@ -54,6 +59,13 @@ pub struct ServerAdminUser {
     pub password_hash: String,
     pub salt: String,
     pub permissions: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PasswordOverride {
+    password_hash: String,
+    salt: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,11 +105,13 @@ struct RateLimitRecord {
 struct ResetChallenge {
     code_hash: String,
     expires_at: i64,
+    sent_at: i64,
     attempts: u32,
 }
 
 pub struct AuthState {
     users: RwLock<Vec<ServerAdminUser>>,
+    overrides_path: PathBuf,
     ip_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     id_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     reset_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
@@ -108,8 +122,60 @@ pub struct AuthState {
     cookie_secure: bool,
 }
 
+fn resolve_recovery_email(env_key: &str, default_email: &str) -> String {
+    if let Ok(val) = std::env::var(env_key) {
+        let trimmed = val.trim().to_string();
+        if !trimmed.is_empty() {
+            return trimmed;
+        }
+    }
+    if default_email.ends_with("@bds.org.bd") {
+        if let Ok(fallback) = std::env::var("BDS_OTP_FALLBACK_EMAIL") {
+            let trimmed = fallback.trim().to_string();
+            if !trimmed.is_empty() {
+                return trimmed;
+            }
+        }
+    }
+    default_email.to_string()
+}
+
+fn load_password_overrides(path: &Path) -> HashMap<String, PasswordOverride> {
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    serde_json::from_str::<HashMap<String, PasswordOverride>>(&raw).unwrap_or_default()
+}
+
+fn save_password_overrides(path: &Path, users: &[ServerAdminUser]) {
+    let mut map = HashMap::new();
+    for u in users {
+        map.insert(
+            u.id.clone(),
+            PasswordOverride {
+                password_hash: u.password_hash.clone(),
+                salt: u.salt.clone(),
+            },
+        );
+    }
+    if let Ok(bytes) = serde_json::to_vec_pretty(&map) {
+        if let Err(e) = atomic_write_json(path, &bytes) {
+            tracing::warn!("Failed to persist password overrides: {e}");
+        }
+    }
+}
+
+pub fn find_user_index(users: &[ServerAdminUser], clean_id: &str) -> Option<usize> {
+    users.iter().position(|u| {
+        u.username.to_lowercase() == clean_id
+            || u.email.to_lowercase() == clean_id
+            || u.recovery_email.to_lowercase() == clean_id
+            || (clean_id == "bddebaterssociety@gmail.com" && u.username == "admin")
+    })
+}
+
 impl AuthState {
-    pub fn new() -> Self {
+    pub fn new(data_dir: &Path) -> Self {
         let is_production = std::env::var("NODE_ENV").as_deref() == Ok("production");
         let auth_pepper = load_or_generate_secret(
             "BDS_AUTH_PEPPER",
@@ -142,12 +208,18 @@ impl AuthState {
         let salt2 = generate_salt();
         let salt3 = generate_salt();
 
-        let users = vec![
+        let chairman_recovery = resolve_recovery_email("BDS_CHAIRMAN_EMAIL", "chairman@bds.org.bd");
+        let deputy_recovery = resolve_recovery_email("BDS_DEPUTY_EMAIL", "deputy@bds.org.bd");
+        let admin_recovery =
+            resolve_recovery_email("BDS_ADMIN_EMAIL", "bddebaterssociety@gmail.com");
+
+        let mut users = vec![
             ServerAdminUser {
                 id: "usr-1".to_string(),
                 name: "Zaman Apple".to_string(),
                 username: "chairman".to_string(),
                 email: "chairman@bds.org.bd".to_string(),
+                recovery_email: chairman_recovery,
                 role: "Super Admin".to_string(),
                 designation: "Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
@@ -162,6 +234,7 @@ impl AuthState {
                 name: "Soumitra Rakshit".to_string(),
                 username: "deputy".to_string(),
                 email: "deputy@bds.org.bd".to_string(),
+                recovery_email: deputy_recovery,
                 role: "Super Admin".to_string(),
                 designation: "Deputy Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
@@ -176,6 +249,7 @@ impl AuthState {
                 name: "Executive Administrator".to_string(),
                 username: "admin".to_string(),
                 email: "admin@bds.org.bd".to_string(),
+                recovery_email: admin_recovery,
                 role: "Super Admin".to_string(),
                 designation: "Executive Operations Director".to_string(),
                 status: "Active".to_string(),
@@ -197,8 +271,20 @@ impl AuthState {
             },
         ];
 
+        let overrides_path = data_dir.join("auth-overrides.json");
+        let overrides = load_password_overrides(&overrides_path);
+        for user in &mut users {
+            if let Some(ov) = overrides.get(&user.id) {
+                if !ov.password_hash.is_empty() && !ov.salt.is_empty() {
+                    user.password_hash = ov.password_hash.clone();
+                    user.salt = ov.salt.clone();
+                }
+            }
+        }
+
         Self {
             users: RwLock::new(users),
+            overrides_path,
             ip_rate_limits: RwLock::new(HashMap::new()),
             id_rate_limits: RwLock::new(HashMap::new()),
             reset_rate_limits: RwLock::new(HashMap::new()),
@@ -507,14 +593,7 @@ pub async fn login(
 
     let matched_user = {
         let users = state.auth_state.users.read().await;
-        users
-            .iter()
-            .find(|u| {
-                u.username.to_lowercase() == clean_id
-                    || u.email.to_lowercase() == clean_id
-                    || (clean_id == "bddebaterssociety@gmail.com" && u.username == "admin")
-            })
-            .cloned()
+        find_user_index(&users, &clean_id).map(|idx| users[idx].clone())
     };
 
     let authenticated_user = match matched_user {
@@ -694,15 +773,20 @@ pub async fn reset_password(
     let ip = extract_verified_client_ip(Some(peer), &headers, &state);
 
     if !is_dev_localhost_exempt(&ip, &state) {
-        let (allowed, _, retry_after) =
-            check_bucket_limit(&state.auth_state.reset_rate_limits, &ip, 3).await;
+        let (allowed, _, retry_after) = check_bucket_limit(
+            &state.auth_state.reset_rate_limits,
+            &ip,
+            RESET_REQUEST_MAX_PER_WINDOW,
+        )
+        .await;
         if !allowed {
             let secs = retry_after.unwrap_or(900);
             return (
                 StatusCode::TOO_MANY_REQUESTS,
                 Json(serde_json::json!({
                     "success": false,
-                    "error": format!("Too many password reset requests. Retry after {secs}s.")
+                    "error": format!("Too many password reset requests. Retry after {secs}s."),
+                    "retryAfter": secs
                 })),
             )
                 .into_response();
@@ -735,6 +819,72 @@ pub async fn reset_password(
             .into_response();
     }
 
+    let matched_user = {
+        let users = state.auth_state.users.read().await;
+        find_user_index(&users, &clean_id).map(|idx| users[idx].clone())
+    };
+
+    if req.action.as_deref() == Some("VERIFY_OTP") {
+        let code = req.code.unwrap_or_default().trim().to_string();
+        if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "A valid 6-digit verification code is required."
+                })),
+            )
+                .into_response();
+        }
+
+        let Some(user) = matched_user else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Invalid or expired verification code."
+                })),
+            )
+                .into_response();
+        };
+
+        let now = now_millis();
+        let provided_hash = hash_binding(&code, &state.auth_state.session_secret);
+        let mut challenges = state.auth_state.reset_challenges.write().await;
+
+        let valid = match challenges.get_mut(&user.id) {
+            Some(ch) if ch.expires_at >= now && ch.attempts < RESET_MAX_ATTEMPTS => {
+                if constant_time_eq(&provided_hash, &ch.code_hash) {
+                    true
+                } else {
+                    ch.attempts += 1;
+                    if ch.attempts >= RESET_MAX_ATTEMPTS {
+                        challenges.remove(&user.id);
+                    }
+                    false
+                }
+            }
+            _ => false,
+        };
+
+        if !valid {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Invalid or expired verification code."
+                })),
+            )
+                .into_response();
+        }
+
+        return Json(serde_json::json!({
+            "success": true,
+            "verified": true
+        }))
+        .into_response();
+    }
+
     if req.action.as_deref() == Some("RESET_PASSWORD") {
         let code = req.code.unwrap_or_default().trim().to_string();
         let new_pass = req.new_password.unwrap_or_default().trim().to_string();
@@ -750,29 +900,40 @@ pub async fn reset_password(
                 .into_response();
         }
 
-        if new_pass.len() < 10 {
+        if new_pass.len() < RESET_MIN_PASSWORD_LEN {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
                     "success": false,
-                    "error": "New password must be at least 10 characters long."
+                    "error": format!("New password must be at least {RESET_MIN_PASSWORD_LEN} characters long.")
                 })),
             )
                 .into_response();
         }
 
+        let Some(target_user) = matched_user else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Invalid or expired verification code."
+                })),
+            )
+                .into_response();
+        };
+
         let now = now_millis();
         let provided_hash = hash_binding(&code, &state.auth_state.session_secret);
         let mut challenges = state.auth_state.reset_challenges.write().await;
 
-        let valid = match challenges.get_mut(&clean_id) {
+        let valid = match challenges.get_mut(&target_user.id) {
             Some(ch) if ch.expires_at >= now && ch.attempts < RESET_MAX_ATTEMPTS => {
                 if constant_time_eq(&provided_hash, &ch.code_hash) {
                     true
                 } else {
                     ch.attempts += 1;
                     if ch.attempts >= RESET_MAX_ATTEMPTS {
-                        challenges.remove(&clean_id);
+                        challenges.remove(&target_user.id);
                     }
                     false
                 }
@@ -784,7 +945,7 @@ pub async fn reset_password(
             let _ = record_bucket_failure(
                 &state.auth_state.reset_rate_limits,
                 &ip,
-                3,
+                RESET_REQUEST_MAX_PER_WINDOW,
                 LOGIN_LOCKOUT_MS,
             )
             .await;
@@ -797,62 +958,148 @@ pub async fn reset_password(
             )
                 .into_response();
         }
-        challenges.remove(&clean_id);
+        challenges.remove(&target_user.id);
         drop(challenges);
 
-        let mut users = state.auth_state.users.write().await;
-        if let Some(user) = users.iter_mut().find(|u| {
-            u.username.to_lowercase() == clean_id || u.email.to_lowercase() == clean_id
-        }) {
-            let new_salt = generate_salt();
-            let new_hash = hash_password(&new_pass, &new_salt, &state.auth_state.auth_pepper);
-            user.salt = new_salt;
-            user.password_hash = new_hash;
+        let mut updated_actor: Option<(String, String, String, String)> = None;
+        {
+            let mut users = state.auth_state.users.write().await;
+            if let Some(user) = users.iter_mut().find(|u| u.id == target_user.id) {
+                let new_salt = generate_salt();
+                let new_hash = hash_password(&new_pass, &new_salt, &state.auth_state.auth_pepper);
+                user.salt = new_salt;
+                user.password_hash = new_hash;
+                updated_actor = Some((
+                    user.id.clone(),
+                    user.name.clone(),
+                    user.email.clone(),
+                    user.role.clone(),
+                ));
+            }
+            save_password_overrides(&state.auth_state.overrides_path, &users);
+        }
+
+        clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
+        clear_bucket(&state.auth_state.id_rate_limits, &clean_id).await;
+
+        if let Some((uid, uname, uemail, urole)) = updated_actor {
+            crate::audit::record_system_action(
+                &state,
+                Some(peer),
+                &headers,
+                (&uid, &uname, &uemail, &urole),
+                "PASSWORD_RESET",
+                "Auth",
+                format!("Password reset via email OTP for {}", uname),
+                Some(uid.clone()),
+            )
+            .await;
         }
 
         return Json(serde_json::json!({
             "success": true,
-            "message": "Password updated successfully."
+            "message": "Password updated."
         }))
         .into_response();
     }
 
     // Action: request OTP
-    let _ = record_bucket_failure(
-        &state.auth_state.reset_rate_limits,
-        &ip,
-        3,
-        LOGIN_LOCKOUT_MS,
-    )
-    .await;
-
-    let verification_code = OsRng.gen_range(100_000..=999_999).to_string();
-    let code_hash = hash_binding(&verification_code, &state.auth_state.session_secret);
-    let expires_at = now_millis() + RESET_TTL_MS;
-
-    {
-        let mut challenges = state.auth_state.reset_challenges.write().await;
-        challenges.retain(|_, ch| ch.expires_at > now_millis());
-        challenges.insert(
-            clean_id.clone(),
-            ResetChallenge {
-                code_hash,
-                expires_at,
-                attempts: 0,
-            },
-        );
+    if state.security_state.is_production && !crate::mailer::is_mail_configured() {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({
+                "success": false,
+                "code": "EMAIL_NOT_CONFIGURED",
+                "error": "Password reset email is not configured on the server yet."
+            })),
+        )
+            .into_response();
     }
 
-    if !state.security_state.is_production {
-        tracing::info!(
-            "[DEV ONLY] Password reset OTP generated for '{clean_id}': {verification_code}"
-        );
+    if !is_dev_localhost_exempt(&ip, &state) {
+        let _ = record_bucket_failure(
+            &state.auth_state.reset_rate_limits,
+            &ip,
+            RESET_REQUEST_MAX_PER_WINDOW,
+            LOGIN_LOCKOUT_MS,
+        )
+        .await;
+    }
+
+    if let Some(user) = matched_user {
+        let now = now_millis();
+        {
+            let challenges = state.auth_state.reset_challenges.read().await;
+            if let Some(existing) = challenges.get(&user.id) {
+                let elapsed = now - existing.sent_at;
+                if elapsed < RESET_RESEND_COOLDOWN_MS && existing.expires_at > now {
+                    let wait_secs = ((RESET_RESEND_COOLDOWN_MS - elapsed + 999) / 1000).max(1);
+                    return (
+                        StatusCode::TOO_MANY_REQUESTS,
+                        Json(serde_json::json!({
+                            "success": false,
+                            "error": format!("Please wait {wait_secs}s before requesting another code."),
+                            "retryAfter": wait_secs
+                        })),
+                    )
+                        .into_response();
+                }
+            }
+        }
+
+        let verification_code = OsRng.gen_range(100_000..=999_999).to_string();
+        let code_hash = hash_binding(&verification_code, &state.auth_state.session_secret);
+        let expires_at = now + RESET_TTL_MS;
+
+        {
+            let mut challenges = state.auth_state.reset_challenges.write().await;
+            challenges.retain(|_, ch| ch.expires_at > now);
+            challenges.insert(
+                user.id.clone(),
+                ResetChallenge {
+                    code_hash,
+                    expires_at,
+                    sent_at: now,
+                    attempts: 0,
+                },
+            );
+        }
+
+        if crate::mailer::is_mail_configured() {
+            if let Err(err_msg) = crate::mailer::send_otp_email(
+                &state.http_client,
+                &user.recovery_email,
+                &user.name,
+                &verification_code,
+                10,
+            )
+            .await
+            {
+                let mut challenges = state.auth_state.reset_challenges.write().await;
+                challenges.remove(&user.id);
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "error": err_msg
+                    })),
+                )
+                    .into_response();
+            }
+        } else if !state.security_state.is_production {
+            tracing::info!(
+                "[DEV ONLY] Password reset OTP for '{}' ({}): {verification_code}",
+                user.username,
+                user.recovery_email
+            );
+        }
     }
 
     // Never return the OTP code or delivery payload in the HTTP response.
     Json(serde_json::json!({
         "success": true,
-        "message": "If an executive account matches that identifier, a 6-digit verification code has been dispatched."
+        "cooldownSeconds": 45,
+        "message": "If an account matches, a 6-digit code has been sent to its registered email."
     }))
     .into_response()
 }
