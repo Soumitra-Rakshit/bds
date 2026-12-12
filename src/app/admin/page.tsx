@@ -129,7 +129,6 @@ import {
   MessageSquareMore,
   Calendar,
   Filter,
-  BarChart3,
   TrendingUp,
   Smartphone,
   Monitor,
@@ -148,13 +147,11 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { getTrafficAnalytics, fetchTrafficAnalytics, TrafficSummary } from "@/lib/trafficAnalytics";
 import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
 import { secureFetch } from "@/lib/securityClient";
 
 type CMSTab =
   | "dashboard"
-  | "traffic"
   | "tournaments"
   | "notices"
   | "registrations"
@@ -222,23 +219,6 @@ export default function AdminPage() {
   };
   const [notification, setNotification] = useState("");
 
-  // Traffic Analytics State (Live server telemetry)
-  const [trafficRange, setTrafficRange] = useState<"today" | "7d" | "30d" | "all">("7d");
-  const [trafficData, setTrafficData] = useState<TrafficSummary>(() => getTrafficAnalytics("7d"));
-  const [isTrafficLoading, setIsTrafficLoading] = useState(false);
-
-  const loadTrafficData = React.useCallback(async (range: "today" | "7d" | "30d" | "all") => {
-    try {
-      setIsTrafficLoading(true);
-      const data = await fetchTrafficAnalytics(range);
-      setTrafficData(data);
-    } catch (e) {
-      console.error("Failed to load traffic stats:", e);
-    } finally {
-      setIsTrafficLoading(false);
-    }
-  }, []);
-
   // Mobile Navigation Drawer & Simple Live Search State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -252,7 +232,6 @@ export default function AdminPage() {
   const [selectedInquiryIds, setSelectedInquiryIds] = useState<string[]>([]);
   const [selectedFieldIds, setSelectedFieldIds] = useState<string[]>([]);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
-  const [isOnlineExpanded, setIsOnlineExpanded] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const searchBoxRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
@@ -371,16 +350,6 @@ export default function AdminPage() {
       setActiveTab(targetTab);
     }
   };
-
-  // Fetch real traffic telemetry when authenticated and range changes, polling every 20s
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-    loadTrafficData(trafficRange);
-    const timer = setInterval(() => {
-      loadTrafficData(trafficRange);
-    }, 20000);
-    return () => clearInterval(timer);
-  }, [isAuthenticated, trafficRange, loadTrafficData]);
 
   // Global Keyboard Shortcut: Ctrl+K or Cmd+K to focus inline search
   React.useEffect(() => {
@@ -1621,7 +1590,6 @@ export default function AdminPage() {
       label: "",
       items: [
         { id: "dashboard", label: "Dashboard", icon: LayoutGrid, show: canAccess("dashboard") },
-        { id: "traffic", label: "Traffic Analytics", icon: BarChart3, show: canAccess("traffic") },
       ],
     },
     {
@@ -1939,32 +1907,6 @@ export default function AdminPage() {
           </span>
         )}
         <span className="wpa-spacer" />
-        <button
-          type="button"
-          onClick={() => {
-            setIsOnlineExpanded((prev) => {
-              const next = !prev;
-              if (next) setActiveTab("traffic");
-              return next;
-            });
-          }}
-          className={`group wpa-bar-item wpa-hide-md wpa-icon-shader !h-9 !px-2.5 transition-all duration-200 ${
-            isOnlineExpanded ? "!border-[var(--wp-blue-border)]" : ""
-          }`}
-          title={isOnlineExpanded ? "Collapse online counter" : "Show online users & open Traffic Analytics"}
-        >
-          <span className="wpa-online-dot relative z-[2] shrink-0" aria-hidden="true" />
-          <Activity className="w-3.5 h-3.5 relative z-[2] shrink-0 opacity-85" />
-          <span
-            className={`relative z-[2] inline-block overflow-hidden whitespace-nowrap transition-all duration-200 ${
-              isOnlineExpanded
-                ? "max-w-[110px] opacity-100 ml-1"
-                : "max-w-0 opacity-0 group-hover:max-w-[110px] group-hover:opacity-100 group-hover:ml-1"
-            }`}
-          >
-            {trafficData.activeNow} online
-          </span>
-        </button>
         <AdminThemeToggle />
         <button
           type="button"
@@ -2126,280 +2068,6 @@ export default function AdminPage() {
           <div key={activeTab} className="wpa-view-enter">
           {/* MODULE: DASHBOARD */}
           {activeTab === "dashboard" && <DashboardHome go={goTo} canAccess={canAccess as never} />}
-
-          {/* MODULE: TRAFFIC & AUDIENCE ANALYTICS */}
-          {activeTab === "traffic" && (
-            <div className="space-y-6 min-w-0">
-              {/* Header Control Strip */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm">
-                <div>
-                  <LiquidInkHeading
-                    as="h1"
-                    text="Traffic & Audience"
-                    segments={["Traffic", "& Audience"]}
-                    className="wp-h1"
-                    delayMs={40}
-                    staggerMs={110}
-                  />
-                </div>
-
-                {/* Time Range Filter Bar */}
-                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                  <button
-                    type="button"
-                    onClick={() => loadTrafficData(trafficRange)}
-                    disabled={isTrafficLoading}
-                    className="wp-btn wp-btn-shader"
-                    title="Refresh Live Telemetry"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isTrafficLoading ? "animate-spin" : ""}`} />
-                    <span className="hidden sm:inline">Refresh</span>
-                  </button>
-                  <AdminViewsBar
-                    variant="pill"
-                    current={trafficRange}
-                    onChange={(v) => setTrafficRange(v as "today" | "7d" | "30d" | "all")}
-                    views={[
-                      { id: "today", label: "Today" },
-                      { id: "7d", label: "7 Days" },
-                      { id: "30d", label: "30 Days" },
-                      { id: "all", label: "All Time" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* 4 Key Traffic Metric Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>Total Page Views</span>
-                  </div>
-                  <div className="text-2xl font-semibold tabular-nums text-white">
-                    {trafficData.totalPageViews.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-slate-400 font-normal">
-                    Tracked page hits
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>Unique Visitors</span>
-                  </div>
-                  <div className="text-2xl font-semibold tabular-nums text-white">
-                    {trafficData.uniqueVisitors.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-slate-400 font-normal">
-                    Verified sessions
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>Active Users Now</span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  </div>
-                  <div className="text-2xl font-semibold tabular-nums text-emerald-400 font-mono">
-                    {trafficData.activeNow}
-                  </div>
-                  <div className="text-xs text-slate-400 font-normal">
-                    Currently active
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 space-y-1.5 shadow-sm">
-                  <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                    <span>Avg. Session Duration</span>
-                  </div>
-                  <div className="text-2xl font-semibold tabular-nums text-white font-mono">
-                    {trafficData.avgSessionDuration}
-                  </div>
-                  <div className="text-xs text-slate-400 font-normal">
-                    Bounce rate: {trafficData.bounceRate}
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: Top Visited Routes & Daily Trend Chart */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
-                {/* Top Pages List */}
-                <div className="lg:col-span-7 min-w-0 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                      
-                      <span>Top Visited Sections & Tournament Catalogs</span>
-                    </h3>
-                    <span className="text-xs text-slate-400">Page Views & Ratio</span>
-                  </div>
-
-                  <div className="space-y-3">
-                    {trafficData.topRoutes.map((route) => (
-                      <div key={route.path} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="font-mono text-slate-400 text-xs px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">
-                              {route.path}
-                            </span>
-                            <span className="font-semibold text-slate-200 truncate">{route.label}</span>
-                          </div>
-                          <div className="flex items-center gap-2 font-mono text-xs shrink-0">
-                            <strong className="text-white">{route.views.toLocaleString()}</strong>
-                            <span className="text-slate-400 text-xs">({route.percent}%)</span>
-                          </div>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
-                          <div
-                            className="h-full rounded-full wpa-keep-gradient bg-gradient-to-r from-[#4374DA] to-emerald-400 transition-all duration-500"
-                            style={{ width: `${Math.min(route.percent * 2, 100)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Daily Volume Trend Bars */}
-                <div className="lg:col-span-5 min-w-0 p-4 sm:p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4 flex flex-col justify-between overflow-hidden">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                        <span>
-                          {trafficRange === "today"
-                            ? "Today's Volume"
-                            : trafficRange === "7d"
-                            ? "7-Day Volume Trend"
-                            : trafficRange === "30d"
-                            ? "30-Day Volume Trend"
-                            : "All-Time Volume Trend"}
-                        </span>
-                      </h3>
-                      <span className="text-xs text-emerald-400 font-mono font-semibold shrink-0">
-                        {trafficData.dailyTrend.length} {trafficData.dailyTrend.length === 1 ? "day" : "days"}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-0.5">Daily page hits recorded across all devices</p>
-                  </div>
-
-                  <div className="w-full overflow-x-auto pb-1">
-                    <div className="flex items-end justify-between gap-2 h-44 pt-4 border-b border-slate-800/80 pb-2 min-w-full w-max">
-                      {(() => {
-                        const maxDaily = Math.max(...trafficData.dailyTrend.map((d) => d.views), 1);
-                        return trafficData.dailyTrend.map((day) => {
-                          const heightPercent = Math.max(Math.round((day.views / maxDaily) * 100), 6);
-                          return (
-                            <div
-                              key={day.date}
-                              className="flex-1 min-w-[40px] sm:min-w-[44px] max-w-[68px] flex flex-col items-center gap-1.5 group shrink-0"
-                            >
-                              <div className="text-[11px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity tabular-nums">
-                                {day.views.toLocaleString()}
-                              </div>
-                              <div className="w-full bg-slate-900 rounded-t-lg overflow-hidden flex flex-col justify-end h-32">
-                                <div
-                                  className="w-full wpa-keep-gradient bg-gradient-to-t from-[#293581] via-[#4374DA] to-[#96CCDE] rounded-t-lg transition-all duration-500"
-                                  style={{ height: `${heightPercent}%` }}
-                                />
-                              </div>
-                              <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">{day.date}</span>
-                            </div>
-                          );
-                        });
-                      })()}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
-                    {(() => {
-                      const peakDay = trafficData.dailyTrend.length > 0
-                        ? trafficData.dailyTrend.reduce((p, c) => (c.views > p.views ? c : p))
-                        : null;
-                      return (
-                        <span>
-                          Cycle Peak: <strong>{peakDay ? `${peakDay.date} (${peakDay.views.toLocaleString()} hits)` : "No data"}</strong>
-                        </span>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 3: Devices, Regional Bangladesh Distribution, Referral Sources */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {/* Device Breakdown */}
-                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
-                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Device Breakdown</span>
-                  </h3>
-                  <div className="space-y-3">
-                    {trafficData.devices.map((d) => (
-                      <div key={d.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-300">{d.name}</span>
-                          <span className="font-mono text-white font-bold">{d.percent}%</span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-blue-500"
-                            style={{ width: `${d.percent}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Regional Bangladesh Breakdown */}
-                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
-                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Regional Reach (Bangladesh)</span>
-                  </h3>
-                  <div className="space-y-3">
-                    {trafficData.regions.map((reg) => (
-                      <div key={reg.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-300">{reg.name}</span>
-                          <span className="font-mono text-white font-bold">{reg.percent}%</span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-emerald-500"
-                            style={{ width: `${reg.percent}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Traffic Acquisition Channels */}
-                <div className="p-5 rounded-2xl bg-[#0A101D] border border-slate-800/80 shadow-sm space-y-4">
-                  <h3 className="font-bold text-sm text-white font-editorial-en flex items-center gap-2">
-                    
-                    <span>Referral Acquisition</span>
-                  </h3>
-                  <div className="space-y-3">
-                    {trafficData.referrers.map((ref) => (
-                      <div key={ref.source} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-300 truncate max-w-[170px]">{ref.source}</span>
-                          <span className="font-mono text-white font-bold">{ref.percent}%</span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-purple-500"
-                            style={{ width: `${ref.percent}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* MODULE: FORM BUILDER HUB */}
           {activeTab === "forms" && <FormBuilderHub notify={notify} />}

@@ -71,7 +71,6 @@ const SEMANTIC_INTENT_GRAPH: Record<string, string[]> = {
   notice: ["circular", "gazette", "announcement", "resolution", "press release"],
   rule: ["constitution", "bylaw", "adjudication", "code of conduct", "guideline"],
   motion: ["compendium", "rounds", "asian parliamentary", "motions archive"],
-  traffic: ["analytics", "visitors", "page views", "metrics", "audience"],
   users: ["admins", "super admin", "access control", "passwords", "roles"],
   
   // Bangla Transliteration Intents
@@ -335,7 +334,6 @@ export function performAdminAISearch(
 
   // 7. Index CMS Quick Actions & Modules
   const SYSTEM_ACTIONS = [
-    { title: "Traffic Analytics Dashboard", subtitle: "Inspect real-time visitors, page views, and regional breakdown", tab: "traffic", keywords: "traffic analytics visitors stats views audience metrics" },
     { title: "Post Official Notice & Circular", subtitle: "Publish a gazette circular or PDF notification", tab: "notices", keywords: "post notice new circular gazette announce publish" },
     { title: "Add New BDS Tournament", subtitle: "Create an official BDS championship with slots and fee", tab: "tournaments", keywords: "add tournament new bds event slot fee championship" },
     { title: "Review Team Registrations", subtitle: "Approve, verify, or review submitted team rosters", tab: "registrations", keywords: "verify registration approve reject team application roster" },

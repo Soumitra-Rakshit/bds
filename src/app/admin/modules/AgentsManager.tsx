@@ -15,7 +15,6 @@ interface AgentsConfig {
   fbPreviewEnabled: boolean;
   aiSubmissionVerifierEnabled: boolean;
   autoTrashPurgerEnabled: boolean;
-  trafficTelemetryEnabled: boolean;
   updatedAt: number;
 }
 
@@ -41,7 +40,6 @@ const DEFAULT_CONFIG: AgentsConfig = {
   fbPreviewEnabled: true,
   aiSubmissionVerifierEnabled: true,
   autoTrashPurgerEnabled: true,
-  trafficTelemetryEnabled: true,
   updatedAt: 0,
 };
 
@@ -223,7 +221,6 @@ export function AgentsManager({ notify }: { notify: Notify }) {
       | "fbPreviewEnabled"
       | "aiSubmissionVerifierEnabled"
       | "autoTrashPurgerEnabled"
-      | "trafficTelemetryEnabled"
     >;
     name: string;
     description: string;
@@ -242,11 +239,6 @@ export function AgentsManager({ notify }: { notify: Notify }) {
       key: "autoTrashPurgerEnabled",
       name: "Automatic Trash Purger",
       description: "Purges expired Trash items on schedule.",
-    },
-    {
-      key: "trafficTelemetryEnabled",
-      name: "Traffic Telemetry",
-      description: "Collects anonymous page views and active sessions.",
     },
   ];
 

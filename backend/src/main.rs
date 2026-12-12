@@ -10,14 +10,13 @@ mod registrations;
 mod resources;
 mod security;
 mod state;
-mod traffic;
 
 use std::net::SocketAddr;
 use std::sync::OnceLock;
 use std::time::Instant;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, options, post};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
@@ -25,7 +24,6 @@ use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
 use crate::state::AppState;
-use crate::traffic::TrafficState;
 
 static START_TIME: OnceLock<Instant> = OnceLock::new();
 
@@ -139,7 +137,6 @@ async fn main() {
     if state.agents_state.get().await.fb_calendar_dedup_on_startup {
         let _ = fb_calendar_sync::cleanup_existing_duplicates(&state).await;
     }
-    TrafficState::start_persister(state.clone());
     cms::CmsState::start_trash_purger(state.clone());
     fb_calendar_sync::FbCalendarSyncState::start_scheduler(state.clone());
 
@@ -221,12 +218,6 @@ async fn main() {
             "/api/resources",
             get(resources::get_resources).post(resources::create_resource),
         )
-        .route(
-            "/api/traffic/hit",
-            post(traffic::hit).options(traffic::hit_options),
-        )
-        .route("/api/traffic/stats", get(traffic::stats))
-        .route("/api/traffic/hit/", options(traffic::hit_options))
         .merge(cms_routes)
         .merge(upload_routes)
         .nest_service("/uploads", ServeDir::new(uploads_dir))
@@ -292,7 +283,7 @@ mod tests {
             last_login: "Active Now".to_string(),
             permissions: None,
         };
-        let token = create_session_token(&user, secret, "127.0.0.1", "test-agent");
+        let token = create_session_token(&user, secret, "127.0.0.1", "test-agent", 60_000);
         let verified = verify_session_token(&token, secret).expect("valid token");
         assert_eq!(verified.user_id, "usr-3");
         assert_eq!(verified.email, "admin@bds.org.bd");
@@ -546,5 +537,74 @@ mod tests {
         assert_eq!(trash[0].id, "t-fresh");
         assert_eq!(crate::cms::clamp_retention_days(0), 1);
         assert_eq!(crate::cms::clamp_retention_days(999), 365);
+    }
+
+    #[tokio::test]
+    async fn test_cms_tournament_forms_persistence_and_partial_merge() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_cms_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let cms_state = crate::cms::CmsState::new(&tmp_dir);
+
+        let mut initial_data = serde_json::Map::new();
+        initial_data.insert(
+            "tournamentForms".to_string(),
+            serde_json::json!([{
+                "id": "tf-123",
+                "name": "BDS Invitationals Pre-Reg",
+                "kind": "pre_registration",
+                "status": "published"
+            }]),
+        );
+        initial_data.insert("notices".to_string(), serde_json::json!([]));
+
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 100,
+                data: Some(initial_data),
+                submissions: vec![],
+                trash: vec![],
+                trash_retention_days: 30,
+            })
+            .await
+            .unwrap();
+
+        // Simulate partial update (e.g. updating notices without tournamentForms in payload)
+        let prev = cms_state.read_store().await;
+        let mut merged = prev.data.unwrap();
+        let incoming = serde_json::json!({
+            "notices": [{ "id": "n-1", "title": "Notice 1" }]
+        });
+        for &key in crate::cms::PUBLIC_KEYS {
+            if let Some(val) = incoming.get(key) {
+                if !val.is_null() {
+                    merged.insert(key.to_string(), val.clone());
+                }
+            }
+        }
+
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 200,
+                data: Some(merged),
+                submissions: prev.submissions,
+                trash: prev.trash,
+                trash_retention_days: prev.trash_retention_days,
+            })
+            .await
+            .unwrap();
+
+        let final_snap = cms_state.read_store().await;
+        let final_data = final_snap.data.unwrap();
+        let forms = final_data["tournamentForms"].as_array().unwrap();
+        assert_eq!(forms.len(), 1);
+        assert_eq!(forms[0]["id"], "tf-123");
+        assert_eq!(forms[0]["status"], "published");
+        assert_eq!(final_data["notices"].as_array().unwrap().len(), 1);
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

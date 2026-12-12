@@ -17,8 +17,6 @@ import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal, isAdminHostname } from "@/context/PortalContext";
-import { recordTrafficHit } from "@/lib/trafficAnalytics";
-import { sendTrafficPing } from "@/lib/trafficClient";
 
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
 const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
@@ -37,39 +35,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, [pathname]);
 
   const isAdmin = isAdminPortal || isClientSubdomain;
-
-  useEffect(() => {
-    if (isAdmin) return;
-
-    // Send initial page hit beacon
-    recordTrafficHit(pathname);
-
-    // Maintain live presence heartbeat every 45s while the tab is active/visible
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
-    const interval = setInterval(() => {
-      if (
-        typeof document !== "undefined" &&
-        document.visibilityState === "visible" &&
-        navigator.onLine !== false &&
-        !nav.connection?.saveData
-      ) {
-        sendTrafficPing(pathname, true);
-      }
-    }, 45000);
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        sendTrafficPing(pathname, true);
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [pathname, isAdmin]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;

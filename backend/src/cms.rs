@@ -336,6 +336,15 @@ pub async fn put_cms(
     let version = now_millis().max(prev.version + 1);
     let diff_summary = summarize_cms_changes(&prev_data_snapshot, &data, &prev_trash_snapshot, &trash);
 
+    if diff_summary.is_none() && prev.version > 0 {
+        let resp = Json(serde_json::json!({
+            "success": true,
+            "version": prev.version,
+        }))
+        .into_response();
+        return with_no_store(resp);
+    }
+
     if let Err(err) = state
         .cms_state
         .write_store(CmsSnapshot {

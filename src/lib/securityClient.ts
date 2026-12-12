@@ -8,9 +8,11 @@ function readCookie(name: string): string {
   return match ? decodeURIComponent(match.split("=").slice(1).join("=")) : "";
 }
 
-export async function getCsrfToken(): Promise<string> {
-  const existing = readCookie("bds_csrf");
-  if (existing) return existing;
+export async function getCsrfToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh) {
+    const existing = readCookie("bds_csrf");
+    if (existing) return existing;
+  }
 
   try {
     const res = await fetch("/api/auth/csrf", {
@@ -33,20 +35,36 @@ export async function secureFetch(
   init: RequestInit = {}
 ): Promise<Response> {
   const method = (init.method || "GET").toUpperCase();
+  const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
   const headers = new Headers(init.headers || {});
 
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+  if (isMutating) {
     const csrf = await getCsrfToken();
     if (csrf) {
       headers.set("X-CSRF-Token", csrf);
     }
   }
 
-  return fetch(input, {
+  const res = await fetch(input, {
     ...init,
     credentials: "same-origin",
     headers,
   });
+
+  if (res.status === 403 && isMutating) {
+    const freshCsrf = await getCsrfToken(true);
+    if (freshCsrf) {
+      const retryHeaders = new Headers(init.headers || {});
+      retryHeaders.set("X-CSRF-Token", freshCsrf);
+      return fetch(input, {
+        ...init,
+        credentials: "same-origin",
+        headers: retryHeaders,
+      });
+    }
+  }
+
+  return res;
 }
 
 function hasLeadingZeroBits(bytes: Uint8Array, bits: number): boolean {

@@ -54,8 +54,6 @@ pub struct AgentsConfig {
     pub ai_submission_verifier_enabled: bool,
     #[serde(default = "default_true")]
     pub auto_trash_purger_enabled: bool,
-    #[serde(default = "default_true")]
-    pub traffic_telemetry_enabled: bool,
     #[serde(default)]
     pub updated_at: i64,
 }
@@ -70,7 +68,6 @@ impl Default for AgentsConfig {
             fb_preview_enabled: true,
             ai_submission_verifier_enabled: true,
             auto_trash_purger_enabled: true,
-            traffic_telemetry_enabled: true,
             updated_at: 0,
         }
     }
@@ -145,7 +142,6 @@ pub struct UpdateAgentsConfigReq {
     pub fb_preview_enabled: Option<bool>,
     pub ai_submission_verifier_enabled: Option<bool>,
     pub auto_trash_purger_enabled: Option<bool>,
-    pub traffic_telemetry_enabled: Option<bool>,
 }
 
 pub async fn get_agents_config(
@@ -246,9 +242,6 @@ pub async fn put_agents_config(
         }
         if let Some(v) = req.auto_trash_purger_enabled {
             cfg.auto_trash_purger_enabled = v;
-        }
-        if let Some(v) = req.traffic_telemetry_enabled {
-            cfg.traffic_telemetry_enabled = v;
         }
         cfg.updated_at = now_millis();
 

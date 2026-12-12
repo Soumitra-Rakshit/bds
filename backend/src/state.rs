@@ -13,7 +13,6 @@ use crate::fb_calendar_sync::FbCalendarSyncState;
 use crate::fb_preview::FbPreviewState;
 use crate::registrations::RegistrationsState;
 use crate::security::SecurityState;
-use crate::traffic::TrafficState;
 
 pub struct AppState {
     #[allow(dead_code)]
@@ -26,7 +25,6 @@ pub struct AppState {
     pub auth_state: AuthState,
     pub cms_state: CmsState,
     pub contact_state: ContactState,
-    pub traffic_state: TrafficState,
     pub fb_preview_state: FbPreviewState,
     pub fb_calendar_sync: FbCalendarSyncState,
     pub agents_state: AgentsState,
@@ -60,7 +58,6 @@ impl AppState {
         let auth_state = AuthState::new();
         let cms_state = CmsState::new(&data_dir);
         let contact_state = ContactState::new(&data_dir);
-        let traffic_state = TrafficState::new(&data_dir);
         let fb_preview_state = FbPreviewState::new();
         let agents_state = AgentsState::new(&data_dir);
         let fb_calendar_sync = FbCalendarSyncState::new(&data_dir);
@@ -77,7 +74,6 @@ impl AppState {
             auth_state,
             cms_state,
             contact_state,
-            traffic_state,
             fb_preview_state,
             fb_calendar_sync,
             agents_state,

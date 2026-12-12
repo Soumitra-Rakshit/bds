@@ -61,7 +61,6 @@ export type AdminRole = "Super Admin" | "Tournament Director" | "Notices Editor"
 
 export type CMSModulePermission =
   | "dashboard"
-  | "traffic"
   | "notices"
   | "tournaments"
   | "registrations"
@@ -77,7 +76,6 @@ export type CMSModulePermission =
 export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> = {
   "Super Admin": [
     "dashboard",
-    "traffic",
     "notices",
     "tournaments",
     "registrations",
@@ -92,7 +90,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
   ],
   "Tournament Director": [
     "dashboard",
-    "traffic",
     "tournaments",
     "circuit",
     "registrations",
@@ -101,14 +98,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
   ],
   "Notices Editor": [
     "dashboard",
-    "traffic",
     "notices",
     "resources",
     "inquiries",
   ],
   "Adjudication Core": [
     "dashboard",
-    "traffic",
     "tournaments",
     "circuit",
     "resources",
@@ -118,7 +113,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
 
 export const MODULE_METADATA: { id: CMSModulePermission; label: string; description: string }[] = [
   { id: "dashboard", label: "Executive Dashboard", description: "Real-time key statistics & fast action shortcuts" },
-  { id: "traffic", label: "Traffic Analytics", description: "Real-time visitor counts, page views, and geographic audience analytics" },
   { id: "notices", label: "Notices & Circulars", description: "Publish official notices, gazettes, and resolutions" },
   { id: "tournaments", label: "BDS Tournaments", description: "Create and administer official BDS championships" },
   { id: "registrations", label: "Pre-Registrations & Teams", description: "Review and verify participating delegation records" },
@@ -774,12 +768,20 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const lastVersionRef = useRef(0);
   const canEditRef = useRef(false);
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPushRef = useRef(false);
+  const dirtyKeysRef = useRef<Set<string>>(new Set());
+  const dirtyTrashRef = useRef(false);
+  const hasPendingTimerRef = useRef(false);
+  const inFlightPushCountRef = useRef(0);
+  const isPushPending = () =>
+    hasPendingTimerRef.current ||
+    inFlightPushCountRef.current > 0 ||
+    dirtyKeysRef.current.size > 0 ||
+    dirtyTrashRef.current;
   const channelRef = useRef<BroadcastChannel | null>(null);
-  const syncRef = useRef<() => void>(() => {});
+  const syncRef = useRef<() => Promise<void>>(async () => {});
   const [syncState, setSyncState] = useState<SyncState>("idle");
 
-  if (!pendingPushRef.current) {
+  if (!isPushPending()) {
     latestRef.current = {
       brand, contact, socials, tournaments, circuitTournaments, notices, leadership, resources,
       users, currentUser, formFields, tournamentForms, securityLogs, integrations, trash, trashRetentionDays,
@@ -824,7 +826,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       if (!j) return;
       canEditRef.current = Boolean(j.canEdit);
 
-      if (j.data && j.version !== lastVersionRef.current && !pendingPushRef.current) {
+      if (j.data && j.version !== lastVersionRef.current && !isPushPending()) {
         lastVersionRef.current = j.version;
         applyData(j.data, true);
         latestRef.current = { ...latestRef.current, ...j.data };
@@ -849,7 +851,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           setTrashRetentionDaysState(clamped);
           latestRef.current.trashRetentionDays = clamped;
         }
-        if (Array.isArray(j.trash) && !pendingPushRef.current) {
+        if (Array.isArray(j.trash) && !isPushPending()) {
           const days = typeof j.trashRetentionDays === "number" ? j.trashRetentionDays : latestRef.current.trashRetentionDays || 30;
           const pruned = pruneExpiredTrash(j.trash, days);
           setTrash(pruned);
@@ -931,71 +933,137 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     };
 
     const tick = () => {
-      if (document.visibilityState === "visible") syncRef.current();
+      if (document.visibilityState === "visible") void syncRef.current();
+    };
+    const handleUnload = () => {
+      if (
+        hasPendingTimerRef.current ||
+        dirtyKeysRef.current.size > 0 ||
+        dirtyTrashRef.current
+      ) {
+        if (pushTimerRef.current) {
+          clearTimeout(pushTimerRef.current);
+          pushTimerRef.current = null;
+        }
+        hasPendingTimerRef.current = false;
+        void executePush(true);
+      }
     };
 
-    syncRef.current();
+    void syncRef.current();
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
+    window.addEventListener("pagehide", handleUnload);
+    window.addEventListener("beforeunload", handleUnload);
     return () => {
       disposed = true;
       if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
+      window.removeEventListener("pagehide", handleUnload);
+      window.removeEventListener("beforeunload", handleUnload);
       channelRef.current?.close();
     };
   }, []);
+
+  const executePush = async (useKeepalive = false) => {
+    if (!canEditRef.current) {
+      setSyncState("unauthorized");
+      return;
+    }
+    const keysToSend = Array.from(dirtyKeysRef.current);
+    const sendTrash = dirtyTrashRef.current;
+    if (keysToSend.length === 0 && !sendTrash) return;
+
+    dirtyKeysRef.current.clear();
+    dirtyTrashRef.current = false;
+    inFlightPushCountRef.current += 1;
+    setSyncState("saving");
+
+    const payload: Record<string, unknown> = {};
+    for (const k of keysToSend) payload[k] = latestRef.current[k];
+
+    const bodyObj: Record<string, unknown> = { data: payload };
+    if (sendTrash) {
+      bodyObj.trash = latestRef.current.trash || [];
+      bodyObj.trashRetentionDays = latestRef.current.trashRetentionDays || 30;
+    }
+
+    try {
+      const res = await secureFetch("/api/cms", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyObj),
+        keepalive: useKeepalive,
+      });
+      if (res.status === 401) {
+        canEditRef.current = false;
+        for (const k of keysToSend) dirtyKeysRef.current.add(k);
+        if (sendTrash) dirtyTrashRef.current = true;
+        setSyncState("unauthorized");
+      } else if (!res.ok) {
+        for (const k of keysToSend) dirtyKeysRef.current.add(k);
+        if (sendTrash) dirtyTrashRef.current = true;
+        setSyncState("error");
+      } else {
+        const j = await res.json();
+        if (j.success) {
+          lastVersionRef.current = j.version;
+          if (
+            !hasPendingTimerRef.current &&
+            dirtyKeysRef.current.size === 0 &&
+            !dirtyTrashRef.current
+          ) {
+            setSyncState("saved");
+          }
+          if (!isAdminPortalContext()) {
+            const fullPayload: Record<string, unknown> = {};
+            for (const k of PUBLIC_SYNC_KEYS) fullPayload[k] = latestRef.current[k];
+            void frontendCache.set("cms:snapshot", fullPayload, {
+              version: j.version,
+              ttlMs: 30_000,
+              swrMs: 7 * 24 * 60 * 60 * 1000,
+              persistToIdb: true,
+            });
+          }
+          notifyServiceWorkerInvalidateCms();
+          try { channelRef.current?.postMessage("changed"); } catch {}
+        } else {
+          for (const k of keysToSend) dirtyKeysRef.current.add(k);
+          if (sendTrash) dirtyTrashRef.current = true;
+          setSyncState("error");
+        }
+      }
+    } catch {
+      for (const k of keysToSend) dirtyKeysRef.current.add(k);
+      if (sendTrash) dirtyTrashRef.current = true;
+      setSyncState("error");
+    } finally {
+      inFlightPushCountRef.current = Math.max(0, inFlightPushCountRef.current - 1);
+      if (
+        (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) &&
+        !hasPendingTimerRef.current &&
+        canEditRef.current
+      ) {
+        schedulePush();
+      }
+    }
+  };
 
   const schedulePush = () => {
     if (!canEditRef.current) {
       setSyncState("unauthorized");
       return;
     }
-    pendingPushRef.current = true;
+    hasPendingTimerRef.current = true;
     setSyncState("saving");
     if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = setTimeout(async () => {
-      const payload: Record<string, unknown> = {};
-      for (const k of PUBLIC_SYNC_KEYS) payload[k] = latestRef.current[k];
-      try {
-        const res = await secureFetch("/api/cms", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            data: payload,
-            trash: latestRef.current.trash || [],
-            trashRetentionDays: latestRef.current.trashRetentionDays || 30,
-          }),
-        });
-        if (res.status === 401) {
-          canEditRef.current = false;
-          setSyncState("unauthorized");
-        } else {
-          const j = await res.json();
-          if (j.success) {
-            lastVersionRef.current = j.version;
-            setSyncState("saved");
-            if (!isAdminPortalContext()) {
-              void frontendCache.set("cms:snapshot", payload, {
-                version: j.version,
-                ttlMs: 30_000,
-                swrMs: 7 * 24 * 60 * 60 * 1000,
-                persistToIdb: true,
-              });
-            }
-            notifyServiceWorkerInvalidateCms();
-            try { channelRef.current?.postMessage("changed"); } catch {}
-          } else {
-            setSyncState("error");
-          }
-        }
-      } catch {
-        setSyncState("error");
-      } finally {
-        pendingPushRef.current = false;
-      }
-    }, 500);
+    pushTimerRef.current = setTimeout(() => {
+      pushTimerRef.current = null;
+      hasPendingTimerRef.current = false;
+      void executePush(false);
+    }, 350);
   };
 
   const saveAll = (data: {
@@ -1019,28 +1087,43 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     try {
       const base = latestRef.current;
       const current = {
-        brand: data.brand || base.brand,
-        contact: data.contact || base.contact,
-        socials: data.socials || base.socials,
-        tournaments: data.tournaments || base.tournaments,
-        circuitTournaments: data.circuitTournaments || base.circuitTournaments,
-        notices: data.notices || base.notices,
-        leadership: data.leadership || base.leadership,
-        resources: data.resources || base.resources,
-        users: data.users || base.users,
-        currentUser: data.currentUser || base.currentUser,
-        formFields: data.formFields || base.formFields,
-        tournamentForms: data.tournamentForms || base.tournamentForms,
-        securityLogs: data.securityLogs || base.securityLogs,
-        integrations: data.integrations || base.integrations,
-        trash: data.trash ?? base.trash,
-        trashRetentionDays: data.trashRetentionDays ?? base.trashRetentionDays,
+        brand: data.brand !== undefined ? data.brand : base.brand,
+        contact: data.contact !== undefined ? data.contact : base.contact,
+        socials: data.socials !== undefined ? data.socials : base.socials,
+        tournaments: data.tournaments !== undefined ? data.tournaments : base.tournaments,
+        circuitTournaments: data.circuitTournaments !== undefined ? data.circuitTournaments : base.circuitTournaments,
+        notices: data.notices !== undefined ? data.notices : base.notices,
+        leadership: data.leadership !== undefined ? data.leadership : base.leadership,
+        resources: data.resources !== undefined ? data.resources : base.resources,
+        users: data.users !== undefined ? data.users : base.users,
+        currentUser: data.currentUser !== undefined ? data.currentUser : base.currentUser,
+        formFields: data.formFields !== undefined ? data.formFields : base.formFields,
+        tournamentForms: data.tournamentForms !== undefined ? data.tournamentForms : base.tournamentForms,
+        securityLogs: data.securityLogs !== undefined ? data.securityLogs : base.securityLogs,
+        integrations: data.integrations !== undefined ? data.integrations : base.integrations,
+        trash: data.trash !== undefined ? data.trash : base.trash,
+        trashRetentionDays: data.trashRetentionDays !== undefined ? data.trashRetentionDays : base.trashRetentionDays,
       };
       latestRef.current = current;
       if (!isAdminPortalContext()) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
       }
-      schedulePush();
+
+      let hasPublicOrTrashChange = false;
+      for (const k of PUBLIC_SYNC_KEYS) {
+        if ((data as Record<string, unknown>)[k] !== undefined) {
+          dirtyKeysRef.current.add(k);
+          hasPublicOrTrashChange = true;
+        }
+      }
+      if (data.trash !== undefined || data.trashRetentionDays !== undefined) {
+        dirtyTrashRef.current = true;
+        hasPublicOrTrashChange = true;
+      }
+
+      if (hasPublicOrTrashChange) {
+        schedulePush();
+      }
     } catch (e) {
       console.warn("Failed to persist CMS data to localStorage:", e);
     }
@@ -1534,7 +1617,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         };
         setCurrentUser(hydratedUser);
         saveAll({ currentUser: hydratedUser });
-        void syncRef.current();
+        await syncRef.current();
         addSecurityLog({
           event: "LOGIN_SUCCESS",
           ipAddress: "127.0.0.1",
@@ -1638,27 +1721,26 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    setTournamentForms((prev) => {
-      const updated = [created, ...prev];
-      saveAll({ tournamentForms: updated });
-      return updated;
-    });
+    const prevForms = (latestRef.current.tournamentForms as TournamentFormDocument[]) || tournamentForms;
+    const updated = [created, ...prevForms];
+    setTournamentForms(updated);
+    saveAll({ tournamentForms: updated });
     return created;
   };
 
   const updateTournamentForm = (id: string, patch: Partial<TournamentFormDocument>) => {
     const nowIso = new Date().toISOString();
-    setTournamentForms((prev) => {
-      const updated = prev.map((f) =>
-        f.id === id ? { ...f, ...patch, updatedAt: nowIso } : f
-      );
-      saveAll({ tournamentForms: updated });
-      return updated;
-    });
+    const prevForms = (latestRef.current.tournamentForms as TournamentFormDocument[]) || tournamentForms;
+    const updated = prevForms.map((f) =>
+      f.id === id ? { ...f, ...patch, updatedAt: nowIso } : f
+    );
+    setTournamentForms(updated);
+    saveAll({ tournamentForms: updated });
   };
 
   const duplicateTournamentForm = (id: string): TournamentFormDocument | null => {
-    const src = tournamentForms.find((f) => f.id === id);
+    const prevForms = (latestRef.current.tournamentForms as TournamentFormDocument[]) || tournamentForms;
+    const src = prevForms.find((f) => f.id === id);
     if (!src) return null;
     const nowIso = new Date().toISOString();
     const copy: TournamentFormDocument = {
@@ -1678,22 +1760,31 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    setTournamentForms((prev) => {
-      const updated = [copy, ...prev];
-      saveAll({ tournamentForms: updated });
-      return updated;
-    });
+    const updated = [copy, ...prevForms];
+    setTournamentForms(updated);
+    saveAll({ tournamentForms: updated });
     return copy;
   };
 
   const deleteTournamentForm = (id: string) => {
-    setTournamentForms((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("tournamentForm", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prevForms = (latestRef.current.tournamentForms as TournamentFormDocument[]) || tournamentForms;
+    const target = prevForms.find((item) => item.id === id);
+    const updated = prevForms.filter((item) => item.id !== id);
+    setTournamentForms(updated);
+    if (target) {
+      const entry: TrashEntry = {
+        id: `trash-tournamentForm-${target.id || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        entityType: "tournamentForm",
+        item: target,
+        deletedAt: Date.now(),
+        deletedBy: latestRef.current.currentUser?.name || "Admin",
+      };
+      const nextTrash = [entry, ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ tournamentForms: updated, trash: nextTrash });
+    } else {
       saveAll({ tournamentForms: updated });
-      return updated;
-    });
+    }
   };
 
   const setTrashRetentionDays = (days: number) => {
