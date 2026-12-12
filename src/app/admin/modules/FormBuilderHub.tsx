@@ -1,0 +1,667 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Plus,
+  ArrowLeft,
+  Eye,
+  Copy,
+  Trash2,
+  Edit3,
+  CheckCircle2,
+  FileText,
+  Globe,
+  FileEdit,
+  Link2,
+} from "lucide-react";
+import LiquidInkHeading from "@/components/LiquidInkHeading";
+import PreRegisterModal from "@/components/PreRegisterModal";
+import { useCMS } from "@/context/CMSContext";
+import {
+  EventFormPhase,
+  TournamentFormDocument,
+  createBlankTournamentForm,
+  createDefaultPreRegForm,
+  createDefaultSlotConfirmationForm,
+  createDefaultAdjudicatorForm,
+} from "@/content/siteContent";
+import { AdminExpandableSearch, AdminViewsBar } from "../components/AdminPolish";
+import PreRegFormBuilder from "./PreRegFormBuilder";
+import { TrashSection } from "./TrashManager";
+
+interface FormBuilderHubProps {
+  notify: (msg: string) => void;
+}
+
+const KIND_LABELS: Record<EventFormPhase, string> = {
+  pre_registration: "Pre-Registration",
+  slot_confirmation: "Slot Confirmation",
+  adjudicator: "Adjudicator",
+  custom: "Custom",
+};
+
+function buildFormLink(formId: string): string {
+  const path = `/events?form=${encodeURIComponent(formId)}`;
+  if (typeof window === "undefined") return path;
+  const { protocol, hostname, port } = window.location;
+  const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
+  const portPart = port ? `:${port}` : "";
+  return `${protocol}//${publicHost}${portPart}${path}`;
+}
+
+const TEMPLATE_CARDS: {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: EventFormPhase;
+  accent: string;
+  isBlank?: boolean;
+  build: () => ReturnType<typeof createBlankTournamentForm>;
+}[] = [
+  {
+    id: "tpl-blank",
+    title: "Blank Form",
+    subtitle: "Start from scratch",
+    kind: "custom",
+    accent: "#4374DA",
+    isBlank: true,
+    build: createBlankTournamentForm,
+  },
+  {
+    id: "tpl-prereg",
+    title: "Pre-Registration Form",
+    subtitle: "3v3 Team & Speakers",
+    kind: "pre_registration",
+    accent: "#4374DA",
+    build: () => createDefaultPreRegForm(),
+  },
+  {
+    id: "tpl-slot",
+    title: "Slot Confirmation & Payment",
+    subtitle: "bKash / Nagad / Receipt",
+    kind: "slot_confirmation",
+    accent: "#059669",
+    build: () => createDefaultSlotConfirmationForm(),
+  },
+  {
+    id: "tpl-adj",
+    title: "Adjudicator Information Form",
+    subtitle: "CA / DCA / Invited / IA",
+    kind: "adjudicator",
+    accent: "#4F46E5",
+    build: () => createDefaultAdjudicatorForm(),
+  },
+];
+
+export function FormBuilderHub({ notify }: FormBuilderHubProps) {
+  const cms = useCMS();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [viewTab, setViewTab] = useState<"all" | "published" | "draft" | "trash">("all");
+  const [kindFilter, setKindFilter] = useState<EventFormPhase | "all">("all");
+  const [search, setSearch] = useState("");
+  const [previewDoc, setPreviewDoc] = useState<TournamentFormDocument | null>(null);
+
+  const editingForm = useMemo(
+    () => cms.tournamentForms.find((f) => f.id === editingId) || null,
+    [cms.tournamentForms, editingId]
+  );
+
+  // Map formId -> connected BDS tournaments
+  const connectionsByFormId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const t of cms.tournaments) {
+      const ids = new Set<string>();
+      if (t.activeFormId) ids.add(t.activeFormId);
+      if (Array.isArray(t.attachedFormIds)) {
+        for (const aid of t.attachedFormIds) {
+          if (aid) ids.add(aid);
+        }
+      }
+      for (const fid of ids) {
+        const list = map.get(fid) || [];
+        list.push(t.title);
+        map.set(fid, list);
+      }
+    }
+    return map;
+  }, [cms.tournaments]);
+
+  const counts = useMemo(() => {
+    const all = cms.tournamentForms.length;
+    const published = cms.tournamentForms.filter((f) => f.status === "published").length;
+    const draft = cms.tournamentForms.filter((f) => f.status === "draft").length;
+    const trash = cms.trash.filter((t) => t.entityType === "tournamentForm").length;
+    return { all, published, draft, trash };
+  }, [cms.tournamentForms, cms.trash]);
+
+  const filteredForms = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return cms.tournamentForms.filter((f) => {
+      if (viewTab === "published" && f.status !== "published") return false;
+      if (viewTab === "draft" && f.status !== "draft") return false;
+      if (kindFilter !== "all" && f.kind !== kindFilter) return false;
+      if (q) {
+        const hay = `${f.name} ${f.config.title} ${KIND_LABELS[f.kind]}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [cms.tournamentForms, viewTab, kindFilter, search]);
+
+  const handleCreateFromTemplate = (tpl: (typeof TEMPLATE_CARDS)[number]) => {
+    const config = tpl.build();
+    const created = cms.addTournamentForm({
+      name: tpl.isBlank ? "Untitled Form" : tpl.title,
+      kind: tpl.kind,
+      status: "draft",
+      config,
+    });
+    setEditingId(created.id);
+    notify(`Created "${created.name}" as a draft.`);
+  };
+
+  if (editingForm) {
+    const connectedTo = connectionsByFormId.get(editingForm.id) || [];
+    const isPublished = editingForm.status === "published";
+
+    return (
+      <div className="wp-wrap">
+        {/* Sticky Editor Toolbar */}
+        <div
+          className="sticky top-2 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)] shadow-sm"
+        >
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+            <button
+              type="button"
+              className="wp-btn"
+              onClick={() => setEditingId(null)}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Forms</span>
+            </button>
+
+            <input
+              type="text"
+              aria-label="Form name"
+              value={editingForm.config.title || editingForm.name}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                cms.updateTournamentForm(editingForm.id, {
+                  name: nextVal,
+                  config: { ...editingForm.config, title: nextVal },
+                });
+              }}
+              placeholder="Form title..."
+              className="font-semibold text-sm px-3 py-2 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-surface)] w-full sm:w-auto sm:min-w-[220px]"
+            />
+
+            <select
+              aria-label="Form category"
+              value={editingForm.kind}
+              onChange={(e) =>
+                cms.updateTournamentForm(editingForm.id, { kind: e.target.value as EventFormPhase })
+              }
+              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-surface)]"
+            >
+              <option value="pre_registration">Pre-Registration</option>
+              <option value="slot_confirmation">Slot Confirmation</option>
+              <option value="adjudicator">Adjudicator</option>
+              <option value="custom">Custom</option>
+            </select>
+
+            <span
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                isPublished
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              {isPublished ? "Published" : "Draft"}
+            </span>
+
+            {connectedTo.length > 0 && (
+              <span
+                className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 inline-flex items-center gap-1"
+                title={`Live on: ${connectedTo.join(", ")}`}
+              >
+                <Link2 className="w-3 h-3" />
+                Live on {connectedTo.length} {connectedTo.length === 1 ? "event" : "events"}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              className="wp-btn"
+              onClick={() => {
+                const link = buildFormLink(editingForm.id);
+                navigator.clipboard
+                  ?.writeText(link)
+                  .then(() => notify("Form link copied! Paste it in a BDS Tournament to connect."))
+                  .catch(() => {});
+              }}
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              <span>Copy Form Link</span>
+            </button>
+
+            <button
+              type="button"
+              className="wp-btn"
+              onClick={() => setPreviewDoc(editingForm)}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview</span>
+            </button>
+
+            <button
+              type="button"
+              className={`wp-btn ${isPublished ? "" : "wp-btn-primary"}`}
+              onClick={() => {
+                const nextStatus = isPublished ? "draft" : "published";
+                cms.updateTournamentForm(editingForm.id, { status: nextStatus });
+                notify(
+                  nextStatus === "published"
+                    ? `"${editingForm.name}" published! You can now select it in BDS Tournaments.`
+                    : `"${editingForm.name}" moved to Drafts.`
+                );
+              }}
+            >
+              {isPublished ? (
+                <>
+                  <FileEdit className="w-3.5 h-3.5" />
+                  <span>Move to Draft</span>
+                </>
+              ) : (
+                <>
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Publish Form</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <PreRegFormBuilder
+          value={editingForm.config}
+          onChange={(nextConfig) =>
+            cms.updateTournamentForm(editingForm.id, {
+              name: nextConfig.title,
+              config: nextConfig,
+            })
+          }
+          hidePresets
+        />
+
+        {previewDoc && (
+          <PreRegisterModal
+            isOpen={true}
+            tournamentTitle={previewDoc.name}
+            forcedFormConfig={previewDoc.config}
+            forcedFormKind={previewDoc.kind}
+            previewOnly
+            onClose={() => setPreviewDoc(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="wp-wrap">
+      {/* Header */}
+      <div className="wp-head">
+        <div>
+          <LiquidInkHeading
+            as="h1"
+            text="Form Builder"
+            segments={["Form", "Builder"]}
+            className="wp-h1"
+            delayMs={40}
+            staggerMs={110}
+          />
+        </div>
+      </div>
+
+      {/* Google Forms-Style Template Gallery */}
+      <section className="p-4 sm:p-6 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-surface)] space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wp-muted)]">
+            Start a new form
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+          {TEMPLATE_CARDS.map((tpl) => (
+            <div
+              key={tpl.id}
+              onClick={() => handleCreateFromTemplate(tpl)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleCreateFromTemplate(tpl);
+                }
+              }}
+              className="group text-left rounded-xl border border-[var(--wp-line)] bg-[var(--wp-card)] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] cursor-pointer flex flex-col justify-between"
+            >
+              {/* Miniature Form Preview */}
+              <div
+                className="h-28 p-2.5 flex flex-col justify-between relative bg-slate-50/70 dark:bg-slate-900/40"
+                style={{
+                  borderTop: `4px solid ${tpl.accent}`,
+                }}
+              >
+                {tpl.isBlank ? (
+                  <div className="m-auto w-10 h-10 rounded-full bg-[var(--wp-blue)]/10 text-[var(--wp-blue)] flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Plus className="w-5 h-5" />
+                  </div>
+                ) : (
+                  <div className="h-full w-full rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)] p-2 flex flex-col justify-between overflow-hidden shadow-2xs">
+                    <div className="text-[9px] font-bold truncate" style={{ color: tpl.accent }}>
+                      {tpl.title}
+                    </div>
+                    {tpl.kind === "pre_registration" && (
+                      <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                        <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Name</div>
+                        <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] flex items-center justify-between">
+                          <span>Category / Division</span>
+                          <span>▾</span>
+                        </div>
+                        <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Leader</div>
+                      </div>
+                    )}
+                    {tpl.kind === "slot_confirmation" && (
+                      <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                        <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Reference Code</div>
+                        <div className="flex items-center gap-2 px-0.5">
+                          <span>● bKash</span>
+                          <span>○ Nagad</span>
+                        </div>
+                        <div className="px-1.5 py-0.5 rounded border border-dashed border-[var(--wp-line)] text-center truncate">
+                          Upload Receipt
+                        </div>
+                      </div>
+                    )}
+                    {tpl.kind === "adjudicator" && (
+                      <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <span>● Core</span>
+                          <span>○ Deputy Core</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 truncate">
+                          <span>○ Invited</span>
+                          <span>○ Independent</span>
+                        </div>
+                        <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Full Name (for Tab)</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 border-t border-[var(--wp-line)] flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[var(--wp-text)] truncate">
+                    {tpl.title}
+                  </div>
+                  <div className="text-[11px] text-[var(--wp-muted)] truncate mt-0.5">
+                    {tpl.subtitle}
+                  </div>
+                </div>
+                {!tpl.isBlank && (
+                  <button
+                    type="button"
+                    className="wp-btn shrink-0"
+                    style={{ padding: "4px 8px", fontSize: "11px" }}
+                    title={`Preview ${tpl.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const nowIso = new Date().toISOString();
+                      setPreviewDoc({
+                        id: tpl.id,
+                        name: tpl.title,
+                        kind: tpl.kind,
+                        status: "draft",
+                        config: tpl.build(),
+                        createdAt: nowIso,
+                        updatedAt: nowIso,
+                      });
+                    }}
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span>Preview</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Your Forms Section */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <AdminViewsBar
+            variant="pill"
+            current={viewTab}
+            onChange={(v) => setViewTab(v as typeof viewTab)}
+            views={[
+              { id: "all", label: "All Forms", count: counts.all },
+              { id: "published", label: "Published", count: counts.published },
+              { id: "draft", label: "Drafts", count: counts.draft },
+              { id: "trash", label: "Trash", count: counts.trash },
+            ]}
+          />
+
+          {viewTab !== "trash" && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                aria-label="Filter by form type"
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value as EventFormPhase | "all")}
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)]"
+              >
+                <option value="all">All Types</option>
+                <option value="pre_registration">Pre-Registration</option>
+                <option value="slot_confirmation">Slot Confirmation</option>
+                <option value="adjudicator">Adjudicator</option>
+                <option value="custom">Custom</option>
+              </select>
+
+              <AdminExpandableSearch
+                value={search}
+                onChange={setSearch}
+                placeholder="Search forms..."
+                ariaLabel="Search forms"
+              />
+            </div>
+          )}
+        </div>
+
+        {viewTab === "trash" ? (
+          <TrashSection entityType="tournamentForm" notify={notify} />
+        ) : filteredForms.length === 0 ? (
+          <div className="p-10 text-center rounded-2xl border border-dashed border-[var(--wp-line)] bg-[var(--wp-card)] space-y-2">
+            <FileText className="w-8 h-8 mx-auto text-[var(--wp-muted)] opacity-60" />
+            <p className="text-sm font-semibold text-[var(--wp-text)]">
+              No forms found
+            </p>
+            <p className="text-xs text-[var(--wp-muted)]">
+              Click any template above to create your first BDS Tournament form.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            {filteredForms.map((doc) => {
+              const accent = doc.config.accentColor || "#4374DA";
+              const connectedTo = connectionsByFormId.get(doc.id) || [];
+              const isPublished = doc.status === "published";
+
+              return (
+                <div
+                  key={doc.id}
+                  className="rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)] overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  {/* Card Top Preview */}
+                  <div
+                    onClick={() => setEditingId(doc.id)}
+                    className="cursor-pointer"
+                  >
+                    {doc.config.headerImageUrl ? (
+                      <div className="h-24 overflow-hidden border-b border-[var(--wp-line)]">
+                        <img
+                          src={doc.config.headerImageUrl}
+                          alt={doc.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        className="h-14 px-4 flex items-center justify-between"
+                        style={{
+                          borderTop: `4px solid ${accent}`,
+                          background: `linear-gradient(135deg, ${accent}14 0%, transparent 100%)`,
+                        }}
+                      >
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                          style={{ background: `${accent}1A`, color: accent }}
+                        >
+                          {KIND_LABELS[doc.kind]}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            isPublished
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          {isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <h3 className="text-sm font-bold text-[var(--wp-text)] truncate">
+                        {doc.config.title || doc.name || "Untitled Form"}
+                      </h3>
+                      <p className="text-xs text-[var(--wp-muted)]">
+                        {doc.config.fields.length}{" "}
+                        {doc.config.fields.length === 1 ? "question" : "questions"} · Updated{" "}
+                        {new Date(doc.updatedAt).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
+                      </p>
+
+                      {connectedTo.length > 0 && (
+                        <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 truncate">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            Connected: {connectedTo.join(", ")}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card Actions */}
+                  <div className="px-4 py-3 border-t border-[var(--wp-line)] bg-[var(--wp-surface)] flex items-center justify-between gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => setEditingId(doc.id)}
+                        title="Edit form"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => setPreviewDoc(doc)}
+                        title="Preview form"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => {
+                          const link = buildFormLink(doc.id);
+                          navigator.clipboard
+                            ?.writeText(link)
+                            .then(() => notify("Form link copied! Paste it in a BDS Tournament to connect."))
+                            .catch(() => {});
+                        }}
+                        title="Copy form link"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => {
+                          const copy = cms.duplicateTournamentForm(doc.id);
+                          if (copy) notify(`Duplicated "${doc.name}" as draft.`);
+                        }}
+                        title="Duplicate form"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => {
+                          const nextStatus = isPublished ? "draft" : "published";
+                          cms.updateTournamentForm(doc.id, { status: nextStatus });
+                          notify(
+                            nextStatus === "published"
+                              ? `"${doc.name}" published!`
+                              : `"${doc.name}" moved to Drafts.`
+                          );
+                        }}
+                      >
+                        {isPublished ? "Unpublish" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        className="wp-btn"
+                        onClick={() => {
+                          cms.deleteTournamentForm(doc.id);
+                          notify(`Moved "${doc.name}" to Trash.`);
+                        }}
+                        title="Move to Trash"
+                        style={{ color: "var(--wp-red, #B42318)" }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {previewDoc && (
+        <PreRegisterModal
+          isOpen={true}
+          tournamentTitle={previewDoc.name}
+          forcedFormConfig={previewDoc.config}
+          forcedFormKind={previewDoc.kind}
+          previewOnly
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
+    </div>
+  );
+}

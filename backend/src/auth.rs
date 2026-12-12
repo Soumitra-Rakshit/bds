@@ -31,6 +31,8 @@ type HmacSha256 = Hmac<Sha256>;
 const PBKDF2_ITERATIONS: u32 = 210_000;
 const SESSION_TTL_MS: i64 = 12 * 60 * 60 * 1000;
 const SESSION_TTL_SECS: i64 = 12 * 60 * 60;
+const REMEMBER_ME_TTL_SECS: i64 = 30 * 24 * 60 * 60;
+const REMEMBER_ME_TTL_MS: i64 = REMEMBER_ME_TTL_SECS * 1000;
 const LOGIN_MAX_ATTEMPTS: u32 = 5;
 const LOGIN_LOCKOUT_MS: i64 = 15 * 60 * 1000;
 const RESET_TTL_MS: i64 = 10 * 60 * 1000;
@@ -294,6 +296,7 @@ pub fn create_session_token(
     session_secret: &str,
     client_ip: &str,
     user_agent: &str,
+    ttl_ms: i64,
 ) -> String {
     let payload = SessionPayload {
         user_id: user.id.clone(),
@@ -302,7 +305,7 @@ pub fn create_session_token(
         jti: random_hex(16),
         ip_hash: hash_binding(client_ip, session_secret),
         ua_hash: hash_binding(user_agent, session_secret),
-        exp: now_millis() + SESSION_TTL_MS,
+        exp: now_millis() + ttl_ms,
     };
     let json = serde_json::to_vec(&payload).unwrap_or_default();
     let data = URL_SAFE_NO_PAD.encode(json);
@@ -424,6 +427,8 @@ pub async fn get_csrf(State(state): State<Arc<AppState>>) -> Response {
 struct LoginRequest {
     identifier: Option<String>,
     password: Option<String>,
+    #[serde(default, alias = "rememberMe")]
+    remember_me: bool,
 }
 
 pub async fn login(
@@ -585,16 +590,18 @@ pub async fn login(
     clear_bucket(&state.auth_state.id_rate_limits, &clean_id).await;
 
     let ua = extract_ua(&headers);
-    let token = create_session_token(&user, &state.auth_state.session_secret, &ip, ua);
+    let ttl_secs = if req.remember_me { REMEMBER_ME_TTL_SECS } else { SESSION_TTL_SECS };
+    let ttl_ms = if req.remember_me { REMEMBER_ME_TTL_MS } else { SESSION_TTL_MS };
+    let token = create_session_token(&user, &state.auth_state.session_secret, &ip, ua, ttl_ms);
     let session_cookie = build_session_cookie_header(
         &token,
-        SESSION_TTL_SECS,
+        ttl_secs,
         state.auth_state.cookie_secure,
     );
     let csrf_token = issue_csrf_token(&state.security_state.csrf_secret);
     let csrf_cookie = build_csrf_cookie_header(
         &csrf_token,
-        SESSION_TTL_SECS,
+        ttl_secs,
         state.auth_state.cookie_secure,
     );
 

@@ -12,6 +12,7 @@ import {
 import BlurUpImage from "@/components/BlurUpImage";
 import EventPhotoLightbox from "@/components/EventPhotoLightbox";
 import { haptics } from "@/lib/haptics";
+import { useCMS } from "@/context/CMSContext";
 import {
   Calendar,
   MapPin,
@@ -89,6 +90,7 @@ export default function TournamentSwipeDeck({
   onOpenPreRegister,
   showControls = true,
 }: TournamentSwipeDeckProps) {
+  const { tournamentForms } = useCMS();
   const [activeIndex, setActiveIndex] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -534,7 +536,7 @@ export default function TournamentSwipeDeck({
                         rel="noopener noreferrer"
                         className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
                       >
-                        <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                        <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </a>
                     ) : (
@@ -543,7 +545,7 @@ export default function TournamentSwipeDeck({
                         onClick={() => onOpenPreRegister(tournament.title)}
                         className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
                       >
-                        <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                        <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </button>
                     )
@@ -656,7 +658,7 @@ export default function TournamentSwipeDeck({
                             rel="noopener noreferrer"
                             className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
                           >
-                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                           </a>
                         ) : (
@@ -665,7 +667,7 @@ export default function TournamentSwipeDeck({
                             onClick={() => onOpenPreRegister(tournament.title)}
                             className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
                           >
-                            <span>{getActiveEventForm(tournament as any).ctaLabel}</span>
+                            <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                           </button>
                         )

@@ -15,6 +15,7 @@ import {
   getTournamentCategories,
 } from "@/content/siteContent";
 import { submitRegistration, RegistrationRecord } from "@/lib/supabase";
+import { useCMS } from "@/context/CMSContext";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 import { haptics } from "@/lib/haptics";
 import { useSheetSwipe } from "@/lib/useSheetSwipe";
@@ -24,6 +25,10 @@ interface PreRegisterModalProps {
   tournament?: TournamentItem | null;
   tournamentTitle: string;
   forcedPhase?: EventFormPhase | null;
+  forcedFormId?: string | null;
+  forcedFormConfig?: PreRegFormConfig | null;
+  forcedFormKind?: EventFormPhase | null;
+  previewOnly?: boolean;
   onClose: () => void;
 }
 
@@ -50,8 +55,13 @@ export default function PreRegisterModal({
   tournament,
   tournamentTitle,
   forcedPhase,
+  forcedFormId,
+  forcedFormConfig,
+  forcedFormKind,
+  previewOnly = false,
   onClose,
 }: PreRegisterModalProps) {
+  const { tournamentForms } = useCMS();
   const [mounted, setMounted] = useState(false);
   const [isRendered, setIsRendered] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -68,7 +78,24 @@ export default function PreRegisterModal({
 
   const sheetSwipe = useSheetSwipe(onClose, 1024);
 
-  const { phase: resolvedPhase, config: formConfig } = useMemo(() => {
+  const { phase: resolvedPhase, config: formConfig, formId: resolvedFormId } = useMemo(() => {
+    if (forcedFormConfig) {
+      return {
+        phase: (forcedFormKind || "custom") as EventFormPhase,
+        config: forcedFormConfig,
+        formId: forcedFormId || undefined,
+      };
+    }
+    if (forcedFormId && Array.isArray(tournamentForms)) {
+      const matched = tournamentForms.find((f) => f.id === forcedFormId);
+      if (matched) {
+        return {
+          phase: matched.kind,
+          config: matched.config,
+          formId: matched.id,
+        };
+      }
+    }
     if (forcedPhase === "slot_confirmation") {
       const cats = tournament ? getTournamentCategories(tournament) : undefined;
       return {
@@ -76,6 +103,7 @@ export default function PreRegisterModal({
         config: tournament?.slotConfirmationForm?.fields
           ? tournament.slotConfirmationForm
           : createDefaultSlotConfirmationForm(cats),
+        formId: undefined,
       };
     }
     if (forcedPhase === "pre_registration") {
@@ -85,10 +113,11 @@ export default function PreRegisterModal({
         config: tournament?.preRegForm?.fields
           ? tournament.preRegForm
           : createDefaultPreRegForm(cats),
+        formId: undefined,
       };
     }
-    return getActiveEventForm(tournament);
-  }, [tournament, forcedPhase]);
+    return getActiveEventForm(tournament, tournamentForms);
+  }, [tournament, forcedPhase, forcedFormId, forcedFormConfig, forcedFormKind, tournamentForms]);
 
   const accentColor = formConfig.accentColor || "#4374DA";
 
@@ -399,13 +428,20 @@ export default function PreRegisterModal({
     const divisionField = activeFields.find((f) => f.key === "division");
     const defaultDivision = divisionField?.options?.[0] || "Open";
 
+    const adjRole = getStd("adjudicatorRole");
+    const leaderName = getStd("teamLeaderName");
+    const resolvedTeamName =
+      getStd("teamName") ||
+      (adjRole && leaderName ? `${leaderName} (${adjRole})` : leaderName);
+
     const newRecord: Omit<RegistrationRecord, "id" | "created_at"> = {
       reference_code: refCode,
       tournament_id: tournament?.id,
       tournament_title: tournament?.title || tournamentTitle,
+      form_id: resolvedFormId,
       form_title: formConfig.title || "Pre-Registration Form",
       form_phase: resolvedPhase,
-      team_name: getStd("teamName"),
+      team_name: resolvedTeamName,
       institution: getStd("institution"),
       division: getStd("division", defaultDivision),
       team_leader_name: getStd("teamLeaderName"),
@@ -418,6 +454,13 @@ export default function PreRegisterModal({
       custom_answers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
       status: "Pending Verification",
     };
+
+    if (previewOnly) {
+      setSubmitting(false);
+      setSubmittedRecord({ ...newRecord, reference_code: refCode });
+      haptics.success();
+      return;
+    }
 
     try {
       const res = await submitRegistration(newRecord);

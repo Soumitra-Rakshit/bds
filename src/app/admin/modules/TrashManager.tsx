@@ -17,6 +17,7 @@ const ENTITY_LABELS: Record<TrashEntityType, string> = {
   registration: "Pre-Registration",
   inquiry: "Inquiry",
   formField: "Form Field",
+  tournamentForm: "Tournament Form",
   user: "Admin User",
 };
 
@@ -89,6 +90,12 @@ export function getTrashItemMeta(entry: TrashEntry): { title: string; subtitle: 
       return {
         title: it.subject || it.fullName || "Public Inquiry",
         subtitle: [it.fullName, it.email].filter(Boolean).join(" · ") || "Inquiry",
+        typeLabel,
+      };
+    case "tournamentForm":
+      return {
+        title: it.name || it.config?.title || "Untitled Form",
+        subtitle: [it.status === "published" ? "Published" : "Draft", it.kind].filter(Boolean).join(" · ") || "Tournament Form",
         typeLabel,
       };
     case "formField":

@@ -41,10 +41,11 @@ const ENV_PATH = [CARGO_BIN, MINGW_BIN, process.env.PATH || ""]
 const RUST_PORT = parseInt(process.env.RUST_BACKEND_PORT || "8080", 10);
 const NEXT_PORT = parseInt(process.env.PORT || "3000", 10);
 
+const TARGET_PROFILE = IS_PROD ? "release" : "debug";
 const RELEASE_BIN = path.join(
   BACKEND_DIR,
   "target",
-  "release",
+  TARGET_PROFILE,
   IS_WIN ? "bds-backend.exe" : "bds-backend"
 );
 
@@ -168,14 +169,17 @@ async function main() {
   });
 
   let crashHistory = [];
+  let rebuildingRust = false;
+  let rustWatcher = null;
+  let watchTimer = null;
 
   function spawnRustDirect() {
     if (shuttingDown) return;
     if (!fs.existsSync(RELEASE_BIN)) {
-      console.error(`[HYBRID] Release binary not found: ${RELEASE_BIN}`);
+      console.error(`[HYBRID] Binary not found: ${RELEASE_BIN}`);
       return;
     }
-    console.log(`[HYBRID] Starting prebuilt Rust Axum backend (${path.relative(ROOT_DIR, RELEASE_BIN)})...`);
+    console.log(`[HYBRID] Starting Rust Axum backend (${path.relative(ROOT_DIR, RELEASE_BIN)})...`);
     rustChild = spawn(RELEASE_BIN, [], {
       cwd: ROOT_DIR,
       env: sharedEnv,
@@ -186,7 +190,7 @@ async function main() {
     pipePrefixed(rustChild.stderr, `[RUST :${RUST_PORT}]`, process.stderr);
 
     rustChild.on("exit", (code, signal) => {
-      if (shuttingDown) return;
+      if (shuttingDown || rebuildingRust) return;
       const now = Date.now();
       crashHistory = crashHistory.filter((t) => now - t < 15000);
       crashHistory.push(now);
@@ -199,11 +203,43 @@ async function main() {
 
       console.warn(`[HYBRID] Rust backend exited (code=${code}, signal=${signal}). Auto-restarting in 1s...`);
       setTimeout(() => {
-        if (!shuttingDown) {
+        if (!shuttingDown && !rebuildingRust) {
           spawnRustDirect();
         }
       }, 1000);
     });
+  }
+
+  async function rebuildAndRestartRust() {
+    if (shuttingDown || rebuildingRust) return;
+    rebuildingRust = true;
+    console.log("[HYBRID] Rust source changed. Rebuilding & restarting backend...");
+    try {
+      if (rustChild && !rustChild.killed) {
+        if (IS_WIN) {
+          try {
+            execSync(`taskkill /PID ${rustChild.pid} /T /F`, { stdio: "ignore" });
+          } catch {}
+        } else {
+          rustChild.kill("SIGTERM");
+        }
+        await sleep(300);
+      }
+      const cargoCmd = IS_WIN ? "cargo.exe" : "cargo";
+      execSync(`"${cargoCmd}" build --manifest-path "${path.join(BACKEND_DIR, "Cargo.toml")}"`, {
+        cwd: ROOT_DIR,
+        env: sharedEnv,
+        stdio: "inherit",
+      });
+      spawnRustDirect();
+    } catch (err) {
+      console.error("[HYBRID] Rust auto-rebuild failed:", err.message);
+      if (!rustChild || rustChild.killed) {
+        spawnRustDirect();
+      }
+    } finally {
+      rebuildingRust = false;
+    }
   }
 
   const alreadyHealthy = await probeHealth(RUST_PORT);
@@ -213,10 +249,11 @@ async function main() {
     console.log(`[HYBRID] Existing Rust backend already healthy on http://127.0.0.1:${RUST_PORT}. Reusing active instance.`);
   } else {
     if (!isReleaseBinaryFresh()) {
-      console.log("[HYBRID] Building Rust Axum backend binary via cargo build --release...");
+      console.log(`[HYBRID] Building Rust Axum backend binary via cargo build${IS_PROD ? " --release" : ""}...`);
       try {
         const cargoCmd = IS_WIN ? "cargo.exe" : "cargo";
-        execSync(`"${cargoCmd}" build --release --manifest-path "${path.join(BACKEND_DIR, "Cargo.toml")}"`, {
+        const releaseFlag = IS_PROD ? " --release" : "";
+        execSync(`"${cargoCmd}" build${releaseFlag} --manifest-path "${path.join(BACKEND_DIR, "Cargo.toml")}"`, {
           cwd: ROOT_DIR,
           env: sharedEnv,
           stdio: "inherit",
@@ -232,6 +269,19 @@ async function main() {
     }
 
     spawnRustDirect();
+
+    if (!IS_PROD) {
+      const rustSrcDir = path.join(BACKEND_DIR, "src");
+      if (fs.existsSync(rustSrcDir)) {
+        rustWatcher = fs.watch(rustSrcDir, (_event, filename) => {
+          if (!filename || !filename.endsWith(".rs")) return;
+          if (watchTimer) clearTimeout(watchTimer);
+          watchTimer = setTimeout(() => {
+            void rebuildAndRestartRust();
+          }, 600);
+        });
+      }
+    }
 
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline && !shuttingDown) {

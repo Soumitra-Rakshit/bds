@@ -1,12 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use std::net::SocketAddr;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, State};
-use axum::http::header::CACHE_CONTROL;
+use axum::http::header::{CACHE_CONTROL, PRAGMA};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -29,6 +28,7 @@ pub const PUBLIC_KEYS: &[&str] = &[
     "leadership",
     "resources",
     "formFields",
+    "tournamentForms",
 ];
 
 const MAX_CMS_BODY_BYTES: usize = 6 * 1024 * 1024;
@@ -78,14 +78,8 @@ pub struct CmsSnapshot {
     pub trash_retention_days: u32,
 }
 
-struct CachedCms {
-    modified: Option<SystemTime>,
-    snap: CmsSnapshot,
-}
-
 pub struct CmsState {
     file_path: PathBuf,
-    cache: RwLock<Option<CachedCms>>,
     pub write_lock: Mutex<()>,
     submit_hits: RwLock<HashMap<String, Vec<i64>>>,
 }
@@ -94,26 +88,12 @@ impl CmsState {
     pub fn new(data_dir: &Path) -> Self {
         Self {
             file_path: data_dir.join("cms-content.json"),
-            cache: RwLock::new(None),
             write_lock: Mutex::new(()),
             submit_hits: RwLock::new(HashMap::new()),
         }
     }
 
     pub async fn read_store(&self) -> CmsSnapshot {
-        let modified = std::fs::metadata(&self.file_path)
-            .ok()
-            .and_then(|m| m.modified().ok());
-
-        if let Some(mtime) = modified {
-            let cache_guard = self.cache.read().await;
-            if let Some(cached) = cache_guard.as_ref() {
-                if cached.modified == Some(mtime) {
-                    return cached.snap.clone();
-                }
-            }
-        }
-
         let Ok(raw) = std::fs::read_to_string(&self.file_path) else {
             return CmsSnapshot::default();
         };
@@ -149,32 +129,18 @@ impl CmsState {
             .map(|d| clamp_retention_days(d as u32))
             .unwrap_or_else(default_trash_retention_days);
 
-        let snap = CmsSnapshot {
+        CmsSnapshot {
             version,
             data,
             submissions,
             trash,
             trash_retention_days,
-        };
-
-        let mut cache_guard = self.cache.write().await;
-        *cache_guard = Some(CachedCms {
-            modified,
-            snap: snap.clone(),
-        });
-
-        snap
+        }
     }
 
     pub async fn write_store(&self, snap: CmsSnapshot) -> std::io::Result<()> {
         let bytes = serde_json::to_vec(&snap).map_err(std::io::Error::other)?;
         atomic_write_json(&self.file_path, &bytes)?;
-
-        let modified = std::fs::metadata(&self.file_path)
-            .ok()
-            .and_then(|m| m.modified().ok());
-        let mut cache_guard = self.cache.write().await;
-        *cache_guard = Some(CachedCms { modified, snap });
         Ok(())
     }
 
@@ -207,7 +173,11 @@ impl CmsState {
 fn with_no_store(mut resp: Response) -> Response {
     resp.headers_mut().insert(
         CACHE_CONTROL,
-        HeaderValue::from_static("no-store, max-age=0"),
+        HeaderValue::from_static("no-store, no-cache, must-revalidate, max-age=0"),
+    );
+    resp.headers_mut().insert(
+        PRAGMA,
+        HeaderValue::from_static("no-cache"),
     );
     resp
 }
@@ -415,6 +385,7 @@ fn summarize_cms_changes(
         ("resources", "Resources"),
         ("users", "Users"),
         ("formFields", "Form Builder"),
+        ("tournamentForms", "Form Builder"),
         ("brand", "Brand Identity"),
         ("contact", "Settings"),
         ("socials", "Settings"),

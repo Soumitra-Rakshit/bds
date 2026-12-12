@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{CACHE_CONTROL, PRAGMA};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::{Deserialize, Serialize};
@@ -258,11 +259,20 @@ pub async fn get_audit_history(
         .take(limit)
         .collect();
 
-    Json(serde_json::json!({
+    let mut resp = Json(serde_json::json!({
         "success": true,
         "immutable": true,
         "totalEntries": total,
         "entries": filtered,
     }))
-    .into_response()
+    .into_response();
+    resp.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("no-store, no-cache, must-revalidate, max-age=0"),
+    );
+    resp.headers_mut().insert(
+        PRAGMA,
+        HeaderValue::from_static("no-cache"),
+    );
+    resp
 }

@@ -23,6 +23,7 @@ import {
   PreRegFormField,
   PreRegConditionOperator,
   PreRegFieldCondition,
+  FormSurfaceTheme,
   PRE_REG_FILE_TYPE_META,
   TournamentCategory,
   TOURNAMENT_CATEGORIES,
@@ -34,6 +35,7 @@ interface PreRegFormBuilderProps {
   value: PreRegFormConfig;
   eventCategories?: TournamentCategory[];
   onChange: (next: PreRegFormConfig) => void;
+  hidePresets?: boolean;
 }
 
 const ACCENT_COLORS = [
@@ -77,12 +79,14 @@ export default function PreRegFormBuilder({
   value,
   eventCategories,
   onChange,
+  hidePresets = false,
 }: PreRegFormBuilderProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [newOptionDrafts, setNewOptionDrafts] = useState<Record<string, string>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const accentColor = value.accentColor || "#4374DA";
+  const surfaceTheme: FormSurfaceTheme = value.surfaceTheme || "clean";
 
   const updateConfig = (patch: Partial<PreRegFormConfig>) => {
     onChange({ ...value, ...patch });
@@ -257,19 +261,16 @@ export default function PreRegFormBuilder({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+    <div className="flex flex-col gap-4 sm:gap-5">
       {/* Google-Forms-Style Header & Theme Card */}
       <div
+        className="p-4 sm:p-6 flex flex-col gap-4"
         style={{
-          padding: "16px",
           borderRadius: "14px",
           border: "1px solid var(--wp-line, #E6E6EA)",
           borderTop: `5px solid ${accentColor}`,
           background: "var(--wp-card, #FFFFFF)",
           boxShadow: "var(--wp-shadow-sm)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "12px",
         }}
       >
         {/* Theme Color & Header Image Row */}
@@ -292,6 +293,33 @@ export default function PreRegFormBuilder({
                 }}
               />
             ))}
+            <input
+              type="color"
+              aria-label="Custom theme color"
+              title="Custom theme color"
+              value={accentColor}
+              onChange={(e) => updateConfig({ accentColor: e.target.value })}
+              style={{
+                width: "24px",
+                height: "24px",
+                padding: 0,
+                border: "1px solid var(--wp-line, #E6E6EA)",
+                borderRadius: "999px",
+                background: "transparent",
+                cursor: "pointer",
+              }}
+            />
+            <span className="wp-hint" style={{ margin: "0 0 0 8px" }}>Surface:</span>
+            <select
+              aria-label="Form surface theme"
+              value={surfaceTheme}
+              onChange={(e) => updateConfig({ surfaceTheme: e.target.value as FormSurfaceTheme })}
+              style={{ padding: "3px 8px", fontSize: "12px", borderRadius: "6px" }}
+            >
+              <option value="clean">Clean</option>
+              <option value="tinted">Tinted</option>
+              <option value="editorial">Editorial</option>
+            </select>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -374,24 +402,26 @@ export default function PreRegFormBuilder({
       </div>
 
       {/* Quick Presets */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-        <span className="wp-hint" style={{ margin: 0 }}>Presets:</span>
-        <button type="button" className="wp-btn" onClick={() => applyTemplate("3v3")}>
-          Standard 3v3 Team
-        </button>
-        <button type="button" className="wp-btn" onClick={() => applyTemplate("2v2")}>
-          2v2 BP Team
-        </button>
-        <button type="button" className="wp-btn" onClick={() => applyTemplate("solo")}>
-          Solo / Adjudicator
-        </button>
-        <button type="button" className="wp-btn" onClick={() => applyTemplate("blank")}>
-          Blank Form
-        </button>
-      </div>
+      {!hidePresets && (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+          <span className="wp-hint" style={{ margin: 0 }}>Presets:</span>
+          <button type="button" className="wp-btn" onClick={() => applyTemplate("3v3")}>
+            Standard 3v3 Team
+          </button>
+          <button type="button" className="wp-btn" onClick={() => applyTemplate("2v2")}>
+            2v2 BP Team
+          </button>
+          <button type="button" className="wp-btn" onClick={() => applyTemplate("solo")}>
+            Solo / Adjudicator
+          </button>
+          <button type="button" className="wp-btn" onClick={() => applyTemplate("blank")}>
+            Blank Form
+          </button>
+        </div>
+      )}
 
       {/* Cards List */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div className="flex flex-col gap-3 sm:gap-3.5">
         {value.fields.map((field, index) => {
           const isActive = activeId === field.id;
           const isSection = field.type === "section";
@@ -404,8 +434,8 @@ export default function PreRegFormBuilder({
             <div
               key={field.id}
               onClick={() => setActiveId(field.id)}
+              className="p-4 sm:p-5 flex flex-col gap-3"
               style={{
-                padding: "14px",
                 borderRadius: "14px",
                 border: "1px solid var(--wp-line, #E6E6EA)",
                 borderLeft: isActive ? `4px solid ${accentColor}` : "1px solid var(--wp-line, #E6E6EA)",
@@ -413,9 +443,6 @@ export default function PreRegFormBuilder({
                 background: field.enabled ? "var(--wp-card, #FFFFFF)" : "var(--wp-surface, #F8F8F9)",
                 boxShadow: isActive ? "var(--wp-shadow-sm)" : "var(--wp-shadow-xs)",
                 opacity: field.enabled ? 1 : 0.7,
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
                 transition: "box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1)",
               }}
             >

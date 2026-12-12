@@ -193,6 +193,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     preRegisterTournamentTitle,
     preRegisterTournament,
     preRegisterForcedPhase,
+    preRegisterForcedFormId,
     openPreRegisterModal,
     closePreRegisterModal,
   } = useCMS();
@@ -206,17 +207,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const registerTarget = params.get("register")?.trim();
     if (!registerTarget) return;
     const formParam = params.get("form")?.trim();
-    const phase =
-      formParam === "slot_confirmation" || formParam === "pre_registration"
-        ? formParam
-        : undefined;
     const norm = registerTarget.toLowerCase();
     const match = tournaments.find(
       (t) => t.id.toLowerCase() === norm || t.title.toLowerCase() === norm
     );
     if (match) {
       handledDirectFormRef.current = search;
-      openPreRegisterModal(match.id, phase);
+      openPreRegisterModal(match.id, formParam || undefined);
     }
   }, [tournaments, isAdmin, openPreRegisterModal]);
 
@@ -331,6 +328,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         tournament={preRegisterTournament}
         tournamentTitle={preRegisterTournamentTitle}
         forcedPhase={preRegisterForcedPhase}
+        forcedFormId={preRegisterForcedFormId}
         onClose={closePreRegisterModal}
       />
     </div>

@@ -26,8 +26,9 @@ export interface RegistrationRecord {
   reference_code: string;
   tournament_id?: string;
   tournament_title?: string;
+  form_id?: string;
   form_title?: string;
-  form_phase?: "pre_registration" | "slot_confirmation";
+  form_phase?: "pre_registration" | "slot_confirmation" | "adjudicator" | "custom";
   team_name: string;
   institution: string;
   division: string;

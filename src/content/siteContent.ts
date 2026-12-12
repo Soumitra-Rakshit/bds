@@ -310,7 +310,9 @@ export interface PreRegFieldLogic {
   rules: PreRegFieldCondition[];
 }
 
-export type EventFormPhase = "pre_registration" | "slot_confirmation";
+export type EventFormPhase = "pre_registration" | "slot_confirmation" | "adjudicator" | "custom";
+export type TournamentFormStatus = "draft" | "published";
+export type FormSurfaceTheme = "clean" | "tinted" | "editorial";
 
 export interface PreRegFormField {
   id: string;
@@ -340,9 +342,20 @@ export interface PreRegFormConfig {
   description?: string;
   headerImageUrl?: string;
   accentColor?: string;
+  surfaceTheme?: FormSurfaceTheme;
   ctaLabel?: string;
   submitLabel?: string;
   fields: PreRegFormField[];
+}
+
+export interface TournamentFormDocument {
+  id: string;
+  name: string;
+  kind: EventFormPhase;
+  status: TournamentFormStatus;
+  config: PreRegFormConfig;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export function createDefaultPreRegForm(categories?: TournamentCategory[]): PreRegFormConfig {
@@ -533,12 +546,287 @@ export function createDefaultSlotConfirmationForm(categories?: TournamentCategor
   };
 }
 
-export function getActiveEventForm(tournament?: TournamentItem | null): {
+export function createBlankTournamentForm(): PreRegFormConfig {
+  return {
+    title: "Untitled Form",
+    description: "",
+    headerImageUrl: "",
+    accentColor: "#4374DA",
+    surfaceTheme: "clean",
+    ctaLabel: "Register",
+    submitLabel: "Submit",
+    fields: [
+      {
+        id: `pr-${Date.now()}`,
+        key: "question_1",
+        label: "Untitled Question",
+        type: "text",
+        required: true,
+        enabled: true,
+      },
+    ],
+  };
+}
+
+export function createDefaultAdjudicatorForm(): PreRegFormConfig {
+  return {
+    title: "Adjudicator Information Form",
+    description: "Submit your adjudicator details for tabbing and tournament logistics.",
+    headerImageUrl: "",
+    accentColor: "#4F46E5",
+    surfaceTheme: "clean",
+    ctaLabel: "Register as Adjudicator",
+    submitLabel: "Submit Adjudicator Info",
+    fields: [
+      {
+        id: "adj-role",
+        key: "adjudicatorRole",
+        label: "Adjudicator Category",
+        type: "radio",
+        required: true,
+        options: [
+          "Core Adjudicator",
+          "Deputy Core Adjudicator",
+          "Invited Adjudicator",
+          "Independent Adjudicator",
+        ],
+        enabled: true,
+      },
+      {
+        id: "adj-name",
+        key: "teamLeaderName",
+        label: "Full Name (for Tab)",
+        type: "text",
+        required: true,
+        placeholder: "Your full name as it should appear on Tab",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-photo",
+        key: "adjudicatorPhoto",
+        label: "Portrait / ID Photo",
+        type: "file",
+        required: true,
+        fileRestrictTypes: true,
+        allowedFileTypes: ["image"],
+        maxFiles: 1,
+        maxFileSizeMb: 10,
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-phone",
+        key: "leaderPhone",
+        label: "Phone / WhatsApp Number",
+        type: "tel",
+        required: true,
+        placeholder: "+880 1XXX-XXXXXX",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-email",
+        key: "leaderEmail",
+        label: "Email Address (for Tabbycat / Tab)",
+        type: "email",
+        required: true,
+        placeholder: "name@example.com",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-institution",
+        key: "institution",
+        label: "Primary Institution / Club Affiliation",
+        type: "text",
+        required: true,
+        placeholder: "School, College, University, or Club",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-clashes",
+        key: "tabClashes",
+        label: "Institutional / Personal Clashes (for Tab)",
+        type: "textarea",
+        required: false,
+        placeholder: "List any teams, speakers, or institutions you cannot judge",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "is_not_empty" }],
+        },
+      },
+      {
+        id: "adj-portfolio",
+        key: "adjPortfolio",
+        label: "Core Portfolio / Designation",
+        type: "text",
+        required: false,
+        placeholder: "e.g. Chief Adjudicator, Equity, Motion Committee",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "any",
+          rules: [
+            { fieldId: "adj-role", operator: "equals", value: "Core Adjudicator" },
+            { fieldId: "adj-role", operator: "equals", value: "Deputy Core Adjudicator" },
+          ],
+        },
+      },
+      {
+        id: "adj-bio",
+        key: "adjBio",
+        label: "Short Bio (for Announcement)",
+        type: "textarea",
+        required: false,
+        placeholder: "Brief debating & adjudication bio",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "any",
+          rules: [
+            { fieldId: "adj-role", operator: "equals", value: "Core Adjudicator" },
+            { fieldId: "adj-role", operator: "equals", value: "Deputy Core Adjudicator" },
+          ],
+        },
+      },
+      {
+        id: "adj-invited-by",
+        key: "invitingAuthority",
+        label: "Invited By / Reference",
+        type: "text",
+        required: false,
+        placeholder: "Name of Core / Organizing Committee contact",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Invited Adjudicator" }],
+        },
+      },
+      {
+        id: "adj-invited-creds",
+        key: "judgingCredentials",
+        label: "Past Major Judging Credentials",
+        type: "textarea",
+        required: false,
+        placeholder: "Notable breaks, finals judged, or CAP roles",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Invited Adjudicator" }],
+        },
+      },
+      {
+        id: "adj-invited-avail",
+        key: "availability",
+        label: "Round / Day Availability",
+        type: "text",
+        required: false,
+        placeholder: "e.g. All rounds, or Day 1 & Day 2 only",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Invited Adjudicator" }],
+        },
+      },
+      {
+        id: "adj-ia-cv",
+        key: "adjudicationCv",
+        label: "Debate & Adjudication CV / Past Breaks",
+        type: "textarea",
+        required: true,
+        placeholder: "List your debating & adjudication experience for accreditation",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Independent Adjudicator" }],
+        },
+      },
+      {
+        id: "adj-ia-div",
+        key: "division",
+        label: "Preferred Judging Division",
+        type: "select",
+        required: false,
+        options: [...TOURNAMENT_CATEGORIES],
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Independent Adjudicator" }],
+        },
+      },
+      {
+        id: "adj-ia-avail",
+        key: "availability",
+        label: "Round / Day Availability",
+        type: "text",
+        required: false,
+        placeholder: "e.g. All rounds, or Day 1 & Day 2 only",
+        enabled: true,
+        condition: {
+          enabled: true,
+          match: "all",
+          rules: [{ fieldId: "adj-role", operator: "equals", value: "Independent Adjudicator" }],
+        },
+      },
+    ],
+  };
+}
+
+export function getActiveEventForm(
+  tournament?: TournamentItem | null,
+  tournamentForms?: TournamentFormDocument[]
+): {
   phase: EventFormPhase;
   config: PreRegFormConfig;
   ctaLabel: string;
+  formId?: string;
 } {
   const cats = tournament ? getTournamentCategories(tournament) : undefined;
+
+  if (tournament?.activeFormId && Array.isArray(tournamentForms) && tournamentForms.length > 0) {
+    const publishedMatch = tournamentForms.find(
+      (f) => f.id === tournament.activeFormId && f.status === "published"
+    );
+    const anyMatch = publishedMatch || tournamentForms.find((f) => f.id === tournament.activeFormId);
+    if (anyMatch) {
+      return {
+        phase: anyMatch.kind,
+        config: anyMatch.config,
+        ctaLabel: anyMatch.config.ctaLabel?.trim() || "Register",
+        formId: anyMatch.id,
+      };
+    }
+  }
+
   const phase: EventFormPhase =
     tournament?.activeFormType === "slot_confirmation" ? "slot_confirmation" : "pre_registration";
 
@@ -595,6 +883,8 @@ export interface TournamentItem {
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
   isSignature?: boolean;
   description: string;
+  activeFormId?: string;
+  attachedFormIds?: string[];
   activeFormType?: EventFormPhase;
   preRegForm?: PreRegFormConfig;
   slotConfirmationForm?: PreRegFormConfig;

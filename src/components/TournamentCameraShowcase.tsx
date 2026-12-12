@@ -12,6 +12,7 @@ import BlurUpImage from "@/components/BlurUpImage";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
 import TournamentTapeRollCanvas from "@/components/TournamentTapeRollCanvas";
 import { haptics } from "@/lib/haptics";
+import { useCMS } from "@/context/CMSContext";
 import {
   Calendar,
   MapPin,
@@ -238,6 +239,7 @@ export default function TournamentCameraShowcase({
   mode,
   filterKey = "",
 }: TournamentCameraShowcaseProps) {
+  const { tournamentForms } = useCMS();
   const [renderedMode, setRenderedMode] = useState<ShowcaseMode>(mode);
   const [phase, setPhase] = useState<"idle" | "exiting" | "entering">("idle");
   const [filterPulse, setFilterPulse] = useState(false);
@@ -775,7 +777,7 @@ export default function TournamentCameraShowcase({
               rel="noopener noreferrer"
               className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
             >
-              <span>{getActiveEventForm(tournament as never).ctaLabel}</span>
+              <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </a>
           ) : (
@@ -784,7 +786,7 @@ export default function TournamentCameraShowcase({
               onClick={() => onOpenPreRegister(tournament.title)}
               className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
             >
-              <span>{getActiveEventForm(tournament as never).ctaLabel}</span>
+              <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           ))}

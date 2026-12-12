@@ -28,6 +28,7 @@ const TrashSection = dynamic(() => import("./modules/TrashManager").then((m) => 
 const AgentsManager = dynamic(() => import("./modules/AgentsManager").then((m) => m.AgentsManager), { ssr: false });
 const GoogleSheetsSyncPanel = dynamic(() => import("./modules/GoogleSheetsSyncPanel").then((m) => m.GoogleSheetsSyncPanel), { ssr: false });
 const AuditHistoryManager = dynamic(() => import("./modules/AuditHistoryManager").then((m) => m.AuditHistoryManager), { ssr: false });
+const FormBuilderHub = dynamic(() => import("./modules/FormBuilderHub").then((m) => m.FormBuilderHub), { ssr: false });
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -738,7 +739,7 @@ export default function AdminPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await cms.verifyLogin(usernameOrEmail, loginPassword);
+      const result = await cms.verifyLogin(usernameOrEmail, loginPassword, rememberMe);
 
       if (result.success) {
         setFailedAttempts(0);
@@ -1627,6 +1628,7 @@ export default function AdminPage() {
       label: "Content",
       items: [
         { id: "tournaments", label: "BDS Tournaments", icon: Trophy, show: canAccess("tournaments"), badge: cms.tournaments.length },
+        { id: "forms", label: "Form Builder", icon: Sliders, show: canAccess("forms") || canAccess("tournaments"), badge: cms.tournamentForms.length },
         { id: "circuit", label: "External Tournaments", icon: Globe2, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
         { id: "notices", label: "Notices & Circulars", icon: Newspaper, show: canAccess("notices"), badge: cms.notices.length },
         { id: "resources", label: "Resources", icon: FolderKanban, show: canAccess("resources") },
@@ -1645,7 +1647,7 @@ export default function AdminPage() {
       items: [
         { id: "users", label: "Users", icon: ShieldCheck, show: isSuperAdmin },
         { id: "audit", label: "Change History", icon: History, show: isSuperAdmin },
-        { id: "agents", label: "Agents & AI", icon: Sparkles, show: canAccess("settings") },
+        { id: "agents", label: "Automation", icon: Cpu, show: canAccess("settings") },
         { id: "trash", label: "Trash", icon: Trash2, show: true, badge: cms.trash.length },
         { id: "settings", label: "Settings", icon: SlidersHorizontal, show: canAccess("settings") },
       ],
@@ -2399,169 +2401,8 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* MODULE: FORM BUILDER & QUESTIONS MANAGER */}
-          {activeTab === "forms" && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0B1528] p-4 rounded-2xl border border-white/10">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[var(--wp-blue)] shrink-0" strokeWidth={1.85} />
-                    <LiquidInkHeading
-                      as="h1"
-                      text="Event Registration Form Builder"
-                      segments={["Event Registration", "Form Builder"]}
-                      className="wp-h1"
-                      delayMs={40}
-                      staggerMs={110}
-                    />
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    Add custom questions, edit labels, change field types, or toggle required flags on participant registration forms.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <AdminViewsBar
-                    variant="pill"
-                    current={formsView}
-                    onChange={(v) => setFormsView(v as "active" | "trash")}
-                    views={[
-                      { id: "active", label: "Active", count: cms.formFields.length },
-                      { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "formField").length },
-                    ]}
-                  />
-                  <button
-                    onClick={() => openFieldModal()}
-                    className="wp-btn wp-btn-primary shrink-0"
-                  >
-                    <span>Add Question / Field</span>
-                  </button>
-                </div>
-              </div>
-
-              {formsView === "trash" ? (
-                <div key="forms-trash" className="wpa-subview-enter">
-                  <TrashSection entityType="formField" notify={notify} />
-                </div>
-              ) : (
-                <div key="forms-active" className="wpa-subview-enter space-y-2.5">
-                {(() => {
-                  const sortedFields = [...cms.formFields].sort((a, b) => a.order - b.order);
-                  const visibleIds = sortedFields.map((f) => f.id);
-                  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedFieldIds.includes(id));
-                  return (
-                    <>
-                      <AdminBulkBar
-                        totalCount={visibleIds.length}
-                        selectedCount={selectedFieldIds.filter((id) => visibleIds.includes(id)).length}
-                        allSelected={allSelected}
-                        onToggleAll={() => setSelectedFieldIds(allSelected ? [] : visibleIds)}
-                        onClear={() => setSelectedFieldIds([])}
-                        onBulkTrash={async () => {
-                          const targetIds = selectedFieldIds.filter((id) => visibleIds.includes(id));
-                          if (targetIds.length === 0) return;
-                          if (!confirm(`Move ${targetIds.length} selected question(s) to Trash?`)) return;
-                          const moved = await cms.bulkDeleteToTrash("formField", targetIds);
-                          setSelectedFieldIds([]);
-                          notify(`Moved ${moved} form question(s) to Trash.`);
-                        }}
-                      />
-                      {sortedFields.map((field, idx) => (
-                        <div
-                          key={field.id}
-                          className="p-4 rounded-2xl bg-[#0B1528] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                className="wpa-checkbox"
-                                aria-label={`Select question ${field.label}`}
-                                checked={selectedFieldIds.includes(field.id)}
-                                onChange={(e) => {
-                                  setSelectedFieldIds((prev) =>
-                                    e.target.checked
-                                      ? Array.from(new Set([...prev, field.id]))
-                                      : prev.filter((id) => id !== field.id)
-                                  );
-                                }}
-                              />
-                              <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-amber-300 font-bold">
-                                #{idx + 1}
-                              </span>
-                          <span className="text-xs uppercase font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
-                            Type: {field.type}
-                          </span>
-                          {field.required ? (
-                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">
-                              Required *
-                            </span>
-                          ) : (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-300">
-                              Optional
-                            </span>
-                          )}
-                          <span
-                            className={`text-xs font-bold px-2 py-0.5 rounded ${
-                              field.enabled ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-500"
-                            }`}
-                          >
-                            {field.enabled ? "Active on Form" : "Hidden"}
-                          </span>
-                        </div>
-
-                        <div className="font-bold text-sm text-white">{field.label}</div>
-                        <div className="text-xs text-slate-400">
-                          Field Key: <code className="text-amber-300">{field.name}</code>
-                          {field.options && field.options.length > 0 && (
-                            <span> • Options: {field.options.join(", ")}</span>
-                          )}
-                        </div>
-                        {field.helpText && (
-                          <div className="text-xs text-slate-500 italic">{field.helpText}</div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <button
-                          onClick={() => cms.toggleFormField(field.id, !field.enabled)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                            field.enabled
-                              ? "bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
-                              : "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
-                          }`}
-                        >
-                          {field.enabled ? "Disable" : "Enable"}
-                        </button>
-                        <button
-                          onClick={() => openFieldModal(field)}
-                          className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
-                          title="Edit Question"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (confirm(`Move question "${field.label}" to Trash?`)) {
-                              cms.deleteFormField(field.id);
-                              notify(`Field moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
-                            }
-                          }}
-                          className="p-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
-                          title="Delete Question"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                    </>
-                  );
-                })()}
-              </div>
-              )}
-            </div>
-          )}
+          {/* MODULE: FORM BUILDER HUB */}
+          {activeTab === "forms" && <FormBuilderHub notify={notify} />}
 
           {/* MODULE: USER MANAGEMENT & ACCESS CONTROL (RBAC) */}
           {activeTab === "users" && isSuperAdmin && (
@@ -2570,8 +2411,8 @@ export default function AdminPage() {
                 <div>
                   <LiquidInkHeading
                     as="h1"
-                    text="Executive Access Control & Security Firewall"
-                    segments={["Executive Access Control", "& Security Firewall"]}
+                    text="Users & Access"
+                    segments={["Users", "& Access"]}
                     className="wp-h1"
                     delayMs={40}
                     staggerMs={110}
@@ -3074,7 +2915,14 @@ export default function AdminPage() {
           {activeTab === "notices" && <NoticesManager notify={notify} autoNew={createReq.tab === "notices" ? createReq.n : undefined} />}
 
           {/* MODULE: BDS TOURNAMENTS */}
-          {activeTab === "tournaments" && <EventsManager kind="bds" notify={notify} autoNew={createReq.tab === "tournaments" ? createReq.n : undefined} />}
+          {activeTab === "tournaments" && (
+            <EventsManager
+              kind="bds"
+              notify={notify}
+              autoNew={createReq.tab === "tournaments" ? createReq.n : undefined}
+              onOpenFormBuilder={() => goTo("forms")}
+            />
+          )}
 
           {/* MODULE: PRE-REGISTRATIONS & ROSTERS */}
           {activeTab === "registrations" && (

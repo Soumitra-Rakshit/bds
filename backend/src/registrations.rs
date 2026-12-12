@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{CACHE_CONTROL, PRAGMA};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use rand::Rng;
@@ -47,6 +48,8 @@ pub struct RegistrationRecord {
     pub tournament_id: Option<String>,
     #[serde(default)]
     pub tournament_title: Option<String>,
+    #[serde(default)]
+    pub form_id: Option<String>,
     #[serde(default)]
     pub form_title: Option<String>,
     #[serde(default)]
@@ -369,11 +372,20 @@ pub async fn get_registrations(
     }
 
     let records = state.registrations_state.records.read().await.clone();
-    Json(serde_json::json!({
+    let mut resp = Json(serde_json::json!({
         "success": true,
         "registrations": records,
     }))
-    .into_response()
+    .into_response();
+    resp.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("no-store, no-cache, must-revalidate, max-age=0"),
+    );
+    resp.headers_mut().insert(
+        PRAGMA,
+        HeaderValue::from_static("no-cache"),
+    );
+    resp
 }
 
 fn is_valid_email(raw: &str) -> bool {
