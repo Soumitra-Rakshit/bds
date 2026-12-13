@@ -164,7 +164,6 @@ type CMSTab =
   | "leadership"
   | "resources"
   | "brand"
-  | "settings"
   | "agents"
   | "audit"
   | "trash";
@@ -1909,7 +1908,6 @@ export default function AdminPage() {
         { id: "audit", label: "Change History", icon: History, show: isSuperAdmin },
         { id: "agents", label: "Automation", icon: Cpu, show: canAccess("settings") },
         { id: "trash", label: "Trash", icon: Trash2, show: true, badge: cms.trash.length },
-        { id: "settings", label: "Settings", icon: SlidersHorizontal, show: canAccess("settings") },
       ],
     },
   ];
@@ -3436,107 +3434,6 @@ export default function AdminPage() {
 
           {activeTab === "resources" && <ResourcesManager notify={notify} autoNew={createReq.tab === "resources" ? createReq.n : undefined} />}
 
-          {/* MODULE: SETTINGS */}
-          {activeTab === "settings" && (
-            <div className="wp-wrap">
-              <div className="wp-head">
-                <LiquidInkHeading as="h1" text="Settings" className="wp-h1" delayMs={40} staggerMs={110} />
-              </div>
-
-              <div className="wp-dash">
-                <section className="wp-box">
-                  <h2 className="wp-box-head">Executive Contacts</h2>
-                  <div className="wp-box-body space-y-3">
-                    <label className="wp-field">
-                      <span className="wp-label">Desk Operations Information</span>
-                      <input
-                        type="text"
-                        value={cms.contact.office}
-                        onChange={(e) => cms.updateContact({ office: e.target.value })}
-                      />
-                    </label>
-                    <label className="wp-field">
-                      <span className="wp-label">Hotline Phone Numbers</span>
-                      <input
-                        type="text"
-                        value={cms.contact.phone}
-                        onChange={(e) => cms.updateContact({ phone: e.target.value })}
-                      />
-                    </label>
-                    <label className="wp-field">
-                      <span className="wp-label">Official Executive Email</span>
-                      <input
-                        type="email"
-                        value={cms.contact.email}
-                        onChange={(e) => cms.updateContact({ email: e.target.value })}
-                      />
-                    </label>
-                  </div>
-                </section>
-
-                <section className="wp-box">
-                  <h2 className="wp-box-head">Official Social Channels</h2>
-                  <div className="wp-box-body space-y-3">
-                    <label className="wp-field">
-                      <span className="wp-label">Official Facebook Page URL</span>
-                      <input
-                        type="text"
-                        value={cms.socials.facebook}
-                        onChange={(e) => cms.updateSocials({ facebook: e.target.value })}
-                      />
-                    </label>
-                    <label className="wp-field">
-                      <span className="wp-label">YouTube Channel URL</span>
-                      <input
-                        type="text"
-                        value={cms.socials.youtube}
-                        onChange={(e) => cms.updateSocials({ youtube: e.target.value })}
-                      />
-                    </label>
-                    <label className="wp-field">
-                      <span className="wp-label">LinkedIn Page URL</span>
-                      <input
-                        type="text"
-                        value={cms.socials.linkedin}
-                        onChange={(e) => cms.updateSocials({ linkedin: e.target.value })}
-                      />
-                    </label>
-                  </div>
-                </section>
-              </div>
-
-              <section className="wp-box">
-                <h2 className="wp-box-head">Backup &amp; Recovery</h2>
-                <div className="wp-box-body flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleExportSnapshot}
-                      className="wp-btn"
-                    >
-                      Export Snapshot
-                    </button>
-                    <label className="wp-btn cursor-pointer">
-                      <span>Import Snapshot</span>
-                      <input
-                        type="file"
-                        accept=".json"
-                        onChange={handleImportSnapshot}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={cms.resetToDefaults}
-                    className="wp-btn wp-danger"
-                  >
-                    Reset to Baseline
-                  </button>
-                </div>
-              </section>
-            </div>
-          )}
           {/* MODULE: AGENTS, AUDIT LEDGER & TRASH */}
           {activeTab === "agents" && <AgentsManager notify={notify} />}
 

@@ -341,7 +341,6 @@ export function performAdminAISearch(
     { title: "Configure Registration Form Questions", subtitle: "Customize questions debaters fill when applying", tab: "forms", keywords: "questions form editor fields customize custom" },
     { title: "Admin Users & Access Control", subtitle: "Manage CMS administrators and permission roles", tab: "users", keywords: "admins users create password role permission access" },
     { title: "Executive Brand Slogan & Seals", subtitle: "Configure official slogan and logo display", tab: "brand", keywords: "slogan brand logo identity seal tagline" },
-    { title: "Executive Platform Settings", subtitle: "System configurations, database migrations, and backups", tab: "settings", keywords: "settings config database backup restore system" },
   ];
 
   SYSTEM_ACTIONS.forEach((act, idx) => {
