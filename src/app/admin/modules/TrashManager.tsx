@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Trash2, RotateCcw, Clock, CheckCircle2 } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS, TrashEntry, TrashEntityType } from "@/context/CMSContext";
-import { AdminBulkBar, AdminExpandableSearch, AdminViewsBar } from "../components/AdminPolish";
+import { AdminBulkBar, AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 
 type Notify = (msg: string) => void;
 
@@ -173,10 +173,11 @@ export function TrashSection({
             <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             <span className="hidden sm:inline">Auto-delete after:</span>
             <span className="sm:hidden">Auto-delete:</span>
-            <select
-              value={cms.trashRetentionDays}
-              onChange={async (e) => {
-                const days = Number(e.target.value);
+            <AdminSelect
+              ariaLabel="Auto-delete period"
+              value={String(cms.trashRetentionDays)}
+              onChange={async (val) => {
+                const days = Number(val);
                 cms.setTrashRetentionDays(days);
                 const res = await cms.flushPushNow();
                 if (res.success) {
@@ -185,15 +186,12 @@ export function TrashSection({
                   notify(res.error || "Save failed — check connection or sign in again.");
                 }
               }}
-              aria-label="Auto-delete period"
-              className="wp-inline-select !w-auto"
-            >
-              {RETENTION_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              options={RETENTION_OPTIONS.map((opt) => ({
+                value: String(opt.value),
+                label: opt.label,
+              }))}
+              className="!h-8 !px-2.5"
+            />
           </label>
         </div>
 

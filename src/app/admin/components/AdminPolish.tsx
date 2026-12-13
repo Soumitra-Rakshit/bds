@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, CheckCircle2, Moon, Search, Sun, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowUp, Check, CheckCircle2, ChevronDown, Moon, Search, Sun, Trash2, X } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect =
@@ -855,4 +856,170 @@ export function useSidebarGlider(
   }, [navRef, activeKey, collapsed]);
 
   return style;
+}
+
+export interface AdminSelectOption {
+  value: string;
+  label: string;
+}
+
+interface AdminSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: AdminSelectOption[];
+  ariaLabel?: string;
+  placeholder?: string;
+  icon?: React.ReactNode;
+  className?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Modern liquid-glass select dropdown with blurred backdrop and viewport-clamped
+ * positioning so options never clip on PC, tablet, or mobile.
+ */
+export function AdminSelect({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  placeholder = "Select...",
+  icon,
+  className = "",
+  disabled = false,
+}: AdminSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; isMobile: boolean }>({
+    top: 0,
+    left: 0,
+    width: 220,
+    isMobile: false,
+  });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const updatePos = () => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw < 640;
+    const menuWidth = Math.min(Math.max(rect.width, 200), vw - 24);
+    const estHeight = Math.min(options.length * 38 + 16, Math.min(vh * 0.6, 340));
+
+    let left = rect.left;
+    if (left + menuWidth > vw - 12) {
+      left = Math.max(12, vw - menuWidth - 12);
+    }
+    let top = rect.bottom + 8;
+    if (top + estHeight > vh - 12) {
+      const above = rect.top - estHeight - 8;
+      top = above >= 12 ? above : Math.max(12, vh - estHeight - 12);
+    }
+
+    setPos({ top, left, width: menuWidth, isMobile });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updatePos();
+    const onResize = () => updatePos();
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [open, options.length]);
+
+  const selected = options.find((o) => o.value === value);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => {
+          if (disabled) return;
+          haptics.light();
+          setOpen((prev) => !prev);
+        }}
+        className={`inline-flex items-center justify-between gap-2 h-9 px-3 rounded-full text-xs font-medium border border-[var(--wp-line)] bg-[var(--wp-card)] text-[var(--wp-text)] hover:bg-[var(--wp-surface-hover)] transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          {icon && <span className="shrink-0 opacity-75">{icon}</span>}
+          <span className="truncate">{selected ? selected.label : placeholder}</span>
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open &&
+        mounted &&
+        createPortal(
+          <div className="fixed inset-0 z-[1200] flex items-center justify-center sm:block">
+            <div
+              aria-hidden="true"
+              onClick={() => setOpen(false)}
+              className="fixed inset-0 bg-slate-950/25 dark:bg-black/45 backdrop-blur-sm transition-opacity"
+            />
+            <div
+              role="listbox"
+              aria-label={ariaLabel || "Options"}
+              style={
+                pos.isMobile
+                  ? undefined
+                  : {
+                      position: "fixed",
+                      top: `${pos.top}px`,
+                      left: `${pos.left}px`,
+                      width: `${pos.width}px`,
+                    }
+              }
+              className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none max-h-[min(60dvh,340px)] overflow-y-auto rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)]/95 backdrop-blur-xl shadow-[0_20px_50px_-12px_rgba(11,37,69,0.28)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] p-1.5"
+            >
+              {options.map((opt) => {
+                const active = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      haptics.light();
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 sm:py-2 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[var(--wp-blue)]/12 text-[var(--wp-blue)] font-semibold"
+                        : "text-[var(--wp-text)] hover:bg-[var(--wp-surface-hover)] font-medium"
+                    }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
 }
