@@ -170,6 +170,14 @@ async fn main() {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/reset-password", post(auth::reset_password))
+        .route("/api/auth/profile", axum::routing::put(auth::put_auth_profile))
+        .route(
+            "/api/auth/users",
+            get(auth::get_auth_users)
+                .post(auth::post_auth_users)
+                .put(auth::put_auth_users)
+                .delete(auth::delete_auth_users),
+        )
         .route("/api/cms/submit", post(cms::submit_cms))
         .route("/api/cms/fb-preview", post(fb_preview::preview_fb_event))
         .route(
@@ -281,7 +289,9 @@ mod tests {
             role: "Super Admin".to_string(),
             designation: "Executive Operations Director".to_string(),
             status: "Active".to_string(),
+            avatar_url: String::new(),
             last_login: "Active Now".to_string(),
+            created_at: "2025-06-01".to_string(),
             permissions: None,
         };
         let token = create_session_token(&user, secret, "127.0.0.1", "test-agent", 60_000);
@@ -605,6 +615,63 @@ mod tests {
         assert_eq!(forms[0]["id"], "tf-123");
         assert_eq!(forms[0]["status"], "published");
         assert_eq!(final_data["notices"].as_array().unwrap().len(), 1);
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn test_otp_email_template_and_branding() {
+        let (subject, text, html) =
+            crate::mailer::build_otp_email_content("Soumitra Rakshit", "482910", 10);
+        assert!(subject.starts_with("482910"));
+        assert!(!subject.contains("BDS Desk"));
+        assert!(!text.contains("BDS Desk"));
+        assert!(!html.contains("BDS Desk"));
+        assert!(html.contains("Bangladesh Debaters Society"));
+        assert!(html.contains("482910"));
+        assert!(text.contains("482910"));
+    }
+
+    #[tokio::test]
+    async fn test_auth_users_persistence_roundtrip() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_auth_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+
+        let state1 = crate::auth::AuthState::new(&tmp_dir);
+        let users_json = serde_json::json!([
+            {
+                "id": "usr-2",
+                "name": "Soumitra Rakshit",
+                "username": "deputy",
+                "email": "soumitra.custom@example.com",
+                "recoveryEmail": "soumitra.custom@example.com",
+                "role": "Super Admin",
+                "designation": "Deputy Chairman",
+                "status": "Active",
+                "avatarUrl": "",
+                "lastLogin": "Active Now",
+                "createdAt": "2024-01-10",
+                "passwordHash": "abc",
+                "salt": "def",
+                "permissions": null
+            }
+        ]);
+        std::fs::write(
+            tmp_dir.join("auth-users.json"),
+            serde_json::to_vec_pretty(&users_json).unwrap(),
+        )
+        .unwrap();
+        drop(state1);
+
+        let state2 = crate::auth::AuthState::new(&tmp_dir);
+        let reloaded = state2.users_snapshot().await;
+        assert_eq!(reloaded.len(), 1);
+        assert_eq!(reloaded[0].email, "soumitra.custom@example.com");
+        assert!(crate::auth::find_user_index(&reloaded, "soumitra.custom@example.com").is_some());
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }

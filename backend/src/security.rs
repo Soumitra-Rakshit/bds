@@ -253,6 +253,18 @@ fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
     if host_lower == "bds.org.bd" || host_lower.ends_with(".bds.org.bd") {
         return parsed.scheme() == "https";
     }
+    if host_lower.ends_with(".vercel.app") && parsed.scheme() == "https" {
+        return true;
+    }
+    if let Ok(extra) = std::env::var("BDS_ALLOWED_ORIGINS") {
+        for item in extra.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            if let Ok(eu) = url::Url::parse(item) {
+                if eu.host_str().map(|h| h.to_lowercase()) == Some(host_lower.clone()) {
+                    return true;
+                }
+            }
+        }
+    }
     if let Ok(admin_dom) = std::env::var("ADMIN_DOMAIN") {
         if !admin_dom.trim().is_empty() && host_lower == admin_dom.trim().to_lowercase() {
             return true;

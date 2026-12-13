@@ -875,6 +875,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           // First run against an empty server store: publish what this browser already has
           saveAll({});
         }
+        if (isAdminPortalContext()) {
+          void syncAuthUsers();
+        }
       }
     } catch {
       /* offline: stay on cached content */
@@ -1523,36 +1526,86 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Users & Access Control
+  // Users & Access Control (persisted on Rust backend via /api/auth/users & /api/auth/profile)
+  const syncAuthUsers = async () => {
+    try {
+      const res = await fetch("/api/auth/users", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+        latestRef.current.users = data.users;
+        if (data.currentUser) {
+          setCurrentUser(data.currentUser);
+          latestRef.current.currentUser = data.currentUser;
+        }
+      }
+    } catch {
+      // ignore offline
+    }
+  };
+
   const addUser = (u: Omit<AdminUser, "id" | "createdAt">) => {
     const newUser: AdminUser = {
       ...u,
       id: `usr-${Date.now()}`,
       createdAt: new Date().toISOString().split("T")[0],
     };
-    setUsers((prev) => {
-      const updated = [...prev, newUser];
-      saveAll({ users: updated });
-      return updated;
-    });
+    setUsers((prev) => [...prev, newUser]);
+    void secureFetch("/api/auth/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(u),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.users)) {
+          setUsers(data.users);
+          latestRef.current.users = data.users;
+        }
+      })
+      .catch(() => {});
   };
 
   const updateUser = (id: string, u: Partial<AdminUser>) => {
-    setUsers((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...u } : item));
-      saveAll({ users: updated });
-      return updated;
-    });
+    setUsers((prev) => prev.map((item) => (item.id === id ? { ...item, ...u } : item)));
+    void secureFetch("/api/auth/users", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...u }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.users)) {
+          setUsers(data.users);
+          latestRef.current.users = data.users;
+        }
+      })
+      .catch(() => {});
   };
 
   const deleteUser = (id: string) => {
     setUsers((prev) => {
       const target = prev.find((item) => item.id === id);
       if (target) moveToTrash("user", target);
-      const updated = prev.filter((item) => item.id !== id);
-      saveAll({ users: updated });
-      return updated;
+      return prev.filter((item) => item.id !== id);
     });
+    void secureFetch("/api/auth/users", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.users)) {
+          setUsers(data.users);
+          latestRef.current.users = data.users;
+        }
+      })
+      .catch(() => {});
   };
 
   const updateCurrentUserProfile = (p: Partial<AdminUser>) => {
@@ -1565,9 +1618,29 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
           : u
       );
       setUsers(updatedUsers);
-      saveAll({ currentUser: updated, users: updatedUsers });
+      latestRef.current.currentUser = updated;
+      latestRef.current.users = updatedUsers;
       return updated;
     });
+    void secureFetch("/api/auth/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(p),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success) {
+          if (data.user) {
+            setCurrentUser(data.user);
+            latestRef.current.currentUser = data.user;
+          }
+          if (Array.isArray(data.users)) {
+            setUsers(data.users);
+            latestRef.current.users = data.users;
+          }
+        }
+      })
+      .catch(() => {});
   };
 
   // Security & Authentication Handlers

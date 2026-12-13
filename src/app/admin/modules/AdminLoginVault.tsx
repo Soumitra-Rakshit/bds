@@ -53,7 +53,7 @@ export interface AdminLoginVaultProps {
   resendCooldown: number;
   onLogin: (e: React.FormEvent) => void;
   onRequestPasswordReset: (e: React.FormEvent) => void;
-  onVerifyResetOtp: (e: React.FormEvent) => void;
+  onVerifyResetOtp: (code: string) => void;
   onResendResetOtp: () => void;
   onCompletePasswordReset: (e: React.FormEvent) => void;
 }
@@ -103,6 +103,7 @@ export function AdminLoginVault({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const lastAutoSubmittedCodeRef = useRef<string>("");
 
   const isLocked = Boolean(ipLockoutUntil && Date.now() < ipLockoutUntil);
 
@@ -182,6 +183,7 @@ export function AdminLoginVault({
   }, [activeIdentifierLength]);
 
   useEffect(() => {
+    lastAutoSubmittedCodeRef.current = "";
     if (authView === "verify_otp") {
       const t = window.setTimeout(() => otpRefs.current[0]?.focus(), 60);
       return () => window.clearTimeout(t);
@@ -271,12 +273,28 @@ export function AdminLoginVault({
 
   const otpDigits = Array.from({ length: 6 }, (_, i) => inputResetCode[i] || "");
 
+  const maybeAutoSubmitOtp = (code: string) => {
+    if (
+      code.length === 6 &&
+      /^\d{6}$/.test(code) &&
+      !isSubmitting &&
+      lastAutoSubmittedCodeRef.current !== code
+    ) {
+      lastAutoSubmittedCodeRef.current = code;
+      onVerifyResetOtp(code);
+    } else if (code.length < 6) {
+      lastAutoSubmittedCodeRef.current = "";
+    }
+  };
+
   const handleOtpBoxChange = (index: number, raw: string) => {
     const cleaned = raw.replace(/\D/g, "");
     if (!cleaned) {
       const next = otpDigits.slice();
       next[index] = "";
-      setInputResetCode(next.join(""));
+      const joined = next.join("");
+      setInputResetCode(joined);
+      lastAutoSubmittedCodeRef.current = "";
       if (authError) setAuthError("");
       return;
     }
@@ -287,16 +305,19 @@ export function AdminLoginVault({
       if (authError) setAuthError("");
       const focusIdx = Math.min(5, pasted.length);
       otpRefs.current[focusIdx]?.focus();
+      maybeAutoSubmitOtp(pasted);
       return;
     }
 
     const next = otpDigits.slice();
     next[index] = cleaned;
-    setInputResetCode(next.join(""));
+    const joined = next.join("");
+    setInputResetCode(joined);
     if (authError) setAuthError("");
     if (index < 5) {
       otpRefs.current[index + 1]?.focus();
     }
+    maybeAutoSubmitOtp(joined);
   };
 
   const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -319,6 +340,7 @@ export function AdminLoginVault({
     if (authError) setAuthError("");
     const focusIdx = Math.min(5, pasted.length);
     otpRefs.current[focusIdx]?.focus();
+    maybeAutoSubmitOtp(pasted);
   };
 
   const headingText =
@@ -994,9 +1016,19 @@ export function AdminLoginVault({
               </form>
             )}
 
-            {/* VIEW 3: VERIFY 6-DIGIT OTP */}
+            {/* VIEW 3: VERIFY 6-DIGIT OTP (Auto-verifies on 6th digit) */}
             {authView === "verify_otp" && (
-              <form onSubmit={onVerifyResetOtp} className="bds-vault-view-in space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const code = inputResetCode.trim();
+                  if (code.length === 6 && !isSubmitting) {
+                    lastAutoSubmittedCodeRef.current = code;
+                    onVerifyResetOtp(code);
+                  }
+                }}
+                className="bds-vault-view-in space-y-4"
+              >
                 <div>
                   <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-2 text-center">
                     6-digit code
@@ -1021,32 +1053,31 @@ export function AdminLoginVault({
                         onChange={(e) => handleOtpBoxChange(idx, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                         onPaste={handleOtpPaste}
-                        className="w-full h-12 sm:h-13 text-center rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[18px] font-semibold tabular-nums text-slate-900 dark:text-white transition-colors"
+                        className={`w-full h-12 sm:h-13 text-center rounded-xl bg-white dark:bg-[#0F0F12] border ${
+                          authError
+                            ? "border-rose-500 dark:border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                            : "border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
+                        } focus:ring-2 outline-none text-[18px] font-semibold tabular-nums text-slate-900 dark:text-white transition-colors`}
                       />
                     ))}
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting || inputResetCode.trim().length !== 6}
-                  className="w-full h-12 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 transition-colors active:scale-[0.99] touch-manipulation"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <span>Verify code</span>
-                  )}
-                </button>
+                {isSubmitting && (
+                  <div className="flex items-center justify-center gap-2 py-2 text-[13.5px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Verifying code...</span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     disabled={isSubmitting || resendCooldown > 0}
-                    onClick={onResendResetOtp}
+                    onClick={() => {
+                      lastAutoSubmittedCodeRef.current = "";
+                      onResendResetOtp();
+                    }}
                     className="min-h-[36px] text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] disabled:text-slate-400 dark:disabled:text-slate-500 transition-colors touch-manipulation"
                   >
                     {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
@@ -1057,6 +1088,7 @@ export function AdminLoginVault({
                     onClick={() => {
                       resetFormAlerts();
                       setInputResetCode("");
+                      lastAutoSubmittedCodeRef.current = "";
                       setAuthView("lost_password");
                     }}
                     className="min-h-[36px] text-[13px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors touch-manipulation"

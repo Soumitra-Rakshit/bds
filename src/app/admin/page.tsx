@@ -797,12 +797,11 @@ export default function AdminPage() {
     await requestResetOtp(resetIdentifier);
   };
 
-  const handleVerifyResetOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyResetOtp = async (codeOverride?: string) => {
     setAuthError("");
     setAuthNotice("");
 
-    const code = inputResetCode.trim();
+    const code = (codeOverride ?? inputResetCode).trim();
     if (code.length !== 6 || !/^\d{6}$/.test(code)) {
       setAuthError("Please enter the 6-digit verification code.");
       setAuthShakeCount((c) => c + 1);

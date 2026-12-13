@@ -42,22 +42,27 @@ const RESET_REQUEST_MAX_PER_WINDOW: u32 = 5;
 const RESET_RESEND_COOLDOWN_MS: i64 = 45 * 1000;
 const RESET_MIN_PASSWORD_LEN: usize = 8;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerAdminUser {
     pub id: String,
     pub name: String,
     pub username: String,
     pub email: String,
+    #[serde(default)]
     pub recovery_email: String,
     pub role: String,
     pub designation: String,
     pub status: String,
-    #[allow(dead_code)]
+    #[serde(default)]
+    pub avatar_url: String,
+    #[serde(default)]
     pub last_login: String,
-    #[allow(dead_code)]
+    #[serde(default)]
     pub created_at: String,
     pub password_hash: String,
     pub salt: String,
+    #[serde(default)]
     pub permissions: Option<Vec<String>>,
 }
 
@@ -78,9 +83,29 @@ pub struct SanitizedUser {
     pub role: String,
     pub designation: String,
     pub status: String,
+    pub avatar_url: String,
     pub last_login: String,
+    pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permissions: Option<Vec<String>>,
+}
+
+impl ServerAdminUser {
+    pub fn to_sanitized(&self) -> SanitizedUser {
+        SanitizedUser {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            username: self.username.clone(),
+            email: self.email.clone(),
+            role: self.role.clone(),
+            designation: self.designation.clone(),
+            status: self.status.clone(),
+            avatar_url: self.avatar_url.clone(),
+            last_login: self.last_login.clone(),
+            created_at: self.created_at.clone(),
+            permissions: self.permissions.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -111,7 +136,7 @@ struct ResetChallenge {
 
 pub struct AuthState {
     users: RwLock<Vec<ServerAdminUser>>,
-    overrides_path: PathBuf,
+    users_path: PathBuf,
     ip_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     id_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     reset_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
@@ -147,20 +172,20 @@ fn load_password_overrides(path: &Path) -> HashMap<String, PasswordOverride> {
     serde_json::from_str::<HashMap<String, PasswordOverride>>(&raw).unwrap_or_default()
 }
 
-fn save_password_overrides(path: &Path, users: &[ServerAdminUser]) {
-    let mut map = HashMap::new();
-    for u in users {
-        map.insert(
-            u.id.clone(),
-            PasswordOverride {
-                password_hash: u.password_hash.clone(),
-                salt: u.salt.clone(),
-            },
-        );
+fn load_persisted_users(path: &Path) -> Option<Vec<ServerAdminUser>> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    let users = serde_json::from_str::<Vec<ServerAdminUser>>(&raw).ok()?;
+    if users.is_empty() {
+        None
+    } else {
+        Some(users)
     }
-    if let Ok(bytes) = serde_json::to_vec_pretty(&map) {
+}
+
+fn save_users_to_disk(path: &Path, users: &[ServerAdminUser]) {
+    if let Ok(bytes) = serde_json::to_vec_pretty(users) {
         if let Err(e) = atomic_write_json(path, &bytes) {
-            tracing::warn!("Failed to persist password overrides: {e}");
+            tracing::warn!("Failed to persist admin users: {e}");
         }
     }
 }
@@ -219,10 +244,11 @@ impl AuthState {
                 name: "Zaman Apple".to_string(),
                 username: "chairman".to_string(),
                 email: "chairman@bds.org.bd".to_string(),
-                recovery_email: chairman_recovery,
+                recovery_email: chairman_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
+                avatar_url: String::new(),
                 last_login: "Active Now".to_string(),
                 created_at: "1991-10-15".to_string(),
                 password_hash: hash_password(&chairman_pass, &salt1, &auth_pepper),
@@ -234,10 +260,11 @@ impl AuthState {
                 name: "Soumitra Rakshit".to_string(),
                 username: "deputy".to_string(),
                 email: "deputy@bds.org.bd".to_string(),
-                recovery_email: deputy_recovery,
+                recovery_email: deputy_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Deputy Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
+                avatar_url: String::new(),
                 last_login: "Active Now".to_string(),
                 created_at: "2024-01-10".to_string(),
                 password_hash: hash_password(&deputy_pass, &salt2, &auth_pepper),
@@ -249,10 +276,11 @@ impl AuthState {
                 name: "Executive Administrator".to_string(),
                 username: "admin".to_string(),
                 email: "admin@bds.org.bd".to_string(),
-                recovery_email: admin_recovery,
+                recovery_email: admin_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Executive Operations Director".to_string(),
                 status: "Active".to_string(),
+                avatar_url: String::new(),
                 last_login: "Active Now".to_string(),
                 created_at: "2025-06-01".to_string(),
                 password_hash: hash_password(&admin_pass, &salt3, &auth_pepper),
@@ -271,20 +299,37 @@ impl AuthState {
             },
         ];
 
+        let users_path = data_dir.join("auth-users.json");
         let overrides_path = data_dir.join("auth-overrides.json");
-        let overrides = load_password_overrides(&overrides_path);
-        for user in &mut users {
-            if let Some(ov) = overrides.get(&user.id) {
-                if !ov.password_hash.is_empty() && !ov.salt.is_empty() {
-                    user.password_hash = ov.password_hash.clone();
-                    user.salt = ov.salt.clone();
+        if let Some(mut persisted) = load_persisted_users(&users_path) {
+            for u in &mut persisted {
+                if u.recovery_email.is_empty() {
+                    u.recovery_email = u.email.clone();
+                }
+                if u.id == "usr-1" && u.email.ends_with("@bds.org.bd") && !chairman_recovery.ends_with("@bds.org.bd") {
+                    u.recovery_email = chairman_recovery.clone();
+                } else if u.id == "usr-2" && u.email.ends_with("@bds.org.bd") && !deputy_recovery.ends_with("@bds.org.bd") {
+                    u.recovery_email = deputy_recovery.clone();
+                } else if u.id == "usr-3" && u.email.ends_with("@bds.org.bd") && !admin_recovery.ends_with("@bds.org.bd") {
+                    u.recovery_email = admin_recovery.clone();
+                }
+            }
+            users = persisted;
+        } else {
+            let overrides = load_password_overrides(&overrides_path);
+            for user in &mut users {
+                if let Some(ov) = overrides.get(&user.id) {
+                    if !ov.password_hash.is_empty() && !ov.salt.is_empty() {
+                        user.password_hash = ov.password_hash.clone();
+                        user.salt = ov.salt.clone();
+                    }
                 }
             }
         }
 
         Self {
             users: RwLock::new(users),
-            overrides_path,
+            users_path,
             ip_rate_limits: RwLock::new(HashMap::new()),
             id_rate_limits: RwLock::new(HashMap::new()),
             reset_rate_limits: RwLock::new(HashMap::new()),
@@ -294,6 +339,11 @@ impl AuthState {
             session_secret,
             cookie_secure,
         }
+    }
+
+    #[cfg(test)]
+    pub async fn users_snapshot(&self) -> Vec<ServerAdminUser> {
+        self.users.read().await.clone()
     }
 }
 
@@ -601,17 +651,7 @@ pub async fn login(
             let computed =
                 hash_password(&clean_pass, &matched.salt, &state.auth_state.auth_pepper);
             if constant_time_eq(&computed, &matched.password_hash) {
-                Some(SanitizedUser {
-                    id: matched.id,
-                    name: matched.name,
-                    username: matched.username,
-                    email: matched.email,
-                    role: matched.role,
-                    designation: matched.designation,
-                    status: matched.status,
-                    last_login: Local::now().format("%I:%M %p").to_string(),
-                    permissions: matched.permissions,
-                })
+                Some(matched.to_sanitized())
             } else {
                 None
             }
@@ -976,7 +1016,7 @@ pub async fn reset_password(
                     user.role.clone(),
                 ));
             }
-            save_password_overrides(&state.auth_state.overrides_path, &users);
+            save_users_to_disk(&state.auth_state.users_path, &users);
         }
 
         clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
@@ -1100,6 +1140,543 @@ pub async fn reset_password(
         "success": true,
         "cooldownSeconds": 45,
         "message": "If an account matches, a 6-digit code has been sent to its registered email."
+    }))
+    .into_response()
+}
+
+pub async fn get_auth_users(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
+    let Some((uid, _, _, _)) = resolve_session_actor(&headers, &state).await else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+
+    let users = state.auth_state.users.read().await;
+    let sanitized: Vec<SanitizedUser> = users.iter().map(|u| u.to_sanitized()).collect();
+    let current_user = users
+        .iter()
+        .find(|u| u.id == uid)
+        .map(|u| u.to_sanitized());
+
+    Json(serde_json::json!({
+        "success": true,
+        "users": sanitized,
+        "currentUser": current_user,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProfileUpdateRequest {
+    name: Option<String>,
+    email: Option<String>,
+    designation: Option<String>,
+    avatar_url: Option<String>,
+    password: Option<String>,
+}
+
+pub async fn put_auth_profile(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let Some((uid, _, _, _)) = resolve_session_actor(&headers, &state).await else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: ProfileUpdateRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid profile payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    if let Some(ref pw) = req.password {
+        let trimmed = pw.trim();
+        if !trimmed.is_empty() && trimmed.len() < RESET_MIN_PASSWORD_LEN {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": format!("Password must be at least {RESET_MIN_PASSWORD_LEN} characters long.")
+                })),
+            )
+                .into_response();
+        }
+    }
+
+    let mut updated_user: Option<SanitizedUser> = None;
+    let sanitized_list: Vec<SanitizedUser>;
+    {
+        let mut users = state.auth_state.users.write().await;
+        if let Some(email_val) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            let email_low = email_val.to_lowercase();
+            if users.iter().any(|u| u.id != uid && u.email.to_lowercase() == email_low) {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({ "success": false, "error": "That email is already assigned to another account." })),
+                )
+                    .into_response();
+            }
+        }
+
+        if let Some(user) = users.iter_mut().find(|u| u.id == uid) {
+            if let Some(name) = req.name.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.name = name.to_string();
+            }
+            if let Some(email) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.email = email.to_string();
+                user.recovery_email = email.to_string();
+            }
+            if let Some(designation) = req.designation.as_ref().map(|s| s.trim()) {
+                user.designation = designation.to_string();
+            }
+            if let Some(avatar_url) = req.avatar_url.as_ref() {
+                user.avatar_url = avatar_url.trim().to_string();
+            }
+            if let Some(pw) = req.password.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                let new_salt = generate_salt();
+                let new_hash = hash_password(pw, &new_salt, &state.auth_state.auth_pepper);
+                user.salt = new_salt;
+                user.password_hash = new_hash;
+            }
+            updated_user = Some(user.to_sanitized());
+        }
+        save_users_to_disk(&state.auth_state.users_path, &users);
+        sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+    }
+
+    let Some(user) = updated_user else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "success": false, "error": "User not found." })),
+        )
+            .into_response();
+    };
+
+    crate::audit::record_system_action(
+        &state,
+        None,
+        &headers,
+        (&user.id, &user.name, &user.email, &user.role),
+        "UPDATE",
+        "Profile",
+        format!("Updated profile & recovery email ({})", user.email),
+        Some(user.id.clone()),
+    )
+    .await;
+
+    Json(serde_json::json!({
+        "success": true,
+        "user": user,
+        "users": sanitized_list,
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AdminUserMutateRequest {
+    id: Option<String>,
+    name: Option<String>,
+    username: Option<String>,
+    email: Option<String>,
+    role: Option<String>,
+    designation: Option<String>,
+    status: Option<String>,
+    avatar_url: Option<String>,
+    password: Option<String>,
+    permissions: Option<Vec<String>>,
+}
+
+pub async fn post_auth_users(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let Some((actor_id, actor_name, actor_email, actor_role)) =
+        resolve_session_actor(&headers, &state).await
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+    if actor_role != "Super Admin" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Only Super Admins can create users." })),
+        )
+            .into_response();
+    }
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: AdminUserMutateRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid user payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    let name = req.name.unwrap_or_default().trim().to_string();
+    let email = req.email.unwrap_or_default().trim().to_string();
+    if name.is_empty() || email.is_empty() || !email.contains('@') {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "Valid name and email are required." })),
+        )
+            .into_response();
+    }
+
+    let password = req.password.unwrap_or_default().trim().to_string();
+    if password.len() < RESET_MIN_PASSWORD_LEN {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": format!("Password must be at least {RESET_MIN_PASSWORD_LEN} characters long.")
+            })),
+        )
+            .into_response();
+    }
+
+    let username = req
+        .username
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            email
+                .split('@')
+                .next()
+                .unwrap_or("user")
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect()
+        });
+
+    let new_salt = generate_salt();
+    let new_hash = hash_password(&password, &new_salt, &state.auth_state.auth_pepper);
+    let new_id = format!("usr-{}", now_millis());
+    let new_user = ServerAdminUser {
+        id: new_id.clone(),
+        name: name.clone(),
+        username: username.clone(),
+        email: email.clone(),
+        recovery_email: email.clone(),
+        role: req.role.unwrap_or_else(|| "Tournament Director".to_string()),
+        designation: req.designation.unwrap_or_else(|| "Executive Officer".to_string()),
+        status: req.status.unwrap_or_else(|| "Active".to_string()),
+        avatar_url: req.avatar_url.unwrap_or_default(),
+        last_login: "Never".to_string(),
+        created_at: Local::now().format("%Y-%m-%d").to_string(),
+        password_hash: new_hash,
+        salt: new_salt,
+        permissions: req.permissions,
+    };
+
+    let sanitized_created = new_user.to_sanitized();
+    let sanitized_list: Vec<SanitizedUser>;
+    {
+        let mut users = state.auth_state.users.write().await;
+        let email_low = email.to_lowercase();
+        if users.iter().any(|u| u.email.to_lowercase() == email_low || u.username.to_lowercase() == username) {
+            return (
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({ "success": false, "error": "A user with that email or username already exists." })),
+            )
+                .into_response();
+        }
+        users.push(new_user);
+        save_users_to_disk(&state.auth_state.users_path, &users);
+        sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+    }
+
+    crate::audit::record_system_action(
+        &state,
+        None,
+        &headers,
+        (&actor_id, &actor_name, &actor_email, &actor_role),
+        "CREATE",
+        "Users",
+        format!("Created admin user {} ({})", name, email),
+        Some(new_id),
+    )
+    .await;
+
+    Json(serde_json::json!({
+        "success": true,
+        "user": sanitized_created,
+        "users": sanitized_list,
+    }))
+    .into_response()
+}
+
+pub async fn put_auth_users(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let Some((actor_id, actor_name, actor_email, actor_role)) =
+        resolve_session_actor(&headers, &state).await
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+    if actor_role != "Super Admin" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Only Super Admins can update users." })),
+        )
+            .into_response();
+    }
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: AdminUserMutateRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid user payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    let target_id = req.id.unwrap_or_default().trim().to_string();
+    if target_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "User id is required." })),
+        )
+            .into_response();
+    }
+
+    if let Some(ref pw) = req.password {
+        let trimmed = pw.trim();
+        if !trimmed.is_empty() && trimmed.len() < RESET_MIN_PASSWORD_LEN {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": format!("Password must be at least {RESET_MIN_PASSWORD_LEN} characters long.")
+                })),
+            )
+                .into_response();
+        }
+    }
+
+    let mut updated_user: Option<SanitizedUser> = None;
+    let sanitized_list: Vec<SanitizedUser>;
+    {
+        let mut users = state.auth_state.users.write().await;
+        if let Some(email_val) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            let email_low = email_val.to_lowercase();
+            if users.iter().any(|u| u.id != target_id && u.email.to_lowercase() == email_low) {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({ "success": false, "error": "That email is already assigned to another account." })),
+                )
+                    .into_response();
+            }
+        }
+
+        if let Some(user) = users.iter_mut().find(|u| u.id == target_id) {
+            if let Some(name) = req.name.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.name = name.to_string();
+            }
+            if let Some(username) = req.username.as_ref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()) {
+                user.username = username;
+            }
+            if let Some(email) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.email = email.to_string();
+                user.recovery_email = email.to_string();
+            }
+            if let Some(role) = req.role.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.role = role.to_string();
+            }
+            if let Some(designation) = req.designation.as_ref().map(|s| s.trim()) {
+                user.designation = designation.to_string();
+            }
+            if let Some(status) = req.status.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                user.status = status.to_string();
+            }
+            if let Some(avatar_url) = req.avatar_url.as_ref() {
+                user.avatar_url = avatar_url.trim().to_string();
+            }
+            if let Some(perms) = req.permissions {
+                user.permissions = Some(perms);
+            }
+            if let Some(pw) = req.password.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                let new_salt = generate_salt();
+                let new_hash = hash_password(pw, &new_salt, &state.auth_state.auth_pepper);
+                user.salt = new_salt;
+                user.password_hash = new_hash;
+            }
+            updated_user = Some(user.to_sanitized());
+        }
+        save_users_to_disk(&state.auth_state.users_path, &users);
+        sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+    }
+
+    let Some(user) = updated_user else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "success": false, "error": "User not found." })),
+        )
+            .into_response();
+    };
+
+    crate::audit::record_system_action(
+        &state,
+        None,
+        &headers,
+        (&actor_id, &actor_name, &actor_email, &actor_role),
+        "UPDATE",
+        "Users",
+        format!("Updated admin user {} ({})", user.name, user.email),
+        Some(user.id.clone()),
+    )
+    .await;
+
+    Json(serde_json::json!({
+        "success": true,
+        "user": user,
+        "users": sanitized_list,
+    }))
+    .into_response()
+}
+
+pub async fn delete_auth_users(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let Some((actor_id, actor_name, actor_email, actor_role)) =
+        resolve_session_actor(&headers, &state).await
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+    if actor_role != "Super Admin" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Only Super Admins can delete users." })),
+        )
+            .into_response();
+    }
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: AdminUserMutateRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid request payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    let target_id = req.id.unwrap_or_default().trim().to_string();
+    if target_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "User id is required." })),
+        )
+            .into_response();
+    }
+    if target_id == actor_id {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "You cannot delete your own active account." })),
+        )
+            .into_response();
+    }
+
+    let sanitized_list: Vec<SanitizedUser>;
+    {
+        let mut users = state.auth_state.users.write().await;
+        let super_count = users.iter().filter(|u| u.role == "Super Admin").count();
+        if let Some(target) = users.iter().find(|u| u.id == target_id) {
+            if target.role == "Super Admin" && super_count <= 1 {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "success": false, "error": "Cannot delete the last remaining Super Admin." })),
+                )
+                    .into_response();
+            }
+        }
+        users.retain(|u| u.id != target_id);
+        save_users_to_disk(&state.auth_state.users_path, &users);
+        sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+    }
+
+    crate::audit::record_system_action(
+        &state,
+        None,
+        &headers,
+        (&actor_id, &actor_name, &actor_email, &actor_role),
+        "DELETE",
+        "Users",
+        format!("Removed admin user {}", target_id),
+        Some(target_id),
+    )
+    .await;
+
+    Json(serde_json::json!({
+        "success": true,
+        "users": sanitized_list,
     }))
     .into_response()
 }

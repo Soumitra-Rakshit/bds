@@ -78,35 +78,52 @@ fn escape_html(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn build_otp_email_content(
+pub fn build_otp_email_content(
     recipient_name: &str,
     otp_code: &str,
     ttl_minutes: u64,
 ) -> (String, String, String) {
-    let subject = format!("{otp_code} is your BDS Desk verification code");
+    let subject = format!("{otp_code} is your BDS password reset code");
     let safe_name = if recipient_name.trim().is_empty() {
-        "Executive"
+        "Member"
     } else {
         recipient_name.trim()
     };
 
     let text_body = format!(
         "Hi {safe_name},\n\n\
-Use this 6-digit verification code to reset your BDS Desk password:\n\n\
+Enter this 6-digit code to verify your identity and set a new password for your Bangladesh Debaters Society account:\n\n\
 {otp_code}\n\n\
-This code expires in {ttl_minutes} minutes.\n\
-If you didn't request a password reset, you can safely ignore this email.\n"
+This code expires in {ttl_minutes} minutes. Don't share it with anyone.\n\
+If you didn't request a password reset, you can safely ignore this email.\n\n\
+Bangladesh Debaters Society\n"
     );
 
     let html_body = format!(
-        r#"<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px 20px; background-color: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 12px;">
-  <h2 style="margin: 0 0 12px 0; font-size: 18px; font-weight: 700; color: #0f172a;">Reset your password</h2>
-  <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.5; color: #334155;">Hi {name}, use the 6-digit code below to reset your BDS Desk password:</p>
-  <div style="margin: 20px 0; padding: 16px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center;">
-    <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 28px; font-weight: 700; letter-spacing: 0.25em; color: #0f172a;">{code}</span>
+        r#"<div style="margin: 0; padding: 28px 16px; background-color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 520px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden;">
+    <div style="height: 4px; background-color: #1E3A8A;"></div>
+    <div style="padding: 28px 28px 24px 28px;">
+      <div style="font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #1E3A8A; margin-bottom: 14px;">
+        Bangladesh Debaters Society
+      </div>
+      <h1 style="margin: 0 0 10px 0; font-size: 22px; font-weight: 700; color: #0F172A; line-height: 1.3;">
+        Password reset code
+      </h1>
+      <p style="margin: 0 0 22px 0; font-size: 15px; line-height: 1.55; color: #334155;">
+        Hi {name}, enter this 6-digit code to verify your identity and set a new password for your account.
+      </p>
+      <div style="margin: 0 0 22px 0; padding: 20px 16px; background-color: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; text-align: center;">
+        <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 32px; font-weight: 700; letter-spacing: 0.28em; color: #0F172A;">{code}</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #475569;">
+        This code expires in {ttl_minutes} minutes. Don&#39;t share it with anyone. If you didn&#39;t request a password reset, you can safely ignore this email.
+      </p>
+    </div>
+    <div style="padding: 14px 28px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; font-size: 12px; color: #64748B;">
+      Bangladesh Debaters Society
+    </div>
   </div>
-  <p style="margin: 0 0 8px 0; font-size: 13px; line-height: 1.5; color: #475569;">This code expires in {ttl_minutes} minutes.</p>
-  <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #64748b;">If you didn't request this, you can safely ignore this email.</p>
 </div>"#,
         name = escape_html(safe_name),
         code = escape_html(otp_code),
@@ -156,7 +173,8 @@ async fn send_via_brevo(
     let from_email = non_empty_env("MAIL_FROM_EMAIL")
         .or_else(|| non_empty_env("SMTP_USER"))
         .unwrap_or_else(|| "bddebaterssociety@gmail.com".to_string());
-    let from_name = non_empty_env("MAIL_FROM_NAME").unwrap_or_else(|| "BDS Desk".to_string());
+    let from_name = non_empty_env("MAIL_FROM_NAME")
+        .unwrap_or_else(|| "Bangladesh Debaters Society".to_string());
 
     let res = http_client
         .post("https://api.brevo.com/v3/smtp/email")
@@ -195,11 +213,11 @@ async fn send_via_resend(
     let from = non_empty_env("MAIL_FROM").unwrap_or_else(|| {
         match non_empty_env("MAIL_FROM_EMAIL") {
             Some(email) => {
-                let name =
-                    non_empty_env("MAIL_FROM_NAME").unwrap_or_else(|| "BDS Desk".to_string());
+                let name = non_empty_env("MAIL_FROM_NAME")
+                    .unwrap_or_else(|| "Bangladesh Debaters Society".to_string());
                 format!("{name} <{email}>")
             }
-            None => "BDS Desk <onboarding@resend.dev>".to_string(),
+            None => "Bangladesh Debaters Society <onboarding@resend.dev>".to_string(),
         }
     });
 
@@ -242,7 +260,8 @@ async fn send_via_smtp(
     let secure = non_empty_env("SMTP_SECURE").as_deref() == Some("true");
 
     let from_header = non_empty_env("MAIL_FROM").unwrap_or_else(|| {
-        let name = non_empty_env("MAIL_FROM_NAME").unwrap_or_else(|| "BDS Desk".to_string());
+        let name = non_empty_env("MAIL_FROM_NAME")
+            .unwrap_or_else(|| "Bangladesh Debaters Society".to_string());
         format!("{name} <{user}>")
     });
 
