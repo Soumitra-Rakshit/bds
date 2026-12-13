@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, History, ChevronRight, Database, GitCommitHorizontal, Shield, UserCheck } from "lucide-react";
+import { RefreshCw, History, ChevronRight, RotateCcw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
 import { secureFetch } from "@/lib/securityClient";
@@ -19,6 +19,8 @@ export interface AuditHistoryEntry {
   summary: string;
   targetId?: string;
   ipAddress: string;
+  canRevert?: boolean;
+  reverted?: boolean;
 }
 
 export function AuditHistoryManager({ notify }: { notify: (msg: string) => void }) {
@@ -32,6 +34,30 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
   const [actorFilter, setActorFilter] = useState("all");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
+  const isSuperAdmin = cms.currentUser?.role === "Super Admin";
+
+  const handleRevert = async (entry: AuditHistoryEntry) => {
+    if (!isSuperAdmin || !entry.canRevert || revertingId) return;
+    setRevertingId(entry.id);
+    try {
+      const res = await secureFetch(`/api/audit-history/${encodeURIComponent(entry.id)}/revert`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        notifyRef.current(data.error || "Could not revert this change.");
+        return;
+      }
+      cms.syncNow();
+      notifyRef.current(data.message || "Change reverted and synced to cloud.");
+      await loadHistory(false);
+    } catch {
+      notifyRef.current("Could not reach server to revert change.");
+    } finally {
+      setRevertingId(null);
+    }
+  };
 
   const loadHistory = useCallback(async (showToast = false) => {
     setLoading(true);
@@ -283,59 +309,54 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                 {isExpanded && (
                   <tr>
                     <td colSpan={5} style={{ padding: "14px 16px", background: "var(--wp-surface)" }}>
-                      <div className="wpa-dfd-flow" role="region" aria-label="Change data flow">
-                        {/* Node 1: Actor & Origin IP */}
-                        <div className="wpa-dfd-node" style={{ animationDelay: "0ms" }}>
-                          <div className="wpa-dfd-badge">
-                            <UserCheck className="w-3.5 h-3.5" />
-                            <span>1. Initiator</span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 text-xs">
+                          <div>
+                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Operation</div>
+                            <div className="font-semibold text-[var(--wp-text)] mt-0.5">
+                              {entry.action} · {entry.module}
+                            </div>
                           </div>
-                          <div className="wpa-dfd-title">{entry.actorName}</div>
-                          <div className="wpa-dfd-meta">{entry.actorRole}</div>
-                          <div className="wpa-dfd-code">IP: {entry.ipAddress}</div>
-                        </div>
-
-                        <div className="wpa-dfd-wire" aria-hidden="true">
-                          <span className="wpa-dfd-pulse" />
-                        </div>
-
-                        {/* Node 2: Action & Target Module */}
-                        <div className="wpa-dfd-node" style={{ animationDelay: "90ms" }}>
-                          <div className="wpa-dfd-badge">
-                            <Shield className="w-3.5 h-3.5" />
-                            <span>2. Operation</span>
+                          <div>
+                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Performed By</div>
+                            <div className="font-semibold text-[var(--wp-text)] mt-0.5">
+                              {entry.actorName} ({entry.actorRole})
+                            </div>
                           </div>
-                          <div className="wpa-dfd-title">{entry.action}</div>
-                          <div className="wpa-dfd-meta">Module: {entry.module}</div>
-                          {entry.targetId && <div className="wpa-dfd-code">Ref: {entry.targetId}</div>}
-                        </div>
-
-                        <div className="wpa-dfd-wire" aria-hidden="true">
-                          <span className="wpa-dfd-pulse" style={{ animationDelay: "280ms" }} />
-                        </div>
-
-                        {/* Node 3: Change Payload */}
-                        <div className="wpa-dfd-node is-wide" style={{ animationDelay: "180ms" }}>
-                          <div className="wpa-dfd-badge">
-                            <GitCommitHorizontal className="w-3.5 h-3.5" />
-                            <span>3. Recorded Change</span>
+                          <div>
+                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Origin IP &amp; Time</div>
+                            <div className="font-mono text-[var(--wp-text)] mt-0.5">
+                              {entry.ipAddress} · {formattedTime}
+                            </div>
                           </div>
-                          <div className="wpa-dfd-summary">{entry.summary}</div>
-                        </div>
-
-                        <div className="wpa-dfd-wire" aria-hidden="true">
-                          <span className="wpa-dfd-pulse" style={{ animationDelay: "560ms" }} />
-                        </div>
-
-                        {/* Node 4: Database Ledger */}
-                        <div className="wpa-dfd-node" style={{ animationDelay: "270ms" }}>
-                          <div className="wpa-dfd-badge">
-                            <Database className="w-3.5 h-3.5" />
-                            <span>4. Persisted</span>
+                          <div>
+                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Summary</div>
+                            <div className="text-[var(--wp-text)] mt-0.5">{entry.summary}</div>
                           </div>
-                          <div className="wpa-dfd-title">{formattedTime}</div>
-                          <div className="wpa-dfd-code">{entry.id}</div>
                         </div>
+
+                        {isSuperAdmin && (
+                          <div className="shrink-0 flex items-center gap-2">
+                            {entry.canRevert ? (
+                              <button
+                                type="button"
+                                className="wp-btn wp-btn-primary"
+                                disabled={revertingId === entry.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleRevert(entry);
+                                }}
+                              >
+                                <RotateCcw className={`w-3.5 h-3.5 ${revertingId === entry.id ? "animate-spin" : ""}`} />
+                                <span>{revertingId === entry.id ? "Reverting..." : "Revert Change"}</span>
+                              </button>
+                            ) : entry.reverted ? (
+                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full bg-amber-500/10">
+                                Reverted
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>

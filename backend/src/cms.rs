@@ -486,7 +486,16 @@ pub async fn put_cms(
     }
 
     if let Some((module, summary)) = diff_summary {
-        crate::audit::record_admin_action(&state, &headers, "UPDATE", &module, summary, None).await;
+        crate::audit::record_admin_action_with_snapshot(
+            &state,
+            &headers,
+            "UPDATE",
+            &module,
+            summary,
+            None,
+            Some(serde_json::Value::Object(prev_data_snapshot)),
+        )
+        .await;
     }
 
     let resp = Json(serde_json::json!({

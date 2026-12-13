@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, Query, State};
+use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
 use axum::http::header::{CACHE_CONTROL, PRAGMA};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -15,6 +15,7 @@ use crate::security::{extract_client_ip_from_headers, extract_verified_client_ip
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 const MAX_AUDIT_ENTRIES: usize = 10_000;
+const AUDIT_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +32,10 @@ pub struct AuditEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_id: Option<String>,
     pub ip_address: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revert_snapshot: Option<serde_json::Value>,
+    #[serde(default)]
+    pub reverted: bool,
 }
 
 pub struct AuditState {
@@ -42,11 +47,15 @@ pub struct AuditState {
 impl AuditState {
     pub fn new(data_dir: &Path) -> Self {
         let file_path = data_dir.join("audit_history.json");
-        let loaded = if file_path.exists() {
+        let cutoff = now_millis() - AUDIT_RETENTION_MS;
+        let loaded: Vec<AuditEntry> = if file_path.exists() {
             std::fs::read_to_string(&file_path)
                 .ok()
                 .and_then(|raw| serde_json::from_str::<Vec<AuditEntry>>(&raw).ok())
                 .unwrap_or_default()
+                .into_iter()
+                .filter(|e| e.timestamp >= cutoff)
+                .collect()
         } else {
             Vec::new()
         };
@@ -69,10 +78,11 @@ impl AuditState {
             Vec::new()
         };
         let mut entries = self.entries.write().await;
+        let cutoff = now_millis() - AUDIT_RETENTION_MS;
         let mut seen = std::collections::HashSet::new();
         let mut merged = Vec::with_capacity(disk_entries.len() + entries.len());
         for e in disk_entries.into_iter().chain(entries.drain(..)) {
-            if seen.insert(e.id.clone()) {
+            if e.timestamp >= cutoff && seen.insert(e.id.clone()) {
                 merged.push(e);
             }
         }
@@ -85,9 +95,11 @@ impl AuditState {
 
     pub async fn append(&self, entry: AuditEntry) {
         let _guard = self.write_lock.lock().await;
+        let cutoff = now_millis() - AUDIT_RETENTION_MS;
         let bytes_opt = {
             let mut entries = self.entries.write().await;
             entries.insert(0, entry);
+            entries.retain(|e| e.timestamp >= cutoff);
             if entries.len() > MAX_AUDIT_ENTRIES {
                 entries.truncate(MAX_AUDIT_ENTRIES);
             }
@@ -101,7 +113,30 @@ impl AuditState {
     }
 
     pub async fn list(&self) -> Vec<AuditEntry> {
-        self.entries.read().await.clone()
+        let cutoff = now_millis() - AUDIT_RETENTION_MS;
+        self.entries
+            .read()
+            .await
+            .iter()
+            .filter(|e| e.timestamp >= cutoff)
+            .cloned()
+            .collect()
+    }
+
+    pub async fn take_revert_snapshot(&self, id: &str) -> Option<(AuditEntry, serde_json::Value)> {
+        let _guard = self.write_lock.lock().await;
+        let mut entries = self.entries.write().await;
+        let pos = entries.iter().position(|e| e.id == id)?;
+        if entries[pos].reverted {
+            return None;
+        }
+        let snap = entries[pos].revert_snapshot.clone()?;
+        entries[pos].reverted = true;
+        let entry_clone = entries[pos].clone();
+        if let Ok(bytes) = serde_json::to_vec_pretty(&*entries) {
+            let _ = atomic_write_json_synced(&self.file_path, &bytes).await;
+        }
+        Some((entry_clone, snap))
     }
 }
 
@@ -112,6 +147,18 @@ pub async fn record_admin_action(
     module: &str,
     summary: impl Into<String>,
     target_id: Option<String>,
+) {
+    record_admin_action_with_snapshot(state, headers, action, module, summary, target_id, None).await;
+}
+
+pub async fn record_admin_action_with_snapshot(
+    state: &AppState,
+    headers: &HeaderMap,
+    action: &str,
+    module: &str,
+    summary: impl Into<String>,
+    target_id: Option<String>,
+    revert_snapshot: Option<serde_json::Value>,
 ) {
     let actor = resolve_session_actor(headers, state)
         .await
@@ -138,6 +185,8 @@ pub async fn record_admin_action(
         summary: summary.into(),
         target_id,
         ip_address,
+        revert_snapshot,
+        reverted: false,
     };
 
     state.audit_state.append(entry).await;
@@ -168,6 +217,8 @@ pub async fn record_system_action(
         summary: summary.into(),
         target_id,
         ip_address,
+        revert_snapshot: None,
+        reverted: false,
     };
 
     state.audit_state.append(entry).await;
@@ -251,11 +302,34 @@ pub async fn get_audit_history(
         .take(limit)
         .collect();
 
+    let entries_json: Vec<serde_json::Value> = filtered
+        .into_iter()
+        .map(|e| {
+            let can_revert = e.revert_snapshot.is_some() && !e.reverted;
+            serde_json::json!({
+                "id": e.id,
+                "timestamp": e.timestamp,
+                "actorId": e.actor_id,
+                "actorName": e.actor_name,
+                "actorEmail": e.actor_email,
+                "actorRole": e.actor_role,
+                "action": e.action,
+                "module": e.module,
+                "summary": e.summary,
+                "targetId": e.target_id,
+                "ipAddress": e.ip_address,
+                "canRevert": can_revert,
+                "reverted": e.reverted,
+            })
+        })
+        .collect();
+
     let mut resp = Json(serde_json::json!({
         "success": true,
         "immutable": true,
+        "retentionDays": 30,
         "totalEntries": total,
-        "entries": filtered,
+        "entries": entries_json,
     }))
     .into_response();
     resp.headers_mut().insert(
@@ -267,4 +341,88 @@ pub async fn get_audit_history(
         HeaderValue::from_static("no-cache"),
     );
     resp
+}
+
+pub async fn revert_audit_entry(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    let Some((_, _, _, role)) = resolve_session_actor(&headers, &state).await else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+
+    if role != "Super Admin" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Access denied: Only Super Administrators can revert changes."
+            })),
+        )
+            .into_response();
+    }
+
+    let Some((reverted_entry, snapshot_val)) = state.audit_state.take_revert_snapshot(&id).await else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "This change cannot be reverted (already reverted or no snapshot available)."
+            })),
+        )
+            .into_response();
+    };
+
+    let mut store = state.cms_state.read_store().await;
+    store.version += 1;
+    store.data = snapshot_val.as_object().cloned();
+
+    let Ok(cms_bytes) = serde_json::to_vec_pretty(&store) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "success": false, "error": "Failed to serialize reverted state." })),
+        )
+            .into_response();
+    };
+
+    if let Err(err) = state.cms_state.write_store(store.clone()).await {
+        tracing::error!("Failed to write reverted CMS store: {err}");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "success": false, "error": "Failed to persist reverted state." })),
+        )
+            .into_response();
+    }
+
+    if let Err(err) = crate::supabase_sync::sync_key_now("cms-content.json", &cms_bytes).await {
+        tracing::error!("Failed to sync reverted CMS store to Supabase: {err}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed during revert." })),
+        )
+            .into_response();
+    }
+
+    record_admin_action(
+        &state,
+        &headers,
+        "REVERT",
+        &reverted_entry.module,
+        format!("Reverted: {}", reverted_entry.summary),
+        Some(reverted_entry.id),
+    )
+    .await;
+
+    Json(serde_json::json!({
+        "success": true,
+        "version": store.version,
+        "message": "Change reverted and synced to cloud."
+    }))
+    .into_response()
 }

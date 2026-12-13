@@ -225,6 +225,7 @@ async fn main() {
             get(agents::get_agents_config).put(agents::put_agents_config),
         )
         .route("/api/audit-history", get(audit::get_audit_history))
+        .route("/api/audit-history/{id}/revert", post(audit::revert_audit_entry))
         .route(
             "/api/registrations",
             get(registrations::get_registrations)
