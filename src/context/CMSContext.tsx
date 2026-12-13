@@ -324,7 +324,29 @@ interface CMSContextType {
   securityLogs: SecurityLogItem[];
   addSecurityLog: (log: Omit<SecurityLogItem, "id" | "timestamp">) => void;
   clearSecurityLogs: () => void;
-  verifyLogin: (identifier: string, passwordAttempt: string, rememberMe?: boolean) => Promise<{ success: boolean; user?: AdminUser; error?: string; isLocked?: boolean }>;
+  verifyLogin: (identifier: string, passwordAttempt: string, rememberMe?: boolean) => Promise<{
+    success: boolean;
+    user?: AdminUser;
+    error?: string;
+    isLocked?: boolean;
+    requiresOtp?: boolean;
+    challengeToken?: string;
+    maskedEmail?: string;
+    detectedIp?: string;
+    cooldownSeconds?: number;
+    message?: string;
+  }>;
+  verifyLoginOtp: (challengeToken: string, code: string) => Promise<{
+    success: boolean;
+    user?: AdminUser;
+    error?: string;
+  }>;
+  resendLoginOtp: (challengeToken: string) => Promise<{
+    success: boolean;
+    cooldownSeconds?: number;
+    message?: string;
+    error?: string;
+  }>;
   resetPasswordByEmailOrUsername: (identifier: string, newPass: string, code?: string) => Promise<{ success: boolean; user?: AdminUser; message: string }>;
 
   // Form Customizer
@@ -1821,7 +1843,18 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     identifier: string,
     passwordAttempt: string,
     rememberMe?: boolean
-  ): Promise<{ success: boolean; user?: AdminUser; error?: string; isLocked?: boolean }> => {
+  ): Promise<{
+    success: boolean;
+    user?: AdminUser;
+    error?: string;
+    isLocked?: boolean;
+    requiresOtp?: boolean;
+    challengeToken?: string;
+    maskedEmail?: string;
+    detectedIp?: string;
+    cooldownSeconds?: number;
+    message?: string;
+  }> => {
     try {
       const res = await secureFetch("/api/auth/login", {
         method: "POST",
@@ -1833,6 +1866,17 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         }),
       });
       const data = await res.json();
+      if (res.ok && data.requiresOtp && data.challengeToken) {
+        return {
+          success: false,
+          requiresOtp: true,
+          challengeToken: data.challengeToken,
+          maskedEmail: data.maskedEmail,
+          detectedIp: data.detectedIp,
+          cooldownSeconds: data.cooldownSeconds,
+          message: data.message,
+        };
+      }
       if (res.ok && data.success && data.user) {
         canEditRef.current = true;
         const storedUsers = (latestRef.current.users as AdminUser[]) || users;
@@ -1874,6 +1918,70 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: data.error, isLocked: data.isLocked };
     } catch {
       return { success: false, error: "Authentication server unavailable." };
+    }
+  };
+
+  const verifyLoginOtp = async (
+    challengeToken: string,
+    code: string
+  ): Promise<{ success: boolean; user?: AdminUser; error?: string }> => {
+    try {
+      const res = await secureFetch("/api/auth/verify-login-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeToken, code, action: "VERIFY" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.user) {
+        canEditRef.current = true;
+        const storedUsers = (latestRef.current.users as AdminUser[]) || users;
+        const storedMatch = storedUsers.find(
+          (u) => u.id === data.user.id || u.email.toLowerCase() === String(data.user.email || "").toLowerCase()
+        );
+        const hydratedUser: AdminUser = {
+          ...data.user,
+          ...(storedMatch?.avatarUrl ? { avatarUrl: storedMatch.avatarUrl } : {}),
+        };
+        setCurrentUser(hydratedUser);
+        saveAll({ currentUser: hydratedUser });
+        void (async () => {
+          try {
+            if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
+              await executePush(false);
+            }
+            await syncRef.current();
+          } catch {
+            // Background sync errors are already handled by CMSContext
+          }
+        })();
+        return { success: true, user: hydratedUser };
+      }
+      return { success: false, error: data.error || "Invalid or expired verification code." };
+    } catch {
+      return { success: false, error: "Verification service unavailable." };
+    }
+  };
+
+  const resendLoginOtp = async (
+    challengeToken: string
+  ): Promise<{ success: boolean; cooldownSeconds?: number; message?: string; error?: string }> => {
+    try {
+      const res = await secureFetch("/api/auth/verify-login-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeToken, action: "RESEND" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        return {
+          success: true,
+          cooldownSeconds: data.cooldownSeconds,
+          message: data.message,
+        };
+      }
+      return { success: false, error: data.error || "Could not resend verification code." };
+    } catch {
+      return { success: false, error: "Verification service unavailable." };
     }
   };
 
@@ -2552,6 +2660,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     addSecurityLog,
     clearSecurityLogs,
     verifyLogin,
+    verifyLoginOtp,
+    resendLoginOtp,
     resetPasswordByEmailOrUsername,
 
     addFormField,

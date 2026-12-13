@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import BDSBrandLogo from "@/components/BDSBrandLogo";
 
-export type AuthView = "login" | "lost_password" | "verify_otp" | "reset_password";
+export type AuthView = "login" | "lost_password" | "verify_otp" | "reset_password" | "verify_login_otp";
 
 export interface AdminLoginVaultProps {
   authView: AuthView;
@@ -53,6 +53,8 @@ export interface AdminLoginVaultProps {
   onRequestPasswordReset: (e: React.FormEvent) => void;
   onVerifyResetOtp: (code: string) => void;
   onResendResetOtp: () => void;
+  onVerifyLoginOtp: (code: string) => void;
+  onResendLoginOtp: () => void;
   onCompletePasswordReset: (e: React.FormEvent) => void;
 }
 
@@ -94,6 +96,8 @@ export function AdminLoginVault({
   onRequestPasswordReset,
   onVerifyResetOtp,
   onResendResetOtp,
+  onVerifyLoginOtp,
+  onResendLoginOtp,
   onCompletePasswordReset,
 }: AdminLoginVaultProps) {
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -182,7 +186,7 @@ export function AdminLoginVault({
 
   useEffect(() => {
     lastAutoSubmittedCodeRef.current = "";
-    if (authView === "verify_otp") {
+    if (authView === "verify_otp" || authView === "verify_login_otp") {
       const t = window.setTimeout(() => otpRefs.current[0]?.focus(), 60);
       return () => window.clearTimeout(t);
     }
@@ -279,7 +283,11 @@ export function AdminLoginVault({
       lastAutoSubmittedCodeRef.current !== code
     ) {
       lastAutoSubmittedCodeRef.current = code;
-      onVerifyResetOtp(code);
+      if (authView === "verify_login_otp") {
+        onVerifyLoginOtp(code);
+      } else {
+        onVerifyResetOtp(code);
+      }
     } else if (code.length < 6) {
       lastAutoSubmittedCodeRef.current = "";
     }
@@ -348,6 +356,8 @@ export function AdminLoginVault({
       ? "Forgot password"
       : authView === "verify_otp"
       ? "Enter code"
+      : authView === "verify_login_otp"
+      ? "Verify new IP"
       : "New password";
 
   const subheadingText =
@@ -355,6 +365,8 @@ export function AdminLoginVault({
       ? "Enter your email or username to get a 6-digit code."
       : authView === "verify_otp"
       ? `We sent a 6-digit code to ${resetIdentifier || "your email"}.`
+      : authView === "verify_login_otp"
+      ? "New IP detected. Enter the 6-digit code sent to your email."
       : authView === "reset_password"
       ? "Choose a password with at least 8 characters."
       : null;
@@ -1009,15 +1021,19 @@ export function AdminLoginVault({
               </form>
             )}
 
-            {/* VIEW 3: VERIFY 6-DIGIT OTP (Auto-verifies on 6th digit) */}
-            {authView === "verify_otp" && (
+            {/* VIEW 3 & 3B: VERIFY 6-DIGIT OTP (Auto-verifies on 6th digit) */}
+            {(authView === "verify_otp" || authView === "verify_login_otp") && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   const code = inputResetCode.trim();
                   if (code.length === 6 && !isSubmitting) {
                     lastAutoSubmittedCodeRef.current = code;
-                    onVerifyResetOtp(code);
+                    if (authView === "verify_login_otp") {
+                      onVerifyLoginOtp(code);
+                    } else {
+                      onVerifyResetOtp(code);
+                    }
                   }
                 }}
                 className="bds-vault-view-in space-y-4"
@@ -1069,7 +1085,11 @@ export function AdminLoginVault({
                     disabled={isSubmitting || resendCooldown > 0}
                     onClick={() => {
                       lastAutoSubmittedCodeRef.current = "";
-                      onResendResetOtp();
+                      if (authView === "verify_login_otp") {
+                        onResendLoginOtp();
+                      } else {
+                        onResendResetOtp();
+                      }
                     }}
                     className="min-h-[36px] text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] disabled:text-slate-400 dark:disabled:text-slate-500 transition-colors touch-manipulation"
                   >
@@ -1082,11 +1102,11 @@ export function AdminLoginVault({
                       resetFormAlerts();
                       setInputResetCode("");
                       lastAutoSubmittedCodeRef.current = "";
-                      setAuthView("lost_password");
+                      setAuthView(authView === "verify_login_otp" ? "login" : "lost_password");
                     }}
                     className="min-h-[36px] text-[13px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors touch-manipulation"
                   >
-                    Change email
+                    {authView === "verify_login_otp" ? "Back to log in" : "Change email"}
                   </button>
                 </div>
               </form>

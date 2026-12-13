@@ -64,6 +64,8 @@ pub struct ServerAdminUser {
     pub salt: String,
     #[serde(default)]
     pub permissions: Option<Vec<String>>,
+    #[serde(default)]
+    pub trusted_ips: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -136,6 +138,17 @@ struct ResetChallenge {
     attempts: u32,
 }
 
+#[derive(Clone, Debug)]
+struct LoginOtpChallenge {
+    user_id: String,
+    ip: String,
+    remember_me: bool,
+    code_hash: String,
+    expires_at: i64,
+    sent_at: i64,
+    attempts: u32,
+}
+
 pub struct AuthState {
     users: RwLock<Vec<ServerAdminUser>>,
     users_path: PathBuf,
@@ -143,6 +156,7 @@ pub struct AuthState {
     id_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     reset_rate_limits: RwLock<HashMap<String, RateLimitRecord>>,
     reset_challenges: RwLock<HashMap<String, ResetChallenge>>,
+    login_otp_challenges: RwLock<HashMap<String, LoginOtpChallenge>>,
     revoked_jtis: RwLock<HashMap<String, i64>>,
     auth_pepper: String,
     session_secret: String,
@@ -258,6 +272,7 @@ impl AuthState {
                 password_hash: hash_password(&chairman_pass, &salt1, &auth_pepper),
                 salt: salt1,
                 permissions: None,
+                trusted_ips: Vec::new(),
             },
             ServerAdminUser {
                 id: "usr-2".to_string(),
@@ -274,6 +289,7 @@ impl AuthState {
                 password_hash: hash_password(&deputy_pass, &salt2, &auth_pepper),
                 salt: salt2,
                 permissions: None,
+                trusted_ips: Vec::new(),
             },
             ServerAdminUser {
                 id: "usr-3".to_string(),
@@ -300,6 +316,7 @@ impl AuthState {
                     "notices".to_string(),
                     "resources".to_string(),
                 ]),
+                trusted_ips: Vec::new(),
             },
         ];
 
@@ -341,6 +358,7 @@ impl AuthState {
             id_rate_limits: RwLock::new(HashMap::new()),
             reset_rate_limits: RwLock::new(HashMap::new()),
             reset_challenges: RwLock::new(HashMap::new()),
+            login_otp_challenges: RwLock::new(HashMap::new()),
             revoked_jtis: RwLock::new(HashMap::new()),
             auth_pepper,
             session_secret,
@@ -685,7 +703,7 @@ pub async fn login(
             let computed =
                 hash_password(&clean_pass, &matched.salt, &state.auth_state.auth_pepper);
             if constant_time_eq(&computed, &matched.password_hash) {
-                Some(matched.to_sanitized())
+                Some(matched)
             } else {
                 None
             }
@@ -701,7 +719,7 @@ pub async fn login(
         }
     };
 
-    let Some(user) = authenticated_user else {
+    let Some(matched_raw) = authenticated_user else {
         let (rem_ip, blk_ip) = record_bucket_failure(
             &state.auth_state.ip_rate_limits,
             &ip,
@@ -739,19 +757,137 @@ pub async fn login(
             .into_response();
     };
 
+    let is_trusted_ip = matched_raw.trusted_ips.iter().any(|known| known == &ip);
+    if !is_trusted_ip {
+        let target_email = if !matched_raw.recovery_email.trim().is_empty() {
+            matched_raw.recovery_email.trim()
+        } else {
+            matched_raw.email.trim()
+        };
+        let otp_code = format!("{:06}", OsRng.gen_range(100_000..=999_999));
+        if let Err(err) = crate::mailer::send_login_otp_email(
+            &state.http_client,
+            target_email,
+            &matched_raw.name,
+            &otp_code,
+            &ip,
+            10,
+        )
+        .await
+        {
+            tracing::warn!("[Auth] Failed to dispatch new-IP OTP for {}: {err}", matched_raw.id);
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Could not send verification code to your email. Please try again."
+                })),
+            )
+                .into_response();
+        }
+
+        let challenge_token = random_hex(32);
+        let now = now_millis();
+        let code_hash = hash_binding(&otp_code, &state.auth_state.session_secret);
+        {
+            let mut challenges = state.auth_state.login_otp_challenges.write().await;
+            if challenges.len() > 1000 {
+                challenges.retain(|_, ch| ch.expires_at >= now);
+            }
+            challenges.insert(
+                challenge_token.clone(),
+                LoginOtpChallenge {
+                    user_id: matched_raw.id.clone(),
+                    ip: ip.clone(),
+                    remember_me: req.remember_me,
+                    code_hash,
+                    expires_at: now + RESET_TTL_MS,
+                    sent_at: now,
+                    attempts: 0,
+                },
+            );
+        }
+
+        crate::audit::record_system_action(
+            &state,
+            Some(peer),
+            &headers,
+            (&matched_raw.id, &matched_raw.name, &matched_raw.email, &matched_raw.role),
+            "LOGIN_OTP_SENT",
+            "Auth",
+            format!("New IP ({ip}) detected; sent 6-digit email verification code"),
+            Some(matched_raw.id.clone()),
+        )
+        .await;
+
+        let masked = mask_email(target_email);
+        return Json(serde_json::json!({
+            "success": false,
+            "requiresOtp": true,
+            "challengeToken": challenge_token,
+            "maskedEmail": masked,
+            "detectedIp": ip,
+            "cooldownSeconds": 45,
+            "message": format!("New IP ({ip}) detected. Enter the 6-digit verification code sent to {masked}.")
+        }))
+        .into_response();
+    }
+
+    let user = matched_raw.to_sanitized();
     clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
     clear_bucket(&state.auth_state.id_rate_limits, &clean_id).await;
 
-    let ua = extract_ua(&headers);
-    let ttl_secs = if req.remember_me { REMEMBER_ME_TTL_SECS } else { SESSION_TTL_SECS };
-    let ttl_ms = if req.remember_me { REMEMBER_ME_TTL_MS } else { SESSION_TTL_MS };
-    let token = create_session_token(
+    let resp = issue_login_session_response(
+        &state,
+        &headers,
         &user,
-        &state.auth_state.session_secret,
         &ip,
+        req.remember_me,
+        "Authentication successful.",
+    );
+
+    crate::audit::record_system_action(
+        &state,
+        Some(peer),
+        &headers,
+        (&user.id, &user.name, &user.email, &user.role),
+        "LOGIN",
+        "Auth",
+        format!("Signed in to executive desk ({})", user.role),
+        Some(user.id.clone()),
+    )
+    .await;
+
+    resp
+}
+
+fn mask_email(email: &str) -> String {
+    let trimmed = email.trim();
+    let Some((local, domain)) = trimmed.split_once('@') else {
+        return "***".to_string();
+    };
+    let first = local.chars().next().unwrap_or('*');
+    format!("{first}***@{domain}")
+}
+
+fn issue_login_session_response(
+    state: &AppState,
+    headers: &HeaderMap,
+    user: &SanitizedUser,
+    ip: &str,
+    remember_me: bool,
+    message: &str,
+) -> Response {
+    let ua = extract_ua(headers);
+    let ttl_secs = if remember_me { REMEMBER_ME_TTL_SECS } else { SESSION_TTL_SECS };
+    let ttl_ms = if remember_me { REMEMBER_ME_TTL_MS } else { SESSION_TTL_MS };
+    let token = create_session_token(
+        user,
+        &state.auth_state.session_secret,
+        ip,
         ua,
         ttl_ms,
-        req.remember_me,
+        remember_me,
     );
     let session_cookie = build_session_cookie_header(
         &token,
@@ -769,7 +905,7 @@ pub async fn login(
         "success": true,
         "user": user,
         "csrfToken": csrf_token,
-        "message": "Authentication successful."
+        "message": message
     }))
     .into_response();
 
@@ -779,16 +915,226 @@ pub async fn login(
     if let Ok(hv) = HeaderValue::from_str(&csrf_cookie) {
         resp.headers_mut().append(SET_COOKIE, hv);
     }
+    resp
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VerifyLoginOtpRequest {
+    challenge_token: Option<String>,
+    code: Option<String>,
+    action: Option<String>,
+}
+
+pub async fn verify_login_otp(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let ip = extract_verified_client_ip(Some(peer), &headers, &state);
+    let req: VerifyLoginOtpRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid verification request." })),
+            )
+                .into_response();
+        }
+    };
+
+    let token = req.challenge_token.unwrap_or_default().trim().to_string();
+    if token.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "Missing verification session." })),
+        )
+            .into_response();
+    }
+
+    let action = req.action.unwrap_or_else(|| "VERIFY".to_string());
+    let now = now_millis();
+
+    if action == "RESEND" {
+        let challenge_opt = {
+            let challenges = state.auth_state.login_otp_challenges.read().await;
+            challenges.get(&token).cloned()
+        };
+        let Some(ch) = challenge_opt else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Verification session expired. Please log in again." })),
+            )
+                .into_response();
+        };
+        if ch.expires_at < now || ch.ip != ip {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Verification session expired. Please log in again." })),
+            )
+                .into_response();
+        }
+        let elapsed = now - ch.sent_at;
+        if elapsed < RESET_RESEND_COOLDOWN_MS {
+            let wait_secs = ((RESET_RESEND_COOLDOWN_MS - elapsed + 999) / 1000).max(1);
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": format!("Please wait {wait_secs}s before requesting another code."),
+                    "retryAfter": wait_secs
+                })),
+            )
+                .into_response();
+        }
+
+        let user_opt = {
+            let users = state.auth_state.users.read().await;
+            users.iter().find(|u| u.id == ch.user_id).cloned()
+        };
+        let Some(user) = user_opt else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Account not found." })),
+            )
+                .into_response();
+        };
+        let target_email = if !user.recovery_email.trim().is_empty() {
+            user.recovery_email.trim()
+        } else {
+            user.email.trim()
+        };
+        let otp_code = format!("{:06}", OsRng.gen_range(100_000..=999_999));
+        if let Err(_) = crate::mailer::send_login_otp_email(
+            &state.http_client,
+            target_email,
+            &user.name,
+            &otp_code,
+            &ip,
+            10,
+        )
+        .await
+        {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "success": false, "error": "Could not resend verification code." })),
+            )
+                .into_response();
+        }
+        let new_hash = hash_binding(&otp_code, &state.auth_state.session_secret);
+        {
+            let mut challenges = state.auth_state.login_otp_challenges.write().await;
+            if let Some(entry) = challenges.get_mut(&token) {
+                entry.code_hash = new_hash;
+                entry.expires_at = now + RESET_TTL_MS;
+                entry.sent_at = now;
+                entry.attempts = 0;
+            }
+        }
+        let masked = mask_email(target_email);
+        return Json(serde_json::json!({
+            "success": true,
+            "cooldownSeconds": 45,
+            "message": format!("A fresh 6-digit code was sent to {masked}.")
+        }))
+        .into_response();
+    }
+
+    let code = req.code.unwrap_or_default().trim().to_string();
+    if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "A valid 6-digit verification code is required." })),
+        )
+            .into_response();
+    }
+
+    let provided_hash = hash_binding(&code, &state.auth_state.session_secret);
+    let verified_challenge = {
+        let mut challenges = state.auth_state.login_otp_challenges.write().await;
+        let Some(ch) = challenges.get_mut(&token) else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Verification session expired. Please log in again." })),
+            )
+                .into_response();
+        };
+        if ch.expires_at < now || ch.ip != ip || ch.attempts >= RESET_MAX_ATTEMPTS {
+            challenges.remove(&token);
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Verification session expired. Please log in again." })),
+            )
+                .into_response();
+        }
+        if !constant_time_eq(&provided_hash, &ch.code_hash) {
+            ch.attempts += 1;
+            if ch.attempts >= RESET_MAX_ATTEMPTS {
+                challenges.remove(&token);
+            }
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Invalid verification code." })),
+            )
+                .into_response();
+        }
+        challenges.remove(&token)
+    };
+
+    let Some(ch) = verified_challenge else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Verification session expired." })),
+        )
+            .into_response();
+    };
+
+    let sanitized_user = {
+        let mut users = state.auth_state.users.write().await;
+        let Some(u) = users.iter_mut().find(|u| u.id == ch.user_id) else {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Account not found." })),
+            )
+                .into_response();
+        };
+        if !u.trusted_ips.iter().any(|known| known == &ip) {
+            u.trusted_ips.push(ip.clone());
+            if u.trusted_ips.len() > 50 {
+                let drain_len = u.trusted_ips.len() - 50;
+                u.trusted_ips.drain(0..drain_len);
+            }
+        }
+        let sanitized = u.to_sanitized();
+        if let Err(e) = save_users_synced(&state.auth_state.users_path, &users).await {
+            tracing::warn!("[Auth] Failed to persist trusted_ips for {}: {e}", sanitized.id);
+        }
+        sanitized
+    };
+
+    clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
+    clear_bucket(&state.auth_state.id_rate_limits, &sanitized_user.username.to_lowercase()).await;
+    clear_bucket(&state.auth_state.id_rate_limits, &sanitized_user.email.to_lowercase()).await;
+
+    let resp = issue_login_session_response(
+        &state,
+        &headers,
+        &sanitized_user,
+        &ip,
+        ch.remember_me,
+        "New IP verified. Authentication successful.",
+    );
 
     crate::audit::record_system_action(
         &state,
         Some(peer),
         &headers,
-        (&user.id, &user.name, &user.email, &user.role),
+        (&sanitized_user.id, &sanitized_user.name, &sanitized_user.email, &sanitized_user.role),
         "LOGIN",
         "Auth",
-        format!("Signed in to executive desk ({})", user.role),
-        Some(user.id.clone()),
+        format!("Signed in from verified new IP ({ip})"),
+        Some(sanitized_user.id.clone()),
     )
     .await;
 
@@ -1506,6 +1852,7 @@ pub async fn post_auth_users(
         password_hash: new_hash,
         salt: new_salt,
         permissions: req.permissions,
+        trusted_ips: Vec::new(),
     };
 
     let sanitized_created = new_user.to_sanitized();

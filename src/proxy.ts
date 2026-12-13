@@ -81,6 +81,59 @@ function applyDevCacheBust(request: NextRequest, res: NextResponse, isDev: boole
   return res;
 }
 
+function normalizeEdgeIp(raw: string): string | null {
+  let s = raw.trim().replace(/^"+|"+$/g, "");
+  if (!s) return null;
+  if (s.startsWith("[")) {
+    const end = s.indexOf("]");
+    if (end !== -1) s = s.slice(1, end);
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(s)) {
+    s = s.slice(0, s.lastIndexOf(":"));
+  }
+  if (s.toLowerCase().startsWith("::ffff:")) {
+    s = s.slice(7);
+  }
+  if (s === "::1") return "127.0.0.1";
+  const isV4 = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(s);
+  const isV6 = s.includes(":") && /^[0-9a-fA-F:]+$/.test(s);
+  return isV4 || isV6 ? s : null;
+}
+
+function isPrivateEdgeIp(ip: string): boolean {
+  if (ip === "127.0.0.1" || ip === "::1" || ip === "0.0.0.0") return true;
+  if (ip.startsWith("10.") || ip.startsWith("192.168.") || ip.startsWith("169.254.")) return true;
+  const m = /^172\.(\d+)\./.exec(ip);
+  if (m) {
+    const second = Number(m[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  const lower = ip.toLowerCase();
+  return lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:");
+}
+
+function extractEdgeClientIp(headers: Headers): string | null {
+  const candidates: string[] = [];
+  for (const name of [
+    "x-vercel-forwarded-for",
+    "cf-connecting-ip",
+    "true-client-ip",
+    "x-real-ip",
+    "x-forwarded-for",
+  ]) {
+    const val = headers.get(name);
+    if (!val) continue;
+    for (const part of val.split(",")) {
+      const ip = normalizeEdgeIp(part);
+      if (ip) candidates.push(ip);
+    }
+  }
+  const publicV4 = candidates.find((ip) => ip.includes(".") && !isPrivateEdgeIp(ip));
+  if (publicV4) return publicV4;
+  const publicAny = candidates.find((ip) => !isPrivateEdgeIp(ip));
+  if (publicAny) return publicAny;
+  return candidates[0] || null;
+}
+
 export function proxy(request: NextRequest) {
   const method = request.method.toUpperCase();
   if (method === "TRACE" || method === "TRACK") {
@@ -118,6 +171,10 @@ export function proxy(request: NextRequest) {
     const internalKey = process.env.BDS_INTERNAL_PROXY_KEY;
     if (internalKey) {
       reqHeaders.set("x-bds-internal-proxy", internalKey);
+    }
+    const edgeIp = extractEdgeClientIp(request.headers);
+    if (edgeIp) {
+      reqHeaders.set("x-bds-client-ip", edgeIp);
     }
     const res = NextResponse.next({ request: { headers: reqHeaders } });
     return scrubAndDecorate(res, requestId);

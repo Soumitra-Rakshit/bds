@@ -198,6 +198,7 @@ export default function AdminPage() {
 
   // Password Reset / Email OTP State
   const [resetIdentifier, setResetIdentifier] = useState("");
+  const [loginChallengeToken, setLoginChallengeToken] = useState("");
   const [inputResetCode, setInputResetCode] = useState("");
   const [newResetPassword, setNewResetPassword] = useState("");
   const [confirmResetPassword, setConfirmResetPassword] = useState("");
@@ -835,7 +836,15 @@ export default function AdminPage() {
     try {
       const result = await cms.verifyLogin(usernameOrEmail, loginPassword, rememberMe);
 
-      if (result.success) {
+      if (result.requiresOtp && result.challengeToken) {
+        setLoginChallengeToken(result.challengeToken);
+        setInputResetCode("");
+        setResendCooldown(typeof result.cooldownSeconds === "number" ? result.cooldownSeconds : 45);
+        setAuthNotice(
+          result.message || "New IP detected. Enter the 6-digit verification code sent to your email."
+        );
+        setAuthView("verify_login_otp");
+      } else if (result.success) {
         setFailedAttempts(0);
         localStorage.removeItem("bds_cms_failed_attempts");
         localStorage.removeItem("bds_cms_ip_lockout_until");
@@ -912,6 +921,78 @@ export default function AdminPage() {
       }
     } catch {
       setAuthError("Password reset service unavailable. Please try again.");
+      setAuthShakeCount((c) => c + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyLoginOtp = async (codeOverride?: string) => {
+    setAuthError("");
+    setAuthNotice("");
+    const code = (codeOverride ?? inputResetCode).trim();
+    if (!code || code.length !== 6) {
+      setAuthError("Please enter the 6-digit verification code.");
+      setAuthShakeCount((c) => c + 1);
+      return;
+    }
+    if (!loginChallengeToken) {
+      setAuthError("Verification session expired. Please log in again.");
+      setAuthView("login");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await cms.verifyLoginOtp(loginChallengeToken, code);
+      if (result.success) {
+        setFailedAttempts(0);
+        localStorage.removeItem("bds_cms_failed_attempts");
+        localStorage.removeItem("bds_cms_ip_lockout_until");
+        if (rememberMe) {
+          localStorage.setItem("bds_cms_authenticated", "true");
+          localStorage.setItem(
+            "bds_cms_remember_until",
+            String(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          );
+        } else {
+          localStorage.removeItem("bds_cms_authenticated");
+          localStorage.removeItem("bds_cms_remember_until");
+        }
+        setLoginChallengeToken("");
+        setInputResetCode("");
+        setAuthError("");
+        setAuthSuccess("New IP verified. Access granted to Executive CMS.");
+        setIsUnlocking(false);
+        setIsAuthenticated(true);
+      } else {
+        setAuthError(result.error || "Invalid or expired verification code.");
+        setAuthShakeCount((c) => c + 1);
+      }
+    } catch {
+      setAuthError("Verification service unavailable. Please try again.");
+      setAuthShakeCount((c) => c + 1);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendLoginOtp = async () => {
+    if (resendCooldown > 0 || !loginChallengeToken) return;
+    setAuthError("");
+    setAuthNotice("");
+    setIsSubmitting(true);
+    try {
+      const result = await cms.resendLoginOtp(loginChallengeToken);
+      if (result.success) {
+        setResendCooldown(typeof result.cooldownSeconds === "number" ? result.cooldownSeconds : 45);
+        setAuthNotice(result.message || "A fresh 6-digit verification code has been sent.");
+      } else {
+        setAuthError(result.error || "Could not resend verification code.");
+        setAuthShakeCount((c) => c + 1);
+      }
+    } catch {
+      setAuthError("Verification service unavailable. Please try again.");
       setAuthShakeCount((c) => c + 1);
     } finally {
       setIsSubmitting(false);
@@ -1768,6 +1849,8 @@ export default function AdminPage() {
         onRequestPasswordReset={handleRequestPasswordReset}
         onVerifyResetOtp={handleVerifyResetOtp}
         onResendResetOtp={handleResendResetOtp}
+        onVerifyLoginOtp={handleVerifyLoginOtp}
+        onResendLoginOtp={handleResendLoginOtp}
         onCompletePasswordReset={handleCompletePasswordReset}
       />
     );

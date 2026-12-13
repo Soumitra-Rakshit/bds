@@ -161,6 +161,93 @@ pub async fn send_otp_email(
     }
 }
 
+pub fn build_login_otp_email_content(
+    recipient_name: &str,
+    otp_code: &str,
+    ip_address: &str,
+    ttl_minutes: u64,
+) -> (String, String, String) {
+    let subject = format!("{otp_code} is your BDS login verification code");
+    let safe_name = if recipient_name.trim().is_empty() {
+        "Member"
+    } else {
+        recipient_name.trim()
+    };
+
+    let text_body = format!(
+        "Hi {safe_name},\n\n\
+A sign-in attempt to the Bangladesh Debaters Society Executive Desk was made from a new IP address ({ip_address}).\n\n\
+Enter this 6-digit verification code to approve this IP and complete your sign-in:\n\n\
+{otp_code}\n\n\
+This code expires in {ttl_minutes} minutes. Once verified, you won't need an OTP when signing in from this IP again.\n\
+If this wasn't you, please change your password immediately.\n\n\
+Bangladesh Debaters Society\n"
+    );
+
+    let html_body = format!(
+        r#"<div style="margin: 0; padding: 28px 16px; background-color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 520px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden;">
+    <div style="height: 4px; background-color: #1E3A8A;"></div>
+    <div style="padding: 28px 28px 24px 28px;">
+      <div style="font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #1E3A8A; margin-bottom: 14px;">
+        Bangladesh Debaters Society
+      </div>
+      <h1 style="margin: 0 0 10px 0; font-size: 22px; font-weight: 700; color: #0F172A; line-height: 1.3;">
+        Verify new sign-in IP
+      </h1>
+      <p style="margin: 0 0 22px 0; font-size: 15px; line-height: 1.55; color: #334155;">
+        Hi {name}, a sign-in attempt was made from a new IP address (<strong>{ip}</strong>). Enter this 6-digit code to verify your identity:
+      </p>
+      <div style="margin: 0 0 22px 0; padding: 20px 16px; background-color: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; text-align: center;">
+        <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 32px; font-weight: 700; letter-spacing: 0.28em; color: #0F172A;">{code}</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #475569;">
+        This code expires in {ttl_minutes} minutes. Once verified, you won&#39;t need an OTP when signing in from this IP again. If this wasn&#39;t you, change your password immediately.
+      </p>
+    </div>
+    <div style="padding: 14px 28px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; font-size: 12px; color: #64748B;">
+      Bangladesh Debaters Society
+    </div>
+  </div>
+</div>"#,
+        name = escape_html(safe_name),
+        ip = escape_html(ip_address),
+        code = escape_html(otp_code),
+    );
+
+    (subject, text_body, html_body)
+}
+
+pub async fn send_login_otp_email(
+    http_client: &reqwest::Client,
+    to_email: &str,
+    recipient_name: &str,
+    otp_code: &str,
+    ip_address: &str,
+    ttl_minutes: u64,
+) -> Result<&'static str, String> {
+    let provider = detect_mail_provider()
+        .ok_or_else(|| "No email provider is configured on the server.".to_string())?;
+
+    let (subject, text_body, html_body) =
+        build_login_otp_email_content(recipient_name, otp_code, ip_address, ttl_minutes);
+
+    match provider {
+        MailProvider::Brevo => {
+            send_via_brevo(http_client, to_email, &subject, &text_body, &html_body).await?;
+            Ok("brevo")
+        }
+        MailProvider::Resend => {
+            send_via_resend(http_client, to_email, &subject, &text_body, &html_body).await?;
+            Ok("resend")
+        }
+        MailProvider::Smtp => {
+            send_via_smtp(to_email, &subject, &text_body, &html_body).await?;
+            Ok("smtp")
+        }
+    }
+}
+
 async fn send_via_brevo(
     http_client: &reqwest::Client,
     to_email: &str,

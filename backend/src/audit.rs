@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, RwLock};
 
 use crate::auth::resolve_session_actor;
-use crate::security::extract_verified_client_ip;
+use crate::security::{extract_client_ip_from_headers, extract_verified_client_ip};
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 const MAX_AUDIT_ENTRIES: usize = 10_000;
@@ -105,42 +105,6 @@ impl AuditState {
     }
 }
 
-fn normalize_ip(raw: &str) -> String {
-    let trimmed = raw.trim().trim_matches('"');
-    if let Some(v4) = trimmed.strip_prefix("::ffff:") {
-        return v4.to_string();
-    }
-    if trimmed == "::1" {
-        return "127.0.0.1".to_string();
-    }
-    trimmed.to_string()
-}
-
-fn extract_header_ip(headers: &HeaderMap) -> Option<String> {
-    for name in [
-        "cf-connecting-ip",
-        "true-client-ip",
-        "x-client-ip",
-        "x-real-ip",
-    ] {
-        if let Some(val) = headers.get(name).and_then(|v| v.to_str().ok()) {
-            let ip = normalize_ip(val);
-            if !ip.is_empty() && ip.parse::<std::net::IpAddr>().is_ok() {
-                return Some(ip);
-            }
-        }
-    }
-    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        for part in xff.split(',') {
-            let ip = normalize_ip(part);
-            if !ip.is_empty() && ip.parse::<std::net::IpAddr>().is_ok() {
-                return Some(ip);
-            }
-        }
-    }
-    None
-}
-
 pub async fn record_admin_action(
     state: &AppState,
     headers: &HeaderMap,
@@ -159,7 +123,7 @@ pub async fn record_admin_action(
                 "Admin".to_string(),
             )
         });
-    let ip_address = extract_header_ip(headers).unwrap_or_else(|| "127.0.0.1".to_string());
+    let ip_address = extract_client_ip_from_headers(headers).unwrap_or_else(|| "127.0.0.1".to_string());
 
     let now = now_millis();
     let entry = AuditEntry {
@@ -189,8 +153,8 @@ pub async fn record_system_action(
     summary: impl Into<String>,
     target_id: Option<String>,
 ) {
-    let ip_address = extract_header_ip(headers)
-        .unwrap_or_else(|| normalize_ip(&extract_verified_client_ip(addr, headers, state)));
+    let ip_address = extract_client_ip_from_headers(headers)
+        .unwrap_or_else(|| extract_verified_client_ip(addr, headers, state));
     let now = now_millis();
     let entry = AuditEntry {
         id: format!("aud-{now}-{:04x}", rand::random::<u16>()),

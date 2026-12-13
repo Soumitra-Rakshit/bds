@@ -198,6 +198,7 @@ async fn main() {
         .route("/api/auth/csrf", get(auth::get_csrf))
         .route("/api/auth/session", get(auth::session_status))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/verify-login-otp", post(auth::verify_login_otp))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/reset-password", post(auth::reset_password))
         .route("/api/auth/profile", axum::routing::put(auth::put_auth_profile))

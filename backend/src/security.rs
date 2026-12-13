@@ -188,8 +188,67 @@ fn is_private_or_loopback_ip(ip: IpAddr) -> bool {
     }
 }
 
-fn is_valid_ip_str(s: &str) -> bool {
-    s.parse::<IpAddr>().is_ok()
+fn is_public_ip(ip: IpAddr) -> bool {
+    !is_private_or_loopback_ip(ip) && !ip.is_unspecified()
+}
+
+pub fn normalize_ip_str(raw: &str) -> Option<String> {
+    let mut s = raw.trim().trim_matches('"').to_string();
+    if s.is_empty() {
+        return None;
+    }
+    if s.starts_with('[') {
+        if let Some(end) = s.find(']') {
+            s = s[1..end].to_string();
+        }
+    } else if s.matches(':').count() == 1 {
+        if let Some((host, port)) = s.rsplit_once(':') {
+            if port.chars().all(|c| c.is_ascii_digit()) && host.parse::<std::net::Ipv4Addr>().is_ok() {
+                s = host.to_string();
+            }
+        }
+    }
+    if let Some(v4) = s.strip_prefix("::ffff:").or_else(|| s.strip_prefix("::FFFF:")) {
+        s = v4.to_string();
+    }
+    if s == "::1" {
+        return Some("127.0.0.1".to_string());
+    }
+    s.parse::<IpAddr>().ok().map(|ip| ip.to_string())
+}
+
+fn extract_best_ip_from_list(raw: &str) -> Option<String> {
+    let parsed: Vec<(String, IpAddr)> = raw
+        .split(',')
+        .filter_map(normalize_ip_str)
+        .filter_map(|s| s.parse::<IpAddr>().ok().map(|ip| (s, ip)))
+        .collect();
+
+    if let Some((s, _)) = parsed.iter().find(|(_, ip)| matches!(ip, IpAddr::V4(_)) && is_public_ip(*ip)) {
+        return Some(s.clone());
+    }
+    if let Some((s, _)) = parsed.iter().find(|(_, ip)| is_public_ip(*ip)) {
+        return Some(s.clone());
+    }
+    parsed.first().map(|(s, _)| s.clone())
+}
+
+pub fn extract_client_ip_from_headers(headers: &HeaderMap) -> Option<String> {
+    for name in [
+        "x-bds-client-ip",
+        "x-vercel-forwarded-for",
+        "cf-connecting-ip",
+        "true-client-ip",
+        "x-forwarded-for",
+        "x-real-ip",
+    ] {
+        if let Some(val) = headers.get(name).and_then(|v| v.to_str().ok()) {
+            if let Some(ip) = extract_best_ip_from_list(val) {
+                return Some(ip);
+            }
+        }
+    }
+    None
 }
 
 pub fn extract_verified_client_ip(
@@ -210,37 +269,13 @@ pub fn extract_verified_client_ip(
     };
 
     if peer_is_trusted_proxy && proxy_key_ok {
-        if let Some(cf_ip) = headers
-            .get("cf-connecting-ip")
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|s| is_valid_ip_str(s))
-        {
-            return cf_ip.to_string();
-        }
-        if let Some(xri) = headers
-            .get("x-real-ip")
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|s| is_valid_ip_str(s))
-        {
-            return xri.to_string();
-        }
-        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            // Rightmost valid IP is closest to our trusted proxy
-            if let Some(ip) = xff
-                .split(',')
-                .rev()
-                .map(str::trim)
-                .find(|s| is_valid_ip_str(s))
-            {
-                return ip.to_string();
-            }
+        if let Some(ip) = extract_client_ip_from_headers(headers) {
+            return ip;
         }
     }
 
     peer_ip
-        .map(|ip| ip.to_string())
+        .and_then(|ip| normalize_ip_str(&ip.to_string()))
         .unwrap_or_else(|| "0.0.0.0".to_string())
 }
 
