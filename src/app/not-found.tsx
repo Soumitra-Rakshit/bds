@@ -312,24 +312,6 @@ export default function NotFound() {
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center px-4 pb-10 sm:pb-14">
-        <Link
-          href="/"
-          onMouseEnter={triggerSnapTo404}
-          aria-label="Bangladesh Debaters Society — Home"
-          className="inline-flex items-center justify-center mb-6 sm:mb-7 hover:opacity-85 transition-opacity"
-        >
-          <img
-            src="/bds-logo-light-trimmed.png"
-            alt="Bangladesh Debaters Society"
-            className="h-8 sm:h-10 w-auto dark:hidden"
-          />
-          <img
-            src="/bds-logo-dark-trimmed.png"
-            alt="Bangladesh Debaters Society"
-            className="hidden dark:block h-8 sm:h-10 w-auto"
-          />
-        </Link>
-
         <p className="text-[13px] sm:text-[14.5px] leading-[1.5] text-slate-500 dark:text-[#8A94A6]">
           <span className="block">Looks like this page doesn&rsquo;t exist (yet). Just like a blank</span>
           <span className="block">space on the debate floor, there&rsquo;s nothing to respond to. Go</span>
