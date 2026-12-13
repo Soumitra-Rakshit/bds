@@ -704,7 +704,15 @@ pub async fn upload_handler(
     }
 
     let _ = Local::now(); // keep chrono used consistently
-    let public_url = format!("/uploads/{safe_folder}/{final_file_name}");
+    let cloud_url = crate::supabase_sync::upload_asset_to_storage(
+        &state.http_client,
+        &safe_folder,
+        &final_file_name,
+        &compression.buffer,
+        &compression.mime_type,
+    )
+    .await;
+    let public_url = cloud_url.unwrap_or_else(|| format!("/uploads/{safe_folder}/{final_file_name}"));
 
     Json(serde_json::json!({
         "success": true,

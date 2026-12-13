@@ -11,6 +11,7 @@ mod registrations;
 mod resources;
 mod security;
 mod state;
+mod supabase_sync;
 
 use std::net::SocketAddr;
 use std::sync::OnceLock;
@@ -30,10 +31,19 @@ static START_TIME: OnceLock<Instant> = OnceLock::new();
 
 async fn health() -> Json<serde_json::Value> {
     let uptime_secs = START_TIME.get().map(|t| t.elapsed().as_secs()).unwrap_or(0);
+    let persistence = if supabase_sync::is_connected() {
+        "supabase"
+    } else if supabase_sync::is_configured() {
+        "supabase-pending"
+    } else {
+        "local-ephemeral"
+    };
     Json(serde_json::json!({
         "status": "ok",
         "service": "bds-backend",
-        "uptime_secs": uptime_secs
+        "uptime_secs": uptime_secs,
+        "persistence": persistence,
+        "mail_provider": mailer::active_provider_name().unwrap_or("none"),
     }))
 }
 
@@ -72,6 +82,10 @@ async fn main() {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("bds_backend=info,tower_http=info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let project_root = state::resolve_project_root();
+    state::load_env_files(&project_root);
+    supabase_sync::init_and_hydrate(&project_root.join("data")).await;
 
     let state = AppState::init();
     let args: Vec<String> = std::env::args().collect();
@@ -255,6 +269,8 @@ async fn main() {
     .with_graceful_shutdown(shutdown_signal())
     .await
     .expect("Rust backend server terminated unexpectedly");
+
+    supabase_sync::flush_pending().await;
 }
 
 #[cfg(test)]
@@ -674,5 +690,16 @@ mod tests {
         assert!(crate::auth::find_user_index(&reloaded, "soumitra.custom@example.com").is_some());
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_supabase_sync_allowlist_and_noop() {
+        assert!(crate::supabase_sync::is_synced_file("cms-content.json"));
+        assert!(crate::supabase_sync::is_synced_file("auth-users.json"));
+        assert!(crate::supabase_sync::is_synced_file("registrations.json"));
+        assert!(!crate::supabase_sync::is_synced_file("random-secret.txt"));
+        // Safe no-op when background worker isn't started
+        crate::supabase_sync::enqueue_sync(std::path::Path::new("cms-content.json"), b"{}");
+        crate::supabase_sync::flush_pending().await;
     }
 }

@@ -32,19 +32,21 @@ pub struct AppState {
     pub audit_state: AuditState,
 }
 
+pub fn load_env_files(project_root: &Path) {
+    let env_local = project_root.join(".env.local");
+    if env_local.exists() {
+        let _ = dotenvy::from_path(&env_local);
+    }
+    let env_file = project_root.join(".env");
+    if env_file.exists() {
+        let _ = dotenvy::from_path(&env_file);
+    }
+}
+
 impl AppState {
     pub fn init() -> Arc<Self> {
         let project_root = resolve_project_root();
-
-        // Load .env.local then .env from project root (best-effort)
-        let env_local = project_root.join(".env.local");
-        if env_local.exists() {
-            let _ = dotenvy::from_path(&env_local);
-        }
-        let env_file = project_root.join(".env");
-        if env_file.exists() {
-            let _ = dotenvy::from_path(&env_file);
-        }
+        load_env_files(&project_root);
 
         let data_dir = project_root.join("data");
         let uploads_dir = project_root.join("public").join("uploads");
@@ -131,7 +133,7 @@ pub fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
-pub fn atomic_write_json(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub fn atomic_write_json_local(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -166,4 +168,10 @@ pub fn atomic_write_json(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
     let _ = std::fs::remove_file(&tmp_path);
     Err(last_err.unwrap_or_else(|| std::io::Error::other("Atomic rename failed")))
+}
+
+pub fn atomic_write_json(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    atomic_write_json_local(path, bytes)?;
+    crate::supabase_sync::enqueue_sync(path, bytes);
+    Ok(())
 }
