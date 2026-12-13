@@ -70,26 +70,37 @@ function Toggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-all duration-200 active:scale-95 disabled:opacity-50 ${
-        checked
-          ? "bg-gradient-to-r from-[#4374DA] to-[#293581] border-[#4374DA]/60 shadow-sm"
-          : "bg-[var(--wp-surface)] border-[var(--wp-line-strong)]"
-      }`}
-      style={{ minHeight: "24px", padding: "2px" }}
-    >
+    <div className="inline-flex items-center gap-2 shrink-0">
       <span
-        className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          checked ? "translate-x-5" : "translate-x-0"
+        className={`text-[11px] font-bold uppercase tracking-wide ${
+          checked
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-slate-500 dark:text-slate-400"
         }`}
-      />
-    </button>
+      >
+        {checked ? "Active" : "Off"}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-all duration-200 active:scale-95 disabled:opacity-50 ${
+          checked
+            ? "wpa-keep-gradient bg-emerald-600 bg-gradient-to-r from-emerald-500 to-emerald-600 border-emerald-700/40 shadow-sm"
+            : "bg-slate-300 dark:bg-slate-700 border-slate-400/70 dark:border-white/20"
+        }`}
+        style={{ minHeight: "28px", padding: "3px" }}
+      >
+        <span
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow-md ring-1 ring-black/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            checked ? "translate-x-5" : "translate-x-0"
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 
