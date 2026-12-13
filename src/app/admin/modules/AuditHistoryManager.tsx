@@ -5,7 +5,7 @@ import { RefreshCw, History, ChevronRight, Database, GitCommitHorizontal, Shield
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
 import { secureFetch } from "@/lib/securityClient";
-import { AdminExpandableSearch } from "../components/AdminPolish";
+import { AdminExpandableSearch, AdminSelect } from "../components/AdminPolish";
 
 export interface AuditHistoryEntry {
   id: string;
@@ -151,31 +151,25 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
       )}
 
       <div className="wp-toolbar">
-        <select
+        <AdminSelect
+          ariaLabel="Filter by administrator"
           value={actorFilter}
-          onChange={(e) => setActorFilter(e.target.value)}
-          aria-label="Filter by administrator"
-        >
-          <option value="all">All Administrators</option>
-          {actors.map(([email, label]) => (
-            <option key={email} value={email}>
-              {label}
-            </option>
-          ))}
-        </select>
+          onChange={setActorFilter}
+          options={[
+            { value: "all", label: "All Administrators" },
+            ...actors.map(([email, label]) => ({ value: email, label })),
+          ]}
+        />
 
-        <select
+        <AdminSelect
+          ariaLabel="Filter by module"
           value={moduleFilter}
-          onChange={(e) => setModuleFilter(e.target.value)}
-          aria-label="Filter by module"
-        >
-          <option value="all">All Modules</option>
-          {modules.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+          onChange={setModuleFilter}
+          options={[
+            { value: "all", label: "All Modules" },
+            ...modules.map((m) => ({ value: m, label: m })),
+          ]}
+        />
 
         <span className="wp-count">
           {filtered.length} {filtered.length === 1 ? "entry" : "entries"}

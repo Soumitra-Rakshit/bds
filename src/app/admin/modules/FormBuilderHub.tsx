@@ -343,19 +343,19 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="font-semibold text-sm px-3 py-2 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-surface)] w-full sm:w-auto sm:min-w-[220px]"
             />
 
-            <select
-              aria-label="Form category"
+            <AdminSelect
+              ariaLabel="Form category"
               value={editingForm.kind}
-              onChange={(e) =>
-                cms.updateTournamentForm(editingForm.id, { kind: e.target.value as EventFormPhase })
+              onChange={(v) =>
+                cms.updateTournamentForm(editingForm.id, { kind: v as EventFormPhase })
               }
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-surface)]"
-            >
-              <option value="pre_registration">Pre-Registration</option>
-              <option value="slot_confirmation">Slot Confirmation</option>
-              <option value="adjudicator">Adjudicator</option>
-              <option value="custom">Custom</option>
-            </select>
+              options={[
+                { value: "pre_registration", label: "Pre-Registration" },
+                { value: "slot_confirmation", label: "Slot Confirmation" },
+                { value: "adjudicator", label: "Adjudicator" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
 
             <span
               className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${

@@ -6,7 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
-import { AdminBulkBar, AdminExpandableSearch, AdminViewsBar } from "../components/AdminPolish";
+import { AdminBulkBar, AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 import {
   NoticeItem,
   ResourceItem,
@@ -524,11 +524,17 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                 <datalist id="res-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
               </Field>
               <Field label="Format">
-                <select value={f.format} onChange={(e) => set({ format: e.target.value as ResourceItem["format"] })}>
-                  <option value="PDF">PDF</option>
-                  <option value="DOCX">DOCX</option>
-                  <option value="Link">Web link</option>
-                </select>
+                <AdminSelect
+                  ariaLabel="Resource format"
+                  value={f.format}
+                  onChange={(v) => set({ format: v as ResourceItem["format"] })}
+                  options={[
+                    { value: "PDF", label: "PDF" },
+                    { value: "DOCX", label: "DOCX" },
+                    { value: "Link", label: "Web link" },
+                  ]}
+                  className="w-full !rounded-xl !h-10"
+                />
               </Field>
             </Box>
           </div>
@@ -564,10 +570,15 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
       ) : (
         <div key={`resource-${view}`} className="wpa-subview-enter space-y-4">
       <div className="wp-toolbar">
-        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
-          <option value="all">All categories</option>
-          {cats.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <AdminSelect
+          ariaLabel="Filter by category"
+          value={cat}
+          onChange={setCat}
+          options={[
+            { value: "all", label: "All categories" },
+            ...cats.map((c) => ({ value: c, label: c })),
+          ]}
+        />
         <span className="wp-count">{list.length} {list.length === 1 ? "item" : "items"}</span>
         <AdminExpandableSearch
           ariaLabel="Search resources"
@@ -1059,12 +1070,18 @@ export function EventsManager({
                 <Field label="Starts"><input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
                 <Field label="Ends"><input type="date" value={f.endDate} min={f.startDate} onChange={(e) => set({ endDate: e.target.value })} /></Field>
                 <Field label="Mode">
-                  <select value={f.locationType} onChange={(e) => set({ locationType: e.target.value as EventForm["locationType"] })}>
-                    <option value="Offline">In person</option>
-                    <option value="Online">Online</option>
-                    <option value="Hybrid">Hybrid</option>
-                    <option value="TBA">To be announced</option>
-                  </select>
+                  <AdminSelect
+                    ariaLabel="Event mode"
+                    value={f.locationType}
+                    onChange={(v) => set({ locationType: v as EventForm["locationType"] })}
+                    options={[
+                      { value: "Offline", label: "In person" },
+                      { value: "Online", label: "Online" },
+                      { value: "Hybrid", label: "Hybrid" },
+                      { value: "TBA", label: "To be announced" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </Field>
                 {physical && (
                   <Field label="City / division">
@@ -1083,10 +1100,19 @@ export function EventsManager({
                   <input value={f.organizer} onChange={(e) => set({ organizer: e.target.value })} />
                 </Field>
                 <Field label="Debate format">
-                  <select value={f.format} onChange={(e) => set({ format: e.target.value })}>
-                    {TOURNAMENT_FORMATS.map((t) => <option key={t} value={t}>{TOURNAMENT_FORMAT_META[t].full} ({t})</option>)}
-                    <option value="Custom">Other…</option>
-                  </select>
+                  <AdminSelect
+                    ariaLabel="Debate format"
+                    value={f.format}
+                    onChange={(v) => set({ format: v })}
+                    options={[
+                      ...TOURNAMENT_FORMATS.map((t) => ({
+                        value: t,
+                        label: `${TOURNAMENT_FORMAT_META[t].full} (${t})`,
+                      })),
+                      { value: "Custom", label: "Other…" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </Field>
                 {f.format === "Custom" && <Field label="Format name"><input value={f.customFormat} onChange={(e) => set({ customFormat: e.target.value })} /></Field>}
               </div>
@@ -1112,9 +1138,14 @@ export function EventsManager({
                 <Field label="Fee per team">
                   <div className="wp-inline">
                     <input type="number" min={0} disabled={f.isFeeTba} value={f.feeAmount} onChange={(e) => set({ feeAmount: e.target.value })} />
-                    <select disabled={f.isFeeTba} value={f.feeCurrency} onChange={(e) => set({ feeCurrency: e.target.value })} aria-label="Currency">
-                      {SUPPORTED_CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
-                    </select>
+                    <AdminSelect
+                      ariaLabel="Currency"
+                      disabled={f.isFeeTba}
+                      value={f.feeCurrency}
+                      onChange={(v) => set({ feeCurrency: v })}
+                      options={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }))}
+                      className="!rounded-xl !h-10 shrink-0"
+                    />
                   </div>
                   <label className="wp-check"><input type="checkbox" checked={f.isFeeTba} onChange={(e) => set({ isFeeTba: e.target.checked })} /><span>Fee not announced yet</span></label>
                 </Field>
@@ -1209,36 +1240,29 @@ export function EventsManager({
                     </div>
 
                     <Field label="Form">
-                      <select
+                      <AdminSelect
+                        ariaLabel="Connected registration form"
                         disabled={hasExternalPreRegLink}
                         value={f.activeFormId}
-                        onChange={(e) => {
+                        onChange={(v) => {
                           set({
-                            activeFormId: e.target.value,
+                            activeFormId: v,
                             attachedFormIds: [],
                           });
                         }}
-                      >
-                        <option value="">— No form connected —</option>
-                        {publishedForms.length > 0 && (
-                          <optgroup label="Published Forms">
-                            {publishedForms.map((tf) => (
-                              <option key={tf.id} value={tf.id}>
-                                {getFormLabel(tf)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                        {draftForms.length > 0 && (
-                          <optgroup label="Drafts (Publish to go live)">
-                            {draftForms.map((tf) => (
-                              <option key={tf.id} value={tf.id}>
-                                {getFormLabel(tf)} (Draft)
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                      </select>
+                        options={[
+                          { value: "", label: "— No form connected —" },
+                          ...publishedForms.map((tf) => ({
+                            value: tf.id,
+                            label: `${getFormLabel(tf)} (Published)`,
+                          })),
+                          ...draftForms.map((tf) => ({
+                            value: tf.id,
+                            label: `${getFormLabel(tf)} (Draft)`,
+                          })),
+                        ]}
+                        className="w-full !rounded-xl !h-10"
+                      />
                     </Field>
 
                     {primaryForm && primaryForm.status !== "published" && (
@@ -1333,24 +1357,36 @@ export function EventsManager({
               {isBds ? (
                 <>
                   <Field label="Registration status">
-                    <select value={f.status} onChange={(e) => set({ status: e.target.value })}>
-                      <option>Pre-Registration Open</option>
-                      <option>Pre-Registration Scheduled</option>
-                      <option>Registration Closed</option>
-                    </select>
+                    <AdminSelect
+                      ariaLabel="Registration status"
+                      value={f.status}
+                      onChange={(v) => set({ status: v })}
+                      options={[
+                        { value: "Pre-Registration Open", label: "Pre-Registration Open" },
+                        { value: "Pre-Registration Scheduled", label: "Pre-Registration Scheduled" },
+                        { value: "Registration Closed", label: "Registration Closed" },
+                      ]}
+                      className="w-full !rounded-xl !h-10"
+                    />
                   </Field>
                   <label className="wp-check"><input type="checkbox" checked={f.isSignature} onChange={(e) => set({ isSignature: e.target.checked })} /><span>Feature as the signature event</span></label>
                 </>
               ) : (
                 <>
                   <Field label="Directory Verification Status">
-                    <select value={f.status} onChange={(e) => set({ status: e.target.value })}>
-                      <option value="Verified">Verified (Approved &amp; Live)</option>
-                      <option value="Pending Review">Pending Review (Awaiting Approval)</option>
-                      <option value="Event Not Launched">Event Not Launched</option>
-                      <option value="Pre-Registration Open">Pre-Registration Open</option>
-                      <option value="Registration Closed">Registration Closed</option>
-                    </select>
+                    <AdminSelect
+                      ariaLabel="Directory Verification Status"
+                      value={f.status}
+                      onChange={(v) => set({ status: v })}
+                      options={[
+                        { value: "Verified", label: "Verified (Approved & Live)" },
+                        { value: "Pending Review", label: "Pending Review (Awaiting Approval)" },
+                        { value: "Event Not Launched", label: "Event Not Launched" },
+                        { value: "Pre-Registration Open", label: "Pre-Registration Open" },
+                        { value: "Registration Closed", label: "Registration Closed" },
+                      ]}
+                      className="w-full !rounded-xl !h-10"
+                    />
                   </Field>
                   {isPending && (
                     <div className="wp-notice is-info" style={{ marginTop: "8px", padding: "8px", fontSize: "12px" }}>
@@ -1561,37 +1597,39 @@ export function EventsManager({
                 </td>
                 <td data-label={isBds ? "Registration" : "Status"}>
                   {isBds ? (
-                    <select
-                      className="wp-inline-select"
+                    <AdminSelect
+                      ariaLabel={`Status of ${it.title}`}
                       value={it.status}
-                      aria-label={`Status of ${it.title}`}
-                      onChange={(e) => {
-                        cms.updateTournament(it.id, { status: e.target.value as TournamentItem["status"] });
+                      onChange={(v) => {
+                        cms.updateTournament(it.id, { status: v as TournamentItem["status"] });
                         notify("Status updated. Live on the site.");
                       }}
-                    >
-                      <option>Pre-Registration Open</option>
-                      <option>Pre-Registration Scheduled</option>
-                      <option>Registration Closed</option>
-                    </select>
+                      options={[
+                        { value: "Pre-Registration Open", label: "Pre-Registration Open" },
+                        { value: "Pre-Registration Scheduled", label: "Pre-Registration Scheduled" },
+                        { value: "Registration Closed", label: "Registration Closed" },
+                      ]}
+                      className="!h-8 !px-2.5"
+                    />
                   ) : (
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                      <select
-                        className="wp-inline-select"
+                      <AdminSelect
+                        ariaLabel={`Status of ${it.title}`}
                         value={it.status}
-                        aria-label={`Status of ${it.title}`}
-                        onChange={(e) => {
-                          const newStatus = e.target.value as CircuitTournamentItem["status"];
+                        onChange={(v) => {
+                          const newStatus = v as CircuitTournamentItem["status"];
                           cms.updateCircuitTournament(it.id, { status: newStatus });
                           notify(`Status updated to "${newStatus}". Live on directory.`);
                         }}
-                      >
-                        <option value="Verified">Verified (Approved)</option>
-                        <option value="Pending Review">Pending Review</option>
-                        <option value="Event Not Launched">Event Not Launched</option>
-                        <option value="Pre-Registration Open">Pre-Reg Open</option>
-                        <option value="Registration Closed">Reg Closed</option>
-                      </select>
+                        options={[
+                          { value: "Verified", label: "Verified (Approved)" },
+                          { value: "Pending Review", label: "Pending Review" },
+                          { value: "Event Not Launched", label: "Event Not Launched" },
+                          { value: "Pre-Registration Open", label: "Pre-Reg Open" },
+                          { value: "Registration Closed", label: "Reg Closed" },
+                        ]}
+                        className="!h-8 !px-2.5"
+                      />
                       {isPending && (
                         <button
                           type="button"
@@ -1909,17 +1947,19 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
           <div className="wp-editor-side">
             <Box title="Tenure Assignment" foot={actions}>
               <Field label="Tenure Period">
-                <select
+                <AdminSelect
+                  ariaLabel="Tenure Period"
                   value={f.tenure}
-                  onChange={(e) => set({ tenure: e.target.value })}
-                >
-                  {allTenures.map((ten) => (
-                    <option key={ten} value={ten}>
-                      {ten} {ten === allTenures[0] ? "(Current Committee)" : ""}
-                    </option>
-                  ))}
-                  <option value="NEW">+ Create New Tenure Period...</option>
-                </select>
+                  onChange={(v) => set({ tenure: v })}
+                  options={[
+                    ...allTenures.map((ten) => ({
+                      value: ten,
+                      label: `${ten}${ten === allTenures[0] ? " (Current Committee)" : ""}`,
+                    })),
+                    { value: "NEW", label: "+ Create New Tenure Period..." },
+                  ]}
+                  className="w-full !rounded-xl !h-10"
+                />
               </Field>
 
               {f.tenure === "NEW" && (

@@ -12,6 +12,7 @@ import {
   AdminBulkBar,
   AdminExpandableSearch,
   AdminMainScroller,
+  AdminSelect,
   AdminThemeToggle,
   AdminToast,
   AdminViewsBar,
@@ -2492,14 +2493,16 @@ export default function AdminPage() {
                     <label className="block text-xs uppercase font-bold text-slate-400 mb-1">
                       Logo Display Type
                     </label>
-                    <select
+                    <AdminSelect
+                      ariaLabel="Logo Display Type"
                       value={cms.brand.logoType || "svg"}
-                      onChange={(e) => cms.updateBrand({ logoType: e.target.value as "svg" | "image" })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                    >
-                      <option value="svg">Official BDS Geometric Crest (SVG)</option>
-                      <option value="image">Custom Uploaded Logo Image URL</option>
-                    </select>
+                      onChange={(v) => cms.updateBrand({ logoType: v as "svg" | "image" })}
+                      options={[
+                        { value: "svg", label: "Official BDS Geometric Crest (SVG)" },
+                        { value: "image", label: "Custom Uploaded Logo Image URL" },
+                      ]}
+                      className="w-full !rounded-xl !h-10"
+                    />
                   </div>
 
                   <div>
@@ -2679,7 +2682,7 @@ export default function AdminPage() {
                   </button>
                   <button
                     onClick={exportCSV}
-                    className="wp-btn wp-btn-shader"
+                    className="wp-btn wp-btn-shader !h-9 !px-3.5 text-xs"
                   >
                     <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     <span>Export CSV</span>
@@ -2705,28 +2708,25 @@ export default function AdminPage() {
 
               {/* Advanced Filter and Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                  <div className="flex-1 min-w-0">
-                    <select
+                <div className="flex items-center justify-between gap-2 flex-nowrap min-w-0">
+                  <div className="min-w-0 flex-1 sm:flex-initial sm:min-w-[220px] sm:max-w-xs">
+                    <AdminSelect
+                      ariaLabel="Select BDS tournament"
                       value={regTournamentFilter}
-                      onChange={(e) => setRegTournamentFilter(e.target.value)}
-                      aria-label="Select BDS tournament"
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400/50"
-                    >
-                      <option value="ALL">All BDS Tournaments</option>
-                      {Array.from(
-                        new Set([
-                          ...cms.tournaments.map((t) => t.title).filter(Boolean),
-                          ...cms.registrations
-                            .map((r) => r.tournament_title || "")
-                            .filter(Boolean),
-                        ])
-                      ).map((title) => (
-                        <option key={title} value={title}>
-                          {title}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setRegTournamentFilter}
+                      options={[
+                        { value: "ALL", label: "All BDS Tournaments" },
+                        ...Array.from(
+                          new Set([
+                            ...cms.tournaments.map((t) => t.title).filter(Boolean),
+                            ...cms.registrations
+                              .map((r) => r.tournament_title || "")
+                              .filter(Boolean),
+                          ])
+                        ).map((title) => ({ value: title, label: title })),
+                      ]}
+                      className="w-full"
+                    />
                   </div>
                   <div className="flex items-center justify-end shrink-0">
                     <AdminExpandableSearch
@@ -2748,22 +2748,23 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
-                       Status:
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    <span className="text-[11px] uppercase font-bold text-slate-500 mr-1 shrink-0">
+                      Status:
                     </span>
                     {(["ALL", "Pending Verification", "Confirmed", "Waitlisted", "Rejected"] as const).map((filter) => (
                       <button
                         key={filter}
+                        type="button"
                         onClick={() => setRegFilter(filter)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                           regFilter === filter
                             ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                             : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white"
                         }`}
                       >
-                        {filter}
+                        {filter === "ALL" ? "All" : filter}
                       </button>
                     ))}
                   </div>
@@ -3002,14 +3003,14 @@ export default function AdminPage() {
                 <div>
                   <LiquidInkHeading
                     as="h1"
-                    text="Public Inquiries & Delegation Messages"
-                    segments={["Public Inquiries", "& Delegation Messages"]}
+                    text="Public Inquiries"
+                    segments={["Public Inquiries"]}
                     className="wp-h1"
                     delayMs={40}
                     staggerMs={110}
                   />
                   <p className="text-xs text-slate-400">
-                    Review and triage incoming inquiries from institutional clubs, educators, media, and debaters.
+                    View and respond to incoming messages.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -3051,20 +3052,22 @@ export default function AdminPage() {
 
               {/* Inquiry Filters & Search Bar */}
               <div className="bg-[#0B1528] p-3.5 rounded-2xl border border-white/10 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                  <div className="flex-1 min-w-0">
-                    <select
+                <div className="flex items-center justify-between gap-2 flex-nowrap min-w-0">
+                  <div className="min-w-0 flex-1 sm:flex-initial sm:min-w-[220px] sm:max-w-xs">
+                    <AdminSelect
+                      ariaLabel="Filter by inquiry category"
                       value={inquiryTypeFilter}
-                      onChange={(e) => setInquiryTypeFilter(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400/50"
-                    >
-                      <option value="ALL">All Inquiry Categories</option>
-                      <option value="General Inquiry">General Inquiry</option>
-                      <option value="Tournament Collaboration">Tournament Collaboration</option>
-                      <option value="Adjudication Workshop">Adjudication Workshop</option>
-                      <option value="Institutional Membership">Institutional Membership</option>
-                      <option value="Sponsorship & Media">Sponsorship & Media</option>
-                    </select>
+                      onChange={setInquiryTypeFilter}
+                      options={[
+                        { value: "ALL", label: "All Inquiry Categories" },
+                        { value: "General Inquiry", label: "General Inquiry" },
+                        { value: "Tournament Collaboration", label: "Tournament Collaboration" },
+                        { value: "Adjudication Workshop", label: "Adjudication Workshop" },
+                        { value: "Institutional Membership", label: "Institutional Membership" },
+                        { value: "Sponsorship & Media", label: "Sponsorship & Media" },
+                      ]}
+                      className="w-full"
+                    />
                   </div>
                   <div className="flex items-center justify-end shrink-0">
                     <AdminExpandableSearch
@@ -3084,22 +3087,23 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-xs uppercase font-bold text-slate-500 mr-1 flex items-center gap-1">
-                       Status:
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    <span className="text-[11px] uppercase font-bold text-slate-500 mr-1 shrink-0">
+                      Status:
                     </span>
                     {(["ALL", "Unread", "In Review", "Resolved", "Archived"] as const).map((st) => (
                       <button
                         key={st}
+                        type="button"
                         onClick={() => setInquiryStatusFilter(st)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                           inquiryStatusFilter === st
                             ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                             : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white"
                         }`}
                       >
-                        {st}
+                        {st === "ALL" ? "All" : st}
                       </button>
                     ))}
                   </div>
@@ -3665,34 +3669,38 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Role / Access Level</label>
-                  <select
+                  <AdminSelect
+                    ariaLabel="Role or Access Level"
                     value={userFormData.role}
-                    onChange={(e) => {
-                      const newRole = e.target.value as AdminRole;
+                    onChange={(v) => {
+                      const newRole = v as AdminRole;
                       setUserFormData({
                         ...userFormData,
                         role: newRole,
                         permissions: DEFAULT_ROLE_PERMISSIONS[newRole],
                       });
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Super Admin">Super Admin (Full Unconstrained Access)</option>
-                    <option value="Tournament Director">Tournament Director</option>
-                    <option value="Notices Editor">Notices Editor</option>
-                    <option value="Adjudication Core">Adjudication Core</option>
-                  </select>
+                    options={[
+                      { value: "Super Admin", label: "Super Admin (Full Unconstrained Access)" },
+                      { value: "Tournament Director", label: "Tournament Director" },
+                      { value: "Notices Editor", label: "Notices Editor" },
+                      { value: "Adjudication Core", label: "Adjudication Core" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </div>
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Status</label>
-                  <select
+                  <AdminSelect
+                    ariaLabel="User Status"
                     value={userFormData.status}
-                    onChange={(e) => setUserFormData({ ...userFormData, status: e.target.value as AdminUser["status"] })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive / Suspended</option>
-                  </select>
+                    onChange={(v) => setUserFormData({ ...userFormData, status: v as AdminUser["status"] })}
+                    options={[
+                      { value: "Active", label: "Active" },
+                      { value: "Inactive", label: "Inactive / Suspended" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </div>
               </div>
 
@@ -3851,32 +3859,36 @@ export default function AdminPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Field Type</label>
-                  <select
+                  <AdminSelect
+                    ariaLabel="Field Type"
                     value={fieldFormData.type}
-                    onChange={(e) =>
-                      setFieldFormData({ ...fieldFormData, type: e.target.value as FormFieldConfig["type"] })
+                    onChange={(v) =>
+                      setFieldFormData({ ...fieldFormData, type: v as FormFieldConfig["type"] })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="text">Single-line Text</option>
-                    <option value="select">Dropdown Selection</option>
-                    <option value="textarea">Multi-line Textarea</option>
-                    <option value="tel">Phone / WhatsApp</option>
-                    <option value="email">Email</option>
-                  </select>
+                    options={[
+                      { value: "text", label: "Single-line Text" },
+                      { value: "select", label: "Dropdown Selection" },
+                      { value: "textarea", label: "Multi-line Textarea" },
+                      { value: "tel", label: "Phone / WhatsApp" },
+                      { value: "email", label: "Email" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </div>
                 <div>
                   <label className="block font-bold mb-1 text-slate-300">Requirement</label>
-                  <select
+                  <AdminSelect
+                    ariaLabel="Field Requirement"
                     value={fieldFormData.required ? "true" : "false"}
-                    onChange={(e) =>
-                      setFieldFormData({ ...fieldFormData, required: e.target.value === "true" })
+                    onChange={(v) =>
+                      setFieldFormData({ ...fieldFormData, required: v === "true" })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
-                  >
-                    <option value="true">Mandatory (Required *)</option>
-                    <option value="false">Optional</option>
-                  </select>
+                    options={[
+                      { value: "true", label: "Mandatory (Required *)" },
+                      { value: "false", label: "Optional" },
+                    ]}
+                    className="w-full !rounded-xl !h-10"
+                  />
                 </div>
               </div>
 

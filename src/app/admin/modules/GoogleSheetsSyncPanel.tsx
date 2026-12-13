@@ -15,7 +15,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { secureFetch } from "@/lib/securityClient";
-import { AdminViewsBar } from "../components/AdminPolish";
+import { AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 
 type Notify = (msg: string) => void;
 
@@ -605,19 +605,16 @@ export function GoogleSheetsSyncPanel({
           ]}
         />
         <div className="flex items-center gap-1.5">
-          <select
+          <AdminSelect
+            ariaLabel="Choose tournament to add"
             value={newRouteTitle}
-            onChange={(e) => setNewRouteTitle(e.target.value)}
-            className="wp-inline-select"
-            aria-label="Choose tournament to add"
-          >
-            <option value="">+ Add tournament…</option>
-            {unmappedTournaments.map((t) => (
-              <option key={t.id} value={t.title}>
-                {t.title}
-              </option>
-            ))}
-          </select>
+            onChange={setNewRouteTitle}
+            placeholder="+ Add tournament…"
+            options={[
+              { value: "", label: "+ Add tournament…" },
+              ...unmappedTournaments.map((t) => ({ value: t.title, label: t.title })),
+            ]}
+          />
           <button
             type="button"
             className="wp-btn"

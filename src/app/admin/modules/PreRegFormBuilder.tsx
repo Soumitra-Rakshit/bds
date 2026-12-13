@@ -30,6 +30,7 @@ import {
   createDefaultPreRegForm,
 } from "@/content/siteContent";
 import { uploadWithLosslessCompression } from "@/lib/clientCompression";
+import { AdminSelect } from "../components/AdminPolish";
 
 interface PreRegFormBuilderProps {
   value: PreRegFormConfig;
@@ -310,16 +311,17 @@ export default function PreRegFormBuilder({
               }}
             />
             <span className="wp-hint" style={{ margin: "0 0 0 8px" }}>Surface:</span>
-            <select
-              aria-label="Form surface theme"
+            <AdminSelect
+              ariaLabel="Form surface theme"
               value={surfaceTheme}
-              onChange={(e) => updateConfig({ surfaceTheme: e.target.value as FormSurfaceTheme })}
-              style={{ padding: "3px 8px", fontSize: "12px", borderRadius: "6px" }}
-            >
-              <option value="clean">Clean</option>
-              <option value="tinted">Tinted</option>
-              <option value="editorial">Editorial</option>
-            </select>
+              onChange={(v) => updateConfig({ surfaceTheme: v as FormSurfaceTheme })}
+              options={[
+                { value: "clean", label: "Clean" },
+                { value: "tinted", label: "Tinted" },
+                { value: "editorial", label: "Editorial" },
+              ]}
+              className="!h-8 !px-2.5"
+            />
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -503,10 +505,11 @@ export default function PreRegFormBuilder({
                       />
                     </label>
 
-                    <select
+                    <AdminSelect
+                      ariaLabel="Question type"
                       value={field.type}
-                      onChange={(e) => {
-                        const nextType = e.target.value as PreRegFieldType;
+                      onChange={(v) => {
+                        const nextType = v as PreRegFieldType;
                         updateField(field.id, {
                           type: nextType,
                           options: CHOICE_TYPES.has(nextType)
@@ -518,15 +521,9 @@ export default function PreRegFormBuilder({
                           ...(nextType === "linear_scale" && field.scaleMin === undefined ? { scaleMin: 1, scaleMax: 5 } : {}),
                         });
                       }}
-                      aria-label="Question type"
-                      style={{ width: "160px" }}
-                    >
-                      {QUESTION_TYPE_LABELS.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={QUESTION_TYPE_LABELS.map((t) => ({ value: t.value, label: t.label }))}
+                      className="w-[160px]"
+                    />
                   </>
                 )}
               </div>
@@ -686,27 +683,33 @@ export default function PreRegFormBuilder({
                   <div className="wp-grid">
                     <label className="wp-field">
                       <span className="wp-label">Maximum number of files</span>
-                      <select
-                        value={field.maxFiles || 1}
-                        onChange={(e) => updateField(field.id, { maxFiles: Number(e.target.value) as 1 | 5 | 10 })}
-                      >
-                        <option value={1}>1</option>
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                      </select>
+                      <AdminSelect
+                        ariaLabel="Maximum number of files"
+                        value={String(field.maxFiles || 1)}
+                        onChange={(v) => updateField(field.id, { maxFiles: Number(v) as 1 | 5 | 10 })}
+                        options={[
+                          { value: "1", label: "1" },
+                          { value: "5", label: "5" },
+                          { value: "10", label: "10" },
+                        ]}
+                        className="w-full !rounded-xl !h-10"
+                      />
                     </label>
                     <label className="wp-field">
                       <span className="wp-label">Maximum file size</span>
-                      <select
-                        value={field.maxFileSizeMb || 10}
-                        onChange={(e) => updateField(field.id, { maxFileSizeMb: Number(e.target.value) as 1 | 10 | 25 | 50 | 100 })}
-                      >
-                        <option value={1}>1 MB</option>
-                        <option value={10}>10 MB</option>
-                        <option value={25}>25 MB</option>
-                        <option value={50}>50 MB</option>
-                        <option value={100}>100 MB</option>
-                      </select>
+                      <AdminSelect
+                        ariaLabel="Maximum file size"
+                        value={String(field.maxFileSizeMb || 10)}
+                        onChange={(v) => updateField(field.id, { maxFileSizeMb: Number(v) as 1 | 10 | 25 | 50 | 100 })}
+                        options={[
+                          { value: "1", label: "1 MB" },
+                          { value: "10", label: "10 MB" },
+                          { value: "25", label: "25 MB" },
+                          { value: "50", label: "50 MB" },
+                          { value: "100", label: "100 MB" },
+                        ]}
+                        className="w-full !rounded-xl !h-10"
+                      />
                     </label>
                   </div>
                 </div>
@@ -716,24 +719,27 @@ export default function PreRegFormBuilder({
               {field.type === "linear_scale" && (
                 <div className="pl-0 sm:pl-6 flex flex-col gap-2">
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <select
-                      value={field.scaleMin ?? 1}
-                      onChange={(e) => updateField(field.id, { scaleMin: Number(e.target.value) })}
-                      style={{ width: "70px" }}
-                    >
-                      <option value={0}>0</option>
-                      <option value={1}>1</option>
-                    </select>
+                    <AdminSelect
+                      ariaLabel="Scale minimum"
+                      value={String(field.scaleMin ?? 1)}
+                      onChange={(v) => updateField(field.id, { scaleMin: Number(v) })}
+                      options={[
+                        { value: "0", label: "0" },
+                        { value: "1", label: "1" },
+                      ]}
+                      className="w-[74px] !h-8"
+                    />
                     <span className="wp-hint" style={{ margin: 0 }}>to</span>
-                    <select
-                      value={field.scaleMax ?? 5}
-                      onChange={(e) => updateField(field.id, { scaleMax: Number(e.target.value) })}
-                      style={{ width: "70px" }}
-                    >
-                      {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                        <option key={n} value={n}>{n}</option>
-                      ))}
-                    </select>
+                    <AdminSelect
+                      ariaLabel="Scale maximum"
+                      value={String(field.scaleMax ?? 5)}
+                      onChange={(v) => updateField(field.id, { scaleMax: Number(v) })}
+                      options={[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({
+                        value: String(n),
+                        label: String(n),
+                      }))}
+                      className="w-[74px] !h-8"
+                    />
                   </div>
                   <div className="wp-grid">
                     <input
@@ -797,14 +803,16 @@ export default function PreRegFormBuilder({
                         <GitBranch className="w-3.5 h-3.5" />
                         <span>Show this when</span>
                       </span>
-                      <select
+                      <AdminSelect
+                        ariaLabel="Condition match mode"
                         value={field.condition.match}
-                        onChange={(e) => setLogic({ match: e.target.value as "all" | "any" })}
-                        style={{ width: "200px" }}
-                      >
-                        <option value="all">All conditions match (AND)</option>
-                        <option value="any">Any condition matches (OR)</option>
-                      </select>
+                        onChange={(v) => setLogic({ match: v as "all" | "any" })}
+                        options={[
+                          { value: "all", label: "All conditions match (AND)" },
+                          { value: "any", label: "Any condition matches (OR)" },
+                        ]}
+                        className="w-[210px] !h-8"
+                      />
                     </div>
 
                     {earlierQuestions.length === 0 ? (
@@ -823,42 +831,44 @@ export default function PreRegFormBuilder({
 
                           return (
                             <div key={rIdx} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
-                              <select
+                              <AdminSelect
+                                ariaLabel="Condition question"
                                 value={refField?.id || ""}
-                                onChange={(e) => updateRule({ fieldId: e.target.value, value: "" })}
-                                style={{ flex: "1 1 150px" }}
-                              >
-                                {earlierQuestions.map((q) => (
-                                  <option key={q.id} value={q.id}>
-                                    {q.label || q.key}
-                                  </option>
-                                ))}
-                              </select>
+                                onChange={(v) => updateRule({ fieldId: v, value: "" })}
+                                options={earlierQuestions.map((q) => ({
+                                  value: q.id,
+                                  label: q.label || q.key,
+                                }))}
+                                className="flex-1 min-w-[150px] !h-8"
+                              />
 
-                              <select
+                              <AdminSelect
+                                ariaLabel="Condition operator"
                                 value={rule.operator}
-                                onChange={(e) => updateRule({ operator: e.target.value as PreRegConditionOperator })}
-                                style={{ width: "130px" }}
-                              >
-                                <option value="equals">is</option>
-                                <option value="not_equals">is not</option>
-                                <option value="contains">contains</option>
-                                <option value="is_not_empty">is answered</option>
-                                <option value="is_empty">is empty</option>
-                              </select>
+                                onChange={(v) => updateRule({ operator: v as PreRegConditionOperator })}
+                                options={[
+                                  { value: "equals", label: "is" },
+                                  { value: "not_equals", label: "is not" },
+                                  { value: "contains", label: "contains" },
+                                  { value: "is_not_empty", label: "is answered" },
+                                  { value: "is_empty", label: "is empty" },
+                                ]}
+                                className="w-[130px] !h-8"
+                              />
 
                               {needsValue && (
                                 refField?.options && refField.options.length > 0 && (rule.operator === "equals" || rule.operator === "not_equals") ? (
-                                  <select
+                                  <AdminSelect
+                                    ariaLabel="Condition value"
                                     value={rule.value || ""}
-                                    onChange={(e) => updateRule({ value: e.target.value })}
-                                    style={{ flex: "1 1 130px" }}
-                                  >
-                                    <option value="">Select value...</option>
-                                    {refField.options.map((opt) => (
-                                      <option key={opt} value={opt}>{opt}</option>
-                                    ))}
-                                  </select>
+                                    onChange={(v) => updateRule({ value: v })}
+                                    placeholder="Select value..."
+                                    options={[
+                                      { value: "", label: "Select value..." },
+                                      ...refField.options.map((opt) => ({ value: opt, label: opt })),
+                                    ]}
+                                    className="flex-1 min-w-[130px] !h-8"
+                                  />
                                 ) : (
                                   <input
                                     type="text"
