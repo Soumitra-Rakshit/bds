@@ -821,7 +821,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           />
 
           {viewTab !== "trash" && (
-            <div className="flex items-center justify-end gap-2 w-full sm:w-auto flex-nowrap">
+            <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-nowrap min-w-0">
               <AdminSelect
                 ariaLabel="Filter by form type"
                 value={kindFilter}
@@ -834,10 +834,10 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                   { value: "adjudicator", label: "Adjudicator" },
                   { value: "custom", label: "Custom" },
                 ]}
-                className="shrink-0"
+                className="min-w-0 shrink max-w-[52%] sm:max-w-none"
               />
 
-              <div className="min-w-0 flex justify-end">
+              <div className="shrink-0 flex justify-end">
                 <AdminExpandableSearch
                   value={search}
                   onChange={setSearch}

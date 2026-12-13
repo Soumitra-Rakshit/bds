@@ -975,7 +975,7 @@ export function AdminSelect({
             <div
               aria-hidden="true"
               onClick={() => setOpen(false)}
-              className="fixed inset-0 bg-slate-950/25 dark:bg-black/45 backdrop-blur-sm transition-opacity"
+              className="fixed inset-0 bg-white/15 dark:bg-black/25 backdrop-blur-md transition-opacity"
             />
             <div
               role="listbox"
@@ -990,7 +990,7 @@ export function AdminSelect({
                       width: `${pos.width}px`,
                     }
               }
-              className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none max-h-[min(60dvh,340px)] overflow-y-auto rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)]/95 backdrop-blur-xl shadow-[0_20px_50px_-12px_rgba(11,37,69,0.28)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] p-1.5"
+              className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none max-h-[min(60dvh,340px)] overflow-y-auto rounded-2xl border border-white/80 dark:border-white/20 bg-white/65 dark:bg-slate-900/60 backdrop-blur-2xl backdrop-saturate-[220%] shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.95),inset_-1px_-1px_0_rgba(150,204,222,0.55),0_20px_50px_-12px_rgba(11,37,69,0.22)] dark:shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),inset_-1px_-1px_0_rgba(150,204,222,0.2),0_20px_50px_-12px_rgba(0,0,0,0.75)] p-1.5"
             >
               {options.map((opt) => {
                 const active = opt.value === value;
@@ -1005,14 +1005,14 @@ export function AdminSelect({
                       onChange(opt.value);
                       setOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 sm:py-2 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs text-left transition-all cursor-pointer ${
                       active
-                        ? "bg-[var(--wp-blue)]/12 text-[var(--wp-blue)] font-semibold"
-                        : "text-[var(--wp-text)] hover:bg-[var(--wp-surface-hover)] font-medium"
+                        ? "bg-white/85 dark:bg-white/15 text-[#0B2545] dark:text-[#96CCDE] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-2px_rgba(11,37,69,0.12)]"
+                        : "text-[#0B2545]/85 dark:text-slate-100 hover:bg-white/55 dark:hover:bg-white/10 font-medium"
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
-                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#0B2545] dark:text-[#96CCDE]" />}
                   </button>
                 );
               })}
