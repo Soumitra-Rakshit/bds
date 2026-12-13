@@ -2842,7 +2842,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 -my-1.5">
                     <span className="text-[11px] uppercase font-bold text-slate-500 mr-1 shrink-0">
                       Status:
                     </span>
@@ -3181,7 +3181,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 -my-1.5">
                     <span className="text-[11px] uppercase font-bold text-slate-500 mr-1 shrink-0">
                       Status:
                     </span>
