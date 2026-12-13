@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock, FileEdit, FileSpreadsheet, Layers, LayoutGrid, Lock, Moon, Search, Sun, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronDown, Clock, FileEdit, FileSpreadsheet, Layers, LayoutGrid, Lock, Moon, RotateCcw, Search, Sun, Trash2, X } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect =
@@ -874,8 +874,43 @@ function AdminToastItemCard({
       <div aria-hidden="true" className="dock-shader-rim">
         <span className="dock-shader-rotor" />
       </div>
-      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 relative z-[2]" strokeWidth={2} />
-      <span className="relative z-[2]">{item.message}</span>
+      {(() => {
+        const lower = item.message.toLowerCase();
+        const isError =
+          lower.includes("fail") ||
+          lower.includes("error") ||
+          lower.includes("could not") ||
+          lower.includes("unable") ||
+          lower.includes("expired") ||
+          lower.includes("denied");
+        const isWarn =
+          !isError &&
+          (lower.includes("revert") ||
+            lower.includes("trash") ||
+            lower.includes("removed") ||
+            lower.includes("deleted") ||
+            lower.includes("draft"));
+        if (isError) {
+          return (
+            <span className="wpa-toast-icon bg-rose-500/15 text-rose-600 dark:text-rose-400">
+              <AlertCircle className="w-3.5 h-3.5" strokeWidth={2.2} />
+            </span>
+          );
+        }
+        if (isWarn) {
+          return (
+            <span className="wpa-toast-icon bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.2} />
+            </span>
+          );
+        }
+        return (
+          <span className="wpa-toast-icon bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+          </span>
+        );
+      })()}
+      <span className="relative z-[2] leading-snug">{item.message}</span>
     </div>
   );
 }
