@@ -1966,7 +1966,12 @@ html[data-perf-tier="lite"] .animate-bds-map-beacon,
 html[data-perf-tier="lite"] .animate-bds-arch-float,
 html[data-perf-tier="lite"] .animate-suta-flow,
 html[data-perf-tier="lite"] .animate-suta-flow-fast,
-html[data-perf-tier="lite"] .animate-suta-compass {
+html[data-perf-tier="lite"] .animate-suta-compass,
+html[data-perf-tier="lite"] .bds-404-arc-cw,
+html[data-perf-tier="lite"] .bds-404-arc-ccw,
+html[data-perf-tier="lite"] .bds-404-ruler-up,
+html[data-perf-tier="lite"] .bds-404-ruler-down,
+html[data-perf-tier="lite"] .bds-404-pulse {
   animation: none !important;
 }
 html[data-perf-tier="lite"] * {
@@ -2158,11 +2163,85 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   animation: bds404FadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes bds404SpinCW {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bds404SpinCCW {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes bds404RulerUp {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes bds404RulerDown {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bds-404-mandala-mask {
+  mask-image: radial-gradient(closest-side at 50% 50%, #000 28%, rgba(0, 0, 0, 0.7) 64%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 28%, rgba(0, 0, 0, 0.7) 64%, transparent 100%);
+}
+
+.bds-404-arc-cw {
+  transform-origin: 500px 500px;
+  animation: bds404SpinCW var(--arc-dur, 48s) linear infinite;
+  animation-delay: var(--arc-delay, 0s);
+  will-change: transform;
+}
+
+.bds-404-arc-ccw {
+  transform-origin: 500px 500px;
+  animation: bds404SpinCCW var(--arc-dur, 48s) linear infinite;
+  animation-delay: var(--arc-delay, 0s);
+  will-change: transform;
+}
+
+.bds-404-ruler-up {
+  animation: bds404RulerUp 42s linear infinite;
+  will-change: transform;
+}
+
+.bds-404-ruler-down {
+  animation: bds404RulerDown 42s linear infinite;
+  will-change: transform;
+}
+
+.bds-404-ruler-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bds-404-float,
   .bds-404-orbit,
   .bds-404-pulse,
-  .bds-404-fade-up {
+  .bds-404-fade-up,
+  .bds-404-arc-cw,
+  .bds-404-arc-ccw,
+  .bds-404-ruler-up,
+  .bds-404-ruler-down {
     animation: none !important;
   }
 }
