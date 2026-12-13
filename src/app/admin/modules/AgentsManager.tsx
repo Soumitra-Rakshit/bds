@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Play, Layers, AlertCircle } from "lucide-react";
+import { RefreshCw, Play, Layers, AlertCircle, Save } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { secureFetch } from "@/lib/securityClient";
 
@@ -435,7 +435,12 @@ export function AgentsManager({ notify }: { notify: Notify }) {
             className="wp-btn wp-btn-primary"
             disabled={saving || loading}
           >
-            {saving ? "Saving…" : "Save Settings"}
+            {saving ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+            ) : (
+              <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
+            )}
+            <span>{saving ? "Saving…" : "Save Settings"}</span>
           </button>
         </div>
       </form>

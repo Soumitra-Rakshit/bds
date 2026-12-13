@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
@@ -906,6 +906,9 @@ export function EventsManager({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: EventForm } | null>(null);
+  const [fbAutoFillStatus, setFbAutoFillStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [fbAutoFillError, setFbAutoFillError] = useState("");
+  const lastFetchedFbUrlRef = useRef("");
 
   useEffect(() => {
     setSelectedIds([]);
@@ -913,9 +916,110 @@ export function EventsManager({
 
   const open = (it?: TournamentItem | CircuitTournamentItem) => {
     setErr("");
+    setFbAutoFillStatus("idle");
+    setFbAutoFillError("");
+    lastFetchedFbUrlRef.current = "";
     setEditor(it ? { id: it.id, form: toForm(it, kind) } : { id: null, form: blankForm(kind) });
   };
   useAutoNew(autoNew, () => open());
+
+  const handleFbAutoFill = useCallback(async (rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return;
+    if (lastFetchedFbUrlRef.current === trimmed && fbAutoFillStatus === "success") return;
+
+    lastFetchedFbUrlRef.current = trimmed;
+    setFbAutoFillStatus("loading");
+    setFbAutoFillError("");
+
+    try {
+      const normalized = /^(www\.|m\.|web\.)?facebook\.com\/|^fb\.me\//i.test(trimmed)
+        ? `https://${trimmed}`
+        : trimmed;
+      const res = await fetch("/api/cms/fb-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: normalized }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json?.data) {
+        lastFetchedFbUrlRef.current = "";
+        setFbAutoFillStatus("error");
+        setFbAutoFillError(
+          json?.error || "Could not auto-read this event — please fill in details manually."
+        );
+        return;
+      }
+
+      const d = json.data;
+      setEditor((prev) => {
+        if (!prev) return prev;
+        const nextFormatRaw = typeof d.format === "string" ? d.format : "";
+        const isKnownFormat = TOURNAMENT_FORMATS.includes(nextFormatRaw as (typeof TOURNAMENT_FORMATS)[number]);
+        return {
+          ...prev,
+          form: {
+            ...prev.form,
+            ...(d.title ? { title: d.title } : {}),
+            ...(d.organizer ? { organizer: d.organizer } : {}),
+            ...(d.startDate ? { startDate: d.startDate } : {}),
+            ...(d.endDate ? { endDate: d.endDate } : {}),
+            ...(d.venue ? { venue: d.venue } : {}),
+            ...(d.city ? { city: d.city } : {}),
+            ...(d.locationType === "Online" || d.locationType === "Hybrid" || d.locationType === "Offline"
+              ? { locationType: d.locationType }
+              : {}),
+            ...(nextFormatRaw
+              ? isKnownFormat
+                ? { format: nextFormatRaw, customFormat: "" }
+                : { format: "Custom", customFormat: nextFormatRaw }
+              : {}),
+            ...(Array.isArray(d.categories) && d.categories.length > 0
+              ? { categories: d.categories as TournamentCategory[] }
+              : {}),
+            ...(d.imageUrl ? { imageUrl: d.imageUrl } : {}),
+            ...(d.description ? { description: d.description } : {}),
+            ...(d.feeAmount
+              ? {
+                  feeAmount: d.feeAmount,
+                  isFeeTba: false,
+                  ...(d.feeCurrency ? { feeCurrency: d.feeCurrency } : {}),
+                }
+              : {}),
+            ...(d.totalSlots ? { totalSlots: d.totalSlots, isSlotsTba: false } : {}),
+            ...(d.preRegUrl ? { preRegUrl: d.preRegUrl, isPreRegTba: false } : {}),
+            ...(d.facebookEventUrl
+              ? { facebookEventUrl: d.facebookEventUrl, isFacebookUrlTba: false }
+              : {}),
+          },
+        };
+      });
+
+      setFbAutoFillStatus("success");
+      notify("Event details auto-filled from Facebook link.");
+    } catch {
+      lastFetchedFbUrlRef.current = "";
+      setFbAutoFillStatus("error");
+      setFbAutoFillError("Could not reach auto-fill service — please fill in details manually.");
+    }
+  }, [fbAutoFillStatus, notify]);
+
+  const activeFbUrl = editor?.form.facebookEventUrl || "";
+  const activeFbTba = editor?.form.isFacebookUrlTba ?? false;
+  useEffect(() => {
+    if (isBds || !editor || activeFbTba) return;
+    const candidate = activeFbUrl.trim();
+    if (!candidate) return;
+    const looksLikeFbEvent =
+      /^(https:\/\/)?(www\.|m\.|web\.)?facebook\.com\/(events\/(?:s\/[^/]+\/)?\d+|share\/)/i.test(candidate) ||
+      /^(https:\/\/)?fb\.me\/e\//i.test(candidate);
+    if (!looksLikeFbEvent) return;
+
+    const timer = setTimeout(() => {
+      void handleFbAutoFill(candidate);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [isBds, editor, activeFbUrl, activeFbTba, handleFbAutoFill]);
 
   const pending = !isBds ? (items as CircuitTournamentItem[]).filter((c) => c.status === "Pending Review") : [];
   const trashEntityType = isBds ? "tournament" : "circuit";
@@ -1059,7 +1163,65 @@ export function EventsManager({
 
         <div className="wp-editor">
           <div className="wp-editor-main">
-            <input className="wp-title-input" placeholder={`${isBds ? "Tournament" : "Event"} name`} value={f.title} onChange={(e) => set({ title: e.target.value })} autoFocus />
+            {!isBds && (
+              <Box title="Facebook Event Link (Auto-Fill)">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    disabled={f.isFacebookUrlTba}
+                    value={f.facebookEventUrl}
+                    onChange={(e) => {
+                      set({ facebookEventUrl: e.target.value });
+                      if (fbAutoFillError) setFbAutoFillError("");
+                      if (fbAutoFillStatus !== "idle") setFbAutoFillStatus("idle");
+                    }}
+                    placeholder="https://www.facebook.com/events/..."
+                    className="flex-1"
+                  />
+                  {!f.isFacebookUrlTba && (
+                    <button
+                      type="button"
+                      className="wp-btn wp-btn-primary shrink-0"
+                      disabled={fbAutoFillStatus === "loading" || !f.facebookEventUrl.trim()}
+                      onClick={() => void handleFbAutoFill(f.facebookEventUrl)}
+                    >
+                      {fbAutoFillStatus === "loading" ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      )}
+                      <span>{fbAutoFillStatus === "loading" ? "Fetching…" : "Auto-Fill"}</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="wp-check">
+                    <input
+                      type="checkbox"
+                      checked={f.isFacebookUrlTba}
+                      onChange={(e) => {
+                        set({
+                          isFacebookUrlTba: e.target.checked,
+                          facebookEventUrl: e.target.checked ? "TBA" : "",
+                        });
+                      }}
+                    />
+                    <span>Mark as TBA</span>
+                  </label>
+                  {fbAutoFillStatus === "success" && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Details fetched from Facebook</span>
+                    </span>
+                  )}
+                </div>
+                {fbAutoFillStatus === "error" && fbAutoFillError && (
+                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">{fbAutoFillError}</p>
+                )}
+              </Box>
+            )}
+
+            <input className="wp-title-input" placeholder={`${isBds ? "Tournament" : "Tournament Title"}`} value={f.title} onChange={(e) => set({ title: e.target.value })} autoFocus />
 
             <Box title="About">
               <textarea rows={5} placeholder="Short description shown on the event card" value={f.description} onChange={(e) => set({ description: e.target.value })} />
@@ -1184,10 +1346,12 @@ export function EventsManager({
                     <span>Not announced yet</span>
                   </label>
                 </Field>
-                <Field label="Facebook event" hint={!isBds ? "Events with a link are listed as launched." : undefined}>
-                  <input disabled={f.isFacebookUrlTba} value={f.facebookEventUrl} onChange={(e) => set({ facebookEventUrl: e.target.value })} placeholder="https://facebook.com/events/…" />
-                  <label className="wp-check"><input type="checkbox" checked={f.isFacebookUrlTba} onChange={(e) => set({ isFacebookUrlTba: e.target.checked })} /><span>Not announced yet</span></label>
-                </Field>
+                {isBds && (
+                  <Field label="Facebook event">
+                    <input disabled={f.isFacebookUrlTba} value={f.facebookEventUrl} onChange={(e) => set({ facebookEventUrl: e.target.value })} placeholder="https://facebook.com/events/…" />
+                    <label className="wp-check"><input type="checkbox" checked={f.isFacebookUrlTba} onChange={(e) => set({ isFacebookUrlTba: e.target.checked })} /><span>Not announced yet</span></label>
+                  </Field>
+                )}
               </div>
             </Box>
 
