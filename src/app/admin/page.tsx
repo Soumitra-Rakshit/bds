@@ -177,7 +177,6 @@ export default function AdminPage() {
   }, [setIsAdminPortal]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [authView, setAuthView] = useState<AuthView>("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -736,6 +735,8 @@ export default function AdminPage() {
       if (savedAuth === "true" && !isRememberWithin30Days) {
         localStorage.removeItem("bds_cms_authenticated");
         localStorage.removeItem("bds_cms_remember_until");
+      } else if (isRememberWithin30Days) {
+        setIsAuthenticated(true);
       }
 
       fetch(`/api/auth/session?_t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
@@ -752,20 +753,14 @@ export default function AdminPage() {
             }
             setIsAuthenticated(true);
             cms.syncNow();
-          } else if (savedAuth === "true") {
+          } else if (j && !j.authenticated) {
             localStorage.removeItem("bds_cms_authenticated");
             localStorage.removeItem("bds_cms_remember_until");
+            setIsAuthenticated(false);
           }
         })
         .catch(() => {
-          if (!active) return;
-          if (savedAuth === "true") {
-            localStorage.removeItem("bds_cms_authenticated");
-            localStorage.removeItem("bds_cms_remember_until");
-          }
-        })
-        .finally(() => {
-          if (active) setIsCheckingSession(false);
+          // Keep cached local session usable on transient network errors
         });
 
       const savedLockout = localStorage.getItem("bds_cms_ip_lockout_until");
@@ -784,7 +779,6 @@ export default function AdminPage() {
       }
     } catch (e) {
       console.warn("Storage check error:", e);
-      if (active) setIsCheckingSession(false);
     }
 
     return () => {
@@ -856,11 +850,8 @@ export default function AdminPage() {
         }
         setAuthError("");
         setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
-        setIsUnlocking(true);
-        setTimeout(() => {
-          setIsAuthenticated(true);
-          setIsUnlocking(false);
-        }, 420);
+        setIsUnlocking(false);
+        setIsAuthenticated(true);
       } else {
         if (result.isLocked) {
           const lockUntil = Date.now() + 15 * 60 * 1000;
@@ -1739,16 +1730,6 @@ export default function AdminPage() {
   // LOGIN SCREEN
   // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
   if (!isAuthenticated) {
-    if (isCheckingSession) {
-      return (
-        <div className="min-h-screen min-h-[100dvh] flex items-center justify-center bg-slate-50 dark:bg-[#071324]">
-          <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
-            <div className="w-7 h-7 rounded-full border-2 border-[#2563EB]/30 border-t-[#2563EB] animate-spin" />
-            <span className="text-xs font-medium tracking-wide">Restoring session...</span>
-          </div>
-        </div>
-      );
-    }
     return (
       <AdminLoginVault
         authView={authView}

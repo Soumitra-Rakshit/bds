@@ -1845,10 +1845,16 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         };
         setCurrentUser(hydratedUser);
         saveAll({ currentUser: hydratedUser });
-        if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
-          await executePush(false);
-        }
-        await syncRef.current();
+        void (async () => {
+          try {
+            if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
+              await executePush(false);
+            }
+            await syncRef.current();
+          } catch {
+            // Background sync errors are already handled by CMSContext
+          }
+        })();
         addSecurityLog({
           event: "LOGIN_SUCCESS",
           ipAddress: "127.0.0.1",

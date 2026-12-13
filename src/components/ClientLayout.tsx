@@ -196,7 +196,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       >
         <PerformanceGuard />
         <HapticsListener />
-        <FluidInputListener />
         {children}
       </div>
     );
