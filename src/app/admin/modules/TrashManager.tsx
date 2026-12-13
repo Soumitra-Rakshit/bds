@@ -162,22 +162,17 @@ export function TrashSection({
 
   return (
     <div key={entityType || "all"} className="wpa-subview-enter space-y-4">
-      <div className="wp-toolbar" style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <span className="wp-count">
+      <div className="wp-toolbar flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <span className="wp-count whitespace-nowrap">
             {items.length} {items.length === 1 ? "item" : "items"} in trash
           </span>
           <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              fontSize: "12.5px",
-              color: "var(--wp-muted)",
-            }}
+            className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--wp-muted)] whitespace-nowrap"
           >
-            <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Auto-delete after:</span>
+            <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Auto-delete after:</span>
+            <span className="sm:hidden">Auto-delete:</span>
             <select
               value={cms.trashRetentionDays}
               onChange={async (e) => {
@@ -191,7 +186,7 @@ export function TrashSection({
                 }
               }}
               aria-label="Auto-delete period"
-              className="wp-inline-select"
+              className="wp-inline-select !w-auto"
             >
               {RETENTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -202,7 +197,7 @@ export function TrashSection({
           </label>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
+        <div className="flex items-center gap-2 flex-nowrap ml-auto shrink-0">
           <AdminExpandableSearch
             ariaLabel="Search trash"
             value={q}

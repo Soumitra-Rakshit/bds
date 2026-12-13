@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   ArrowLeft,
@@ -13,6 +13,9 @@ import {
   Globe,
   FileEdit,
   Link2,
+  SlidersHorizontal,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
@@ -105,6 +108,26 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewTab, setViewTab] = useState<"all" | "published" | "draft" | "trash">("all");
   const [kindFilter, setKindFilter] = useState<EventFormPhase | "all">("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
+        setFilterOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFilterOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [filterOpen]);
   const [search, setSearch] = useState("");
   const [previewDoc, setPreviewDoc] = useState<TournamentFormDocument | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -692,20 +715,6 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                 );
               })}
           </div>
-
-          <div className="flex items-center justify-center gap-1.5 pt-1">
-            {stackTemplates.map((tpl, i) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => setStackIdx(i)}
-                aria-label={`Select ${tpl.title}`}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === stackIdx ? "w-5 bg-[var(--wp-blue)]" : "w-1.5 bg-[var(--wp-line-strong)]"
-                }`}
-              />
-            ))}
-          </div>
         </div>
 
         {/* Desktop: 4-Column Template Grid */}
@@ -834,26 +843,92 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           />
 
           {viewTab !== "trash" && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <select
-                aria-label="Filter by form type"
-                value={kindFilter}
-                onChange={(e) => setKindFilter(e.target.value as EventFormPhase | "all")}
-                className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)]"
-              >
-                <option value="all">All Types</option>
-                <option value="pre_registration">Pre-Registration</option>
-                <option value="slot_confirmation">Slot Confirmation</option>
-                <option value="adjudicator">Adjudicator</option>
-                <option value="custom">Custom</option>
-              </select>
+            <div className="flex items-center justify-end gap-2 w-full sm:w-auto flex-nowrap">
+              <div ref={filterRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setFilterOpen((prev) => !prev);
+                  }}
+                  aria-label="Filter by form type"
+                  aria-expanded={filterOpen}
+                  aria-haspopup="listbox"
+                  className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-semibold border transition-all cursor-pointer active:scale-95 ${
+                    kindFilter !== "all"
+                      ? "bg-[var(--wp-blue)]/10 border-[var(--wp-blue)]/35 text-[var(--wp-blue)]"
+                      : "bg-[var(--wp-card)] border-[var(--wp-line)] text-[var(--wp-text)] hover:bg-[var(--wp-surface-hover)]"
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate max-w-[120px] sm:max-w-[150px]">
+                    {kindFilter === "all"
+                      ? "All Types"
+                      : kindFilter === "pre_registration"
+                      ? "Pre-Registration"
+                      : kindFilter === "slot_confirmation"
+                      ? "Slot Confirmation"
+                      : kindFilter === "adjudicator"
+                      ? "Adjudicator"
+                      : "Custom"}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
+                      filterOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-              <AdminExpandableSearch
-                value={search}
-                onChange={setSearch}
-                placeholder="Search forms..."
-                ariaLabel="Search forms"
-              />
+                {filterOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Form type filter"
+                    className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-52 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)]/95 backdrop-blur-xl shadow-[0_16px_40px_-12px_rgba(11,37,69,0.25)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.65)] p-1.5 z-50"
+                  >
+                    {(
+                      [
+                        { value: "all", label: "All Types" },
+                        { value: "pre_registration", label: "Pre-Registration" },
+                        { value: "slot_confirmation", label: "Slot Confirmation" },
+                        { value: "adjudicator", label: "Adjudicator" },
+                        { value: "custom", label: "Custom" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = kindFilter === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            haptics.light();
+                            setKindFilter(opt.value);
+                            setFilterOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[var(--wp-blue)]/12 text-[var(--wp-blue)] font-semibold"
+                              : "text-[var(--wp-text)] hover:bg-[var(--wp-surface-hover)]"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex justify-end">
+                <AdminExpandableSearch
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search forms..."
+                  ariaLabel="Search forms"
+                />
+              </div>
             </div>
           )}
         </div>
