@@ -44,6 +44,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
   const [moduleFilter, setModuleFilter] = useState("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [revertingId, setRevertingId] = useState<string | null>(null);
+  const [confirmRevertEntry, setConfirmRevertEntry] = useState<AuditHistoryEntry | null>(null);
   const isSuperAdmin = cms.currentUser?.role === "Super Admin";
 
   const handleRevert = async (entry: AuditHistoryEntry) => {
@@ -236,7 +237,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             <th>Module</th>
             <th>Details</th>
             <th>Timestamp &amp; IP</th>
-            <th>Revert</th>
+            <th aria-label="Actions" />
           </tr>
         </thead>
         <tbody>
@@ -325,7 +326,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                       IP: {entry.ipAddress}
                     </div>
                   </td>
-                  <td data-label="Revert">
+                  <td data-label="">
                     {isSuperAdmin && entry.canRevert ? (
                       <button
                         type="button"
@@ -333,7 +334,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                         disabled={revertingId === entry.id}
                         onClick={(e) => {
                           e.stopPropagation();
-                          void handleRevert(entry);
+                          setConfirmRevertEntry(entry);
                         }}
                       >
                         <RotateCcw className={`w-3.5 h-3.5 ${revertingId === entry.id ? "animate-spin" : ""}`} />
@@ -343,11 +344,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                       <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full bg-amber-500/15">
                         Reverted
                       </span>
-                    ) : (
-                      <span className="text-xs text-[var(--wp-muted)]" title="No revert snapshot for this event">
-                        —
-                      </span>
-                    )}
+                    ) : null}
                   </td>
                 </tr>
 
@@ -414,6 +411,58 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
           )}
         </tbody>
       </table>
+
+      {/* Revert Confirmation Dialog (Matches Sign-out Dialog Design) */}
+      {confirmRevertEntry && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm revert change"
+        >
+          <div
+            className="wpa-modal-backdrop"
+            onClick={() => {
+              if (!revertingId) setConfirmRevertEntry(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
+            <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-amber-500/15 flex items-center justify-center">
+              <RotateCcw className="w-5 h-5 text-amber-500" />
+            </div>
+            <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
+              Revert this change?
+            </h3>
+            <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
+              This will restore <strong className="text-[var(--wp-text)]">{confirmRevertEntry.module}</strong> to its state before:{" "}
+              <span className="italic">{confirmRevertEntry.summary}</span>.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                disabled={Boolean(revertingId)}
+                onClick={() => setConfirmRevertEntry(null)}
+                className="wp-btn wp-btn-shader min-w-[90px]"
+              >
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(revertingId)}
+                onClick={async () => {
+                  const target = confirmRevertEntry;
+                  setConfirmRevertEntry(null);
+                  await handleRevert(target);
+                }}
+                className="wp-btn min-w-[90px] !bg-amber-600 hover:!bg-amber-500 !text-white !border-amber-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Revert</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

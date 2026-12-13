@@ -1100,8 +1100,9 @@ export function AdminSelect({
                       width: `${pos.width}px`,
                     }
               }
-              className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none max-h-[min(60dvh,340px)] overflow-y-auto rounded-2xl border border-white/80 dark:border-white/20 bg-white/65 dark:bg-slate-900/60 backdrop-blur-2xl backdrop-saturate-[220%] shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.95),inset_-1px_-1px_0_rgba(150,204,222,0.55),0_20px_50px_-12px_rgba(11,37,69,0.22)] dark:shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),inset_-1px_-1px_0_rgba(150,204,222,0.2),0_20px_50px_-12px_rgba(0,0,0,0.75)] p-1.5"
+              className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none overflow-hidden rounded-2xl border border-white/80 dark:border-white/20 bg-white/65 dark:bg-slate-900/60 backdrop-blur-2xl backdrop-saturate-[220%] shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.95),inset_-1px_-1px_0_rgba(150,204,222,0.55),0_20px_50px_-12px_rgba(11,37,69,0.22)] dark:shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),inset_-1px_-1px_0_rgba(150,204,222,0.2),0_20px_50px_-12px_rgba(0,0,0,0.75)]"
             >
+              <div className="max-h-[min(60dvh,340px)] overflow-y-auto no-scrollbar p-1.5">
               {options.map((opt) => {
                 const active = opt.value === value;
                 return (
@@ -1126,6 +1127,7 @@ export function AdminSelect({
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>,
           document.body
