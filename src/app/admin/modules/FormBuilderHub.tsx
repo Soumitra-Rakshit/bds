@@ -304,11 +304,11 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
     return (
       <div className="wp-wrap">
-        {/* Sticky Editor Toolbar */}
+        {/* Editor Toolbar (Non-sticky on mobile/tablet so it never floats over fields) */}
         <div
-          className="sticky top-2 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)] shadow-sm"
+          className="lg:sticky lg:top-2 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] lg:bg-[var(--wp-card-solid)]/95 lg:backdrop-blur-md shadow-sm"
         >
-          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <button
               type="button"
               className="wp-btn"
@@ -327,21 +327,6 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Forms</span>
             </button>
-
-            <input
-              type="text"
-              aria-label="Form name"
-              value={editingForm.config.title || editingForm.name}
-              onChange={(e) => {
-                const nextVal = e.target.value;
-                cms.updateTournamentForm(editingForm.id, {
-                  name: nextVal,
-                  config: { ...editingForm.config, title: nextVal },
-                });
-              }}
-              placeholder="Form title..."
-              className="font-semibold text-sm px-3 py-2 rounded-lg border border-[var(--wp-line)] bg-[var(--wp-surface)] w-full sm:w-auto sm:min-w-[220px]"
-            />
 
             <AdminSelect
               ariaLabel="Form category"
@@ -378,10 +363,10 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
             <button
               type="button"
-              className="wp-btn"
+              className="wp-btn justify-center"
               onClick={() => {
                 const link = buildFormLink(editingForm.id);
                 navigator.clipboard
@@ -391,12 +376,12 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               }}
             >
               <Link2 className="w-3.5 h-3.5" />
-              <span>Copy Form Link</span>
+              <span>Copy Link</span>
             </button>
 
             <button
               type="button"
-              className="wp-btn"
+              className="wp-btn justify-center"
               onClick={() => setPreviewDoc(editingForm)}
             >
               <Eye className="w-3.5 h-3.5" />
@@ -405,7 +390,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
             <button
               type="button"
-              className="wp-btn"
+              className="wp-btn justify-center"
               disabled={isSaving}
               onClick={async () => {
                 setIsSaving(true);
@@ -431,7 +416,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
             <button
               type="button"
-              className={`wp-btn ${isPublished ? "" : "wp-btn-primary"}`}
+              className={`wp-btn justify-center ${isPublished ? "" : "wp-btn-primary"}`}
               disabled={isSaving}
               onClick={async () => {
                 const nextStatus = isPublished ? "draft" : "published";
@@ -501,6 +486,81 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           }
           hidePresets
         />
+
+        {/* Bottom Action Bar (Convenient Save/Preview after long forms) */}
+        <div className="p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-xs font-medium text-[var(--wp-muted)]">
+            {editingForm.config.fields.length} {editingForm.config.fields.length === 1 ? "block" : "blocks"} · {isPublished ? "Published" : "Draft"}
+          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              className="wp-btn"
+              onClick={() => setPreviewDoc(editingForm)}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview</span>
+            </button>
+            <button
+              type="button"
+              className="wp-btn"
+              disabled={isSaving}
+              onClick={async () => {
+                setIsSaving(true);
+                const res = await cms.flushPushNow();
+                setIsSaving(false);
+                if (res.success) {
+                  notify("Form saved & synced to cloud!");
+                } else {
+                  notify(res.error || "Could not save form to server. Please retry.");
+                }
+              }}
+            >
+              <span>
+                {isSaving || cms.syncState === "saving"
+                  ? "Saving…"
+                  : cms.syncState === "error"
+                  ? "Save Failed — Retry"
+                  : cms.syncState === "saved"
+                  ? "Saved"
+                  : "Save"}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`wp-btn ${isPublished ? "" : "wp-btn-primary"}`}
+              disabled={isSaving}
+              onClick={async () => {
+                const nextStatus = isPublished ? "draft" : "published";
+                cms.updateTournamentForm(editingForm.id, { status: nextStatus });
+                setIsSaving(true);
+                const res = await cms.flushPushNow();
+                setIsSaving(false);
+                if (res.success) {
+                  notify(
+                    nextStatus === "published"
+                      ? `"${editingForm.name}" published & saved! You can now select it in BDS Tournaments.`
+                      : `"${editingForm.name}" moved to Drafts & saved.`
+                  );
+                } else {
+                  notify(res.error || "Could not save form to server. Please retry.");
+                }
+              }}
+            >
+              {isPublished ? (
+                <>
+                  <FileEdit className="w-3.5 h-3.5" />
+                  <span>Move to Draft</span>
+                </>
+              ) : (
+                <>
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Publish Form</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
 
         {previewDoc && (
           <PreRegisterModal

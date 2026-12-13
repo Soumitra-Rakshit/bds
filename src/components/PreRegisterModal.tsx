@@ -523,23 +523,13 @@ export default function PreRegisterModal({
         {/* Single Original Accented Header */}
         <div
           {...sheetSwipe.bind}
-          className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#080E1E] shrink-0"
+          className="px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#080E1E] shrink-0"
           style={{ borderTop: `5px solid ${accentColor}` }}
         >
-          <div className="min-w-0 space-y-1">
-            <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight truncate">
               {formConfig.title || "Pre-Registration Form"}
             </h2>
-            {formConfig.description && formConfig.description.trim() !== "" && (
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line pt-0.5">
-                {formConfig.description}
-              </p>
-            )}
-            {!submittedRecord && hasRequiredFields && (
-              <p className="text-[11px] font-medium text-rose-500 pt-0.5">
-                * Indicates required question
-              </p>
-            )}
           </div>
 
           <button
@@ -613,6 +603,22 @@ export default function PreRegisterModal({
                     alt={formConfig.title || "Form header"}
                     className="w-full max-h-44 object-cover block"
                   />
+                </div>
+              )}
+
+              {/* Form Description & Required Note (Scrollable so header stays compact) */}
+              {((formConfig.description && formConfig.description.trim() !== "") || hasRequiredFields) && (
+                <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 shadow-xs space-y-1.5">
+                  {formConfig.description && formConfig.description.trim() !== "" && (
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                      {formConfig.description}
+                    </p>
+                  )}
+                  {hasRequiredFields && (
+                    <p className="text-[11px] font-medium text-rose-500">
+                      * Indicates required question
+                    </p>
+                  )}
                 </div>
               )}
 

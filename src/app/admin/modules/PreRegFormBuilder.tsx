@@ -85,6 +85,7 @@ export default function PreRegFormBuilder({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [newOptionDrafts, setNewOptionDrafts] = useState<Record<string, string>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [showThemePanel, setShowThemePanel] = useState(false);
 
   const accentColor = value.accentColor || "#4374DA";
   const surfaceTheme: FormSurfaceTheme = value.surfaceTheme || "clean";
@@ -132,10 +133,9 @@ export default function PreRegFormBuilder({
     });
   };
 
-  const addBlock = (type: PreRegFieldType) => {
-    const idx = value.fields.length + 1;
+  const createBlockField = (type: PreRegFieldType, idx: number): PreRegFormField => {
     const id = `pr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const base: PreRegFormField = {
+    return {
       id,
       key: `${type}_${idx}`,
       label:
@@ -164,8 +164,20 @@ export default function PreRegFormBuilder({
         ? { scaleMin: 1, scaleMax: 5, scaleMinLabel: "", scaleMaxLabel: "" }
         : {}),
     };
+  };
+
+  const addBlock = (type: PreRegFieldType) => {
+    const base = createBlockField(type, value.fields.length + 1);
     onChange({ ...value, fields: [...value.fields, base] });
-    setActiveId(id);
+    setActiveId(base.id);
+  };
+
+  const insertFieldAfter = (index: number, type: PreRegFieldType = "text") => {
+    const base = createBlockField(type, value.fields.length + 1);
+    const next = [...value.fields];
+    next.splice(index + 1, 0, base);
+    onChange({ ...value, fields: next });
+    setActiveId(base.id);
   };
 
   const applyTemplate = (preset: "3v3" | "2v2" | "solo" | "blank") => {
@@ -274,81 +286,108 @@ export default function PreRegFormBuilder({
           boxShadow: "var(--wp-shadow-sm)",
         }}
       >
-        {/* Theme Color & Header Image Row */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-            <span className="wp-hint" style={{ margin: 0 }}>Theme:</span>
-            {ACCENT_COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                title={c.label}
-                onClick={() => updateConfig({ accentColor: c.value })}
-                style={{
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "999px",
-                  background: c.value,
-                  border: accentColor === c.value ? "2px solid var(--wp-text, #15171A)" : "2px solid transparent",
-                  cursor: "pointer",
-                }}
+        {/* Collapsible Theme & Header Photo Disclosure */}
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => setShowThemePanel((prev) => !prev)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-surface)] hover:bg-[var(--wp-surface-hover)] text-left transition cursor-pointer"
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold text-[var(--wp-text)] min-w-0">
+              <span
+                className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/10"
+                style={{ background: accentColor }}
               />
-            ))}
-            <input
-              type="color"
-              aria-label="Custom theme color"
-              title="Custom theme color"
-              value={accentColor}
-              onChange={(e) => updateConfig({ accentColor: e.target.value })}
-              style={{
-                width: "24px",
-                height: "24px",
-                padding: 0,
-                border: "1px solid var(--wp-line, #E6E6EA)",
-                borderRadius: "999px",
-                background: "transparent",
-                cursor: "pointer",
-              }}
+              <span className="truncate">Customize Theme &amp; Header</span>
+              <span className="text-[11px] font-normal text-[var(--wp-muted)] capitalize">
+                · {surfaceTheme}
+                {value.headerImageUrl ? " · Header photo set" : ""}
+              </span>
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--wp-muted)] shrink-0 transition-transform ${
+                showThemePanel ? "rotate-180" : ""
+              }`}
             />
-            <span className="wp-hint" style={{ margin: "0 0 0 8px" }}>Surface:</span>
-            <AdminSelect
-              ariaLabel="Form surface theme"
-              value={surfaceTheme}
-              onChange={(v) => updateConfig({ surfaceTheme: v as FormSurfaceTheme })}
-              options={[
-                { value: "clean", label: "Clean" },
-                { value: "tinted", label: "Tinted" },
-                { value: "editorial", label: "Editorial" },
-              ]}
-              className="!h-8 !px-2.5"
-            />
-          </div>
+          </button>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <label className="wp-btn" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>{uploadingId === "header" ? "Uploading..." : value.headerImageUrl ? "Change Header Photo" : "Add Header Photo"}</span>
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleImageUpload(file, "header");
-                }}
-              />
-            </label>
-            {value.headerImageUrl && (
-              <button
-                type="button"
-                className="wp-btn"
-                onClick={() => updateConfig({ headerImageUrl: "" })}
-                style={{ color: "var(--wp-red, #B42318)" }}
-              >
-                Remove
-              </button>
-            )}
-          </div>
+          {showThemePanel && (
+            <div className="p-3 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-surface)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="wp-hint m-0">Theme:</span>
+                {ACCENT_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    title={c.label}
+                    onClick={() => updateConfig({ accentColor: c.value })}
+                    style={{
+                      width: "22px",
+                      height: "22px",
+                      borderRadius: "999px",
+                      background: c.value,
+                      border: accentColor === c.value ? "2px solid var(--wp-text, #15171A)" : "2px solid transparent",
+                      cursor: "pointer",
+                    }}
+                  />
+                ))}
+                <input
+                  type="color"
+                  aria-label="Custom theme color"
+                  title="Custom theme color"
+                  value={accentColor}
+                  onChange={(e) => updateConfig({ accentColor: e.target.value })}
+                  style={{
+                    width: "24px",
+                    height: "24px",
+                    padding: 0,
+                    border: "1px solid var(--wp-line, #E6E6EA)",
+                    borderRadius: "999px",
+                    background: "transparent",
+                    cursor: "pointer",
+                  }}
+                />
+                <span className="wp-hint m-0 ml-1">Surface:</span>
+                <AdminSelect
+                  ariaLabel="Form surface theme"
+                  value={surfaceTheme}
+                  onChange={(v) => updateConfig({ surfaceTheme: v as FormSurfaceTheme })}
+                  options={[
+                    { value: "clean", label: "Clean" },
+                    { value: "tinted", label: "Tinted" },
+                    { value: "editorial", label: "Editorial" },
+                  ]}
+                  className="!h-8 !px-2.5"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label className="wp-btn" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>{uploadingId === "header" ? "Uploading..." : value.headerImageUrl ? "Change Header Photo" : "Add Header Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleImageUpload(file, "header");
+                    }}
+                  />
+                </label>
+                {value.headerImageUrl && (
+                  <button
+                    type="button"
+                    className="wp-btn"
+                    onClick={() => updateConfig({ headerImageUrl: "" })}
+                    style={{ color: "var(--wp-red, #B42318)" }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {value.headerImageUrl && (
@@ -361,17 +400,29 @@ export default function PreRegFormBuilder({
           </div>
         )}
 
+        <label className="wp-field">
+          <span className="wp-label">Form Title</span>
+          <input
+            type="text"
+            value={value.title}
+            onChange={(e) => updateConfig({ title: e.target.value })}
+            placeholder="Pre-Registration Form"
+            className="text-base font-semibold"
+          />
+        </label>
+
+        <label className="wp-field">
+          <span className="wp-label">Form Description</span>
+          <textarea
+            rows={4}
+            value={value.description || ""}
+            onChange={(e) => updateConfig({ description: e.target.value })}
+            placeholder="Form description, payment instructions, or eligibility notes..."
+            className="w-full min-h-[104px] resize-y leading-relaxed"
+          />
+        </label>
+
         <div className="wp-grid">
-          <label className="wp-field">
-            <span className="wp-label">Form Title</span>
-            <input
-              type="text"
-              value={value.title}
-              onChange={(e) => updateConfig({ title: e.target.value })}
-              placeholder="Pre-Registration Form"
-              style={{ fontWeight: 600 }}
-            />
-          </label>
           <label className="wp-field">
             <span className="wp-label">Frontend Button Label</span>
             <input
@@ -391,16 +442,6 @@ export default function PreRegFormBuilder({
             />
           </label>
         </div>
-
-        <label className="wp-field">
-          <span className="wp-label">Form Description</span>
-          <textarea
-            rows={2}
-            value={value.description || ""}
-            onChange={(e) => updateConfig({ description: e.target.value })}
-            placeholder="Form description, payment instructions, or eligibility notes..."
-          />
-        </label>
       </div>
 
       {/* Quick Presets */}
@@ -449,62 +490,46 @@ export default function PreRegFormBuilder({
               }}
             >
               {/* Header Row */}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--wp-muted, #6E717A)", minWidth: "22px" }}>
-                  #{index + 1}
-                </span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--wp-muted, #6E717A)", minWidth: "22px" }}>
+                    #{index + 1}
+                  </span>
 
-                {isSection && (
-                  <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: `${accentColor}1A`, color: accentColor }}>
-                    Section
-                  </span>
-                )}
-                {isTitleBlock && (
-                  <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: "#EFF6FF", color: "#1D4ED8" }}>
-                    Title &amp; Text
-                  </span>
-                )}
-                {isImageBlock && (
-                  <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: "#ECFDF3", color: "#067647" }}>
-                    Image
-                  </span>
-                )}
+                  {isSection && (
+                    <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: `${accentColor}1A`, color: accentColor }}>
+                      Section
+                    </span>
+                  )}
+                  {isTitleBlock && (
+                    <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: "#EFF6FF", color: "#1D4ED8" }}>
+                      Title &amp; Text
+                    </span>
+                  )}
+                  {isImageBlock && (
+                    <span style={{ fontSize: "10px", fontWeight: 700, textTransform: "uppercase", padding: "2px 6px", borderRadius: "4px", background: "#ECFDF3", color: "#067647" }}>
+                      Image
+                    </span>
+                  )}
 
-                <input
-                  type="text"
-                  value={field.label}
-                  onChange={(e) => {
-                    const nextLabel = e.target.value;
-                    const isCustomKey = field.key.startsWith("question_") || field.key.startsWith("file_") || field.key.startsWith("text_");
-                    updateField(field.id, {
-                      label: nextLabel,
-                      ...(isCustomKey ? { key: slugifyKey(nextLabel, index + 1) } : {}),
-                    });
-                  }}
-                  placeholder={isSection ? "Section title" : isTitleBlock ? "Block title" : isImageBlock ? "Image title / caption" : "Question"}
-                  style={{ flex: "1 1 200px", fontWeight: 600 }}
-                />
+                  <input
+                    type="text"
+                    value={field.label}
+                    onChange={(e) => {
+                      const nextLabel = e.target.value;
+                      const isCustomKey = field.key.startsWith("question_") || field.key.startsWith("file_") || field.key.startsWith("text_");
+                      updateField(field.id, {
+                        label: nextLabel,
+                        ...(isCustomKey ? { key: slugifyKey(nextLabel, index + 1) } : {}),
+                      });
+                    }}
+                    placeholder={isSection ? "Section title" : isTitleBlock ? "Block title" : isImageBlock ? "Image title / caption" : "Question"}
+                    className="flex-1 min-w-0 font-semibold"
+                  />
+                </div>
 
                 {!isLayoutBlock && (
-                  <>
-                    <label
-                      className="wp-btn"
-                      title="Attach photo to question"
-                      style={{ cursor: "pointer", padding: "5px 8px", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span>{uploadingId === field.id ? "..." : "Photo"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) void handleImageUpload(file, field.id);
-                        }}
-                      />
-                    </label>
-
+                  <div className="flex items-center gap-2">
                     <AdminSelect
                       ariaLabel="Question type"
                       value={field.type}
@@ -522,9 +547,27 @@ export default function PreRegFormBuilder({
                         });
                       }}
                       options={QUESTION_TYPE_LABELS.map((t) => ({ value: t.value, label: t.label }))}
-                      className="w-[160px]"
+                      className="flex-1 sm:flex-none sm:w-[170px]"
                     />
-                  </>
+
+                    <label
+                      className="wp-btn shrink-0"
+                      title="Attach photo to question"
+                      style={{ cursor: "pointer", padding: "5px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{uploadingId === field.id ? "..." : "Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleImageUpload(file, field.id);
+                        }}
+                      />
+                    </label>
+                  </div>
                 )}
               </div>
 
@@ -570,10 +613,11 @@ export default function PreRegFormBuilder({
               {(isSection || isTitleBlock) && (
                 <div className="pl-0 sm:pl-6">
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={field.helpText || ""}
                     onChange={(e) => updateField(field.id, { helpText: e.target.value })}
                     placeholder="Description (optional)"
+                    className="w-full min-h-[84px] resize-y leading-relaxed"
                   />
                 </div>
               )}
@@ -994,11 +1038,21 @@ export default function PreRegFormBuilder({
                   </button>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    className="wp-btn"
-                    style={{ padding: "4px 6px", minHeight: "28px" }}
+                    className="wp-btn min-h-[36px] min-w-[36px] inline-flex items-center justify-center !p-1.5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      insertFieldAfter(index, "text");
+                    }}
+                    title="Insert question below"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className="wp-btn min-h-[36px] min-w-[36px] inline-flex items-center justify-center !p-1.5"
                     disabled={index === 0}
                     onClick={() => moveField(index, -1)}
                     title="Move up"
@@ -1007,8 +1061,7 @@ export default function PreRegFormBuilder({
                   </button>
                   <button
                     type="button"
-                    className="wp-btn"
-                    style={{ padding: "4px 6px", minHeight: "28px" }}
+                    className="wp-btn min-h-[36px] min-w-[36px] inline-flex items-center justify-center !p-1.5"
                     disabled={index === value.fields.length - 1}
                     onClick={() => moveField(index, 1)}
                     title="Move down"
@@ -1017,8 +1070,7 @@ export default function PreRegFormBuilder({
                   </button>
                   <button
                     type="button"
-                    className="wp-btn"
-                    style={{ padding: "4px 6px", minHeight: "28px" }}
+                    className="wp-btn min-h-[36px] min-w-[36px] inline-flex items-center justify-center !p-1.5"
                     onClick={() => duplicateField(index)}
                     title="Duplicate"
                   >
@@ -1026,8 +1078,8 @@ export default function PreRegFormBuilder({
                   </button>
                   <button
                     type="button"
-                    className="wp-btn"
-                    style={{ padding: "4px 6px", minHeight: "28px", color: "var(--wp-red, #B42318)" }}
+                    className="wp-btn min-h-[36px] min-w-[36px] inline-flex items-center justify-center !p-1.5"
+                    style={{ color: "var(--wp-red, #B42318)" }}
                     onClick={() => deleteField(field.id)}
                     title="Delete"
                   >
@@ -1041,24 +1093,24 @@ export default function PreRegFormBuilder({
       </div>
 
       {/* Google-Forms-Style Bottom Add Toolbar */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", paddingTop: "4px" }}>
-        <button type="button" className="wp-btn wp-btn-primary" onClick={() => addBlock("text")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 pt-1">
+        <button type="button" className="wp-btn wp-btn-primary col-span-2 sm:w-auto justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("text")}>
           <Plus className="w-4 h-4" />
           <span>Add Question</span>
         </button>
-        <button type="button" className="wp-btn" onClick={() => addBlock("file")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+        <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("file")}>
           <FileUp className="w-3.5 h-3.5" />
           <span>Add File Upload</span>
         </button>
-        <button type="button" className="wp-btn" onClick={() => addBlock("section")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+        <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("section")}>
           <SplitSquareVertical className="w-3.5 h-3.5" />
           <span>Add Section</span>
         </button>
-        <button type="button" className="wp-btn" onClick={() => addBlock("title_block")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+        <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("title_block")}>
           <Type className="w-3.5 h-3.5" />
           <span>Add Title &amp; Text</span>
         </button>
-        <button type="button" className="wp-btn" onClick={() => addBlock("image_block")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+        <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("image_block")}>
           <ImageIcon className="w-3.5 h-3.5" />
           <span>Add Image</span>
         </button>
