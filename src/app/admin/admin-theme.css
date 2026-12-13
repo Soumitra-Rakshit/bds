@@ -3071,7 +3071,7 @@ html.dark .wpa .wp-stickybar {
     font-size: 13px;
   }
   .wpa .wp-table td:last-child { border-bottom: 0; }
-  .wpa .wp-table td[data-label]:not([data-label="Title"]):not([data-label="Name"])::before {
+  .wpa .wp-table td[data-label]:not([data-label=""]):not([data-label="Title"]):not([data-label="Name"])::before {
     content: attr(data-label) ": ";
     color: var(--wp-muted);
     font-weight: 500;

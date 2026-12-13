@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { RefreshCw, History, ChevronRight, RotateCcw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
@@ -326,7 +327,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                       IP: {entry.ipAddress}
                     </div>
                   </td>
-                  <td data-label="">
+                  <td className="empty:hidden">
                     {isSuperAdmin && entry.canRevert ? (
                       <button
                         type="button"
@@ -412,57 +413,60 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
         </tbody>
       </table>
 
-      {/* Revert Confirmation Dialog (Matches Sign-out Dialog Design) */}
-      {confirmRevertEntry && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm revert change"
-        >
+      {/* Revert Confirmation Dialog (Portaled to #bds-admin-portal so it centers in viewport & blurs full screen) */}
+      {confirmRevertEntry &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="wpa-modal-backdrop"
-            onClick={() => {
-              if (!revertingId) setConfirmRevertEntry(null);
-            }}
-          />
-          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
-            <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-amber-500/15 flex items-center justify-center">
-              <RotateCcw className="w-5 h-5 text-amber-500" />
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm revert change"
+          >
+            <div
+              className="wpa-modal-backdrop backdrop-blur-xl bg-slate-900/35 dark:bg-black/55"
+              onClick={() => {
+                if (!revertingId) setConfirmRevertEntry(null);
+              }}
+            />
+            <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
+              <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-amber-500/15 flex items-center justify-center">
+                <RotateCcw className="w-5 h-5 text-amber-500" />
+              </div>
+              <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
+                Revert this change?
+              </h3>
+              <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
+                This will restore <strong className="text-[var(--wp-text)]">{confirmRevertEntry.module}</strong> to its state before:{" "}
+                <span className="italic">{confirmRevertEntry.summary}</span>.
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={Boolean(revertingId)}
+                  onClick={() => setConfirmRevertEntry(null)}
+                  className="wp-btn wp-btn-shader min-w-[90px]"
+                >
+                  <span>Cancel</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(revertingId)}
+                  onClick={async () => {
+                    const target = confirmRevertEntry;
+                    setConfirmRevertEntry(null);
+                    await handleRevert(target);
+                  }}
+                  className="wp-btn min-w-[90px] !bg-amber-600 hover:!bg-amber-500 !text-white !border-amber-700"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Revert</span>
+                </button>
+              </div>
             </div>
-            <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
-              Revert this change?
-            </h3>
-            <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
-              This will restore <strong className="text-[var(--wp-text)]">{confirmRevertEntry.module}</strong> to its state before:{" "}
-              <span className="italic">{confirmRevertEntry.summary}</span>.
-            </p>
-            <div className="flex items-center justify-center gap-3">
-              <button
-                type="button"
-                disabled={Boolean(revertingId)}
-                onClick={() => setConfirmRevertEntry(null)}
-                className="wp-btn wp-btn-shader min-w-[90px]"
-              >
-                <span>Cancel</span>
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(revertingId)}
-                onClick={async () => {
-                  const target = confirmRevertEntry;
-                  setConfirmRevertEntry(null);
-                  await handleRevert(target);
-                }}
-                className="wp-btn min-w-[90px] !bg-amber-600 hover:!bg-amber-500 !text-white !border-amber-700"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Revert</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.getElementById("bds-admin-portal") || document.body
+        )}
     </div>
   );
 }
