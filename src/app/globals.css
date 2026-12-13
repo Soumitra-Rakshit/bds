@@ -1967,8 +1967,6 @@ html[data-perf-tier="lite"] .animate-bds-arch-float,
 html[data-perf-tier="lite"] .animate-suta-flow,
 html[data-perf-tier="lite"] .animate-suta-flow-fast,
 html[data-perf-tier="lite"] .animate-suta-compass,
-html[data-perf-tier="lite"] .bds-404-arc-cw,
-html[data-perf-tier="lite"] .bds-404-arc-ccw,
 html[data-perf-tier="lite"] .bds-404-pulse {
   animation: none !important;
 }
@@ -2161,50 +2159,23 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   animation: bds404FadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes bds404SpinCW {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes bds404SpinCCW {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(-360deg);
-  }
-}
-
-.bds-404-mandala-mask {
-  mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, rgba(0, 0, 0, 0.9) 36%, rgba(0, 0, 0, 0.4) 68%, transparent 100%);
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, rgba(0, 0, 0, 0.9) 36%, rgba(0, 0, 0, 0.4) 68%, transparent 100%);
-}
-
-.bds-404-arc-cw {
-  transform-origin: 600px 600px;
-  animation: bds404SpinCW var(--arc-dur, 48s) linear infinite;
-  animation-delay: var(--arc-delay, 0s);
-  will-change: transform;
-}
-
-.bds-404-arc-ccw {
-  transform-origin: 600px 600px;
-  animation: bds404SpinCCW var(--arc-dur, 48s) linear infinite;
-  animation-delay: var(--arc-delay, 0s);
-  will-change: transform;
+.bds-404-iyo-svg {
+  mask-mode: alpha;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 70% 70%;
+  mask-size: 70% 70%;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, transparent 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bds-404-float,
   .bds-404-orbit,
   .bds-404-pulse,
-  .bds-404-fade-up,
-  .bds-404-arc-cw,
-  .bds-404-arc-ccw {
+  .bds-404-fade-up {
     animation: none !important;
   }
 }
