@@ -811,15 +811,88 @@ export function AdminViewsBar({
 /**
  * Floating Liquid-Glass Toast Banner with corner water reflection rim.
  */
-export function AdminToast({ message }: { message: string }) {
-  if (!message) return null;
+export interface AdminToastItem {
+  id: string;
+  message: string;
+  exiting?: boolean;
+}
+
+function AdminToastItemCard({
+  item,
+  onDismiss,
+}: {
+  item: AdminToastItem;
+  onDismiss: (id: string) => void;
+}) {
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+
   return (
-    <div className="wpa-toast" role="status" aria-live="polite">
+    <div
+      className={`wpa-toast ${item.exiting ? "is-exiting" : ""}`}
+      role="status"
+      aria-live="polite"
+      style={
+        dragging || offset.x !== 0 || offset.y !== 0
+          ? {
+              transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+              opacity: Math.max(0.25, 1 - (Math.abs(offset.x) + Math.abs(offset.y)) / 140),
+              transition: dragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease",
+            }
+          : undefined
+      }
+      onPointerDown={(e) => {
+        startRef.current = { x: e.clientX, y: e.clientY };
+        setDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      }}
+      onPointerMove={(e) => {
+        if (!dragging || !startRef.current) return;
+        const dx = e.clientX - startRef.current.x;
+        const dy = Math.min(24, e.clientY - startRef.current.y);
+        setOffset({ x: dx, y: dy });
+      }}
+      onPointerUp={() => {
+        if (!dragging) return;
+        setDragging(false);
+        startRef.current = null;
+        if (Math.abs(offset.x) > 48 || offset.y < -36) {
+          onDismiss(item.id);
+        } else {
+          setOffset({ x: 0, y: 0 });
+        }
+      }}
+      onPointerCancel={() => {
+        setDragging(false);
+        startRef.current = null;
+        setOffset({ x: 0, y: 0 });
+      }}
+    >
       <div aria-hidden="true" className="dock-shader-rim">
         <span className="dock-shader-rotor" />
       </div>
       <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500 relative z-[2]" strokeWidth={2} />
-      <span className="relative z-[2]">{message}</span>
+      <span className="relative z-[2]">{item.message}</span>
+    </div>
+  );
+}
+
+export function AdminToast({
+  items,
+  onDismiss,
+}: {
+  items: AdminToastItem[];
+  onDismiss: (id: string) => void;
+}) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="wpa-toast-stack">
+      {items.map((item) => (
+        <AdminToastItemCard key={item.id} item={item} onDismiss={onDismiss} />
+      ))}
     </div>
   );
 }

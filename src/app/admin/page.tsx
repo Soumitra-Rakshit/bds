@@ -15,6 +15,7 @@ import {
   AdminSelect,
   AdminThemeToggle,
   AdminToast,
+  AdminToastItem,
   AdminViewsBar,
   useSidebarGlider,
 } from "./components/AdminPolish";
@@ -717,10 +718,22 @@ export default function AdminPage() {
     updatedAt: "2026",
   });
 
-  const notify = React.useCallback((msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(""), 3000);
+  const [notifications, setNotifications] = useState<AdminToastItem[]>([]);
+  const dismissNotification = React.useCallback((id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, exiting: true } : n)));
+    window.setTimeout(() => {
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    }, 260);
   }, []);
+
+  const notify = React.useCallback(
+    (msg: string) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setNotifications((prev) => [...prev.slice(-3), { id, message: msg }]);
+      window.setTimeout(() => dismissNotification(id), 3200);
+    },
+    [dismissNotification]
+  );
 
   // Load saved session / lockout state (30-day Remember Me auto-login)
   React.useEffect(() => {
@@ -2056,7 +2069,7 @@ export default function AdminPage() {
         </button>
       </div>
 
-      <AdminToast message={notification} />
+      <AdminToast items={notifications} onDismiss={dismissNotification} />
 
       {/* Logout Confirmation Dialog with Blurred Background */}
       {isLogoutDialogOpen && (

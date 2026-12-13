@@ -589,20 +589,52 @@ html.dark .wpa-bar[data-scrolled="true"] {
   color: var(--wp-red);
 }
 
-/* Floating Liquid-Glass Toast Notification */
+/* Floating Liquid-Glass Toast Notification Stack */
 @keyframes wpaToastIn {
-  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.96); }
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.95); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-.wpa-toast {
+@keyframes wpaToastInTop {
+  0% { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes wpaToastOut {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.94); }
+}
+.wpa-toast-stack {
   position: fixed;
   right: max(14px, env(safe-area-inset-right, 14px));
   bottom: max(18px, env(safe-area-inset-bottom, 18px));
   z-index: 95;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  max-width: min(380px, calc(100vw - 28px));
+}
+@media (max-width: 1023px) {
+  .wpa-toast-stack {
+    top: max(12px, env(safe-area-inset-top, 12px));
+    left: 14px;
+    right: 14px;
+    bottom: auto;
+    max-width: none;
+    flex-direction: column;
+    align-items: center;
+  }
+}
+.wpa-toast {
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: min(380px, calc(100vw - 28px));
+  max-width: 100%;
   padding: 10px 16px;
   border-radius: 9999px;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 247, 255, 0.88) 100%);
@@ -614,6 +646,16 @@ html.dark .wpa-bar[data-scrolled="true"] {
   font-size: 12.5px;
   font-weight: 600;
   animation: wpaToastIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 1023px) {
+  .wpa-toast {
+    animation: wpaToastInTop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+.wpa-toast.is-exiting {
+  animation: wpaToastOut 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
 }
 html.dark .wpa-toast {
   background: linear-gradient(135deg, rgba(16, 30, 58, 0.92) 0%, rgba(10, 18, 38, 0.88) 100%);
@@ -621,9 +663,7 @@ html.dark .wpa-toast {
 }
 @media (max-width: 639px) {
   .wpa-toast {
-    left: 14px;
-    right: 14px;
-    max-width: none;
+    width: 100%;
     justify-content: center;
   }
 }
