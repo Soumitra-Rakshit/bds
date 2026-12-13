@@ -243,19 +243,51 @@ html.dark .wpa-bar[data-scrolled="true"] {
   box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.86), inset 0 1px 1.5px rgba(255, 255, 255, 0.14);
 }
 
-@media (max-width: 639px) {
-  .wpa-bar {
-    height: 54px;
-    margin: 8px 10px 4px;
-    padding: 0 10px;
-    gap: 5px;
+@media (max-width: 1023px) {
+  .wpa-bar,
+  .wpa-bar[data-scrolled="true"],
+  html.dark .wpa-bar,
+  html.dark .wpa-bar[data-scrolled="true"] {
+    height: 52px;
+    margin: 8px 14px 0;
+    padding: 0;
+    gap: 8px;
+    border-radius: 0;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .wpa-bar::after,
+  .wpa-bar .dock-shader-rim,
+  .wpa-bar .apple-glass-grain,
+  .wpa-bar .wpa-sync {
+    display: none !important;
+  }
+  .wpa-bar .wpa-burger,
+  .wpa-bar .wpa-bar-item {
+    width: 40px;
+    height: 40px;
+    padding: 0 !important;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 248, 255, 0.78) 100%);
+    -webkit-backdrop-filter: blur(20px) saturate(200%);
+    backdrop-filter: blur(20px) saturate(200%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 8px 22px -8px rgba(11, 37, 69, 0.16), inset 0 1px 1.5px rgba(255, 255, 255, 0.96);
+    color: var(--wp-text);
+  }
+  html.dark .wpa-bar .wpa-burger,
+  html.dark .wpa-bar .wpa-bar-item {
+    background: linear-gradient(135deg, rgba(28, 28, 34, 0.86) 0%, rgba(16, 16, 20, 0.80) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.12);
+    color: var(--wp-text);
   }
 }
-@media (min-width: 640px) {
-  .wpa-bar { gap: 8px; padding: 0 18px; margin: 12px 18px 4px; }
-}
 @media (min-width: 1024px) {
-  .wpa-bar { padding: 0 22px; margin: 14px 24px 6px; }
+  .wpa-bar { gap: 8px; padding: 0 22px; margin: 14px 24px 6px; }
 }
 
 .wpa-bar-item {
@@ -1409,11 +1441,11 @@ html.dark .wpa-nav.is-active::before {
 .wpa-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(11, 23, 46, 0.42);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(11, 23, 46, 0.36);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   opacity: 0;
-  transition: opacity 260ms ease;
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wpa-drawer-wrap.is-open .wpa-scrim {
   opacity: 1;
@@ -1434,7 +1466,7 @@ html.dark .wpa-nav.is-active::before {
   display: flex;
   flex-direction: column;
   transform: translate3d(-104%, 0, 0);
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 .wpa-drawer-wrap.is-open .wpa-drawer {
@@ -1482,31 +1514,22 @@ html.dark .wpa-drawer {
   padding: 12px 12px;
 }
 .wpa-drawer .wpa-nav { min-height: 44px; font-size: 13.5px; padding: 9px 12px; }
-.wpa-drawer .wpa-nav.is-active {
-  background: linear-gradient(135deg, rgba(67, 116, 218, 0.14) 0%, rgba(150, 204, 222, 0.16) 100%);
-  color: var(--wp-accent);
-  font-weight: 600;
-  border: 1px solid var(--wp-blue-border);
+.wpa-drawer .wpa-nav[aria-current="page"] {
+  touch-action: none;
+  cursor: grab;
 }
-html.dark .wpa-drawer .wpa-nav.is-active {
-  background: linear-gradient(135deg, rgba(96, 165, 250, 0.18) 0%, rgba(67, 116, 218, 0.14) 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(150, 204, 222, 0.28);
+.wpa-drawer .wpa-nav[aria-current="page"]:active {
+  cursor: grabbing;
 }
 
 .wpa-drawer-actions {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1px;
   border-top: 1px solid var(--wp-line);
   background: var(--wp-line);
   padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
-}
-@media (max-width: 400px) {
-  .wpa-drawer-actions {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 .wpa-drawer-actions button {
   display: inline-flex;

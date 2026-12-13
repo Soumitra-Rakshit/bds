@@ -359,35 +359,17 @@ export function AdminLoginVault({
       ? "Choose a password with at least 8 characters."
       : null;
 
-  return (
+  const characterAssembly = (scaleClass: string) => (
     <div
-      id="bds-admin-portal"
-      data-vault-state={vaultState}
-      className="min-h-[100dvh] w-full flex flex-col sm:items-center sm:justify-center bg-white dark:bg-[#141418] sm:bg-[#F0F2F5] sm:dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 sm:px-6 sm:py-6 overflow-x-hidden"
+      className={`relative w-[270px] h-[195px] origin-bottom lg:origin-center ${scaleClass} flex items-end justify-center ${
+        mood === "worried" ? "bds-char-worried" : ""
+      }`}
     >
-      {/* Main Responsive Container: Full-bleed vertical stack on mobile, centered stacked card on tablet, split card on desktop */}
+      {/* Soft Floor Contact Shadow */}
       <div
-        key={authShakeCount}
-        className={`w-full flex-1 sm:flex-initial flex flex-col sm:max-w-[460px] md:max-w-[500px] lg:max-w-[880px] sm:rounded-[24px] lg:rounded-[22px] overflow-hidden lg:grid lg:grid-cols-12 bg-white dark:bg-[#141418] sm:border sm:border-slate-200/90 sm:dark:border-white/10 sm:shadow-[0_10px_36px_rgba(15,23,42,0.08)] sm:dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] ${
-          authShakeCount > 0 ? "bds-vault-shake" : ""
-        }`}
-      >
-        {/* CHARACTER STAGE — Compact top banner on mobile/tablet, full left panel on desktop */}
-        <div
-          ref={stageRef}
-          className="lg:col-span-6 relative shrink-0 flex items-end lg:items-center justify-center overflow-hidden bg-[#F3F5F8] dark:bg-[#1A1B20] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/10 h-[128px] sm:h-[164px] lg:h-auto lg:min-h-[500px] px-4 pb-2.5 sm:pb-3 lg:pb-0 select-none"
-        >
-          {/* Centered Character Assembly */}
-          <div
-            className={`relative w-[270px] h-[195px] origin-bottom lg:origin-center scale-[0.55] sm:scale-[0.72] lg:scale-[1.04] flex items-end justify-center ${
-              mood === "worried" ? "bds-char-worried" : ""
-            }`}
-          >
-            {/* Soft Floor Contact Shadow */}
-            <div
-              aria-hidden="true"
-              className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[240px] h-[14px] rounded-full bg-slate-900/12 dark:bg-black/45 blur-[6px]"
-            />
+        aria-hidden="true"
+        className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[240px] h-[14px] rounded-full bg-slate-900/12 dark:bg-black/45 blur-[6px]"
+      />
 
             {/* CHARACTER 1: Tall Purple Rounded-Rectangle (Back Left) */}
             <div
@@ -746,15 +728,39 @@ export function AdminLoginVault({
               </div>
             </div>
           </div>
+  );
+
+  return (
+    <div
+      id="bds-admin-portal"
+      data-vault-state={vaultState}
+      className="min-h-[100dvh] w-full flex flex-col sm:items-center sm:justify-center bg-white dark:bg-[#141418] sm:bg-[#F0F2F5] sm:dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 sm:px-6 sm:py-6 overflow-x-hidden"
+    >
+      {/* Main Responsive Container */}
+      <div
+        key={authShakeCount}
+        className={`w-full flex-1 sm:flex-initial flex flex-col sm:max-w-[460px] md:max-w-[500px] lg:max-w-[880px] sm:rounded-[24px] lg:rounded-[22px] overflow-hidden lg:grid lg:grid-cols-12 bg-white dark:bg-[#141418] sm:border sm:border-slate-200/90 sm:dark:border-white/10 sm:shadow-[0_10px_36px_rgba(15,23,42,0.08)] sm:dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] ${
+          authShakeCount > 0 ? "bds-vault-shake" : ""
+        }`}
+      >
+        {/* DESKTOP LEFT PANEL — Transparent 4-Character Animated Stage */}
+        <div
+          ref={stageRef}
+          className="hidden lg:flex lg:col-span-6 relative items-center justify-center overflow-hidden bg-transparent lg:border-r border-slate-200/70 dark:border-white/10 lg:min-h-[500px] px-4 select-none"
+        >
+          {characterAssembly("lg:scale-[1.04]")}
         </div>
 
         {/* AUTH FORM PANEL — Fits cleanly on one mobile/tablet screen, centered right panel on desktop */}
         <div className="lg:col-span-6 flex-1 lg:flex-initial flex flex-col justify-center px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-7 lg:px-11 lg:py-10">
           <div className="w-full max-w-[360px] mx-auto">
-            {/* Brand & Heading */}
+            {/* Brand (Desktop) / Transparent Character Animation (Mobile & Tablet) + Heading */}
             <div className="flex flex-col items-center text-center mb-4 sm:mb-5 lg:mb-6">
-              <div className="mb-2 sm:mb-3">
-                <BDSBrandLogo size={40} className="w-9 h-9 sm:w-10 sm:h-10" priority />
+              <div className="flex lg:hidden items-end justify-center h-[112px] sm:h-[126px] mb-2 bg-transparent select-none overflow-visible">
+                {characterAssembly("scale-[0.54] sm:scale-[0.60]")}
+              </div>
+              <div className="hidden lg:block mb-3">
+                <BDSBrandLogo size={40} className="w-10 h-10" priority />
               </div>
               <h1 className="text-[22px] sm:text-[24px] lg:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
                 {headingText}

@@ -235,9 +235,11 @@ export default function AdminPage() {
   const mainRef = React.useRef<HTMLElement>(null);
   const headerRef = React.useRef<HTMLElement>(null);
   const sideNavRef = React.useRef<HTMLElement>(null);
+  const drawerNavRef = React.useRef<HTMLElement>(null);
   const sidebarGlider = useSidebarGlider(sideNavRef, activeTab, isSidebarCollapsed);
+  const drawerGlider = useSidebarGlider(drawerNavRef, activeTab, isMobileMenuOpen);
 
-  // Flexible draggable selector state for desktop sidebar (matches Header & Mobile dock)
+  // Flexible draggable selector state for desktop sidebar & mobile/tablet drawer
   const [isSideDragging, setIsSideDragging] = useState(false);
   const [sideDragGlider, setSideDragGlider] = useState<{ top: number; height: number } | null>(null);
   const [sidePreviewTab, setSidePreviewTab] = useState<CMSTab | null>(null);
@@ -248,14 +250,25 @@ export default function AdminPage() {
   const sideGrabOffsetYRef = React.useRef(0);
   const sideNavTopRef = React.useRef(0);
   const sidePreviewRef = React.useRef<CMSTab | null>(null);
+  const sideActiveNavElRef = React.useRef<HTMLElement | null>(null);
+  const sideIsDrawerDragRef = React.useRef(false);
   const sideItemsRectsRef = React.useRef<{ tab: CMSTab; top: number; height: number; center: number }[]>([]);
 
-  const handleSidePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || !sideNavRef.current) return;
-    const navEl = sideNavRef.current;
+  const handleSidePointerDown = (e: React.PointerEvent<HTMLElement>, isDrawer = false) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const navEl = isDrawer ? drawerNavRef.current : sideNavRef.current;
+    if (!navEl) return;
+    const glider = isDrawer ? drawerGlider : sidebarGlider;
     const navRect = navEl.getBoundingClientRect();
     const btns = Array.from(navEl.querySelectorAll<HTMLElement>("[data-nav-tab]"));
     if (btns.length === 0) return;
+
+    const pointerYInNav = e.clientY - navRect.top + navEl.scrollTop;
+    const insideActive =
+      pointerYInNav >= glider.top - 4 &&
+      pointerYInNav <= glider.top + glider.height + 4;
+
+    if (isDrawer && e.pointerType === "touch" && !insideActive) return;
 
     sideItemsRectsRef.current = btns.map((btn) => {
       const bRect = btn.getBoundingClientRect();
@@ -268,14 +281,12 @@ export default function AdminPage() {
       };
     });
 
-    const pointerYInNav = e.clientY - navRect.top + navEl.scrollTop;
-    const insideActive =
-      pointerYInNav >= sidebarGlider.top &&
-      pointerYInNav <= sidebarGlider.top + sidebarGlider.height;
     sideGrabOffsetYRef.current = insideActive
-      ? pointerYInNav - sidebarGlider.top
-      : (sidebarGlider.height || 36) / 2;
+      ? pointerYInNav - glider.top
+      : (glider.height || 36) / 2;
 
+    sideActiveNavElRef.current = navEl;
+    sideIsDrawerDragRef.current = isDrawer;
     sidePointerDownRef.current = true;
     sideHasDraggedRef.current = false;
     sideStartYRef.current = e.clientY;
@@ -285,13 +296,14 @@ export default function AdminPage() {
   };
 
   const handleSidePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!sidePointerDownRef.current || !sideNavRef.current) return;
+    const navEl = sideActiveNavElRef.current;
+    if (!sidePointerDownRef.current || !navEl) return;
     const dy = e.clientY - sideStartYRef.current;
     if (!sideHasDraggedRef.current && Math.abs(dy) > 4) {
       sideHasDraggedRef.current = true;
       setIsSideDragging(true);
       try {
-        sideNavRef.current.setPointerCapture(e.pointerId);
+        navEl.setPointerCapture(e.pointerId);
       } catch {}
     }
     if (!sideHasDraggedRef.current) return;
@@ -302,7 +314,7 @@ export default function AdminPage() {
     const last = items[items.length - 1];
     const lastBottom = last.top + last.height;
 
-    const pointerYInNav = e.clientY - sideNavTopRef.current + sideNavRef.current.scrollTop;
+    const pointerYInNav = e.clientY - sideNavTopRef.current + navEl.scrollTop;
     let closest = items[0];
     let minDist = Infinity;
     for (const item of items) {
@@ -327,9 +339,11 @@ export default function AdminPage() {
   const handleSidePointerUp = (e: React.PointerEvent<HTMLElement>) => {
     if (!sidePointerDownRef.current) return;
     sidePointerDownRef.current = false;
-    if (sideNavRef.current && sideHasDraggedRef.current) {
+    const navEl = sideActiveNavElRef.current;
+    const wasDrawerDrag = sideIsDrawerDragRef.current;
+    if (navEl && sideHasDraggedRef.current) {
       try {
-        sideNavRef.current.releasePointerCapture(e.pointerId);
+        navEl.releasePointerCapture(e.pointerId);
       } catch {}
     }
 
@@ -338,6 +352,8 @@ export default function AdminPage() {
     setIsSideDragging(false);
     setSideDragGlider(null);
     setSidePreviewTab(null);
+    sideActiveNavElRef.current = null;
+    sideIsDrawerDragRef.current = false;
 
     if (didDrag && targetTab) {
       sideSuppressClickRef.current = true;
@@ -346,6 +362,9 @@ export default function AdminPage() {
       }, 150);
       haptics.light();
       setActiveTab(targetTab);
+      if (wasDrawerDrag) {
+        setIsMobileMenuOpen(false);
+      }
     }
   };
 
@@ -1767,35 +1786,35 @@ export default function AdminPage() {
 
   const renderNav = (closeDrawer: boolean) => {
     const collapsed = !closeDrawer && isSidebarCollapsed;
-    const gliderTop = !closeDrawer && isSideDragging && sideDragGlider ? sideDragGlider.top : sidebarGlider.top;
-    const gliderHeight = !closeDrawer && isSideDragging && sideDragGlider ? sideDragGlider.height : sidebarGlider.height;
+    const activeGlider = closeDrawer ? drawerGlider : sidebarGlider;
+    const isDraggingThis = isSideDragging && sideIsDrawerDragRef.current === closeDrawer;
+    const gliderTop = isDraggingThis && sideDragGlider ? sideDragGlider.top : activeGlider.top;
+    const gliderHeight = isDraggingThis && sideDragGlider ? sideDragGlider.height : activeGlider.height;
     return (
     <nav
-      ref={!closeDrawer ? sideNavRef : undefined}
-      onPointerDown={!closeDrawer ? handleSidePointerDown : undefined}
-      onPointerMove={!closeDrawer ? handleSidePointerMove : undefined}
-      onPointerUp={!closeDrawer ? handleSidePointerUp : undefined}
-      onPointerCancel={!closeDrawer ? handleSidePointerUp : undefined}
+      ref={closeDrawer ? drawerNavRef : sideNavRef}
+      onPointerDown={(e) => handleSidePointerDown(e, closeDrawer)}
+      onPointerMove={handleSidePointerMove}
+      onPointerUp={handleSidePointerUp}
+      onPointerCancel={handleSidePointerUp}
       aria-label="Admin menu"
       className="wpa-nav-list"
     >
-      {!closeDrawer && (
-        <div
-          aria-hidden="true"
-          className={`wpa-side-glider ${isSideDragging ? "is-dragging" : sidebarGlider.morphing ? "is-morphing" : ""}`}
-          style={{
-            transform: `translate3d(0, ${gliderTop}px, 0) ${
-              isSideDragging
-                ? "scaleY(1.06) scaleX(0.98)"
-                : sidebarGlider.morphing
-                ? "scaleY(1.16) scaleX(0.93)"
-                : "scaleY(1) scaleX(1)"
-            }`,
-            height: `${gliderHeight}px`,
-            opacity: sidebarGlider.opacity,
-          }}
-        />
-      )}
+      <div
+        aria-hidden="true"
+        className={`wpa-side-glider ${isDraggingThis ? "is-dragging" : activeGlider.morphing ? "is-morphing" : ""}`}
+        style={{
+          transform: `translate3d(0, ${gliderTop}px, 0) ${
+            isDraggingThis
+              ? "scaleY(1.06) scaleX(0.98)"
+              : activeGlider.morphing
+              ? "scaleY(1.16) scaleX(0.93)"
+              : "scaleY(1) scaleX(1)"
+          }`,
+          height: `${gliderHeight}px`,
+          opacity: activeGlider.opacity,
+        }}
+      />
       {navGroups.map((group, gi) => {
         const items = group.items.filter((i) => i.show);
         if (items.length === 0) return null;
@@ -1805,14 +1824,14 @@ export default function AdminPage() {
             {items.map((item) => {
               const Icon = item.icon;
               const showBadge = item.badge !== undefined && (item.alert ? item.badge > 0 : item.badge > 0 || item.id !== "trash");
-              const isDragTarget = !closeDrawer && isSideDragging && sidePreviewTab === item.id;
+              const isDragTarget = isDraggingThis && sidePreviewTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   data-nav-tab={item.id}
                   onClick={(e) => {
-                    if (!closeDrawer && sideSuppressClickRef.current) {
+                    if (sideSuppressClickRef.current) {
                       e.preventDefault();
                       return;
                     }
@@ -1904,7 +1923,7 @@ export default function AdminPage() {
           href={process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/"}
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-[var(--wp-surface-hover)] transition shrink-0"
+          className="hidden lg:flex group items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-[var(--wp-surface-hover)] transition shrink-0"
           title="Visit public website"
         >
           <BDSBrandLogo className="h-9 sm:h-10 w-auto aspect-[565/728] shrink-0" size={72} priority />
@@ -1915,7 +1934,7 @@ export default function AdminPage() {
             </span>
           </span>
         </a>
-        <div ref={searchBoxRef} className="wpa-search-wrap">
+        <div ref={searchBoxRef} className="wpa-search-wrap hidden lg:flex">
           {!isSearchOpen && !searchQuery.trim() ? (
             <button
               type="button"
@@ -2078,11 +2097,11 @@ export default function AdminPage() {
           )
         )}
         <span className="wpa-spacer" />
-        <AdminThemeToggle />
+        <AdminThemeToggle className="hidden lg:inline-flex" />
         <button
           type="button"
           onClick={openProfile}
-          className={`group wpa-bar-item !h-9 !px-1.5 transition-all duration-200 shrink-0 ${
+          className={`hidden lg:inline-flex group wpa-bar-item !h-9 !px-1.5 transition-all duration-200 shrink-0 ${
             isProfileModalOpen ? "!border-[var(--wp-blue-border)]" : ""
           }`}
           title={`Profile: ${cms.currentUser.name}`}
@@ -2231,17 +2250,10 @@ export default function AdminPage() {
             </div>
             {renderNav(true)}
             <div className="wpa-drawer-actions">
-              <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); setTimeout(() => searchInputRef.current?.focus(), 60); }}>
-                <Search className="w-3.5 h-3.5" />
-                <span>Search</span>
-              </button>
               <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
                 <Users className="w-3.5 h-3.5" />
                 <span>Profile</span>
               </button>
-              <div className="flex items-center justify-center bg-[var(--wp-card-solid)]">
-                <AdminThemeToggle compact />
-              </div>
               <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Log Out</span>
