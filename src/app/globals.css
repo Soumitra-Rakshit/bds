@@ -1969,8 +1969,6 @@ html[data-perf-tier="lite"] .animate-suta-flow-fast,
 html[data-perf-tier="lite"] .animate-suta-compass,
 html[data-perf-tier="lite"] .bds-404-arc-cw,
 html[data-perf-tier="lite"] .bds-404-arc-ccw,
-html[data-perf-tier="lite"] .bds-404-ruler-up,
-html[data-perf-tier="lite"] .bds-404-ruler-down,
 html[data-perf-tier="lite"] .bds-404-pulse {
   animation: none !important;
 }
@@ -2181,56 +2179,23 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   }
 }
 
-@keyframes bds404RulerUp {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, -50%, 0);
-  }
-}
-
-@keyframes bds404RulerDown {
-  0% {
-    transform: translate3d(0, -50%, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .bds-404-mandala-mask {
-  mask-image: radial-gradient(closest-side at 50% 50%, #000 28%, rgba(0, 0, 0, 0.7) 64%, transparent 100%);
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 28%, rgba(0, 0, 0, 0.7) 64%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, rgba(0, 0, 0, 0.9) 36%, rgba(0, 0, 0, 0.4) 68%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 0%, rgba(0, 0, 0, 0.9) 36%, rgba(0, 0, 0, 0.4) 68%, transparent 100%);
 }
 
 .bds-404-arc-cw {
-  transform-origin: 500px 500px;
+  transform-origin: 600px 600px;
   animation: bds404SpinCW var(--arc-dur, 48s) linear infinite;
   animation-delay: var(--arc-delay, 0s);
   will-change: transform;
 }
 
 .bds-404-arc-ccw {
-  transform-origin: 500px 500px;
+  transform-origin: 600px 600px;
   animation: bds404SpinCCW var(--arc-dur, 48s) linear infinite;
   animation-delay: var(--arc-delay, 0s);
   will-change: transform;
-}
-
-.bds-404-ruler-up {
-  animation: bds404RulerUp 42s linear infinite;
-  will-change: transform;
-}
-
-.bds-404-ruler-down {
-  animation: bds404RulerDown 42s linear infinite;
-  will-change: transform;
-}
-
-.bds-404-ruler-mask {
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2239,9 +2204,7 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   .bds-404-pulse,
   .bds-404-fade-up,
   .bds-404-arc-cw,
-  .bds-404-arc-ccw,
-  .bds-404-ruler-up,
-  .bds-404-ruler-down {
+  .bds-404-arc-ccw {
     animation: none !important;
   }
 }
