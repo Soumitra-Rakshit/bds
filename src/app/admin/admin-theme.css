@@ -1463,8 +1463,8 @@ html.dark .wpa-side-glider {
   from { opacity: 0; transform: translate3d(0, 12px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.wpa-view-enter { animation: wpaViewEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.wpa-subview-enter { animation: wpaSubviewEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wpa-view-enter { animation: wpaViewEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.wpa-subview-enter { animation: wpaSubviewEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .wpa-stagger-in { animation: wpaCardStagger 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
 .wpa-group + .wpa-group {
@@ -1846,6 +1846,7 @@ body:has(#bds-admin-portal) main.wpa-main {
 .wpa .border-slate-800,
 .wpa .border-slate-800\/80,
 .wpa .border-white\/10,
+.wpa .border-white\/15,
 .wpa .border-white\/20,
 .wpa .border-white\/5 {
   border-color: var(--wp-line) !important;
@@ -2087,9 +2088,12 @@ html.dark .wpa .wpa-modal-backdrop {
   background: rgba(0, 0, 0, 0.52);
 }
 .wpa .fixed.inset-0[class*="bg-black"] {
-  background-color: rgba(11, 23, 46, 0.45) !important;
-  backdrop-filter: blur(10px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(160%) !important;
+  background-color: rgba(15, 23, 42, 0.32) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+}
+html.dark .wpa .fixed.inset-0[class*="bg-black"] {
+  background-color: rgba(0, 0, 0, 0.54) !important;
 }
 .wpa .fixed.inset-0 > div:not(.fixed):not(.wpa-modal-backdrop):not(.absolute) {
   max-height: 92dvh;
@@ -2659,7 +2663,18 @@ html.dark .wpa .wp-views.is-pill button.is-current {
 .wpa .wp-views-count { color: var(--wp-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .wpa .wp-views-sep { display: none; }
 
-.wpa .wp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wpa .wp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--wp-line);
+  background: var(--wp-card);
+  box-shadow: var(--wp-shadow-xs);
+}
 .wpa .wp-toolbar input[type="search"]:not(.wpa-simple-search-input):not(.wpa-exp-search-input) { margin-left: auto; width: 100%; max-width: 280px; }
 @media (max-width: 639px) {
   .wpa .wp-toolbar {
@@ -3097,6 +3112,8 @@ html.dark .wpa .wp-stickybar {
     border-bottom: 1px solid var(--wp-line-soft);
     padding: 10px 14px;
     font-size: 13px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .wpa .wp-table td:last-child { border-bottom: 0; }
   .wpa .wp-table td[data-label]:not([data-label=""]):not([data-label="Title"]):not([data-label="Name"])::before {

@@ -3549,7 +3549,7 @@ export default function AdminPage() {
 
       {/* MODAL: PROFILE EDIT */}
       {isProfileModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+        <div className="fixed inset-0 z-[180] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
@@ -3672,7 +3672,7 @@ export default function AdminPage() {
 
       {/* MODAL: CREATE / EDIT ADMIN USER */}
       {isUserModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+        <div className="fixed inset-0 z-[180] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10 sticky top-0 bg-[#0B1528] z-10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
@@ -3934,7 +3934,7 @@ export default function AdminPage() {
 
       {/* MODAL: CREATE / EDIT FORM FIELD QUESTION */}
       {isFieldModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
+        <div className="fixed inset-0 z-[180] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 smooth-backdrop">
           <div className="bg-[#0B1528] rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-white/10 space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain smooth-modal-entrance">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h3 className="font-bold text-base text-white font-editorial-en flex items-center gap-2">
@@ -4058,7 +4058,7 @@ export default function AdminPage() {
 
       {/* MODAL: INSPECT REGISTRATION DELEGATION DOSSIER */}
       {viewingReg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-[180] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">
@@ -4314,7 +4314,7 @@ export default function AdminPage() {
 
       {/* MODAL: INSPECT INCOMING INQUIRY MESSAGE */}
       {viewingInquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-[180] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
           <div className="bg-[#0B1528] rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto overscroll-contain border border-white/20 shadow-2xl p-5 sm:p-6 text-white space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div className="space-y-1">

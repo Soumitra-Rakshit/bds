@@ -857,7 +857,7 @@ export default function PreRegFormBuilder({
                           { value: "all", label: "All conditions match (AND)" },
                           { value: "any", label: "Any condition matches (OR)" },
                         ]}
-                        className="w-[210px] !h-8"
+                        className="w-full sm:w-[210px] !h-8"
                       />
                     </div>
 
