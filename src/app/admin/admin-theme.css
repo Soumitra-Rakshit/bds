@@ -2026,6 +2026,15 @@ body:has(#bds-admin-portal) main.wpa-main {
 .wpa .overflow-x-auto,
 .wpa [class*="overflow-x-"] { -webkit-overflow-scrolling: touch; }
 
+.wpa.is-modal-open .wpa-body,
+.wpa.is-modal-open .wpa-top-actions {
+  filter: blur(8px);
+  transition: filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wpa .wpa-body,
+.wpa .wpa-top-actions {
+  transition: filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 /* Frosted Modals */
 .wpa .wpa-modal-backdrop {
   position: absolute;

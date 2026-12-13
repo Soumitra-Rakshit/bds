@@ -1884,7 +1884,7 @@ export default function AdminPage() {
   return (
     <div
       id="bds-admin-portal"
-      className={`wpa ${isMobileMenuOpen ? "is-drawer-open" : ""}`}
+      className={`wpa ${isMobileMenuOpen ? "is-drawer-open" : ""} ${isLogoutDialogOpen ? "is-modal-open" : ""}`}
       onTouchStart={handlePortalTouchStart}
       onTouchMove={handlePortalTouchMove}
       onTouchEnd={handlePortalTouchEnd}

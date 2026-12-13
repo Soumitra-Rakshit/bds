@@ -13,9 +13,8 @@ import {
   Globe,
   FileEdit,
   Link2,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
+import { haptics } from "@/lib/haptics";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import PreRegisterModal from "@/components/PreRegisterModal";
 import { useCMS } from "@/context/CMSContext";
@@ -95,6 +94,12 @@ const TEMPLATE_CARDS: {
   },
 ];
 
+const TEMPLATE_FAN_SLOTS = [
+  { tx: 0, ty: 0, rz: 0, scale: 1, blur: 0, opacity: 1 },
+  { tx: 14, ty: -5, rz: 2.8, scale: 0.945, blur: 0.6, opacity: 0.9 },
+  { tx: 26, ty: -9, rz: 5.2, scale: 0.89, blur: 1.3, opacity: 0.76 },
+];
+
 export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const cms = useCMS();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -104,8 +109,127 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const [previewDoc, setPreviewDoc] = useState<TournamentFormDocument | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [stackIdx, setStackIdx] = useState(0);
-  const stackTouchRef = React.useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
+  const [isStackDragging, setIsStackDragging] = useState(false);
+  const [stackFlip, setStackFlip] = useState<{ phase: "out" | "tuck"; dir: -1 | 1 } | null>(null);
+  const stackDownRef = React.useRef(false);
+  const stackLockedRef = React.useRef<"x" | "y" | null>(null);
+  const stackStartRef = React.useRef({ x: 0, y: 0, t: 0 });
+  const stackDragValRef = React.useRef({ x: 0, y: 0 });
+  const stackRafRef = React.useRef<number | null>(null);
+  const stackSuppressClickRef = React.useRef(false);
+  const stackTopCardRef = React.useRef<HTMLDivElement | null>(null);
+  const stackNextCardRef = React.useRef<HTMLDivElement | null>(null);
   const stackTemplates = useMemo(() => TEMPLATE_CARDS.filter((t) => !t.isBlank), []);
+
+  const triggerStackStep = (dir: -1 | 1) => {
+    if (stackFlip || stackTemplates.length <= 1) return;
+    if (dir === -1) haptics.medium();
+    else haptics.light();
+    setStackFlip({ phase: "out", dir });
+    window.setTimeout(() => {
+      setStackFlip({ phase: "tuck", dir });
+      window.setTimeout(() => {
+        setStackIdx((prev) => (prev + 1) % stackTemplates.length);
+        setStackFlip(null);
+        stackDragValRef.current = { x: 0, y: 0 };
+      }, 220);
+    }, 200);
+  };
+
+  const applyStackDragFrame = () => {
+    stackRafRef.current = null;
+    const { x: dx, y: dy } = stackDragValRef.current;
+    const progress = Math.min(1, Math.abs(dx) / 130);
+    if (stackTopCardRef.current) {
+      const yaw = Math.max(-14, Math.min(14, dx * 0.045));
+      const scale = 1 + progress * 0.05;
+      stackTopCardRef.current.style.transform = `translate3d(${dx}px, ${dy * 0.35}px, 0) rotateZ(${dx * 0.045}deg) rotateY(${yaw}deg) scale(${scale.toFixed(4)})`;
+    }
+    if (stackNextCardRef.current) {
+      const s = TEMPLATE_FAN_SLOTS[1];
+      const t = 1 - progress;
+      stackNextCardRef.current.style.transform = `translate3d(${(s.tx * t).toFixed(1)}px, ${(s.ty * t).toFixed(1)}px, 0) rotateZ(${(s.rz * t).toFixed(2)}deg) scale(${(1 - (1 - s.scale) * t).toFixed(4)})`;
+      stackNextCardRef.current.style.opacity = String(s.opacity + (1 - s.opacity) * progress);
+    }
+  };
+
+  const resetStackDomTransforms = () => {
+    if (stackRafRef.current !== null) {
+      cancelAnimationFrame(stackRafRef.current);
+      stackRafRef.current = null;
+    }
+    stackDragValRef.current = { x: 0, y: 0 };
+    if (stackTopCardRef.current) {
+      stackTopCardRef.current.style.transform = "translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg) scale(1)";
+    }
+    if (stackNextCardRef.current) {
+      const s = TEMPLATE_FAN_SLOTS[1];
+      stackNextCardRef.current.style.transform = `translate3d(${s.tx}px, ${s.ty}px, 0) rotateZ(${s.rz}deg) scale(${s.scale})`;
+      stackNextCardRef.current.style.opacity = String(s.opacity);
+    }
+  };
+
+  const onStackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (stackFlip || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    stackDownRef.current = true;
+    stackLockedRef.current = null;
+    stackDragValRef.current = { x: 0, y: 0 };
+    stackStartRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+  };
+
+  const onStackPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (stackFlip || !stackDownRef.current) return;
+    const dx = e.clientX - stackStartRef.current.x;
+    const dy = e.clientY - stackStartRef.current.y;
+    if (!stackLockedRef.current) {
+      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 0.6) {
+        stackLockedRef.current = "x";
+        setIsStackDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      } else if (Math.abs(dy) > 12) {
+        stackLockedRef.current = "y";
+        stackDownRef.current = false;
+        return;
+      }
+    }
+    if (stackLockedRef.current === "x") {
+      stackDragValRef.current = { x: dx, y: dy };
+      if (stackRafRef.current === null) {
+        stackRafRef.current = requestAnimationFrame(applyStackDragFrame);
+      }
+    }
+  };
+
+  const onStackPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!stackDownRef.current) return;
+    stackDownRef.current = false;
+    if (stackLockedRef.current === "x") {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+      const dx = e.clientX - stackStartRef.current.x;
+      const dt = Math.max(1, performance.now() - stackStartRef.current.t);
+      const velocity = Math.abs(dx) / dt;
+      setIsStackDragging(false);
+      stackLockedRef.current = null;
+      stackSuppressClickRef.current = true;
+      window.setTimeout(() => {
+        stackSuppressClickRef.current = false;
+      }, 150);
+
+      if (Math.abs(dx) > 48 || (Math.abs(dx) > 20 && velocity > 0.3)) {
+        triggerStackStep(dx > 0 ? 1 : -1);
+      } else {
+        resetStackDomTransforms();
+      }
+    } else {
+      setIsStackDragging(false);
+      stackLockedRef.current = null;
+    }
+  };
 
   const editingForm = useMemo(
     () => cms.tournamentForms.find((f) => f.id === editingId) || null,
@@ -423,160 +547,164 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           </button>
         </div>
 
-        {/* Mobile & Tablet: Interactive 3-Card Stack for Templates */}
-        <div className="lg:hidden space-y-3">
+        {/* Mobile & Tablet: Interactive 3D Fan-Stack for Templates (Matches Frontend HeroMemoriesDeck) */}
+        <div className="lg:hidden space-y-3 pt-1">
           <div
-            className="relative h-[206px] w-full max-w-[360px] mx-auto select-none"
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              if (t) stackTouchRef.current = { x: t.clientX, y: t.clientY, active: true };
-            }}
-            onTouchEnd={(e) => {
-              if (!stackTouchRef.current.active) return;
-              stackTouchRef.current.active = false;
-              const t = e.changedTouches[0];
-              if (!t) return;
-              const dx = t.clientX - stackTouchRef.current.x;
-              const dy = t.clientY - stackTouchRef.current.y;
-              if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
-                setStackIdx((prev) =>
-                  dx < 0
-                    ? (prev + 1) % stackTemplates.length
-                    : (prev - 1 + stackTemplates.length) % stackTemplates.length
-                );
-              }
-            }}
+            className="relative h-[196px] w-[calc(100%-26px)] max-w-[330px] mx-auto select-none"
+            style={{ perspective: "1200px", touchAction: "pan-y" }}
           >
-            {stackTemplates.map((tpl, i) => {
-              const offset = (i - stackIdx + stackTemplates.length) % stackTemplates.length;
-              const isTop = offset === 0;
-              return (
-                <div
-                  key={tpl.id}
-                  onClick={() => {
-                    if (isTop) {
-                      handleCreateFromTemplate(tpl);
-                    } else {
-                      setStackIdx(i);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={isTop ? 0 : -1}
-                  style={{
-                    zIndex: stackTemplates.length - offset,
-                    transform: `translate3d(0, ${offset * 10}px, 0) scale(${1 - offset * 0.045})`,
-                    opacity: offset > 2 ? 0 : 1 - offset * 0.14,
-                  }}
-                  className="absolute inset-x-0 top-0 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] shadow-md overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col justify-between"
-                >
+            {Array.from({ length: stackTemplates.length })
+              .map((_, idx) => stackTemplates.length - 1 - idx)
+              .map((depth) => {
+                const itemIndex = (stackIdx + depth) % stackTemplates.length;
+                const tpl = stackTemplates[itemIndex];
+                const isTop = depth === 0;
+                const isSecond = depth === 1;
+                const slot = TEMPLATE_FAN_SLOTS[Math.min(depth, TEMPLATE_FAN_SLOTS.length - 1)];
+
+                let transform = `translate3d(${slot.tx}px, ${slot.ty}px, 0) rotateZ(${slot.rz}deg) scale(${slot.scale})`;
+                let opacity = slot.opacity;
+                let blurPx = slot.blur;
+                let zIndex = stackTemplates.length - depth;
+
+                if (isTop && stackFlip) {
+                  if (stackFlip.phase === "out") {
+                    transform = `translate3d(${stackFlip.dir * 230}px, -18px, 50px) rotateY(${-stackFlip.dir * 28}deg) rotateZ(${stackFlip.dir * 12}deg) scale(1.05)`;
+                    opacity = 0.9;
+                    blurPx = 3;
+                    zIndex = stackTemplates.length + 2;
+                  } else {
+                    transform = "translate3d(22px, -8px, -70px) rotateY(0deg) rotateZ(5deg) scale(0.84)";
+                    opacity = 0.55;
+                    blurPx = 2;
+                    zIndex = 0;
+                  }
+                } else if (!isTop && stackFlip) {
+                  const promoted = TEMPLATE_FAN_SLOTS[Math.max(0, depth - 1)];
+                  transform = `translate3d(${promoted.tx}px, ${promoted.ty}px, 0) rotateZ(${promoted.rz}deg) scale(${promoted.scale})`;
+                  opacity = promoted.opacity;
+                  blurPx = promoted.blur;
+                }
+
+                return (
                   <div
-                    className="h-28 p-2.5 flex flex-col justify-between relative bg-slate-50/70 dark:bg-slate-900/40"
-                    style={{ borderTop: `4px solid ${tpl.accent}` }}
+                    key={tpl.id}
+                    ref={isTop ? stackTopCardRef : isSecond ? stackNextCardRef : undefined}
+                    onPointerDown={isTop ? onStackPointerDown : undefined}
+                    onPointerMove={isTop ? onStackPointerMove : undefined}
+                    onPointerUp={isTop ? onStackPointerEnd : undefined}
+                    onPointerCancel={isTop ? onStackPointerEnd : undefined}
+                    onClick={() => {
+                      if (stackSuppressClickRef.current) return;
+                      if (isTop) {
+                        handleCreateFromTemplate(tpl);
+                      } else {
+                        setStackIdx(itemIndex);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={isTop ? 0 : -1}
+                    style={{
+                      zIndex,
+                      transform,
+                      opacity,
+                      filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                      transition: isTop && isStackDragging
+                        ? "none"
+                        : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, filter 280ms ease",
+                    }}
+                    className="absolute inset-x-0 top-0 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] shadow-md overflow-hidden cursor-grab active:cursor-grabbing flex flex-col justify-between will-change-transform"
                   >
-                    <div className="h-full w-full rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)] p-2 flex flex-col justify-between overflow-hidden shadow-2xs">
-                      <div className="text-[9px] font-bold truncate" style={{ color: tpl.accent }}>
-                        {tpl.title}
-                      </div>
-                      {tpl.kind === "pre_registration" && (
-                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
-                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Name</div>
-                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] flex items-center justify-between">
-                            <span>Category / Division</span>
-                            <span>▾</span>
-                          </div>
-                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Leader</div>
-                        </div>
-                      )}
-                      {tpl.kind === "slot_confirmation" && (
-                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
-                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Reference Code</div>
-                          <div className="flex items-center gap-2 px-0.5">
-                            <span>● bKash</span>
-                            <span>○ Nagad</span>
-                          </div>
-                          <div className="px-1.5 py-0.5 rounded border border-dashed border-[var(--wp-line)] text-center truncate">
-                            Upload Receipt
-                          </div>
-                        </div>
-                      )}
-                      {tpl.kind === "adjudicator" && (
-                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
-                          <div className="flex items-center gap-1.5 truncate">
-                            <span>● Core</span>
-                            <span>○ Deputy Core</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <span>○ Invited</span>
-                            <span>○ Independent</span>
-                          </div>
-                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Full Name (for Tab)</div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-3 border-t border-[var(--wp-line)] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--wp-text)] truncate">{tpl.title}</div>
-                      <div className="text-[11px] text-[var(--wp-muted)] truncate mt-0.5">{tpl.subtitle}</div>
-                    </div>
-                    <button
-                      type="button"
-                      className="wp-btn shrink-0"
-                      style={{ padding: "4px 8px", fontSize: "11px" }}
-                      title={`Preview ${tpl.title}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const nowIso = new Date().toISOString();
-                        setPreviewDoc({
-                          id: tpl.id,
-                          name: tpl.title,
-                          kind: tpl.kind,
-                          status: "draft",
-                          config: tpl.build(),
-                          createdAt: nowIso,
-                          updatedAt: nowIso,
-                        });
-                      }}
+                    <div
+                      className="h-28 p-2.5 flex flex-col justify-between relative bg-slate-50/70 dark:bg-slate-900/40"
+                      style={{ borderTop: `4px solid ${tpl.accent}` }}
                     >
-                      <Eye className="w-3 h-3" />
-                      <span>Preview</span>
-                    </button>
+                      <div className="h-full w-full rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)] p-2 flex flex-col justify-between overflow-hidden shadow-2xs">
+                        <div className="text-[9px] font-bold truncate" style={{ color: tpl.accent }}>
+                          {tpl.title}
+                        </div>
+                        {tpl.kind === "pre_registration" && (
+                          <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                            <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Name</div>
+                            <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] flex items-center justify-between">
+                              <span>Category / Division</span>
+                              <span>▾</span>
+                            </div>
+                            <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Leader</div>
+                          </div>
+                        )}
+                        {tpl.kind === "slot_confirmation" && (
+                          <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                            <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Reference Code</div>
+                            <div className="flex items-center gap-2 px-0.5">
+                              <span>● bKash</span>
+                              <span>○ Nagad</span>
+                            </div>
+                            <div className="px-1.5 py-0.5 rounded border border-dashed border-[var(--wp-line)] text-center truncate">
+                              Upload Receipt
+                            </div>
+                          </div>
+                        )}
+                        {tpl.kind === "adjudicator" && (
+                          <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                            <div className="flex items-center gap-1.5 truncate">
+                              <span>● Core</span>
+                              <span>○ Deputy Core</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 truncate">
+                              <span>○ Invited</span>
+                              <span>○ Independent</span>
+                            </div>
+                            <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Full Name (for Tab)</div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="p-3 border-t border-[var(--wp-line)] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--wp-text)] truncate">{tpl.title}</div>
+                        <div className="text-[11px] text-[var(--wp-muted)] truncate mt-0.5">{tpl.subtitle}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="wp-btn shrink-0"
+                        style={{ padding: "4px 8px", fontSize: "11px" }}
+                        title={`Preview ${tpl.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nowIso = new Date().toISOString();
+                          setPreviewDoc({
+                            id: tpl.id,
+                            name: tpl.title,
+                            kind: tpl.kind,
+                            status: "draft",
+                            config: tpl.build(),
+                            createdAt: nowIso,
+                            updatedAt: nowIso,
+                          });
+                        }}
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Preview</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
 
-          <div className="flex items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => setStackIdx((prev) => (prev - 1 + stackTemplates.length) % stackTemplates.length)}
-              className="wp-btn"
-              aria-label="Previous template"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <div className="flex items-center gap-1.5">
-              {stackTemplates.map((tpl, i) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => setStackIdx(i)}
-                  aria-label={`Select ${tpl.title}`}
-                  className={`h-1.5 rounded-full transition-all ${
-                    i === stackIdx ? "w-5 bg-[var(--wp-blue)]" : "w-1.5 bg-[var(--wp-line-strong)]"
-                  }`}
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setStackIdx((prev) => (prev + 1) % stackTemplates.length)}
-              className="wp-btn"
-              aria-label="Next template"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+          <div className="flex items-center justify-center gap-1.5 pt-1">
+            {stackTemplates.map((tpl, i) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => setStackIdx(i)}
+                aria-label={`Select ${tpl.title}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  i === stackIdx ? "w-5 bg-[var(--wp-blue)]" : "w-1.5 bg-[var(--wp-line-strong)]"
+                }`}
+              />
+            ))}
           </div>
         </div>
 
