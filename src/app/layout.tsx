@@ -92,14 +92,29 @@ export const viewport: Viewport = {
   ],
 };
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
     template: "%s | Bangladesh Debaters Society",
   },
   description:
-    "Where ideas collide, understanding begins. Since 2026, the Bangladesh Debaters Society (BDS) has been building a nationwide culture of critical inquiry, articulate expression, and meaningful discourse.",
+    "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -146,20 +161,30 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "Bangladesh Debaters Society",
-    description: "বিতর্ক হোক সবার জন্য উন্মুক্ত • Debate Open For All",
-    url: "https://bds.org.bd",
+    title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
+    description:
+      "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.",
+    url: siteUrl,
     siteName: "Bangladesh Debaters Society",
-    locale: "en_BD",
+    locale: "en_US",
+    alternateLocale: ["bn_BD"],
     type: "website",
     images: [
       {
-        url: "/bds-logo.png",
-        width: 1024,
-        height: 1024,
-        alt: "Bangladesh Debaters Society (BDS)"
-      }
-    ]
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
+        alt: "Bangladesh Debaters Society — Debate Open For All",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
+    description:
+      "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources.",
+    images: ["/og-image.jpg"],
   },
 };
 
@@ -178,6 +203,29 @@ export default function RootLayout({
             <ClientLayout>{children}</ClientLayout>
           </PortalProvider>
         </CMSProvider>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  name: "Bangladesh Debaters Society",
+                  alternateName: "BDS",
+                  url: siteUrl,
+                  logo: `${siteUrl}/bds-logo.png`,
+                  sameAs: ["https://www.facebook.com/BangladeshDebatersSociety"],
+                },
+                {
+                  "@type": "WebSite",
+                  name: "Bangladesh Debaters Society",
+                  url: siteUrl,
+                },
+              ],
+            }),
+          }}
+        />
         <script
           type="speculationrules"
           dangerouslySetInnerHTML={{
