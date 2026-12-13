@@ -1884,7 +1884,7 @@ export default function AdminPage() {
   return (
     <div
       id="bds-admin-portal"
-      className="wpa"
+      className={`wpa ${isMobileMenuOpen ? "is-drawer-open" : ""}`}
       onTouchStart={handlePortalTouchStart}
       onTouchMove={handlePortalTouchMove}
       onTouchEnd={handlePortalTouchEnd}
@@ -1896,12 +1896,8 @@ export default function AdminPage() {
         <div className="absolute inset-0 bg-grainy-noise opacity-25 dark:opacity-15" />
       </div>
 
-      {/* Liquid-Glass Floating Pill Admin Header (Matches PC Frontend Header) */}
-      <header ref={headerRef} className={`wpa-bar duds-pill-nav ${isSearchOpen ? "!z-[85]" : ""}`}>
-        <div aria-hidden="true" className="dock-shader-rim">
-          <span className="dock-shader-rotor" />
-        </div>
-        <div aria-hidden="true" className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none" />
+      {/* Minimal Floating Top Controls (No Header Bar — Sidebar Toggle on Mobile/Tablet, Logout on Right) */}
+      <div className="wpa-top-actions">
         <button
           type="button"
           onClick={() => {
@@ -1919,231 +1915,19 @@ export default function AdminPage() {
             <PanelLeftOpen className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
           )}
         </button>
-        <a
-          href={process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden lg:flex group items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-[var(--wp-surface-hover)] transition shrink-0"
-          title="Visit public website"
-        >
-          <BDSBrandLogo className="h-9 sm:h-10 w-auto aspect-[565/728] shrink-0" size={72} priority />
-          <span className="wpa-bar-item wpa-hide-sm wpa-icon-shader !h-8 !px-2 text-xs transition-all duration-200">
-            <ExternalLink className="w-3.5 h-3.5 opacity-80 relative z-[2] shrink-0" />
-            <span className="relative z-[2] inline-block overflow-hidden whitespace-nowrap max-w-0 opacity-0 group-hover:max-w-[78px] group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-200">
-              Visit Site
-            </span>
-          </span>
-        </a>
-        <div ref={searchBoxRef} className="wpa-search-wrap hidden lg:flex">
-          {!isSearchOpen && !searchQuery.trim() ? (
-            <button
-              type="button"
-              onClick={() => {
-                setIsSearchOpen(true);
-                setTimeout(() => searchInputRef.current?.focus(), 60);
-              }}
-              aria-label="Search admin"
-              title="Search admin"
-              className="wpa-search-trigger wpa-icon-shader"
-            >
-              <Search className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
-            </button>
-          ) : (
-            <div className="wpa-search-box">
-              <div aria-hidden="true" className="dock-shader-rim">
-                <span className="dock-shader-rotor" />
-              </div>
-              <Search className="w-3.5 h-3.5 opacity-75 shrink-0 relative z-[2]" strokeWidth={1.75} />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onFocus={() => setIsSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setIsSearchOpen(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && searchResults.length > 0) {
-                    setActiveTab(searchResults[0].targetTab as CMSTab);
-                    setSearchQuery("");
-                    setIsSearchOpen(false);
-                  } else if (e.key === "Escape") {
-                    setSearchQuery("");
-                    setIsSearchOpen(false);
-                    searchInputRef.current?.blur();
-                  }
-                }}
-                aria-label="Search admin"
-                className="wpa-search-input relative z-[2]"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setIsSearchOpen(false);
-                }}
-                aria-label="Close search"
-                className="wpa-search-clear relative z-[2]"
-              >
-                <X className="w-3 h-3" strokeWidth={2} />
-              </button>
-            </div>
-          )}
-          {isSearchOpen && (
-            <>
-              <div
-                className="wpa-search-backdrop"
-                onClick={() => setIsSearchOpen(false)}
-                aria-hidden="true"
-              />
-              <div className="wpa-search-dropdown" role="listbox">
-                {searchQuery.trim() ? (
-                  isSearchingAjax ? (
-                    <div className="wpa-search-empty flex items-center justify-center gap-2">
-                      <RefreshCw className="w-3.5 h-3.5 wpa-spin" />
-                      <span>Searching...</span>
-                    </div>
-                  ) : searchResults.length === 0 ? (
-                    <div className="wpa-search-empty">No matching records found.</div>
-                  ) : (
-                    searchResults.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setActiveTab(item.targetTab as CMSTab);
-                          setSearchQuery("");
-                          setIsSearchOpen(false);
-                          setIsMobileMenuOpen(false);
-                        }}
-                        className="wpa-search-item"
-                      >
-                        <span className="wpa-search-item-title">{item.title}</span>
-                        <span className="wpa-search-item-meta">{item.categoryLabel}</span>
-                      </button>
-                    ))
-                  )
-                ) : (
-                  (() => {
-                    const liveQuickItems: { id: string; title: string; meta: string; tab: CMSTab }[] = [
-                      ...cms.tournaments.slice(0, 2).map((t) => ({
-                        id: `qt-${t.id}`,
-                        title: t.title,
-                        meta: "BDS Tournament",
-                        tab: "tournaments" as CMSTab,
-                      })),
-                      ...cms.notices.slice(0, 2).map((n) => ({
-                        id: `qn-${n.id}`,
-                        title: n.title,
-                        meta: "Notice",
-                        tab: "notices" as CMSTab,
-                      })),
-                      ...cms.registrations.slice(0, 2).map((r) => ({
-                        id: `qr-${r.id || r.reference_code}`,
-                        title: `${r.team_name} · ${r.institution}`,
-                        meta: "Pre-Registration",
-                        tab: "registrations" as CMSTab,
-                      })),
-                      { id: "qs-regs", title: "Pre-Registrations & Rosters", meta: `${cms.registrations.length} teams`, tab: "registrations" },
-                      { id: "qs-inq", title: "Public Inquiries", meta: `${(cms.inquiries || []).length} messages`, tab: "inquiries" },
-                      { id: "qs-trash", title: "Trash & Recovery", meta: `${cms.trash.length} items`, tab: "trash" },
-                    ];
-                    return liveQuickItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setActiveTab(item.tab);
-                          setSearchQuery("");
-                          setIsSearchOpen(false);
-                          setIsMobileMenuOpen(false);
-                        }}
-                        className="wpa-search-item"
-                      >
-                        <span className="wpa-search-item-title">{item.title}</span>
-                        <span className="wpa-search-item-meta">{item.meta}</span>
-                      </button>
-                    ));
-                  })()
-                )}
-              </div>
-            </>
-          )}
-        </div>
-        {cms.syncState !== "idle" && (
-          cms.syncState === "error" ? (
-            <button
-              type="button"
-              onClick={() => void cms.flushPushNow()}
-              title={cms.syncError || "Save failed — click to retry"}
-              className={`wpa-sync is-${cms.syncState} cursor-pointer`}
-              role="status"
-            >
-              <span className="hidden sm:inline">Save failed · Click to retry</span>
-              <span className="sm:hidden">Retry</span>
-            </button>
-          ) : (
-            <span className={`wpa-sync is-${cms.syncState}`} role="status">
-              <span className="hidden sm:inline">
-                {cms.syncState === "saving" ? "Publishing…" : cms.syncState === "saved" ? "Live" : "Not published · sign in again"}
-              </span>
-              <span className="sm:hidden">
-                {cms.syncState === "saving" ? "Saving…" : cms.syncState === "saved" ? "Live" : "Expired"}
-              </span>
-            </span>
-          )
-        )}
-        <span className="wpa-spacer" />
-        <AdminThemeToggle className="hidden lg:inline-flex" />
-        <button
-          type="button"
-          onClick={openProfile}
-          className={`hidden lg:inline-flex group wpa-bar-item !h-9 !px-1.5 transition-all duration-200 shrink-0 ${
-            isProfileModalOpen ? "!border-[var(--wp-blue-border)]" : ""
-          }`}
-          title={`Profile: ${cms.currentUser.name}`}
-        >
-          {cms.currentUser.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={cms.currentUser.avatarUrl}
-              alt={cms.currentUser.name}
-              className="wpa-avatar object-cover shrink-0"
-            />
-          ) : (
-            <span className="wpa-avatar shrink-0" aria-hidden="true">{userInitials}</span>
-          )}
-          <span
-            className={`hidden sm:inline-block overflow-hidden whitespace-nowrap font-medium transition-all duration-200 ${
-              isProfileModalOpen
-                ? "max-w-[340px] opacity-100 ml-1.5 pr-1.5"
-                : "max-w-0 opacity-0 group-hover:max-w-[340px] group-hover:opacity-100 group-hover:ml-1.5 group-hover:pr-1.5"
-            }`}
-          >
-            {cms.currentUser.name}
-          </span>
-        </button>
+
         <button
           type="button"
           onClick={() => setIsLogoutDialogOpen(true)}
-          className={`group wpa-bar-item wpa-icon-shader !h-9 !px-2.5 transition-all duration-200 ${isLogoutDialogOpen ? "!border-rose-500/40" : ""}`}
+          className={`wpa-float-logout wpa-icon-shader ${isMobileMenuOpen ? "is-hidden" : ""} ${
+            isLogoutDialogOpen ? "!border-rose-500/40" : ""
+          }`}
+          aria-label="Log Out"
           title="Log Out"
         >
-          <LogOut className="w-3.5 h-3.5 opacity-80 relative z-[2] shrink-0" />
-          <span
-            className={`relative z-[2] hidden sm:inline-block overflow-hidden whitespace-nowrap transition-all duration-200 ${
-              isLogoutDialogOpen
-                ? "max-w-[68px] opacity-100 ml-1.5"
-                : "max-w-0 opacity-0 group-hover:max-w-[68px] group-hover:opacity-100 group-hover:ml-1.5"
-            }`}
-          >
-            Log Out
-          </span>
+          <LogOut className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
         </button>
-      </header>
+      </div>
 
       <AdminToast message={notification} />
 
@@ -2193,11 +1977,57 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* Mobile & tablet foldable sidebar drawer (outside .wpa-body so z-index sits above everything) */}
+      <div
+        className={`wpa-drawer-wrap ${isMobileMenuOpen ? "is-open" : ""}`}
+        aria-hidden={!isMobileMenuOpen}
+      >
+        <div className="wpa-scrim" onClick={() => setIsMobileMenuOpen(false)} />
+        <div
+          className="wpa-drawer"
+          role="dialog"
+          aria-label="Admin sidebar menu"
+          onTouchStart={handleDrawerTouchStart}
+          onTouchMove={handleDrawerTouchMove}
+          onTouchEnd={handleDrawerTouchEnd}
+        >
+          <div className="wpa-drawer-head">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
+              <div className="wpa-drawer-sub truncate">{cms.currentUser.name} · {cms.currentUser.role}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                setIsMobileMenuOpen(false);
+              }}
+              className="wpa-drawer-close shrink-0"
+              aria-label="Fold sidebar"
+              title="Fold sidebar"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+              <span>Fold</span>
+            </button>
+          </div>
+          {renderNav(true)}
+          <div className="wpa-drawer-actions">
+            <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
+              <Users className="w-3.5 h-3.5" />
+              <span>Profile</span>
+            </button>
+            <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div className="wpa-body">
         {/* Desktop menu */}
         <aside className={`wpa-side ${isSidebarCollapsed ? "is-collapsed" : ""}`} aria-label="Primary">
           <div className="wpa-side-top">
-            <span className="wpa-side-top-label">Workspace</span>
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -2214,53 +2044,6 @@ export default function AdminPage() {
           </div>
           {renderNav(false)}
         </aside>
-
-        {/* Mobile & tablet foldable sidebar drawer */}
-        <div
-          className={`wpa-drawer-wrap ${isMobileMenuOpen ? "is-open" : ""}`}
-          aria-hidden={!isMobileMenuOpen}
-        >
-          <div className="wpa-scrim" onClick={() => setIsMobileMenuOpen(false)} />
-          <div
-            className="wpa-drawer"
-            role="dialog"
-            aria-label="Admin sidebar menu"
-            onTouchStart={handleDrawerTouchStart}
-            onTouchMove={handleDrawerTouchMove}
-            onTouchEnd={handleDrawerTouchEnd}
-          >
-            <div className="wpa-drawer-head">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
-                <div className="wpa-drawer-sub truncate">{cms.currentUser.name} · {cms.currentUser.role}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.light();
-                  setIsMobileMenuOpen(false);
-                }}
-                className="wpa-drawer-close shrink-0"
-                aria-label="Fold sidebar"
-                title="Fold sidebar"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-                <span>Fold</span>
-              </button>
-            </div>
-            {renderNav(true)}
-            <div className="wpa-drawer-actions">
-              <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
-                <Users className="w-3.5 h-3.5" />
-                <span>Profile</span>
-              </button>
-              <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Log Out</span>
-              </button>
-            </div>
-          </div>
-        </div>
 
 
         <main ref={mainRef} className="wpa-main">
