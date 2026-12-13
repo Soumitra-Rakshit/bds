@@ -19,6 +19,18 @@ const AUDIT_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AuditFieldDiff {
+    pub item: String,
+    pub field: String,
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AuditEntry {
     pub id: String,
     pub timestamp: i64,
@@ -32,6 +44,8 @@ pub struct AuditEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_id: Option<String>,
     pub ip_address: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<AuditFieldDiff>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revert_snapshot: Option<serde_json::Value>,
     #[serde(default)]
@@ -148,7 +162,7 @@ pub async fn record_admin_action(
     summary: impl Into<String>,
     target_id: Option<String>,
 ) {
-    record_admin_action_with_snapshot(state, headers, action, module, summary, target_id, None).await;
+    record_admin_action_with_snapshot(state, headers, action, module, summary, target_id, None, Vec::new()).await;
 }
 
 pub async fn record_admin_action_with_snapshot(
@@ -159,6 +173,7 @@ pub async fn record_admin_action_with_snapshot(
     summary: impl Into<String>,
     target_id: Option<String>,
     revert_snapshot: Option<serde_json::Value>,
+    changes: Vec<AuditFieldDiff>,
 ) {
     let actor = resolve_session_actor(headers, state)
         .await
@@ -185,6 +200,7 @@ pub async fn record_admin_action_with_snapshot(
         summary: summary.into(),
         target_id,
         ip_address,
+        changes,
         revert_snapshot,
         reverted: false,
     };
@@ -217,6 +233,7 @@ pub async fn record_system_action(
         summary: summary.into(),
         target_id,
         ip_address,
+        changes: Vec::new(),
         revert_snapshot: None,
         reverted: false,
     };
@@ -318,6 +335,7 @@ pub async fn get_audit_history(
                 "summary": e.summary,
                 "targetId": e.target_id,
                 "ipAddress": e.ip_address,
+                "changes": e.changes,
                 "canRevert": can_revert,
                 "reverted": e.reverted,
             })
@@ -407,6 +425,22 @@ pub async fn revert_audit_entry(
             Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed during revert." })),
         )
             .into_response();
+    }
+
+    if let Some(forms) = store
+        .data
+        .as_ref()
+        .and_then(|d| d.get("tournamentForms"))
+        .and_then(|v| v.as_array())
+        .cloned()
+    {
+        let _ = state
+            .cms_state
+            .write_forms_synced(crate::cms::TournamentFormsSnapshot {
+                version: store.version,
+                forms,
+            })
+            .await;
     }
 
     record_admin_action(

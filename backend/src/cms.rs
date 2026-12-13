@@ -406,6 +406,11 @@ pub async fn put_cms(
 
     let version = now_millis().max(prev.version + 1);
     let diff_summary = summarize_cms_changes(&prev_data_snapshot, &data, &prev_trash_snapshot, &trash);
+    let field_diffs = if diff_summary.is_some() {
+        compute_cms_field_diffs(&prev_data_snapshot, &data)
+    } else {
+        Vec::new()
+    };
 
     if diff_summary.is_none() && prev.version > 0 {
         let resp = Json(serde_json::json!({
@@ -494,6 +499,7 @@ pub async fn put_cms(
             summary,
             None,
             Some(serde_json::Value::Object(prev_data_snapshot)),
+            field_diffs,
         )
         .await;
     }
@@ -618,6 +624,160 @@ fn summarize_cms_changes(
     }
     let primary = changed_modules.first().copied().unwrap_or("CMS").to_string();
     Some((primary, details.join(" · ")))
+}
+
+fn compact_val(v: &Value) -> String {
+    match v {
+        Value::Null => "empty".to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => {
+            let t = s.trim();
+            if t.is_empty() {
+                "empty".to_string()
+            } else if t.starts_with("data:image/") {
+                "[Image]".to_string()
+            } else if t.chars().count() > 90 {
+                let truncated: String = t.chars().take(87).collect();
+                format!("{truncated}...")
+            } else {
+                t.to_string()
+            }
+        }
+        Value::Array(arr) => format!("[{} items]", arr.len()),
+        Value::Object(obj) => format!("{{{} fields}}", obj.len()),
+    }
+}
+
+fn item_display_name(obj: &Map<String, Value>, fallback: &str) -> String {
+    for k in ["title", "name", "label", "id"] {
+        if let Some(s) = obj.get(k).and_then(|v| v.as_str()).map(str::trim) {
+            if !s.is_empty() {
+                return if s.chars().count() > 48 {
+                    let t: String = s.chars().take(45).collect();
+                    format!("{t}...")
+                } else {
+                    s.to_string()
+                };
+            }
+        }
+    }
+    fallback.to_string()
+}
+
+fn compute_cms_field_diffs(
+    prev_data: &Map<String, Value>,
+    next_data: &Map<String, Value>,
+) -> Vec<crate::audit::AuditFieldDiff> {
+    let mut diffs = Vec::new();
+    let collections = [
+        ("tournaments", "BDS Tournaments"),
+        ("circuitTournaments", "External Tournaments"),
+        ("notices", "Notices"),
+        ("leadership", "Leadership"),
+        ("leadershipTenures", "Leadership Tenure"),
+        ("resources", "Resources"),
+        ("users", "Users"),
+        ("formFields", "Form Fields"),
+        ("tournamentForms", "Form Builder"),
+    ];
+
+    for (key, label) in collections {
+        let Some(Value::Array(pa)) = prev_data.get(key) else { continue };
+        let Some(Value::Array(na)) = next_data.get(key) else { continue };
+        if pa == na {
+            continue;
+        }
+        for (idx, n_item) in na.iter().enumerate() {
+            if diffs.len() >= 25 {
+                return diffs;
+            }
+            let Some(n_obj) = n_item.as_object() else { continue };
+            let n_id = n_obj.get("id").and_then(|v| v.as_str());
+            let p_match = n_id
+                .and_then(|id| pa.iter().find(|p| p.get("id").and_then(|v| v.as_str()) == Some(id)))
+                .or_else(|| pa.get(idx));
+            let name = item_display_name(n_obj, label);
+
+            match p_match.and_then(|v| v.as_object()) {
+                None => {
+                    diffs.push(crate::audit::AuditFieldDiff {
+                        item: name,
+                        field: label.to_string(),
+                        kind: "added".to_string(),
+                        before: None,
+                        after: Some("Created".to_string()),
+                    });
+                }
+                Some(p_obj) if p_obj != n_obj => {
+                    for (fk, nv) in n_obj {
+                        if diffs.len() >= 25 {
+                            return diffs;
+                        }
+                        if fk == "updatedAt" {
+                            continue;
+                        }
+                        let pv = p_obj.get(fk).unwrap_or(&Value::Null);
+                        if pv != nv {
+                            diffs.push(crate::audit::AuditFieldDiff {
+                                item: name.clone(),
+                                field: fk.clone(),
+                                kind: "updated".to_string(),
+                                before: Some(compact_val(pv)),
+                                after: Some(compact_val(nv)),
+                            });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for p_item in pa {
+            if diffs.len() >= 25 {
+                return diffs;
+            }
+            let Some(p_obj) = p_item.as_object() else { continue };
+            let Some(p_id) = p_obj.get("id").and_then(|v| v.as_str()) else { continue };
+            if !na.iter().any(|n| n.get("id").and_then(|v| v.as_str()) == Some(p_id)) {
+                diffs.push(crate::audit::AuditFieldDiff {
+                    item: item_display_name(p_obj, label),
+                    field: label.to_string(),
+                    kind: "removed".to_string(),
+                    before: Some("Present".to_string()),
+                    after: None,
+                });
+            }
+        }
+    }
+
+    for (key, label) in [
+        ("brand", "Brand Identity"),
+        ("contact", "Contact"),
+        ("socials", "Socials"),
+        ("integrations", "Integrations"),
+    ] {
+        if let (Some(Value::Object(po)), Some(Value::Object(no))) = (prev_data.get(key), next_data.get(key)) {
+            if po != no {
+                for (fk, nv) in no {
+                    if diffs.len() >= 25 {
+                        return diffs;
+                    }
+                    let pv = po.get(fk).unwrap_or(&Value::Null);
+                    if pv != nv {
+                        diffs.push(crate::audit::AuditFieldDiff {
+                            item: label.to_string(),
+                            field: fk.clone(),
+                            kind: "updated".to_string(),
+                            before: Some(compact_val(pv)),
+                            after: Some(compact_val(nv)),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    diffs
 }
 
 fn clean_str(val: Option<&Value>, max_chars: usize) -> String {

@@ -7,6 +7,14 @@ import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
 import { secureFetch } from "@/lib/securityClient";
 import { AdminExpandableSearch, AdminSelect } from "../components/AdminPolish";
 
+export interface AuditFieldDiff {
+  item: string;
+  field: string;
+  kind: "added" | "updated" | "removed";
+  before?: string;
+  after?: string;
+}
+
 export interface AuditHistoryEntry {
   id: string;
   timestamp: number;
@@ -19,6 +27,7 @@ export interface AuditHistoryEntry {
   summary: string;
   targetId?: string;
   ipAddress: string;
+  changes?: AuditFieldDiff[];
   canRevert?: boolean;
   reverted?: boolean;
 }
@@ -152,7 +161,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             staggerMs={110}
           />
           <p className="wp-subtitle">
-            Click any entry to inspect its step-by-step data flow, origin IP, and recorded change.
+            30-day ledger. Click any content update to inspect exact field changes, or revert directly.
           </p>
         </div>
 
@@ -176,41 +185,47 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
         </div>
       )}
 
-      <div className="wp-toolbar">
-        <AdminSelect
-          ariaLabel="Filter by administrator"
-          value={actorFilter}
-          onChange={setActorFilter}
-          options={[
-            { value: "all", label: "All Administrators" },
-            ...actors.map(([email, label]) => ({ value: email, label })),
-          ]}
-        />
+      <div className="p-3 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center gap-2.5 flex-1 min-w-0">
+          <AdminSelect
+            ariaLabel="Filter by administrator"
+            value={actorFilter}
+            onChange={setActorFilter}
+            className="w-full md:w-auto md:min-w-[180px]"
+            options={[
+              { value: "all", label: "All Administrators" },
+              ...actors.map(([email, label]) => ({ value: email, label })),
+            ]}
+          />
 
-        <AdminSelect
-          ariaLabel="Filter by module"
-          value={moduleFilter}
-          onChange={setModuleFilter}
-          options={[
-            { value: "all", label: "All Modules" },
-            ...modules.map((m) => ({ value: m, label: m })),
-          ]}
-        />
+          <AdminSelect
+            ariaLabel="Filter by module"
+            value={moduleFilter}
+            onChange={setModuleFilter}
+            className="w-full md:w-auto md:min-w-[160px]"
+            options={[
+              { value: "all", label: "All Modules" },
+              ...modules.map((m) => ({ value: m, label: m })),
+            ]}
+          />
+        </div>
 
-        <span className="wp-count">
-          {filtered.length} {filtered.length === 1 ? "entry" : "entries"}
-        </span>
+        <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
+          <span className="wp-count">
+            {filtered.length} {filtered.length === 1 ? "entry" : "entries"} · Last 30 days
+          </span>
 
-        <AdminExpandableSearch
-          ariaLabel="Filter change history"
-          value={q}
-          onChange={setQ}
-          options={filtered.map((e) => ({
-            id: e.id,
-            title: e.summary,
-            meta: `${e.actorName} · ${e.module}`,
-          }))}
-        />
+          <AdminExpandableSearch
+            ariaLabel="Filter change history"
+            value={q}
+            onChange={setQ}
+            options={filtered.map((e) => ({
+              id: e.id,
+              title: e.summary,
+              meta: `${e.actorName} · ${e.module}`,
+            }))}
+          />
+        </div>
       </div>
 
       <table className="wp-table">
@@ -221,6 +236,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             <th>Module</th>
             <th>Details</th>
             <th>Timestamp &amp; IP</th>
+            <th>Revert</th>
           </tr>
         </thead>
         <tbody>
@@ -231,7 +247,8 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
               .slice(0, 2)
               .map((p) => p[0]?.toUpperCase() || "")
               .join("");
-            const isExpanded = expandedId === entry.id;
+            const hasDiffs = Array.isArray(entry.changes) && entry.changes.length > 0;
+            const isExpanded = hasDiffs && expandedId === entry.id;
             const formattedTime = new Date(entry.timestamp).toLocaleString("en-GB", {
               day: "2-digit",
               month: "short",
@@ -244,17 +261,21 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             return (
               <React.Fragment key={entry.id}>
                 <tr
-                  onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    if (hasDiffs) setExpandedId(isExpanded ? null : entry.id);
+                  }}
+                  style={{ cursor: hasDiffs ? "pointer" : "default" }}
                   className={isExpanded ? "bg-[var(--wp-blue-soft)]" : ""}
                 >
                   <td data-label="User">
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <ChevronRight
-                        className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 text-[var(--wp-muted)] ${
-                          isExpanded ? "rotate-90 text-[var(--wp-blue)]" : ""
-                        }`}
-                      />
+                      {hasDiffs && (
+                        <ChevronRight
+                          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 text-[var(--wp-muted)] ${
+                            isExpanded ? "rotate-90 text-[var(--wp-blue)]" : ""
+                          }`}
+                        />
+                      )}
                       {avatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -304,59 +325,72 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
                       IP: {entry.ipAddress}
                     </div>
                   </td>
+                  <td data-label="Revert">
+                    {isSuperAdmin && entry.canRevert ? (
+                      <button
+                        type="button"
+                        className="wp-btn wp-btn-primary !py-1.5 !px-3 text-xs"
+                        disabled={revertingId === entry.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleRevert(entry);
+                        }}
+                      >
+                        <RotateCcw className={`w-3.5 h-3.5 ${revertingId === entry.id ? "animate-spin" : ""}`} />
+                        <span>{revertingId === entry.id ? "Reverting..." : "Revert"}</span>
+                      </button>
+                    ) : entry.reverted ? (
+                      <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full bg-amber-500/15">
+                        Reverted
+                      </span>
+                    ) : (
+                      <span className="text-xs text-[var(--wp-muted)]" title="No revert snapshot for this event">
+                        —
+                      </span>
+                    )}
+                  </td>
                 </tr>
 
-                {isExpanded && (
+                {isExpanded && entry.changes && entry.changes.length > 0 && (
                   <tr>
-                    <td colSpan={5} style={{ padding: "14px 16px", background: "var(--wp-surface)" }}>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 text-xs">
-                          <div>
-                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Operation</div>
-                            <div className="font-semibold text-[var(--wp-text)] mt-0.5">
-                              {entry.action} · {entry.module}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Performed By</div>
-                            <div className="font-semibold text-[var(--wp-text)] mt-0.5">
-                              {entry.actorName} ({entry.actorRole})
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Origin IP &amp; Time</div>
-                            <div className="font-mono text-[var(--wp-text)] mt-0.5">
-                              {entry.ipAddress} · {formattedTime}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] uppercase font-bold text-[var(--wp-muted)]">Summary</div>
-                            <div className="text-[var(--wp-text)] mt-0.5">{entry.summary}</div>
-                          </div>
-                        </div>
-
-                        {isSuperAdmin && (
-                          <div className="shrink-0 flex items-center gap-2">
-                            {entry.canRevert ? (
-                              <button
-                                type="button"
-                                className="wp-btn wp-btn-primary"
-                                disabled={revertingId === entry.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleRevert(entry);
-                                }}
+                    <td colSpan={6} style={{ padding: "12px 16px", background: "var(--wp-surface)" }}>
+                      <div className="space-y-2">
+                        {entry.changes.map((diff, idx) => (
+                          <div
+                            key={`${diff.item}-${diff.field}-${idx}`}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 p-2.5 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-card)] text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                                  diff.kind === "added"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : diff.kind === "removed"
+                                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                    : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+                                }`}
                               >
-                                <RotateCcw className={`w-3.5 h-3.5 ${revertingId === entry.id ? "animate-spin" : ""}`} />
-                                <span>{revertingId === entry.id ? "Reverting..." : "Revert Change"}</span>
-                              </button>
-                            ) : entry.reverted ? (
-                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full bg-amber-500/10">
-                                Reverted
+                                {diff.kind}
                               </span>
-                            ) : null}
+                              <span className="font-semibold text-[var(--wp-text)] truncate">{diff.item}</span>
+                              <span className="text-[var(--wp-muted)] shrink-0">· {diff.field}</span>
+                            </div>
+
+                            <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--wp-text-2)] flex-wrap">
+                              {diff.before && (
+                                <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-300 line-through">
+                                  {diff.before}
+                                </span>
+                              )}
+                              {diff.before && diff.after && <span className="text-[var(--wp-muted)]">→</span>}
+                              {diff.after && (
+                                <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
+                                  {diff.after}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        )}
+                        ))}
                       </div>
                     </td>
                   </tr>
@@ -366,7 +400,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
           })}
           {!loading && filtered.length === 0 && (
             <tr>
-              <td colSpan={5} className="wp-empty">
+              <td colSpan={6} className="wp-empty">
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                   <History className="w-4 h-4" strokeWidth={1.75} />
                   <span>
