@@ -698,6 +698,12 @@ mod tests {
         assert!(crate::supabase_sync::is_synced_file("auth-users.json"));
         assert!(crate::supabase_sync::is_synced_file("registrations.json"));
         assert!(!crate::supabase_sync::is_synced_file("random-secret.txt"));
+        assert_eq!(
+            crate::supabase_sync::sanitize_env_value(" \"https://abc.supabase.co\"\r\n "),
+            "https://abc.supabase.co"
+        );
+        assert!(!crate::supabase_sync::should_send_bearer_header("sb_secret_abc123"));
+        assert!(crate::supabase_sync::should_send_bearer_header("eyJhbGciOiJIUzI1NiJ9"));
         // Safe no-op when background worker isn't started
         crate::supabase_sync::enqueue_sync(std::path::Path::new("cms-content.json"), b"{}");
         crate::supabase_sync::flush_pending().await;

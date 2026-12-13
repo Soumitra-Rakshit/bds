@@ -41,27 +41,76 @@ pub fn is_synced_file(name: &str) -> bool {
     SYNCED_FILES.contains(&name)
 }
 
+pub fn sanitize_env_value(raw: &str) -> String {
+    let mut s = raw.replace(['\r', '\n'], "").trim().to_string();
+    if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
+        if s.len() >= 2 {
+            s = s[1..s.len() - 1].trim().to_string();
+        }
+    }
+    s
+}
+
+pub fn should_send_bearer_header(key: &str) -> bool {
+    !key.starts_with("sb_secret_")
+}
+
 fn non_empty_env(key: &str) -> Option<String> {
     std::env::var(key)
         .ok()
-        .map(|s| s.trim().to_string())
+        .map(|s| sanitize_env_value(&s))
         .filter(|s| !s.is_empty())
 }
 
 fn load_config() -> Option<SupabaseConfig> {
-    let url = non_empty_env("SUPABASE_URL").or_else(|| non_empty_env("NEXT_PUBLIC_SUPABASE_URL"))?;
-    if !url.starts_with("http") || url.contains("your-project.supabase.co") {
+    let raw_url = non_empty_env("SUPABASE_URL").or_else(|| non_empty_env("NEXT_PUBLIC_SUPABASE_URL"))?;
+    if raw_url.contains("your-project.supabase.co") {
         return None;
     }
+    let parsed = match url::Url::parse(&raw_url) {
+        Ok(u) if u.scheme() == "http" || u.scheme() == "https" => u,
+        Ok(_) => {
+            tracing::warn!("[Supabase] SUPABASE_URL must start with https:// or http://");
+            return None;
+        }
+        Err(e) => {
+            tracing::warn!("[Supabase] Invalid SUPABASE_URL ({e})");
+            return None;
+        }
+    };
+    let Some(host) = parsed.host_str() else {
+        tracing::warn!("[Supabase] SUPABASE_URL is missing a host");
+        return None;
+    };
+    let normalized_url = match parsed.port() {
+        Some(port) => format!("{}://{host}:{port}", parsed.scheme()),
+        None => format!("{}://{host}", parsed.scheme()),
+    };
+
     let service_key =
         non_empty_env("SUPABASE_SERVICE_ROLE_KEY").or_else(|| non_empty_env("SUPABASE_SECRET_KEY"))?;
     if service_key.ends_with("...") {
         return None;
     }
+    if !service_key.chars().all(|c| c.is_ascii_graphic()) {
+        tracing::warn!(
+            "[Supabase] SUPABASE_SERVICE_ROLE_KEY contains invalid characters — copy the revealed key, not masked bullets."
+        );
+        return None;
+    }
     Some(SupabaseConfig {
-        url: url.trim_end_matches('/').to_string(),
+        url: normalized_url,
         service_key,
     })
+}
+
+fn apply_auth(req: reqwest::RequestBuilder, cfg: &SupabaseConfig) -> reqwest::RequestBuilder {
+    let req = req.header("apikey", &cfg.service_key);
+    if should_send_bearer_header(&cfg.service_key) {
+        req.header("Authorization", format!("Bearer {}", cfg.service_key))
+    } else {
+        req
+    }
 }
 
 pub fn is_configured() -> bool {
@@ -94,10 +143,7 @@ async fn upsert_key_value(
     });
 
     for attempt in 0..2 {
-        let res = client
-            .post(&endpoint)
-            .header("apikey", &cfg.service_key)
-            .header("Authorization", format!("Bearer {}", cfg.service_key))
+        let res = apply_auth(client.post(&endpoint), cfg)
             .header("Prefer", "resolution=merge-duplicates,return=minimal")
             .json(&payload)
             .send()
@@ -129,10 +175,7 @@ async fn upsert_key_value(
 
 async fn ensure_storage_bucket(client: &reqwest::Client, cfg: &SupabaseConfig) {
     let endpoint = format!("{}/storage/v1/bucket", cfg.url);
-    let res = client
-        .post(&endpoint)
-        .header("apikey", &cfg.service_key)
-        .header("Authorization", format!("Bearer {}", cfg.service_key))
+    let res = apply_auth(client.post(&endpoint), cfg)
         .json(&json!({
             "id": STORAGE_BUCKET,
             "name": STORAGE_BUCKET,
@@ -171,13 +214,7 @@ pub async fn init_and_hydrate(data_dir: &Path) {
     let endpoint = format!("{}/rest/v1/bds_backend_store?select=key,value", cfg.url);
     let mut remote_keys = HashSet::new();
 
-    match client
-        .get(&endpoint)
-        .header("apikey", &cfg.service_key)
-        .header("Authorization", format!("Bearer {}", cfg.service_key))
-        .send()
-        .await
-    {
+    match apply_auth(client.get(&endpoint), &cfg).send().await {
         Ok(res) if res.status().is_success() => {
             CONNECTED.store(true, Ordering::Relaxed);
             if let Ok(rows) = res.json::<Vec<StoreRow>>().await {
@@ -315,10 +352,7 @@ pub async fn upload_asset_to_storage(
         cfg.url, STORAGE_BUCKET, object_path
     );
 
-    let res = http_client
-        .post(&endpoint)
-        .header("apikey", &cfg.service_key)
-        .header("Authorization", format!("Bearer {}", cfg.service_key))
+    let res = apply_auth(http_client.post(&endpoint), &cfg)
         .header("x-upsert", "true")
         .header("Content-Type", mime_type)
         .body(bytes.to_vec())
