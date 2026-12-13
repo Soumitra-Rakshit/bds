@@ -94,7 +94,7 @@ html.dark body:has(#bds-admin-portal-wrapper) {
   background: var(--wp-canvas);
   color: var(--wp-text);
   font-family: var(--font-inter), 'Inter', var(--font-kalpurush), var(--font-noto-bengali), sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -116,6 +116,7 @@ html.dark body:has(#bds-admin-portal-wrapper) {
   .wpa {
     --wpa-pad-x: 36px;
     --wpa-pad-y: 28px;
+    font-size: 14px;
   }
 }
 
@@ -1703,7 +1704,7 @@ html.dark .wpa-drawer-close {
   left: 12px;
   right: 12px;
 }
-.wpa-drawer .wpa-nav { min-height: 44px; font-size: 13.5px; padding: 9px 12px; }
+.wpa-drawer .wpa-nav { min-height: 44px; font-size: 14.5px; padding: 9px 12px; }
 .wpa-drawer .wpa-nav[aria-current="page"] {
   touch-action: none;
   cursor: grab;
@@ -2107,7 +2108,7 @@ html.dark .wpa .wpa-modal-backdrop {
 }
 .wpa .wp-h1 {
   font-family: var(--font-lora), 'Lora', Georgia, serif;
-  font-size: clamp(20px, 2.2vw, 24px);
+  font-size: clamp(23px, 2.6vw, 30px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -2115,9 +2116,14 @@ html.dark .wpa .wpa-modal-backdrop {
   color: var(--wp-text);
 }
 .wpa .wp-subtitle {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--wp-muted);
   margin: 3px 0 0;
+}
+@media (min-width: 1024px) {
+  .wpa .wp-subtitle {
+    font-size: 14px;
+  }
 }
 
 /* Buttons with Frontend Left-to-Right Shine Glaze & Tactile Tap Scale */
@@ -2128,9 +2134,9 @@ html.dark .wpa .wpa-modal-backdrop {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12.5px;
+  min-height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--wp-text);
@@ -2556,21 +2562,56 @@ html.dark .wpa .wp-views.is-pill > li.wpa-views-glider {
   transition: color 160ms ease, transform 160ms ease;
 }
 .wpa .wp-views.is-pill button {
-  padding: 5px 11px;
-  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  min-height: 32px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: 13px;
+}
+.wpa .wp-views.is-pill button.is-current,
+.wpa .wp-views.is-pill button.is-drag-target {
+  padding: 6px 13px;
+}
+.wpa .wp-views-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.wpa .wp-views-text {
+  display: inline-flex;
+  align-items: center;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    margin-left 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wpa .wp-views.is-pill button.is-current .wp-views-text,
+.wpa .wp-views.is-pill button.is-drag-target .wp-views-text {
+  max-width: 240px;
+  opacity: 1;
+  margin-left: 6px;
 }
 @media (max-width: 639px) {
   .wpa .wp-btn {
-    min-height: 30px;
-    padding: 0 10px;
-    font-size: 12px;
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
   .wpa .wp-views.is-pill button {
-    padding: 4px 9px;
-    min-height: 27px;
-    font-size: 11.5px;
+    padding: 5px 9px;
+    min-height: 30px;
+    font-size: 12.5px;
+  }
+  .wpa .wp-views.is-pill button.is-current,
+  .wpa .wp-views.is-pill button.is-drag-target {
+    padding: 5px 12px;
   }
 }
 .wpa .wp-views button:hover { color: var(--wp-text); }
@@ -2597,7 +2638,7 @@ html.dark .wpa .wp-views.is-pill button.is-current {
     width: 100%;
   }
 }
-.wpa .wp-count { color: var(--wp-muted); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wpa .wp-count { color: var(--wp-muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Liquid-Glass List Table */
 .wpa .wp-table {

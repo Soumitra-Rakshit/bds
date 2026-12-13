@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, CheckCircle2, ChevronDown, Moon, Search, Sun, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock, FileEdit, FileSpreadsheet, Layers, LayoutGrid, Lock, Moon, Search, Sun, Trash2, X } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect =
@@ -512,6 +512,20 @@ export function AdminMainScroller({
  * Animated segmented views / filter bar with elastic liquid water-droplet morphing glider.
  * Stretches horizontally mid-glide like a moving water drop ("water chewing" stretch & snap).
  */
+function getViewIcon(id: string, label: string) {
+  const key = `${id} ${label}`.toLowerCase();
+  if (key.includes("trash")) return Trash2;
+  if (key.includes("sheet") || id === "default") return FileSpreadsheet;
+  if (key.includes("draft")) return FileEdit;
+  if (key.includes("schedul") || key.includes("pending")) return Clock;
+  if (key.includes("closed") || key.includes("archiv")) return Lock;
+  if (key.includes("open") || key.includes("publish") || key.includes("approv") || key.includes("verif")) {
+    return CheckCircle2;
+  }
+  if (id === "all" || id === "active") return LayoutGrid;
+  return Layers;
+}
+
 export function AdminViewsBar({
   views,
   current,
@@ -737,12 +751,16 @@ export function AdminViewsBar({
       {views.map((v) => {
         const isCurrent = current === v.id;
         const isDragTarget = isDragging && previewId === v.id;
+        const Icon = getViewIcon(v.id, v.label);
+        const accessibleLabel = v.count !== undefined ? `${v.label} (${v.count})` : v.label;
         return (
           <li key={v.id} role="presentation">
             <button
               type="button"
               role="tab"
               aria-selected={isCurrent}
+              aria-label={accessibleLabel}
+              title={accessibleLabel}
               data-current={isCurrent ? "true" : "false"}
               className={`${isCurrent ? "is-current" : ""} ${isDragTarget ? "is-drag-target" : ""}`}
               onClick={(e) => {
@@ -759,9 +777,23 @@ export function AdminViewsBar({
                 onChange(v.id);
               }}
             >
-              <span>{v.label}</span>
-              {v.count !== undefined && (
-                <span className="wp-views-count"> ({v.count})</span>
+              {variant === "pill" ? (
+                <>
+                  <Icon className="wp-views-icon" strokeWidth={1.85} aria-hidden="true" />
+                  <span className="wp-views-text">
+                    <span>{v.label}</span>
+                    {v.count !== undefined && (
+                      <span className="wp-views-count"> ({v.count})</span>
+                    )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>{v.label}</span>
+                  {v.count !== undefined && (
+                    <span className="wp-views-count"> ({v.count})</span>
+                  )}
+                </>
               )}
             </button>
           </li>

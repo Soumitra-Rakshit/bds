@@ -440,7 +440,7 @@ export default function MobileBottomDock({
                   <Icon active={isActive} className="w-[18px] h-[18px] mb-0.5" />
                 </div>
                 <span
-                  className={`text-[10px] tracking-tight leading-none whitespace-nowrap transition-opacity duration-200 ${
+                  className={`text-[11px] tracking-tight leading-none whitespace-nowrap transition-opacity duration-200 ${
                     isActive ? "font-semibold opacity-100" : "font-medium opacity-80"
                   }`}
                 >

@@ -482,10 +482,10 @@ function Header() {
               <BDSBrandLogo className="h-9 lg:h-11 w-auto aspect-[565/728]" size={52} priority />
             </div>
             <div className="flex flex-col justify-center min-w-0">
-              <div className="font-bold text-[12px] lg:text-[14.5px] xl:text-[15px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
+              <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
                 <span>{brand.name}</span>
               </div>
-              <div className="text-[10.5px] lg:text-[11.5px] xl:text-[12px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
+              <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
                 {brand.sloganBn}
               </div>
             </div>
@@ -499,7 +499,7 @@ function Header() {
               onPointerUp={handleNavPointerUpOrCancel}
               onPointerCancel={handleNavPointerUpOrCancel}
               onDragStart={(e) => e.preventDefault()}
-              className={`desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[13.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-[#091224]/65 border border-slate-900/[0.06] dark:border-[#96CCDE]/12 select-none cursor-grab active:cursor-grabbing ${
+              className={`desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[14px] xl:text-[14.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-[#091224]/65 border border-slate-900/[0.06] dark:border-[#96CCDE]/12 select-none cursor-grab active:cursor-grabbing ${
                 isDraggingNav ? "is-dragging" : ""
               }`}
             >
