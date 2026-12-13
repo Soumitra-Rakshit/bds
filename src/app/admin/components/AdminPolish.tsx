@@ -390,9 +390,12 @@ export function AdminMainScroller({
       return result;
     };
 
+    const getScrollY = () =>
+      Math.max(container.scrollTop, window.scrollY || document.documentElement.scrollTop || 0);
+
     const updateHeaderDepth = () => {
       scrollSyncRaf = 0;
-      const y = container.scrollTop;
+      const y = getScrollY();
       const t = Math.max(0, Math.min(1, y / 56));
       const eased = (t * t * (3 - 2 * t)).toFixed(3);
       if (eased !== lastProgress) {
@@ -479,10 +482,12 @@ export function AdminMainScroller({
     updateHeaderDepth();
     container.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
       container.removeEventListener("wheel", onWheel);
       container.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (scrollSyncRaf) cancelAnimationFrame(scrollSyncRaf);
     };
@@ -490,9 +495,9 @@ export function AdminMainScroller({
 
   const scrollToTop = () => {
     const el = scrollRef.current;
-    if (!el) return;
     haptics.light();
-    el.scrollTo({ top: 0, behavior: "smooth" });
+    if (el) el.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (

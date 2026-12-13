@@ -321,9 +321,11 @@ export default function PreRegFormBuilder({
                     type="button"
                     title={c.label}
                     onClick={() => updateConfig({ accentColor: c.value })}
+                    className="!min-h-0 shrink-0"
                     style={{
                       width: "22px",
                       height: "22px",
+                      minHeight: "22px",
                       borderRadius: "999px",
                       background: c.value,
                       border: accentColor === c.value ? "2px solid var(--wp-text, #15171A)" : "2px solid transparent",

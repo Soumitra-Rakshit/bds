@@ -1930,6 +1930,16 @@ export default function AdminPage() {
         <div className="absolute inset-0 bg-grainy-noise opacity-25 dark:opacity-15" />
       </div>
 
+      {/* Smooth Wide Top-Edge Scroll Blend (Mobile & Tablet) */}
+      <div
+        ref={headerRef as React.RefObject<HTMLDivElement>}
+        aria-hidden="true"
+        className="wpa-top-blend"
+      >
+        <div className="wpa-top-blend-blur" />
+        <div className="wpa-top-blend-veil" />
+      </div>
+
       {/* Minimal Floating Top Controls (No Header Bar — Sidebar Toggle on Mobile/Tablet, Logout on Right) */}
       <div className="wpa-top-actions">
         <button

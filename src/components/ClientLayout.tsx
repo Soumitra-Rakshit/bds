@@ -196,7 +196,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       >
         <PerformanceGuard />
         <HapticsListener />
-        {children}
+        <PullToRefresh>{children}</PullToRefresh>
       </div>
     );
   }

@@ -211,14 +211,79 @@ html.dark .wpa-ambient-glow-2 {
 /* ========================================================================== */
 /* Minimal Floating Top Controls (No Header Bar — Mobile/Tablet & PC)         */
 /* ========================================================================== */
+.wpa-top-blend {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(108px + env(safe-area-inset-top, 0px));
+  z-index: 35;
+  pointer-events: none;
+  --wpa-scroll-p: 0;
+}
+.wpa-top-blend-blur {
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.92) 22%,
+    rgba(0, 0, 0, 0.54) 50%,
+    rgba(0, 0, 0, 0.16) 76%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    rgba(0, 0, 0, 0.92) 22%,
+    rgba(0, 0, 0, 0.54) 50%,
+    rgba(0, 0, 0, 0.16) 76%,
+    transparent 100%
+  );
+  opacity: var(--wpa-scroll-p, 0);
+  transform: translateZ(0);
+}
+.wpa-top-blend-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(244, 247, 251, 0.94) 0%,
+    rgba(244, 247, 251, 0.72) 28%,
+    rgba(244, 247, 251, 0.32) 58%,
+    rgba(244, 247, 251, 0.08) 82%,
+    transparent 100%
+  );
+  opacity: var(--wpa-scroll-p, 0);
+}
+html.dark .wpa-top-blend-veil {
+  background: linear-gradient(
+    to bottom,
+    rgba(9, 9, 11, 0.94) 0%,
+    rgba(9, 9, 11, 0.72) 28%,
+    rgba(9, 9, 11, 0.32) 58%,
+    rgba(9, 9, 11, 0.08) 82%,
+    transparent 100%
+  );
+}
+@media (min-width: 1024px) {
+  .wpa-top-blend {
+    display: none;
+  }
+}
+
 .wpa-top-actions {
-  position: relative;
-  flex: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px 0;
+  padding: max(10px, env(safe-area-inset-top, 10px)) 14px 10px;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -262,6 +327,7 @@ html.dark .wpa-float-logout {
   .wpa-top-actions {
     position: fixed;
     top: 14px;
+    left: auto;
     right: 20px;
     padding: 0;
     justify-content: flex-end;
@@ -294,67 +360,7 @@ html.dark .wpa-float-logout {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 248, 255, 0.84) 100%);
   box-shadow: 0 14px 36px -10px rgba(11, 37, 69, 0.18), inset 0 1.5px 2px rgba(255, 255, 255, 1);
 }
-html.dark /* ========================================================================== */
-/* Minimal Floating Top Controls (No Header Bar — Mobile/Tablet & PC)         */
-/* ========================================================================== */
-.wpa-top-actions {
-  position: relative;
-  flex: none;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  pointer-events: none;
-}
-.wpa-top-actions > button {
-  pointer-events: auto;
-}
-.wpa-float-logout {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--wp-line);
-  box-shadow: 0 6px 18px -6px rgba(11, 37, 69, 0.14);
-  color: var(--wp-text);
-  cursor: pointer;
-  flex-shrink: 0;
-  touch-action: manipulation;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, background-color 140ms ease;
-}
-.wpa-float-logout:hover { background: var(--wp-surface-hover); }
-.wpa-float-logout:active { transform: scale(0.94); }
-html.dark .wpa-float-logout {
-  background: rgba(24, 24, 28, 0.90);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.65);
-}
-@media (max-width: 1023px) {
-  .wpa-float-logout.is-hidden {
-    transform: translate3d(32px, 0, 0) scale(0.88);
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-@media (min-width: 1024px) {
-  .wpa-top-actions {
-    position: fixed;
-    top: 14px;
-    right: 20px;
-    padding: 0;
-    justify-content: flex-end;
-  }
-}
-
-.wpa-bar {
+html.dark .wpa-bar {
   background: linear-gradient(135deg, rgba(24, 24, 28, 0.80) 0%, rgba(14, 14, 17, 0.76) 100%);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.72), inset 0 1px 1.5px rgba(255, 255, 255, 0.10);
@@ -408,67 +414,7 @@ html.dark .wpa-bar[data-scrolled="true"] {
   }
 }
 @media (min-width: 1024px) {
-  /* ========================================================================== */
-/* Minimal Floating Top Controls (No Header Bar — Mobile/Tablet & PC)         */
-/* ========================================================================== */
-.wpa-top-actions {
-  position: relative;
-  flex: none;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  pointer-events: none;
-}
-.wpa-top-actions > button {
-  pointer-events: auto;
-}
-.wpa-float-logout {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--wp-line);
-  box-shadow: 0 6px 18px -6px rgba(11, 37, 69, 0.14);
-  color: var(--wp-text);
-  cursor: pointer;
-  flex-shrink: 0;
-  touch-action: manipulation;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, background-color 140ms ease;
-}
-.wpa-float-logout:hover { background: var(--wp-surface-hover); }
-.wpa-float-logout:active { transform: scale(0.94); }
-html.dark .wpa-float-logout {
-  background: rgba(24, 24, 28, 0.90);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.65);
-}
-@media (max-width: 1023px) {
-  .wpa-float-logout.is-hidden {
-    transform: translate3d(32px, 0, 0) scale(0.88);
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-@media (min-width: 1024px) {
-  .wpa-top-actions {
-    position: fixed;
-    top: 14px;
-    right: 20px;
-    padding: 0;
-    justify-content: flex-end;
-  }
-}
-
-.wpa-bar { gap: 8px; padding: 0 22px; margin: 14px 24px 6px; }
+  .wpa-bar { gap: 8px; padding: 0 22px; margin: 14px 24px 6px; }
 }
 
 .wpa-bar-item {
@@ -1752,8 +1698,23 @@ body:has(#bds-admin-portal) main.wpa-main {
   background: var(--wp-bg);
 }
 @media (max-width: 1023px) {
+  .wpa {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .wpa-ambient {
+    position: fixed;
+  }
+  .wpa-body {
+    display: block;
+    flex: none;
+  }
   body:has(#bds-admin-portal) main.wpa-main {
-    padding-top: 6px !important;
+    overflow-y: visible;
+    overflow-x: clip;
+    overscroll-behavior-y: auto;
+    padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
     transition: filter 300ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .wpa.is-drawer-open main.wpa-main {
