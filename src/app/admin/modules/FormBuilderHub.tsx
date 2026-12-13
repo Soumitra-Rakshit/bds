@@ -13,6 +13,8 @@ import {
   Globe,
   FileEdit,
   Link2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import PreRegisterModal from "@/components/PreRegisterModal";
@@ -101,6 +103,9 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const [search, setSearch] = useState("");
   const [previewDoc, setPreviewDoc] = useState<TournamentFormDocument | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [stackIdx, setStackIdx] = useState(0);
+  const stackTouchRef = React.useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
+  const stackTemplates = useMemo(() => TEMPLATE_CARDS.filter((t) => !t.isBlank), []);
 
   const editingForm = useMemo(
     () => cms.tournamentForms.find((f) => f.id === editingId) || null,
@@ -403,14 +408,180 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
       </div>
 
       {/* Google Forms-Style Template Gallery */}
-      <section className="p-4 sm:p-6 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-surface)] space-y-4">
+      <section className="p-4 sm:p-5 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-surface)] space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wp-muted)]">
             Start a new form
           </h2>
+          <button
+            type="button"
+            onClick={() => handleCreateFromTemplate(TEMPLATE_CARDS[0])}
+            className="wp-btn wp-btn-shader lg:hidden"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Blank Form</span>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        {/* Mobile & Tablet: Interactive 3-Card Stack for Templates */}
+        <div className="lg:hidden space-y-3">
+          <div
+            className="relative h-[206px] w-full max-w-[360px] mx-auto select-none"
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) stackTouchRef.current = { x: t.clientX, y: t.clientY, active: true };
+            }}
+            onTouchEnd={(e) => {
+              if (!stackTouchRef.current.active) return;
+              stackTouchRef.current.active = false;
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - stackTouchRef.current.x;
+              const dy = t.clientY - stackTouchRef.current.y;
+              if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+                setStackIdx((prev) =>
+                  dx < 0
+                    ? (prev + 1) % stackTemplates.length
+                    : (prev - 1 + stackTemplates.length) % stackTemplates.length
+                );
+              }
+            }}
+          >
+            {stackTemplates.map((tpl, i) => {
+              const offset = (i - stackIdx + stackTemplates.length) % stackTemplates.length;
+              const isTop = offset === 0;
+              return (
+                <div
+                  key={tpl.id}
+                  onClick={() => {
+                    if (isTop) {
+                      handleCreateFromTemplate(tpl);
+                    } else {
+                      setStackIdx(i);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={isTop ? 0 : -1}
+                  style={{
+                    zIndex: stackTemplates.length - offset,
+                    transform: `translate3d(0, ${offset * 10}px, 0) scale(${1 - offset * 0.045})`,
+                    opacity: offset > 2 ? 0 : 1 - offset * 0.14,
+                  }}
+                  className="absolute inset-x-0 top-0 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] shadow-md overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col justify-between"
+                >
+                  <div
+                    className="h-28 p-2.5 flex flex-col justify-between relative bg-slate-50/70 dark:bg-slate-900/40"
+                    style={{ borderTop: `4px solid ${tpl.accent}` }}
+                  >
+                    <div className="h-full w-full rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)] p-2 flex flex-col justify-between overflow-hidden shadow-2xs">
+                      <div className="text-[9px] font-bold truncate" style={{ color: tpl.accent }}>
+                        {tpl.title}
+                      </div>
+                      {tpl.kind === "pre_registration" && (
+                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Name</div>
+                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] flex items-center justify-between">
+                            <span>Category / Division</span>
+                            <span>▾</span>
+                          </div>
+                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Team Leader</div>
+                        </div>
+                      )}
+                      {tpl.kind === "slot_confirmation" && (
+                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Reference Code</div>
+                          <div className="flex items-center gap-2 px-0.5">
+                            <span>● bKash</span>
+                            <span>○ Nagad</span>
+                          </div>
+                          <div className="px-1.5 py-0.5 rounded border border-dashed border-[var(--wp-line)] text-center truncate">
+                            Upload Receipt
+                          </div>
+                        </div>
+                      )}
+                      {tpl.kind === "adjudicator" && (
+                        <div className="space-y-1 text-[8px] text-[var(--wp-muted)]">
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span>● Core</span>
+                            <span>○ Deputy Core</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span>○ Invited</span>
+                            <span>○ Independent</span>
+                          </div>
+                          <div className="px-1.5 py-0.5 rounded border border-[var(--wp-line)] truncate">Full Name (for Tab)</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="p-3 border-t border-[var(--wp-line)] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--wp-text)] truncate">{tpl.title}</div>
+                      <div className="text-[11px] text-[var(--wp-muted)] truncate mt-0.5">{tpl.subtitle}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="wp-btn shrink-0"
+                      style={{ padding: "4px 8px", fontSize: "11px" }}
+                      title={`Preview ${tpl.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const nowIso = new Date().toISOString();
+                        setPreviewDoc({
+                          id: tpl.id,
+                          name: tpl.title,
+                          kind: tpl.kind,
+                          status: "draft",
+                          config: tpl.build(),
+                          createdAt: nowIso,
+                          updatedAt: nowIso,
+                        });
+                      }}
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>Preview</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setStackIdx((prev) => (prev - 1 + stackTemplates.length) % stackTemplates.length)}
+              className="wp-btn"
+              aria-label="Previous template"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <div className="flex items-center gap-1.5">
+              {stackTemplates.map((tpl, i) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => setStackIdx(i)}
+                  aria-label={`Select ${tpl.title}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    i === stackIdx ? "w-5 bg-[var(--wp-blue)]" : "w-1.5 bg-[var(--wp-line-strong)]"
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStackIdx((prev) => (prev + 1) % stackTemplates.length)}
+              className="wp-btn"
+              aria-label="Next template"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop: 4-Column Template Grid */}
+        <div className="hidden lg:grid lg:grid-cols-4 gap-4 sm:gap-5">
           {TEMPLATE_CARDS.map((tpl) => (
             <div
               key={tpl.id}

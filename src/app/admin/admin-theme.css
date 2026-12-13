@@ -1660,9 +1660,9 @@ html.dark .wpa-drawer {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--wp-line);
   background: var(--wp-surface);
 }
@@ -2027,12 +2027,22 @@ body:has(#bds-admin-portal) main.wpa-main {
 .wpa [class*="overflow-x-"] { -webkit-overflow-scrolling: touch; }
 
 /* Frosted Modals */
+.wpa .wpa-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.30);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+html.dark .wpa .wpa-modal-backdrop {
+  background: rgba(0, 0, 0, 0.52);
+}
 .wpa .fixed.inset-0[class*="bg-black"] {
   background-color: rgba(11, 23, 46, 0.45) !important;
   backdrop-filter: blur(10px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(10px) saturate(160%) !important;
 }
-.wpa .fixed.inset-0 > div:not(.fixed) {
+.wpa .fixed.inset-0 > div:not(.fixed):not(.wpa-modal-backdrop):not(.absolute) {
   max-height: 92dvh;
   background: var(--wp-card-solid) !important;
   box-shadow: var(--wp-shadow-modal) !important;
@@ -2044,7 +2054,7 @@ body:has(#bds-admin-portal) main.wpa-main {
 }
 @media (max-width: 639px) {
   .wpa .fixed.inset-0 { padding: 10px !important; }
-  .wpa .fixed.inset-0 > div:not(.fixed) {
+  .wpa .fixed.inset-0 > div:not(.fixed):not(.wpa-modal-backdrop):not(.absolute) {
     max-height: 94dvh;
     border-radius: 16px !important;
     padding: 16px !important;
@@ -2067,9 +2077,9 @@ body:has(#bds-admin-portal) main.wpa-main {
   max-width: 1280px;
   margin-inline: auto;
 }
-.wpa .wp-wrap > * + * { margin-top: 20px; }
+.wpa .wp-wrap > * + * { margin-top: 16px; }
 @media (min-width: 768px) {
-  .wpa .wp-wrap > * + * { margin-top: 24px; }
+  .wpa .wp-wrap > * + * { margin-top: 22px; }
 }
 .wpa .wp-head {
   display: flex;
@@ -2100,10 +2110,10 @@ body:has(#bds-admin-portal) main.wpa-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--wp-text);
@@ -2424,7 +2434,8 @@ html.dark .wpa-btn-shader:hover::after {
   flex-wrap: wrap;
   gap: 4px;
   list-style: none;
-  margin: 0;
+  margin-inline: 0;
+  margin-bottom: 0;
   padding: 0;
   border-bottom: 1px solid var(--wp-line);
 }
@@ -2432,7 +2443,8 @@ html.dark .wpa-btn-shader:hover::after {
   display: inline-flex;
   flex-wrap: nowrap;
   max-width: 100%;
-  padding: 4px;
+  box-sizing: border-box;
+  padding: 3px;
   border-bottom: 0;
   border-radius: 9999px;
   background: var(--wp-surface);
@@ -2527,10 +2539,22 @@ html.dark .wpa .wp-views.is-pill > li.wpa-views-glider {
   transition: color 160ms ease, transform 160ms ease;
 }
 .wpa .wp-views.is-pill button {
-  padding: 6px 13px;
-  min-height: 32px;
+  padding: 5px 11px;
+  min-height: 29px;
   border-radius: 9999px;
-  font-size: 12.5px;
+  font-size: 12px;
+}
+@media (max-width: 639px) {
+  .wpa .wp-btn {
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .wpa .wp-views.is-pill button {
+    padding: 4px 9px;
+    min-height: 27px;
+    font-size: 11.5px;
+  }
 }
 .wpa .wp-views button:hover { color: var(--wp-text); }
 .wpa .wp-views button.is-current {

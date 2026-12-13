@@ -1940,7 +1940,7 @@ export default function AdminPage() {
           aria-label="Confirm logout"
         >
           <div
-            className="absolute inset-0 bg-slate-950/55 backdrop-blur-md"
+            className="wpa-modal-backdrop"
             onClick={() => setIsLogoutDialogOpen(false)}
           />
           <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
@@ -1992,10 +1992,6 @@ export default function AdminPage() {
           onTouchEnd={handleDrawerTouchEnd}
         >
           <div className="wpa-drawer-head">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
-              <div className="wpa-drawer-sub truncate">{cms.currentUser.name} · {cms.currentUser.role}</div>
-            </div>
             <button
               type="button"
               onClick={() => {
