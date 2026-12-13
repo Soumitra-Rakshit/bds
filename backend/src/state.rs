@@ -56,7 +56,7 @@ impl AppState {
             .build()
             .expect("Failed to initialize reqwest HTTP client");
 
-        let security_state = SecurityState::new();
+        let security_state = SecurityState::new(&data_dir);
         let auth_state = AuthState::new(&data_dir);
         let cms_state = CmsState::new(&data_dir);
         let contact_state = ContactState::new(&data_dir);
@@ -82,6 +82,15 @@ impl AppState {
             registrations_state,
             audit_state,
         })
+    }
+
+    pub async fn reload_all_from_disk(&self) {
+        self.auth_state.reload_from_disk().await;
+        self.agents_state.reload_from_disk().await;
+        self.fb_calendar_sync.reload_from_disk().await;
+        self.registrations_state.reload_from_disk().await;
+        self.audit_state.reload_from_disk().await;
+        self.cms_state.migrate_forms_if_needed().await;
     }
 }
 
@@ -174,4 +183,12 @@ pub fn atomic_write_json(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     atomic_write_json_local(path, bytes)?;
     crate::supabase_sync::enqueue_sync(path, bytes);
     Ok(())
+}
+
+pub async fn atomic_write_json_synced(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    atomic_write_json_local(path, bytes).map_err(|e| e.to_string())?;
+    let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+        return Ok(());
+    };
+    crate::supabase_sync::sync_key_now(file_name, bytes).await
 }

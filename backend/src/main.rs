@@ -14,10 +14,10 @@ mod state;
 mod supabase_sync;
 
 use std::net::SocketAddr;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use tower_http::compression::CompressionLayer;
@@ -29,7 +29,7 @@ use crate::state::AppState;
 
 static START_TIME: OnceLock<Instant> = OnceLock::new();
 
-async fn health() -> Json<serde_json::Value> {
+async fn health(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
     let uptime_secs = START_TIME.get().map(|t| t.elapsed().as_secs()).unwrap_or(0);
     let persistence = if supabase_sync::is_connected() {
         "supabase"
@@ -38,11 +38,23 @@ async fn health() -> Json<serde_json::Value> {
     } else {
         "local-ephemeral"
     };
+    let snap = state.cms_state.read_store().await;
+    let forms_count = snap
+        .data
+        .as_ref()
+        .and_then(|d| d.get("tournamentForms"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
     Json(serde_json::json!({
         "status": "ok",
         "service": "bds-backend",
         "uptime_secs": uptime_secs,
         "persistence": persistence,
+        "hydrated": supabase_sync::is_hydrated(),
+        "sync_healthy": !supabase_sync::has_sync_error(),
+        "cms_version": snap.version,
+        "forms_count": forms_count,
         "mail_provider": mailer::active_provider_name().unwrap_or("none"),
     }))
 }
@@ -88,6 +100,9 @@ async fn main() {
     supabase_sync::init_and_hydrate(&project_root.join("data")).await;
 
     let state = AppState::init();
+    supabase_sync::register_app_state(&state);
+    supabase_sync::sync_server_secrets_if_needed(&project_root.join("data")).await;
+    state.cms_state.migrate_forms_if_needed().await;
     let args: Vec<String> = std::env::args().collect();
     if let Some(pos) = args.iter().position(|a| a == "--import-urls") {
         let Some(file_path) = args.get(pos + 1) else {
@@ -193,6 +208,7 @@ async fn main() {
                 .delete(auth::delete_auth_users),
         )
         .route("/api/cms/submit", post(cms::submit_cms))
+        .route("/api/cms/sync-status", get(cms::get_cms_sync_status))
         .route("/api/cms/fb-preview", post(fb_preview::preview_fb_event))
         .route(
             "/api/cms/calendar-sync/status",
@@ -693,8 +709,173 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_tournament_forms_isolated_store_survives_cms_overwrite() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_forms_iso_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let cms_state = crate::cms::CmsState::new(&tmp_dir);
+
+        cms_state
+            .write_forms_synced(crate::cms::TournamentFormsSnapshot {
+                version: 500,
+                forms: vec![serde_json::json!({
+                    "id": "tf-iso-1",
+                    "name": "BDS Nationals Pre-Reg",
+                    "kind": "pre_registration",
+                    "status": "published"
+                })],
+            })
+            .await
+            .unwrap();
+
+        // Simulate git reset / Render container seed overwriting cms-content.json without tournamentForms
+        let mut stale_data = serde_json::Map::new();
+        stale_data.insert("notices".to_string(), serde_json::json!([]));
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 100,
+                data: Some(stale_data),
+                submissions: vec![],
+                trash: vec![],
+                trash_retention_days: 30,
+            })
+            .await
+            .unwrap();
+
+        let snap = cms_state.read_store().await;
+        assert_eq!(snap.version, 500);
+        let forms = snap.data.unwrap()["tournamentForms"].as_array().unwrap().clone();
+        assert_eq!(forms.len(), 1);
+        assert_eq!(forms[0]["id"], "tf-iso-1");
+        assert_eq!(forms[0]["status"], "published");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_tournament_forms_migration_from_legacy_cms() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_forms_mig_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let cms_state = crate::cms::CmsState::new(&tmp_dir);
+
+        let mut legacy_data = serde_json::Map::new();
+        legacy_data.insert(
+            "tournamentForms".to_string(),
+            serde_json::json!([{
+                "id": "tf-legacy-1",
+                "name": "Legacy Form",
+                "kind": "slot_confirmation",
+                "status": "published"
+            }]),
+        );
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 333,
+                data: Some(legacy_data),
+                submissions: vec![],
+                trash: vec![],
+                trash_retention_days: 30,
+            })
+            .await
+            .unwrap();
+
+        cms_state.migrate_forms_if_needed().await;
+        let forms_snap = cms_state.read_forms().expect("migrated tournament-forms.json");
+        assert_eq!(forms_snap.version, 333);
+        assert_eq!(forms_snap.forms.len(), 1);
+        assert_eq!(forms_snap.forms[0]["id"], "tf-legacy-1");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn test_audit_history_append_only_union_merge() {
+        let remote = serde_json::json!([
+            { "id": "aud-2", "timestamp": 200, "summary": "Remote 2" },
+            { "id": "aud-1", "timestamp": 100, "summary": "Remote 1" }
+        ]);
+        let local = serde_json::json!([
+            { "id": "aud-3", "timestamp": 300, "summary": "Local 3" },
+            { "id": "aud-1", "timestamp": 100, "summary": "Local duplicate 1" }
+        ]);
+        let (merged, added_from_local) = crate::supabase_sync::merge_audit_json_values(&remote, &local);
+        assert!(added_from_local);
+        let arr = merged.as_array().unwrap();
+        assert_eq!(arr.len(), 3);
+        assert_eq!(arr[0]["id"], "aud-3");
+        assert_eq!(arr[1]["id"], "aud-2");
+        assert_eq!(arr[2]["id"], "aud-1");
+        assert_eq!(arr[2]["summary"], "Remote 1");
+    }
+
+    #[test]
+    fn test_persistent_server_secrets_stable_across_restarts() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_secrets_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+
+        let s1 = crate::security::load_or_persist_secret(&tmp_dir, "BDS_TEST_SECRET_KEY", "dev", true);
+        let s2 = crate::security::load_or_persist_secret(&tmp_dir, "BDS_TEST_SECRET_KEY", "dev", true);
+        assert_eq!(s1, s2);
+        assert!(s1.len() >= 64);
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_app_state_reload_all_from_disk() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_reload_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+
+        let audit_state = crate::audit::AuditState::new(&tmp_dir);
+        assert_eq!(audit_state.list().await.len(), 0);
+
+        let disk_entries = serde_json::json!([
+            {
+                "id": "aud-disk-1",
+                "timestamp": 12345,
+                "actorId": "usr-1",
+                "actorName": "Zaman Apple",
+                "actorEmail": "chairman@bds.org.bd",
+                "actorRole": "Super Admin",
+                "action": "UPDATE",
+                "module": "Leadership",
+                "summary": "Leadership: -1 removed",
+                "ipAddress": "127.0.0.1"
+            }
+        ]);
+        std::fs::write(
+            tmp_dir.join("audit_history.json"),
+            serde_json::to_vec_pretty(&disk_entries).unwrap(),
+        )
+        .unwrap();
+
+        audit_state.reload_from_disk().await;
+        let reloaded = audit_state.list().await;
+        assert_eq!(reloaded.len(), 1);
+        assert_eq!(reloaded[0].id, "aud-disk-1");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[tokio::test]
     async fn test_supabase_sync_allowlist_and_noop() {
         assert!(crate::supabase_sync::is_synced_file("cms-content.json"));
+        assert!(crate::supabase_sync::is_synced_file("tournament-forms.json"));
         assert!(crate::supabase_sync::is_synced_file("auth-users.json"));
         assert!(crate::supabase_sync::is_synced_file("registrations.json"));
         assert!(!crate::supabase_sync::is_synced_file("random-secret.txt"));

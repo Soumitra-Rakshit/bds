@@ -19,6 +19,7 @@ import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updat
 import { ResourceItem } from "@/content/siteContent";
 import { frontendCache, notifyServiceWorkerInvalidateCms } from "@/lib/frontendCache";
 import { secureFetch } from "@/lib/securityClient";
+import { isAdminHostname } from "@/context/PortalContext";
 
 export type { ResourceItem };
 
@@ -251,7 +252,7 @@ export interface TrashEntry {
   deletedBy: string;
 }
 
-const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "resources", "formFields", "tournamentForms"] as const;
+const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "leadershipTenures", "resources", "formFields", "tournamentForms"] as const;
 
 interface CMSContextType {
   // Data
@@ -262,6 +263,7 @@ interface CMSContextType {
   circuitTournaments: CircuitTournamentItem[];
   notices: NoticeItem[];
   leadership: LeadershipMember[];
+  leadershipTenures: string[];
   resources: ResourceItem[];
   registrations: RegistrationRecord[];
   inquiries: InquiryRecord[];
@@ -295,6 +297,7 @@ interface CMSContextType {
   addLeadership: (l: Omit<LeadershipMember, "id">) => void;
   updateLeadership: (id: string, l: Partial<LeadershipMember>) => void;
   deleteLeadership: (id: string) => void;
+  addLeadershipTenure: (tenure: string) => void;
 
   // Resources
   addResource: (r: Omit<ResourceItem, "id">) => void;
@@ -332,10 +335,13 @@ interface CMSContextType {
 
   // Live sync with the server (published content)
   syncState: SyncState;
+  syncError: string | null;
   syncNow: () => void;
+  flushPushNow: () => Promise<{ success: boolean; error?: string }>;
 
-  // Reset
+  // Reset & Snapshot Restore
   resetToDefaults: () => void;
+  restoreSnapshot: (snap: Record<string, any>) => Promise<{ success: boolean; error?: string }>;
 
   // Cloud & Deployment Integrations Vault
   integrations: CloudIntegrations;
@@ -626,6 +632,15 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const [circuitTournaments, setCircuitTournaments] = useState<CircuitTournamentItem[]>(siteContent.circuitTournaments);
   const [notices, setNotices] = useState<NoticeItem[]>(siteContent.notices);
   const [leadership, setLeadership] = useState<LeadershipMember[]>(siteContent.leadership);
+  const [leadershipTenures, setLeadershipTenures] = useState<string[]>(() =>
+    Array.from(
+      new Set(
+        siteContent.leadership
+          .map((l) => l.tenure?.trim())
+          .filter((t): t is string => Boolean(t))
+      )
+    )
+  );
   const [resources, setResources] = useState<ResourceItem[]>(initialResources);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
@@ -742,6 +757,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (Array.isArray(parsed.leadership)) setLeadership(parsed.leadership);
+      if (Array.isArray(parsed.leadershipTenures)) setLeadershipTenures(parsed.leadershipTenures);
       if (Array.isArray(parsed.resources)) {
         setResources(
           parsed.resources.map((r: ResourceItem) => ({
@@ -772,6 +788,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const dirtyTrashRef = useRef(false);
   const hasPendingTimerRef = useRef(false);
   const inFlightPushCountRef = useRef(0);
+  const inFlightPromiseRef = useRef<Promise<{ success: boolean; error?: string }> | null>(null);
+  const pushRetryCountRef = useRef(0);
   const isPushPending = () =>
     hasPendingTimerRef.current ||
     inFlightPushCountRef.current > 0 ||
@@ -780,10 +798,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const channelRef = useRef<BroadcastChannel | null>(null);
   const syncRef = useRef<() => Promise<void>>(async () => {});
   const [syncState, setSyncState] = useState<SyncState>("idle");
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   if (!isPushPending()) {
     latestRef.current = {
-      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, resources,
+      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, leadershipTenures, resources,
       users, currentUser, formFields, tournamentForms, securityLogs, integrations, trash, trashRetentionDays,
     };
   }
@@ -792,15 +811,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   const isAdminPortalContext = (): boolean => {
     if (typeof window === "undefined") return false;
-    const host = window.location.hostname.toLowerCase();
     return (
       window.location.pathname.startsWith("/admin") ||
-      host.startsWith("desk.") ||
-      host.startsWith("admin.") ||
-      host.startsWith("executive.") ||
-      (process.env.NEXT_PUBLIC_ADMIN_DOMAIN
-        ? host === process.env.NEXT_PUBLIC_ADMIN_DOMAIN.toLowerCase()
-        : false)
+      isAdminHostname(window.location.hostname)
     );
   };
 
@@ -809,8 +822,10 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       const adminCtx = isAdminPortalContext() || canEditRef.current;
       const fetchCms = async () => {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-        const res = await fetch("/api/cms", {
+        const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 25000 : 10000);
+        const url = adminCtx ? `/api/cms?_t=${Date.now()}` : "/api/cms";
+        const res = await fetch(url, {
+          credentials: "same-origin",
           cache: "no-store",
           headers: adminCtx
             ? { "Cache-Control": "no-cache", Pragma: "no-cache" }
@@ -826,7 +841,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       if (!j) return;
       canEditRef.current = Boolean(j.canEdit);
 
-      if (j.data && j.version !== lastVersionRef.current && !isPushPending()) {
+      if (
+        j.data &&
+        (lastVersionRef.current === 0 || j.version > lastVersionRef.current) &&
+        !isPushPending()
+      ) {
         lastVersionRef.current = j.version;
         applyData(j.data, true);
         latestRef.current = { ...latestRef.current, ...j.data };
@@ -877,6 +896,13 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         }
         if (isAdminPortalContext()) {
           void syncAuthUsers();
+        }
+        if (
+          (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) &&
+          !hasPendingTimerRef.current &&
+          inFlightPushCountRef.current === 0
+        ) {
+          schedulePush();
         }
       }
     } catch {
@@ -938,7 +964,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     const tick = () => {
       if (document.visibilityState === "visible") void syncRef.current();
     };
-    const handleUnload = () => {
+    const handleUnload = (e?: Event) => {
+      if (isAdminPortalContext() && isPushPending() && e && "returnValue" in e) {
+        e.preventDefault();
+        (e as BeforeUnloadEvent).returnValue = "";
+      }
       if (
         hasPendingTimerRef.current ||
         dirtyKeysRef.current.size > 0 ||
@@ -970,19 +1000,25 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const executePush = async (useKeepalive = false) => {
+  const executePush = async (
+    useKeepalive = false
+  ): Promise<{ success: boolean; error?: string }> => {
     if (!canEditRef.current) {
       setSyncState("unauthorized");
-      return;
+      setSyncError("Session expired. Please sign in again.");
+      return { success: false, error: "Session expired. Please sign in again." };
     }
     const keysToSend = Array.from(dirtyKeysRef.current);
     const sendTrash = dirtyTrashRef.current;
-    if (keysToSend.length === 0 && !sendTrash) return;
+    if (keysToSend.length === 0 && !sendTrash) {
+      return { success: true };
+    }
 
     dirtyKeysRef.current.clear();
     dirtyTrashRef.current = false;
     inFlightPushCountRef.current += 1;
     setSyncState("saving");
+    setSyncError(null);
 
     const payload: Record<string, unknown> = {};
     for (const k of keysToSend) payload[k] = latestRef.current[k];
@@ -993,68 +1029,108 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       bodyObj.trashRetentionDays = latestRef.current.trashRetentionDays || 30;
     }
 
-    try {
-      const res = await secureFetch("/api/cms", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyObj),
-        keepalive: useKeepalive,
-      });
-      if (res.status === 401) {
-        canEditRef.current = false;
-        for (const k of keysToSend) dirtyKeysRef.current.add(k);
-        if (sendTrash) dirtyTrashRef.current = true;
-        setSyncState("unauthorized");
-      } else if (!res.ok) {
-        for (const k of keysToSend) dirtyKeysRef.current.add(k);
-        if (sendTrash) dirtyTrashRef.current = true;
-        setSyncState("error");
-      } else {
-        const j = await res.json();
-        if (j.success) {
-          lastVersionRef.current = j.version;
-          if (
-            !hasPendingTimerRef.current &&
-            dirtyKeysRef.current.size === 0 &&
-            !dirtyTrashRef.current
-          ) {
-            setSyncState("saved");
-          }
-          if (!isAdminPortalContext()) {
-            const fullPayload: Record<string, unknown> = {};
-            for (const k of PUBLIC_SYNC_KEYS) fullPayload[k] = latestRef.current[k];
-            void frontendCache.set("cms:snapshot", fullPayload, {
-              version: j.version,
-              ttlMs: 30_000,
-              swrMs: 7 * 24 * 60 * 60 * 1000,
-              persistToIdb: true,
-            });
-          }
-          notifyServiceWorkerInvalidateCms();
-          try { channelRef.current?.postMessage("changed"); } catch {}
-        } else {
+    let result: { success: boolean; error?: string } = { success: false, error: "Could not save." };
+
+    const run = async () => {
+      try {
+        const res = await secureFetch("/api/cms", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyObj),
+          keepalive: useKeepalive,
+        });
+        if (res.status === 401) {
+          canEditRef.current = false;
           for (const k of keysToSend) dirtyKeysRef.current.add(k);
           if (sendTrash) dirtyTrashRef.current = true;
+          const msg = "Session expired. Please sign in again.";
+          setSyncState("unauthorized");
+          setSyncError(msg);
+          result = { success: false, error: msg };
+        } else if (!res.ok) {
+          const errJson = await res.json().catch(() => null);
+          const msg = errJson?.error || `Server error (${res.status}). Please retry.`;
+          for (const k of keysToSend) dirtyKeysRef.current.add(k);
+          if (sendTrash) dirtyTrashRef.current = true;
+          pushRetryCountRef.current += 1;
           setSyncState("error");
+          setSyncError(msg);
+          result = { success: false, error: msg };
+        } else {
+          const j = await res.json();
+          if (j.success) {
+            pushRetryCountRef.current = 0;
+            lastVersionRef.current = Math.max(lastVersionRef.current, Number(j.version) || 0);
+            setSyncError(null);
+            if (
+              !hasPendingTimerRef.current &&
+              dirtyKeysRef.current.size === 0 &&
+              !dirtyTrashRef.current
+            ) {
+              setSyncState("saved");
+            }
+            if (!isAdminPortalContext()) {
+              const fullPayload: Record<string, unknown> = {};
+              for (const k of PUBLIC_SYNC_KEYS) fullPayload[k] = latestRef.current[k];
+              void frontendCache.set("cms:snapshot", fullPayload, {
+                version: j.version,
+                ttlMs: 30_000,
+                swrMs: 7 * 24 * 60 * 60 * 1000,
+                persistToIdb: true,
+              });
+            }
+            notifyServiceWorkerInvalidateCms();
+            try { channelRef.current?.postMessage("changed"); } catch {}
+            result = { success: true };
+          } else {
+            const msg = j.error || "Could not save content.";
+            for (const k of keysToSend) dirtyKeysRef.current.add(k);
+            if (sendTrash) dirtyTrashRef.current = true;
+            pushRetryCountRef.current += 1;
+            setSyncState("error");
+            setSyncError(msg);
+            result = { success: false, error: msg };
+          }
+        }
+      } catch {
+        const msg = "Network error while saving. Will retry.";
+        for (const k of keysToSend) dirtyKeysRef.current.add(k);
+        if (sendTrash) dirtyTrashRef.current = true;
+        pushRetryCountRef.current += 1;
+        setSyncState("error");
+        setSyncError(msg);
+        result = { success: false, error: msg };
+      } finally {
+        inFlightPushCountRef.current = Math.max(0, inFlightPushCountRef.current - 1);
+        if (
+          (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) &&
+          !hasPendingTimerRef.current &&
+          canEditRef.current
+        ) {
+          const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
+          if (pushRetryCountRef.current === 0) {
+            schedulePush(350);
+          } else if (pushRetryCountRef.current <= 6) {
+            const delay = BACKOFF_MS[Math.min(pushRetryCountRef.current - 1, BACKOFF_MS.length - 1)];
+            schedulePush(delay);
+          }
         }
       }
-    } catch {
-      for (const k of keysToSend) dirtyKeysRef.current.add(k);
-      if (sendTrash) dirtyTrashRef.current = true;
-      setSyncState("error");
+      return result;
+    };
+
+    const p = run();
+    inFlightPromiseRef.current = p;
+    try {
+      return await p;
     } finally {
-      inFlightPushCountRef.current = Math.max(0, inFlightPushCountRef.current - 1);
-      if (
-        (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) &&
-        !hasPendingTimerRef.current &&
-        canEditRef.current
-      ) {
-        schedulePush();
+      if (inFlightPromiseRef.current === p) {
+        inFlightPromiseRef.current = null;
       }
     }
   };
 
-  const schedulePush = () => {
+  const schedulePush = (delayMs = 350) => {
     if (!canEditRef.current) {
       setSyncState("unauthorized");
       return;
@@ -1066,7 +1142,31 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       pushTimerRef.current = null;
       hasPendingTimerRef.current = false;
       void executePush(false);
-    }, 350);
+    }, delayMs);
+  };
+
+  const flushPushNow = async (): Promise<{ success: boolean; error?: string }> => {
+    if (pushTimerRef.current) {
+      clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+    hasPendingTimerRef.current = false;
+
+    if (inFlightPromiseRef.current) {
+      await inFlightPromiseRef.current;
+    }
+
+    if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
+      return executePush(false);
+    }
+
+    if (syncState === "unauthorized") {
+      return { success: false, error: "Session expired. Please sign in again." };
+    }
+    if (syncState === "error") {
+      return { success: false, error: syncError || "Save failed. Please retry." };
+    }
+    return { success: true };
   };
 
   const saveAll = (data: {
@@ -1077,6 +1177,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     circuitTournaments?: CircuitTournamentItem[];
     notices?: NoticeItem[];
     leadership?: LeadershipMember[];
+    leadershipTenures?: string[];
     resources?: ResourceItem[];
     users?: AdminUser[];
     currentUser?: AdminUser;
@@ -1097,6 +1198,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         circuitTournaments: data.circuitTournaments !== undefined ? data.circuitTournaments : base.circuitTournaments,
         notices: data.notices !== undefined ? data.notices : base.notices,
         leadership: data.leadership !== undefined ? data.leadership : base.leadership,
+        leadershipTenures: data.leadershipTenures !== undefined ? data.leadershipTenures : base.leadershipTenures,
         resources: data.resources !== undefined ? data.resources : base.resources,
         users: data.users !== undefined ? data.users : base.users,
         currentUser: data.currentUser !== undefined ? data.currentUser : base.currentUser,
@@ -1125,6 +1227,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (hasPublicOrTrashChange) {
+        pushRetryCountRef.current = 0;
         schedulePush();
       }
     } catch (e) {
@@ -1134,27 +1237,24 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   // Mutators
   const updateBrand = (b: Partial<SiteBrand>) => {
-    setBrand((prev) => {
-      const updated = { ...prev, ...b };
-      saveAll({ brand: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.brand as SiteBrand) || brand;
+    const updated = { ...prev, ...b };
+    setBrand(updated);
+    saveAll({ brand: updated });
   };
 
   const updateContact = (c: Partial<SiteContact>) => {
-    setContact((prev) => {
-      const updated = { ...prev, ...c };
-      saveAll({ contact: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.contact as SiteContact) || contact;
+    const updated = { ...prev, ...c };
+    setContact(updated);
+    saveAll({ contact: updated });
   };
 
   const updateSocials = (s: Partial<SiteSocials>) => {
-    setSocials((prev) => {
-      const updated = { ...prev, ...s };
-      saveAll({ socials: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.socials as SiteSocials) || socials;
+    const updated = { ...prev, ...s };
+    setSocials(updated);
+    saveAll({ socials: updated });
   };
 
   // Tournaments
@@ -1173,57 +1273,60 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       city: t.city || "Dhaka",
       imageUrl: t.imageUrl || "/images/bds-default-cover.jpg",
     };
-    setTournaments((prev) => {
-      const updated = [newTournament, ...prev];
-      saveAll({ tournaments: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.tournaments as TournamentItem[]) || tournaments;
+    const updated = [newTournament, ...prev];
+    setTournaments(updated);
+    saveAll({ tournaments: updated });
   };
 
   const updateTournament = (id: string, t: Partial<TournamentItem>) => {
-    setTournaments((prev) => {
-      const updated = prev.map((item) => {
-        if (item.id !== id) return item;
-        const merged = { ...item, ...t };
-        const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
-        const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
-        return {
-          ...merged,
-          teamFee: sanitizeFeeDisplay(merged.teamFee),
-          categories: cats,
-          category: cats.join(", "),
-          dates,
-        };
-      });
-      saveAll({ tournaments: updated });
-      return updated;
+    const prev = (latestRef.current.tournaments as TournamentItem[]) || tournaments;
+    const updated = prev.map((item) => {
+      if (item.id !== id) return item;
+      const merged = { ...item, ...t };
+      const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+      const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
+      return {
+        ...merged,
+        teamFee: sanitizeFeeDisplay(merged.teamFee),
+        categories: cats,
+        category: cats.join(", "),
+        dates,
+      };
     });
+    setTournaments(updated);
+    saveAll({ tournaments: updated });
   };
+
+  const makeTrashEntry = (entityType: TrashEntityType, item: any): TrashEntry => ({
+    id: `trash-${entityType}-${item.id || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    entityType,
+    item,
+    deletedAt: Date.now(),
+    deletedBy: latestRef.current.currentUser?.name || "Admin",
+  });
 
   const moveToTrash = (entityType: TrashEntityType, item: any) => {
     if (!item) return;
-    const entry: TrashEntry = {
-      id: `trash-${entityType}-${item.id || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      entityType,
-      item,
-      deletedAt: Date.now(),
-      deletedBy: latestRef.current.currentUser?.name || "Admin",
-    };
-    setTrash((prev) => {
-      const updated = [entry, ...prev];
-      saveAll({ trash: updated });
-      return updated;
-    });
+    const entry = makeTrashEntry(entityType, item);
+    const prevTrash = (latestRef.current.trash as TrashEntry[]) || trash;
+    const updated = [entry, ...prevTrash];
+    setTrash(updated);
+    saveAll({ trash: updated });
   };
 
   const deleteTournament = (id: string) => {
-    setTournaments((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("tournament", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.tournaments as TournamentItem[]) || tournaments;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setTournaments(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("tournament", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ tournaments: updated, trash: nextTrash });
+    } else {
       saveAll({ tournaments: updated });
-      return updated;
-    });
+    }
   };
 
   // Circuit Tournaments
@@ -1317,42 +1420,45 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateCircuitTournament = (id: string, c: Partial<CircuitTournamentItem>) => {
-    setCircuitTournaments((prev) => {
-      const updated = prev.map((item) => {
-        if (item.id !== id) return item;
-        const merged = { ...item, ...c };
-        const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
-        const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
-        const hasEventLink = Boolean(
-          merged.facebookEventUrl &&
-          !merged.isFacebookUrlTba &&
-          merged.facebookEventUrl.trim() !== "" &&
-          merged.facebookEventUrl.trim().toUpperCase() !== "TBA"
-        );
-        const effectiveStatus: CircuitTournamentItem["status"] =
-          merged.status === "Pending Review" ? "Pending Review" : hasEventLink ? "Verified" : "Event Not Launched";
-        return {
-          ...merged,
-          teamFee: sanitizeFeeDisplay(merged.teamFee),
-          categories: cats,
-          category: cats.join(", "),
-          dates,
-          status: effectiveStatus,
-        };
-      });
-      saveAll({ circuitTournaments: updated });
-      return updated;
+    const prev = (latestRef.current.circuitTournaments as CircuitTournamentItem[]) || circuitTournaments;
+    const updated = prev.map((item) => {
+      if (item.id !== id) return item;
+      const merged = { ...item, ...c };
+      const cats = merged.categories && merged.categories.length > 0 ? merged.categories : getTournamentCategories(merged);
+      const dates = (merged.startDate || merged.endDate) ? formatDateRange(merged.startDate, merged.endDate) : (merged.dates || "");
+      const hasEventLink = Boolean(
+        merged.facebookEventUrl &&
+        !merged.isFacebookUrlTba &&
+        merged.facebookEventUrl.trim() !== "" &&
+        merged.facebookEventUrl.trim().toUpperCase() !== "TBA"
+      );
+      const effectiveStatus: CircuitTournamentItem["status"] =
+        merged.status === "Pending Review" ? "Pending Review" : hasEventLink ? "Verified" : "Event Not Launched";
+      return {
+        ...merged,
+        teamFee: sanitizeFeeDisplay(merged.teamFee),
+        categories: cats,
+        category: cats.join(", "),
+        dates,
+        status: effectiveStatus,
+      };
     });
+    setCircuitTournaments(updated);
+    saveAll({ circuitTournaments: updated });
   };
 
   const deleteCircuitTournament = (id: string) => {
-    setCircuitTournaments((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("circuit", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.circuitTournaments as CircuitTournamentItem[]) || circuitTournaments;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setCircuitTournaments(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("circuit", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ circuitTournaments: updated, trash: nextTrash });
+    } else {
       saveAll({ circuitTournaments: updated });
-      return updated;
-    });
+    }
   };
 
   const approveCircuitTournament = (id: string) => {
@@ -1365,29 +1471,31 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       ...n,
       id: `notice-${Date.now()}`,
     };
-    setNotices((prev) => {
-      const updated = [newNotice, ...prev];
-      saveAll({ notices: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.notices as NoticeItem[]) || notices;
+    const updated = [newNotice, ...prev];
+    setNotices(updated);
+    saveAll({ notices: updated });
   };
 
   const updateNotice = (id: string, n: Partial<NoticeItem>) => {
-    setNotices((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...n } : item));
-      saveAll({ notices: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.notices as NoticeItem[]) || notices;
+    const updated = prev.map((item) => (item.id === id ? { ...item, ...n } : item));
+    setNotices(updated);
+    saveAll({ notices: updated });
   };
 
   const deleteNotice = (id: string) => {
-    setNotices((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("notice", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.notices as NoticeItem[]) || notices;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setNotices(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("notice", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ notices: updated, trash: nextTrash });
+    } else {
       saveAll({ notices: updated });
-      return updated;
-    });
+    }
   };
 
   // Leadership
@@ -1396,29 +1504,49 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       ...l,
       id: `leader-${Date.now()}`,
     };
-    setLeadership((prev) => {
-      const updated = [...prev, newLeader];
+    const prev = (latestRef.current.leadership as LeadershipMember[]) || leadership;
+    const updated = [...prev, newLeader];
+    setLeadership(updated);
+    const tenure = l.tenure?.trim();
+    const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;
+    if (tenure && !prevTenures.includes(tenure)) {
+      const nextTenures = [tenure, ...prevTenures];
+      setLeadershipTenures(nextTenures);
+      saveAll({ leadership: updated, leadershipTenures: nextTenures });
+    } else {
       saveAll({ leadership: updated });
-      return updated;
-    });
+    }
   };
 
   const updateLeadership = (id: string, l: Partial<LeadershipMember>) => {
-    setLeadership((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...l } : item));
-      saveAll({ leadership: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.leadership as LeadershipMember[]) || leadership;
+    const updated = prev.map((item) => (item.id === id ? { ...item, ...l } : item));
+    setLeadership(updated);
+    saveAll({ leadership: updated });
   };
 
   const deleteLeadership = (id: string) => {
-    setLeadership((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("leadership", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.leadership as LeadershipMember[]) || leadership;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setLeadership(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("leadership", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ leadership: updated, trash: nextTrash });
+    } else {
       saveAll({ leadership: updated });
-      return updated;
-    });
+    }
+  };
+
+  const addLeadershipTenure = (tenure: string) => {
+    const clean = tenure.trim();
+    if (!clean) return;
+    const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;
+    if (prevTenures.includes(clean)) return;
+    const updated = [clean, ...prevTenures];
+    setLeadershipTenures(updated);
+    saveAll({ leadershipTenures: updated });
   };
 
   // Resources
@@ -1427,29 +1555,31 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       ...r,
       id: `res-${Date.now()}`,
     };
-    setResources((prev) => {
-      const updated = [newRes, ...prev];
-      saveAll({ resources: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.resources as ResourceItem[]) || resources;
+    const updated = [newRes, ...prev];
+    setResources(updated);
+    saveAll({ resources: updated });
   };
 
   const updateResource = (id: string, r: Partial<ResourceItem>) => {
-    setResources((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...r } : item));
-      saveAll({ resources: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.resources as ResourceItem[]) || resources;
+    const updated = prev.map((item) => (item.id === id ? { ...item, ...r } : item));
+    setResources(updated);
+    saveAll({ resources: updated });
   };
 
   const deleteResource = (id: string) => {
-    setResources((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("resource", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.resources as ResourceItem[]) || resources;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setResources(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("resource", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ resources: updated, trash: nextTrash });
+    } else {
       saveAll({ resources: updated });
-      return updated;
-    });
+    }
   };
 
   // Registrations
@@ -1715,6 +1845,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         };
         setCurrentUser(hydratedUser);
         saveAll({ currentUser: hydratedUser });
+        if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
+          await executePush(false);
+        }
         await syncRef.current();
         addSecurityLog({
           event: "LOGIN_SUCCESS",
@@ -1780,29 +1913,31 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       ...f,
       id: `fld-${Date.now()}`,
     };
-    setFormFields((prev) => {
-      const updated = [...prev, newField];
-      saveAll({ formFields: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.formFields as FormFieldConfig[]) || formFields;
+    const updated = [...prev, newField];
+    setFormFields(updated);
+    saveAll({ formFields: updated });
   };
 
   const updateFormField = (id: string, f: Partial<FormFieldConfig>) => {
-    setFormFields((prev) => {
-      const updated = prev.map((item) => (item.id === id ? { ...item, ...f } : item));
-      saveAll({ formFields: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.formFields as FormFieldConfig[]) || formFields;
+    const updated = prev.map((item) => (item.id === id ? { ...item, ...f } : item));
+    setFormFields(updated);
+    saveAll({ formFields: updated });
   };
 
   const deleteFormField = (id: string) => {
-    setFormFields((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("formField", target);
-      const updated = prev.filter((item) => item.id !== id);
+    const prev = (latestRef.current.formFields as FormFieldConfig[]) || formFields;
+    const target = prev.find((item) => item.id === id);
+    const updated = prev.filter((item) => item.id !== id);
+    setFormFields(updated);
+    if (target) {
+      const nextTrash = [makeTrashEntry("formField", target), ...((latestRef.current.trash as TrashEntry[]) || trash)];
+      setTrash(nextTrash);
+      saveAll({ formFields: updated, trash: nextTrash });
+    } else {
       saveAll({ formFields: updated });
-      return updated;
-    });
+    }
   };
 
   const toggleFormField = (id: string, enabled: boolean) => {
@@ -1888,11 +2023,10 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const setTrashRetentionDays = (days: number) => {
     const clamped = Math.min(365, Math.max(1, Math.round(Number(days) || 30)));
     setTrashRetentionDaysState(clamped);
-    setTrash((prev) => {
-      const pruned = pruneExpiredTrash(prev, clamped);
-      saveAll({ trash: pruned, trashRetentionDays: clamped });
-      return pruned;
-    });
+    const prev = (latestRef.current.trash as TrashEntry[]) || trash;
+    const pruned = pruneExpiredTrash(prev, clamped);
+    setTrash(pruned);
+    saveAll({ trash: pruned, trashRetentionDays: clamped });
   };
 
   const restoreFromTrash = async (trashId: string) => {
@@ -1991,19 +2125,17 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   };
 
   const permanentlyDeleteFromTrash = (trashId: string) => {
-    setTrash((prev) => {
-      const updated = prev.filter((t) => t.id !== trashId);
-      saveAll({ trash: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.trash as TrashEntry[]) || trash;
+    const updated = prev.filter((t) => t.id !== trashId);
+    setTrash(updated);
+    saveAll({ trash: updated });
   };
 
   const emptyTrash = (entityType?: TrashEntityType) => {
-    setTrash((prev) => {
-      const updated = entityType ? prev.filter((t) => t.entityType !== entityType) : [];
-      saveAll({ trash: updated });
-      return updated;
-    });
+    const prev = (latestRef.current.trash as TrashEntry[]) || trash;
+    const updated = entityType ? prev.filter((t) => t.entityType !== entityType) : [];
+    setTrash(updated);
+    saveAll({ trash: updated });
   };
 
   const bulkDeleteToTrash = async (entityType: TrashEntityType, ids: string[]): Promise<number> => {
@@ -2298,6 +2430,62 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const restoreSnapshot = async (
+    snap: Record<string, any>
+  ): Promise<{ success: boolean; error?: string }> => {
+    const patch: Record<string, any> = {};
+    if (snap.brand && typeof snap.brand === "object") {
+      setBrand(snap.brand);
+      patch.brand = snap.brand;
+    }
+    if (snap.contact && typeof snap.contact === "object") {
+      setContact(snap.contact);
+      patch.contact = snap.contact;
+    }
+    if (snap.socials && typeof snap.socials === "object") {
+      setSocials(snap.socials);
+      patch.socials = snap.socials;
+    }
+    if (Array.isArray(snap.tournaments)) {
+      setTournaments(snap.tournaments);
+      patch.tournaments = snap.tournaments;
+    }
+    if (Array.isArray(snap.circuitTournaments)) {
+      setCircuitTournaments(snap.circuitTournaments);
+      patch.circuitTournaments = snap.circuitTournaments;
+    }
+    if (Array.isArray(snap.notices)) {
+      setNotices(snap.notices);
+      patch.notices = snap.notices;
+    }
+    if (Array.isArray(snap.leadership)) {
+      setLeadership(snap.leadership);
+      patch.leadership = snap.leadership;
+    }
+    if (Array.isArray(snap.leadershipTenures)) {
+      setLeadershipTenures(snap.leadershipTenures);
+      patch.leadershipTenures = snap.leadershipTenures;
+    }
+    if (Array.isArray(snap.resources)) {
+      setResources(snap.resources);
+      patch.resources = snap.resources;
+    }
+    if (Array.isArray(snap.formFields)) {
+      setFormFields(snap.formFields);
+      patch.formFields = snap.formFields;
+    }
+    if (Array.isArray(snap.tournamentForms)) {
+      setTournamentForms(snap.tournamentForms);
+      patch.tournamentForms = snap.tournamentForms;
+    }
+    if (Array.isArray(snap.trash)) {
+      setTrash(snap.trash);
+      patch.trash = snap.trash;
+    }
+    saveAll(patch);
+    return flushPushNow();
+  };
+
   const contextValue = useMemo(() => ({
     brand,
     contact,
@@ -2306,6 +2494,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     circuitTournaments,
     notices,
     leadership,
+    leadershipTenures,
     resources,
     registrations,
     inquiries,
@@ -2335,6 +2524,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     addLeadership,
     updateLeadership,
     deleteLeadership,
+    addLeadershipTenure,
 
     addResource,
     updateResource,
@@ -2365,8 +2555,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
     updateIntegrations,
     resetToDefaults,
+    restoreSnapshot,
     syncState,
+    syncError,
     syncNow: () => syncRef.current(),
+    flushPushNow,
 
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
@@ -2400,6 +2593,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     circuitTournaments,
     notices,
     leadership,
+    leadershipTenures,
     resources,
     registrations,
     inquiries,

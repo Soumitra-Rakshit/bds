@@ -20,6 +20,8 @@ export function isAdminHostname(host: string): boolean {
     normalized.startsWith("desk.") ||
     normalized.startsWith("admin.") ||
     normalized.startsWith("executive.") ||
+    normalized.includes("-desk.") ||
+    normalized.includes("-admin.") ||
     (Boolean(configuredDomain) && normalized === configuredDomain)
   );
 }
@@ -30,7 +32,10 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setIsAdminPortal(isAdminHostname(window.location.hostname));
+      setIsAdminPortal(
+        isAdminHostname(window.location.hostname) ||
+          window.location.pathname.startsWith("/admin")
+      );
     }
   }, [pathname]);
 

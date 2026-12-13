@@ -18,7 +18,7 @@ use crate::auth::is_admin_request_async;
 use crate::cms::CmsSnapshot;
 use crate::fb_preview::{fb_http_client, fetch_fb_event_internal, verify_public_host};
 use crate::security::verify_csrf_request;
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json, atomic_write_json_synced, now_millis, AppState};
 
 const DEFAULT_CALENDAR_POST_URL: &str = "https://www.facebook.com/share/p/192DGXpdVi/";
 const DEFAULT_SYNC_INTERVAL_HOURS: u64 = 48;
@@ -78,16 +78,29 @@ impl FbCalendarSyncState {
         }
     }
 
+    pub async fn reload_from_disk(&self) {
+        if let Ok(raw) = std::fs::read_to_string(&self.status_path) {
+            if let Ok(mut disk_st) = serde_json::from_str::<CalendarSyncStatus>(&raw) {
+                disk_st.is_running = false;
+                let mut st = self.status.write().await;
+                *st = disk_st;
+            }
+        }
+    }
+
     pub async fn get_status(&self) -> CalendarSyncStatus {
         self.status.read().await.clone()
     }
 
     pub async fn update_settings(&self, source_url: String, interval_hours: u64) {
-        let mut st = self.status.write().await;
-        st.source_url = source_url;
-        st.interval_hours = interval_hours.clamp(1, 168);
-        if let Ok(bytes) = serde_json::to_vec_pretty(&*st) {
-            let _ = atomic_write_json(&self.status_path, &bytes);
+        let bytes_opt = {
+            let mut st = self.status.write().await;
+            st.source_url = source_url;
+            st.interval_hours = interval_hours.clamp(1, 168);
+            serde_json::to_vec_pretty(&*st).ok()
+        };
+        if let Some(bytes) = bytes_opt {
+            let _ = atomic_write_json_synced(&self.status_path, &bytes).await;
         }
     }
 

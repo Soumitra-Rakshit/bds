@@ -12,7 +12,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::auth::resolve_session_actor;
 use crate::security::extract_verified_client_ip;
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 const MAX_AUDIT_ENTRIES: usize = 10_000;
 
@@ -58,15 +58,43 @@ impl AuditState {
         }
     }
 
+    pub async fn reload_from_disk(&self) {
+        let _guard = self.write_lock.lock().await;
+        let disk_entries = if self.file_path.exists() {
+            std::fs::read_to_string(&self.file_path)
+                .ok()
+                .and_then(|raw| serde_json::from_str::<Vec<AuditEntry>>(&raw).ok())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let mut entries = self.entries.write().await;
+        let mut seen = std::collections::HashSet::new();
+        let mut merged = Vec::with_capacity(disk_entries.len() + entries.len());
+        for e in disk_entries.into_iter().chain(entries.drain(..)) {
+            if seen.insert(e.id.clone()) {
+                merged.push(e);
+            }
+        }
+        merged.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        if merged.len() > MAX_AUDIT_ENTRIES {
+            merged.truncate(MAX_AUDIT_ENTRIES);
+        }
+        *entries = merged;
+    }
+
     pub async fn append(&self, entry: AuditEntry) {
         let _guard = self.write_lock.lock().await;
-        let mut entries = self.entries.write().await;
-        entries.insert(0, entry);
-        if entries.len() > MAX_AUDIT_ENTRIES {
-            entries.truncate(MAX_AUDIT_ENTRIES);
-        }
-        if let Ok(bytes) = serde_json::to_vec_pretty(&*entries) {
-            if let Err(err) = atomic_write_json(&self.file_path, &bytes) {
+        let bytes_opt = {
+            let mut entries = self.entries.write().await;
+            entries.insert(0, entry);
+            if entries.len() > MAX_AUDIT_ENTRIES {
+                entries.truncate(MAX_AUDIT_ENTRIES);
+            }
+            serde_json::to_vec_pretty(&*entries).ok()
+        };
+        if let Some(bytes) = bytes_opt {
+            if let Err(err) = atomic_write_json_synced(&self.file_path, &bytes).await {
                 tracing::error!("[Audit] Failed to persist immutable audit history: {err}");
             }
         }

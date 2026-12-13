@@ -146,12 +146,17 @@ export function TrashSection({
     });
   }, [cms.trash, entityType, q]);
 
-  const handleEmpty = () => {
+  const handleEmpty = async () => {
     if (items.length === 0) return;
     const scopeLabel = entityType ? `${ENTITY_LABELS[entityType]} trash` : "all trash";
     if (confirm(`Permanently delete ${items.length} item(s) from ${scopeLabel}? This cannot be undone.`)) {
       cms.emptyTrash(entityType);
-      notify(`Emptied ${scopeLabel}.`);
+      const res = await cms.flushPushNow();
+      if (res.success) {
+        notify(`Emptied ${scopeLabel}.`);
+      } else {
+        notify(res.error || "Save failed — check connection or sign in again.");
+      }
     }
   };
 
@@ -175,10 +180,15 @@ export function TrashSection({
             <span>Auto-delete after:</span>
             <select
               value={cms.trashRetentionDays}
-              onChange={(e) => {
+              onChange={async (e) => {
                 const days = Number(e.target.value);
                 cms.setTrashRetentionDays(days);
-                notify(`Trash auto-delete period set to ${days} days.`);
+                const res = await cms.flushPushNow();
+                if (res.success) {
+                  notify(`Trash auto-delete period set to ${days} days.`);
+                } else {
+                  notify(res.error || "Save failed — check connection or sign in again.");
+                }
               }}
               aria-label="Auto-delete period"
               className="wp-inline-select"
@@ -233,7 +243,12 @@ export function TrashSection({
                       onClick={async () => {
                         const restored = await cms.bulkRestoreFromTrash(selectedVisible);
                         setSelectedIds([]);
-                        notify(`Restored ${restored} item(s).`);
+                        const res = await cms.flushPushNow();
+                        if (res.success) {
+                          notify(`Restored ${restored} item(s).`);
+                        } else {
+                          notify(res.error || "Save failed — check connection or sign in again.");
+                        }
                       }}
                     >
                       <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} />
@@ -242,11 +257,16 @@ export function TrashSection({
                     <button
                       type="button"
                       className="wpa-bulk-pill is-danger"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!confirm(`Permanently delete ${selectedVisible.length} selected item(s)? This cannot be undone.`)) return;
                         const removed = cms.bulkPermanentlyDeleteFromTrash(selectedVisible);
                         setSelectedIds([]);
-                        notify(`Permanently deleted ${removed} item(s).`);
+                        const res = await cms.flushPushNow();
+                        if (res.success) {
+                          notify(`Permanently deleted ${removed} item(s).`);
+                        } else {
+                          notify(res.error || "Save failed — check connection or sign in again.");
+                        }
                       }}
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
@@ -326,7 +346,12 @@ export function TrashSection({
                             style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
                             onClick={async () => {
                               await cms.restoreFromTrash(entry.id);
-                              notify(`Restored “${meta.title}”.`);
+                              const res = await cms.flushPushNow();
+                              if (res.success) {
+                                notify(`Restored “${meta.title}”.`);
+                              } else {
+                                notify(res.error || "Save failed — check connection or sign in again.");
+                              }
                             }}
                           >
                             <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -336,10 +361,15 @@ export function TrashSection({
                             type="button"
                             className="wp-btn wp-danger"
                             style={{ minHeight: "30px", padding: "0 10px", fontSize: "12px" }}
-                            onClick={() => {
+                            onClick={async () => {
                               if (confirm(`Permanently delete “${meta.title}”? This cannot be undone.`)) {
                                 cms.permanentlyDeleteFromTrash(entry.id);
-                                notify("Permanently deleted.");
+                                const res = await cms.flushPushNow();
+                                if (res.success) {
+                                  notify("Permanently deleted.");
+                                } else {
+                                  notify(res.error || "Save failed — check connection or sign in again.");
+                                }
                               }
                             }}
                           >

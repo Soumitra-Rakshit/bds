@@ -79,12 +79,20 @@ pub struct SecurityState {
 }
 
 impl SecurityState {
-    pub fn new() -> Self {
+    pub fn new(data_dir: &std::path::Path) -> Self {
         let is_production = std::env::var("NODE_ENV").as_deref() == Ok("production");
-        let csrf_secret =
-            load_or_generate_secret("BDS_CSRF_SECRET", "bds_dev_csrf_secret_2026_local", is_production);
-        let pow_secret =
-            load_or_generate_secret("BDS_POW_SECRET", "bds_dev_pow_secret_2026_local", is_production);
+        let csrf_secret = load_or_persist_secret(
+            data_dir,
+            "BDS_CSRF_SECRET",
+            "bds_dev_csrf_secret_2026_local",
+            is_production,
+        );
+        let pow_secret = load_or_persist_secret(
+            data_dir,
+            "BDS_POW_SECRET",
+            "bds_dev_pow_secret_2026_local",
+            is_production,
+        );
         let internal_proxy_key = std::env::var("BDS_INTERNAL_PROXY_KEY")
             .ok()
             .map(|s| s.trim().to_string())
@@ -118,6 +126,47 @@ pub fn load_or_generate_secret(env_key: &str, dev_default: &str, is_production: 
     } else {
         dev_default.to_string()
     }
+}
+
+pub fn load_or_persist_secret(
+    data_dir: &std::path::Path,
+    env_key: &str,
+    dev_default: &str,
+    is_production: bool,
+) -> String {
+    if let Ok(val) = std::env::var(env_key) {
+        let trimmed = val.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if !is_production {
+        return dev_default.to_string();
+    }
+
+    let secrets_path = data_dir.join("server-secrets.json");
+    let mut map: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&secrets_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&raw).ok())
+        .unwrap_or_default();
+
+    if let Some(existing) = map.get(env_key).and_then(|v| v.as_str()) {
+        let trimmed = existing.trim();
+        if trimmed.len() >= 32 {
+            return trimmed.to_string();
+        }
+    }
+
+    let mut bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    let generated = hex::encode(bytes);
+    map.insert(env_key.to_string(), serde_json::Value::String(generated.clone()));
+    if let Ok(bytes_json) = serde_json::to_vec_pretty(&map) {
+        if let Err(e) = crate::state::atomic_write_json_local(&secrets_path, &bytes_json) {
+            tracing::warn!("[SECURITY] Failed to persist {env_key} to server-secrets.json: {e}");
+        }
+    }
+    generated
 }
 
 pub fn random_hex(num_bytes: usize) -> String {
@@ -455,6 +504,8 @@ pub async fn security_middleware(
 
     // 3. Adaptive Global Rate Limiter
     if !is_dev_localhost_exempt(&ip, &state) {
+        let is_admin = crate::auth::is_admin_request_async(req.headers(), &state).await;
+        let max_req = if is_admin { 1200 } else { GLOBAL_RATE_MAX_REQ };
         let now = now_millis();
         let mut limits = state.security_state.global_rate_limits.write().await;
         if limits.len() > 10_000 {
@@ -480,7 +531,7 @@ pub async fn security_middleware(
             rec.banned_until = 0;
         } else {
             rec.count += 1;
-            if rec.count > GLOBAL_RATE_MAX_REQ {
+            if rec.count > max_req {
                 rec.banned_until = now + GLOBAL_BAN_MS;
                 tracing::warn!("[WAF] Global rate ban applied to {ip}");
                 return (

@@ -100,6 +100,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const [kindFilter, setKindFilter] = useState<EventFormPhase | "all">("all");
   const [search, setSearch] = useState("");
   const [previewDoc, setPreviewDoc] = useState<TournamentFormDocument | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const editingForm = useMemo(
     () => cms.tournamentForms.find((f) => f.id === editingId) || null,
@@ -148,7 +149,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
     });
   }, [cms.tournamentForms, viewTab, kindFilter, search]);
 
-  const handleCreateFromTemplate = (tpl: (typeof TEMPLATE_CARDS)[number]) => {
+  const handleCreateFromTemplate = async (tpl: (typeof TEMPLATE_CARDS)[number]) => {
     const config = tpl.build();
     const created = cms.addTournamentForm({
       name: tpl.isBlank ? "Untitled Form" : tpl.title,
@@ -157,7 +158,14 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
       config,
     });
     setEditingId(created.id);
-    notify(`Created "${created.name}" as a draft.`);
+    setIsSaving(true);
+    const res = await cms.flushPushNow();
+    setIsSaving(false);
+    if (res.success) {
+      notify(`Created "${created.name}" as a draft.`);
+    } else {
+      notify(res.error || "Created locally, but could not save to server. Please retry.");
+    }
   };
 
   if (editingForm) {
@@ -174,7 +182,17 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             <button
               type="button"
               className="wp-btn"
-              onClick={() => setEditingId(null)}
+              disabled={isSaving}
+              onClick={async () => {
+                setIsSaving(true);
+                const res = await cms.flushPushNow();
+                setIsSaving(false);
+                if (!res.success) {
+                  notify(res.error || "Could not save form to server. Please retry.");
+                  return;
+                }
+                setEditingId(null);
+              }}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Forms</span>
@@ -257,15 +275,49 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
             <button
               type="button"
+              className="wp-btn"
+              disabled={isSaving}
+              onClick={async () => {
+                setIsSaving(true);
+                const res = await cms.flushPushNow();
+                setIsSaving(false);
+                if (res.success) {
+                  notify("Form saved & synced to cloud!");
+                } else {
+                  notify(res.error || "Could not save form to server. Please retry.");
+                }
+              }}
+            >
+              <span>
+                {isSaving || cms.syncState === "saving"
+                  ? "Saving…"
+                  : cms.syncState === "error"
+                  ? "Save Failed — Retry"
+                  : cms.syncState === "saved"
+                  ? "Saved"
+                  : "Save"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               className={`wp-btn ${isPublished ? "" : "wp-btn-primary"}`}
-              onClick={() => {
+              disabled={isSaving}
+              onClick={async () => {
                 const nextStatus = isPublished ? "draft" : "published";
                 cms.updateTournamentForm(editingForm.id, { status: nextStatus });
-                notify(
-                  nextStatus === "published"
-                    ? `"${editingForm.name}" published! You can now select it in BDS Tournaments.`
-                    : `"${editingForm.name}" moved to Drafts.`
-                );
+                setIsSaving(true);
+                const res = await cms.flushPushNow();
+                setIsSaving(false);
+                if (res.success) {
+                  notify(
+                    nextStatus === "published"
+                      ? `"${editingForm.name}" published & saved! You can now select it in BDS Tournaments.`
+                      : `"${editingForm.name}" moved to Drafts & saved.`
+                  );
+                } else {
+                  notify(res.error || "Could not save form to server. Please retry.");
+                }
               }}
             >
               {isPublished ? (
@@ -282,6 +334,32 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             </button>
           </div>
         </div>
+
+        {cms.syncState === "error" || cms.syncState === "unauthorized" ? (
+          <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+            <span>
+              {cms.syncState === "unauthorized"
+                ? "Session expired — sign in again to save form changes."
+                : cms.syncError || "Could not sync form changes to cloud database."}
+            </span>
+            {cms.syncState === "error" && (
+              <button
+                type="button"
+                className="wp-btn"
+                disabled={isSaving}
+                onClick={async () => {
+                  setIsSaving(true);
+                  const res = await cms.flushPushNow();
+                  setIsSaving(false);
+                  if (res.success) notify("Form synced to cloud!");
+                  else notify(res.error || "Retry failed.");
+                }}
+              >
+                Retry Save
+              </button>
+            )}
+          </div>
+        ) : null}
 
         <PreRegFormBuilder
           value={editingForm.config}
@@ -619,14 +697,22 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                       <button
                         type="button"
                         className="wp-btn"
-                        onClick={() => {
+                        disabled={isSaving}
+                        onClick={async () => {
                           const nextStatus = isPublished ? "draft" : "published";
                           cms.updateTournamentForm(doc.id, { status: nextStatus });
-                          notify(
-                            nextStatus === "published"
-                              ? `"${doc.name}" published!`
-                              : `"${doc.name}" moved to Drafts.`
-                          );
+                          setIsSaving(true);
+                          const res = await cms.flushPushNow();
+                          setIsSaving(false);
+                          if (res.success) {
+                            notify(
+                              nextStatus === "published"
+                                ? `"${doc.name}" published & saved!`
+                                : `"${doc.name}" moved to Drafts.`
+                            );
+                          } else {
+                            notify(res.error || "Could not save form to server. Please retry.");
+                          }
                         }}
                       >
                         {isPublished ? "Unpublish" : "Publish"}

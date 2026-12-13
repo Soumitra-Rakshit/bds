@@ -23,9 +23,9 @@ use tokio::sync::RwLock;
 
 use crate::security::{
     build_csrf_cookie_header, constant_time_eq, extract_verified_client_ip,
-    is_dev_localhost_exempt, issue_csrf_token, load_or_generate_secret, random_hex,
+    is_dev_localhost_exempt, issue_csrf_token, load_or_persist_secret, random_hex,
 };
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{now_millis, AppState};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -182,12 +182,9 @@ fn load_persisted_users(path: &Path) -> Option<Vec<ServerAdminUser>> {
     }
 }
 
-fn save_users_to_disk(path: &Path, users: &[ServerAdminUser]) {
-    if let Ok(bytes) = serde_json::to_vec_pretty(users) {
-        if let Err(e) = atomic_write_json(path, &bytes) {
-            tracing::warn!("Failed to persist admin users: {e}");
-        }
-    }
+async fn save_users_synced(path: &Path, users: &[ServerAdminUser]) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(users).map_err(|e| e.to_string())?;
+    crate::state::atomic_write_json_synced(path, &bytes).await
 }
 
 pub fn find_user_index(users: &[ServerAdminUser], clean_id: &str) -> Option<usize> {
@@ -205,12 +202,14 @@ pub fn find_user_index(users: &[ServerAdminUser], clean_id: &str) -> Option<usiz
 impl AuthState {
     pub fn new(data_dir: &Path) -> Self {
         let is_production = std::env::var("NODE_ENV").as_deref() == Ok("production");
-        let auth_pepper = load_or_generate_secret(
+        let auth_pepper = load_or_persist_secret(
+            data_dir,
             "BDS_AUTH_PEPPER",
             "bds_apex_forum_secret_salt_1991",
             is_production,
         );
-        let session_secret = load_or_generate_secret(
+        let session_secret = load_or_persist_secret(
+            data_dir,
             "BDS_SESSION_SECRET",
             "bds_secure_session_token_key_2026_apex",
             is_production,
@@ -344,6 +343,31 @@ impl AuthState {
             auth_pepper,
             session_secret,
             cookie_secure,
+        }
+    }
+
+    pub async fn reload_from_disk(&self) {
+        if let Some(mut persisted) = load_persisted_users(&self.users_path) {
+            let chairman_recovery = resolve_recovery_email("BDS_CHAIRMAN_EMAIL", "chairman@bds.org.bd");
+            let deputy_recovery = resolve_recovery_email("BDS_DEPUTY_EMAIL", "deputy@bds.org.bd");
+            let admin_recovery = resolve_recovery_email("BDS_ADMIN_EMAIL", "bddebaterssociety@gmail.com");
+            for u in &mut persisted {
+                if u.recovery_email.is_empty() {
+                    u.recovery_email = u.email.clone();
+                }
+                if u.id == "usr-1" && u.email.ends_with("@bds.org.bd") && !chairman_recovery.ends_with("@bds.org.bd") {
+                    u.email = chairman_recovery.clone();
+                    u.recovery_email = chairman_recovery.clone();
+                } else if u.id == "usr-2" && u.email.ends_with("@bds.org.bd") && !deputy_recovery.ends_with("@bds.org.bd") {
+                    u.email = deputy_recovery.clone();
+                    u.recovery_email = deputy_recovery.clone();
+                } else if u.id == "usr-3" && u.email.ends_with("@bds.org.bd") && !admin_recovery.ends_with("@bds.org.bd") {
+                    u.email = admin_recovery.clone();
+                    u.recovery_email = admin_recovery.clone();
+                }
+            }
+            let mut guard = self.users.write().await;
+            *guard = persisted;
         }
     }
 
@@ -1008,7 +1032,7 @@ pub async fn reset_password(
         drop(challenges);
 
         let mut updated_actor: Option<(String, String, String, String)> = None;
-        {
+        let snapshot = {
             let mut users = state.auth_state.users.write().await;
             if let Some(user) = users.iter_mut().find(|u| u.id == target_user.id) {
                 let new_salt = generate_salt();
@@ -1022,7 +1046,15 @@ pub async fn reset_password(
                     user.role.clone(),
                 ));
             }
-            save_users_to_disk(&state.auth_state.users_path, &users);
+            users.clone()
+        };
+        if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {
+            tracing::error!("[Auth] Failed to sync password reset to cloud: {e}");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+            )
+                .into_response();
         }
 
         clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
@@ -1242,7 +1274,7 @@ pub async fn put_auth_profile(
 
     let mut updated_user: Option<SanitizedUser> = None;
     let sanitized_list: Vec<SanitizedUser>;
-    {
+    let snapshot = {
         let mut users = state.auth_state.users.write().await;
         if let Some(email_val) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
             let email_low = email_val.to_lowercase();
@@ -1277,8 +1309,16 @@ pub async fn put_auth_profile(
             }
             updated_user = Some(user.to_sanitized());
         }
-        save_users_to_disk(&state.auth_state.users_path, &users);
         sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+        users.clone()
+    };
+    if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {
+        tracing::error!("[Auth] Failed to sync profile update to cloud: {e}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+        )
+            .into_response();
     }
 
     let Some(user) = updated_user else {
@@ -1423,7 +1463,7 @@ pub async fn post_auth_users(
 
     let sanitized_created = new_user.to_sanitized();
     let sanitized_list: Vec<SanitizedUser>;
-    {
+    let snapshot = {
         let mut users = state.auth_state.users.write().await;
         let email_low = email.to_lowercase();
         if users.iter().any(|u| u.email.to_lowercase() == email_low || u.username.to_lowercase() == username) {
@@ -1434,8 +1474,16 @@ pub async fn post_auth_users(
                 .into_response();
         }
         users.push(new_user);
-        save_users_to_disk(&state.auth_state.users_path, &users);
         sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+        users.clone()
+    };
+    if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {
+        tracing::error!("[Auth] Failed to sync new user to cloud: {e}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+        )
+            .into_response();
     }
 
     crate::audit::record_system_action(
@@ -1523,7 +1571,7 @@ pub async fn put_auth_users(
 
     let mut updated_user: Option<SanitizedUser> = None;
     let sanitized_list: Vec<SanitizedUser>;
-    {
+    let snapshot = {
         let mut users = state.auth_state.users.write().await;
         if let Some(email_val) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
             let email_low = email_val.to_lowercase();
@@ -1570,8 +1618,16 @@ pub async fn put_auth_users(
             }
             updated_user = Some(user.to_sanitized());
         }
-        save_users_to_disk(&state.auth_state.users_path, &users);
         sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+        users.clone()
+    };
+    if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {
+        tracing::error!("[Auth] Failed to sync user update to cloud: {e}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+        )
+            .into_response();
     }
 
     let Some(user) = updated_user else {
@@ -1659,7 +1715,7 @@ pub async fn delete_auth_users(
     }
 
     let sanitized_list: Vec<SanitizedUser>;
-    {
+    let snapshot = {
         let mut users = state.auth_state.users.write().await;
         let super_count = users.iter().filter(|u| u.role == "Super Admin").count();
         if let Some(target) = users.iter().find(|u| u.id == target_id) {
@@ -1672,8 +1728,16 @@ pub async fn delete_auth_users(
             }
         }
         users.retain(|u| u.id != target_id);
-        save_users_to_disk(&state.auth_state.users_path, &users);
         sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+        users.clone()
+    };
+    if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {
+        tracing::error!("[Auth] Failed to sync user deletion to cloud: {e}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+        )
+            .into_response();
     }
 
     crate::audit::record_system_action(

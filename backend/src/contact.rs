@@ -27,7 +27,7 @@ use crate::security::{
     extract_verified_client_ip, is_dev_localhost_exempt, issue_pow_challenge,
     verify_csrf_request, verify_pow_solution,
 };
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -169,10 +169,13 @@ pub struct ContactState {
 
 impl ContactState {
     pub fn new(data_dir: &Path) -> Self {
-        let anti_spam_secret = std::env::var("ANTI_SPAM_SECRET")
-            .ok()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "bds-anti-spam-secret-key-2026".to_string());
+        let is_production = std::env::var("NODE_ENV").as_deref() == Ok("production");
+        let anti_spam_secret = crate::security::load_or_persist_secret(
+            data_dir,
+            "ANTI_SPAM_SECRET",
+            "bds-anti-spam-secret-key-2026",
+            is_production,
+        );
 
         Self {
             inquiries_path: data_dir.join("inquiries.json"),
@@ -195,9 +198,9 @@ impl ContactState {
         }
     }
 
-    fn write_inquiries_sync(&self, inquiries: &[Value]) -> std::io::Result<()> {
-        let bytes = serde_json::to_vec_pretty(inquiries).map_err(std::io::Error::other)?;
-        atomic_write_json(&self.inquiries_path, &bytes)
+    async fn write_inquiries_synced(&self, inquiries: &[Value]) -> Result<(), String> {
+        let bytes = serde_json::to_vec_pretty(inquiries).map_err(|e| e.to_string())?;
+        atomic_write_json_synced(&self.inquiries_path, &bytes).await
     }
 }
 
@@ -546,7 +549,7 @@ pub async fn patch_contact(
             let mut inquiries = state.contact_state.read_inquiries_sync();
             inquiries.retain(|item| item.get("id").and_then(|v| v.as_str()) != Some(&restore_id));
             inquiries.insert(0, inquiry);
-            if let Err(e) = state.contact_state.write_inquiries_sync(&inquiries) {
+            if let Err(e) = state.contact_state.write_inquiries_synced(&inquiries).await {
                 return (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(serde_json::json!({
@@ -637,7 +640,7 @@ pub async fn patch_contact(
             .into_response();
     }
 
-    if let Err(e) = state.contact_state.write_inquiries_sync(&inquiries) {
+    if let Err(e) = state.contact_state.write_inquiries_synced(&inquiries).await {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
@@ -716,7 +719,7 @@ pub async fn delete_contact(
     let mut inquiries = state.contact_state.read_inquiries_sync();
     inquiries.retain(|item| item.get("id").and_then(|v| v.as_str()) != Some(&target_id));
 
-    if let Err(e) = state.contact_state.write_inquiries_sync(&inquiries) {
+    if let Err(e) = state.contact_state.write_inquiries_synced(&inquiries).await {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
@@ -1092,7 +1095,7 @@ pub async fn post_contact(
         if existing.len() > 500 {
             existing.truncate(500);
         }
-        if let Err(e) = state.contact_state.write_inquiries_sync(&existing) {
+        if let Err(e) = state.contact_state.write_inquiries_synced(&existing).await {
             tracing::warn!("Could not save inquiry locally: {e}");
         }
     }

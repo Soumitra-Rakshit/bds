@@ -196,20 +196,25 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
     return cms.notices.filter((n) => !s || n.title.toLowerCase().includes(s) || n.summary.toLowerCase().includes(s));
   }, [cms.notices, q]);
 
-  const save = () => {
+  const save = async () => {
     if (!editor) return;
     if (!editor.form.title.trim()) return setErr("Add a title before publishing.");
     if (!editor.form.summary.trim()) return setErr("Add a short summary — it is what visitors read on the notices page.");
     const date = new Date(editor.iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
     const payload = { ...editor.form, title: editor.form.title.trim(), date };
+    const isEdit = Boolean(editor.id);
     if (editor.id) {
       cms.updateNotice(editor.id, payload);
-      notify("Notice updated. Live on the site.");
     } else {
       cms.addNotice(payload);
-      notify("Notice published. Live on the site.");
     }
     setEditor(null);
+    const res = await cms.flushPushNow();
+    if (res.success) {
+      notify(isEdit ? "Notice updated. Live on the site." : "Notice published. Live on the site.");
+    } else {
+      notify(res.error || "Save failed — check connection or sign in again.");
+    }
   };
 
   if (editor) {
@@ -326,7 +331,12 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                 if (!confirm(`Move ${targetIds.length} selected notice(s) to Trash?`)) return;
                 const moved = await cms.bulkDeleteToTrash("notice", targetIds);
                 setSelectedIds([]);
-                notify(`Moved ${moved} notice(s) to Trash.`);
+                const res = await cms.flushPushNow();
+                if (res.success) {
+                  notify(`Moved ${moved} notice(s) to Trash.`);
+                } else {
+                  notify(res.error || "Save failed — check connection or sign in again.");
+                }
               }}
             />
             <table className="wp-table">
@@ -370,10 +380,15 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                         <button
                           type="button"
                           className="wp-danger"
-                          onClick={() => {
+                          onClick={async () => {
                             if (confirm(`Move “${n.title}” to Trash?`)) {
                               cms.deleteNotice(n.id);
-                              notify(`Notice moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                              const res = await cms.flushPushNow();
+                              if (res.success) {
+                                notify(`Notice moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                              } else {
+                                notify(res.error || "Save failed — check connection or sign in again.");
+                              }
                             }
                           }}
                         >
@@ -438,21 +453,26 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
     );
   }, [cms.resources, q, cat]);
 
-  const save = () => {
+  const save = async () => {
     if (!editor) return;
     const f = editor.form;
     if (!f.title.trim()) return setErr("Add a title before publishing.");
     if (!f.fileUrl) return setErr("Upload a file or paste a link so visitors can open this resource.");
     const updatedAt = new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" });
     const payload = { ...f, title: f.title.trim(), updatedAt };
+    const isEdit = Boolean(editor.id);
     if (editor.id) {
       cms.updateResource(editor.id, payload);
-      notify("Resource updated. Live on the site.");
     } else {
       cms.addResource(payload);
-      notify("Resource published. Live on the site.");
     }
     setEditor(null);
+    const res = await cms.flushPushNow();
+    if (res.success) {
+      notify(isEdit ? "Resource updated. Live on the site." : "Resource published. Live on the site.");
+    } else {
+      notify(res.error || "Save failed — check connection or sign in again.");
+    }
   };
 
   if (editor) {
@@ -625,10 +645,15 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                         <button
                           type="button"
                           className="wp-danger"
-                          onClick={() => {
+                          onClick={async () => {
                             if (confirm(`Move “${r.title}” to Trash?`)) {
                               cms.deleteResource(r.id);
-                              notify(`Resource moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                              const res = await cms.flushPushNow();
+                              if (res.success) {
+                                notify(`Resource moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+                              } else {
+                                notify(res.error || "Save failed — check connection or sign in again.");
+                              }
                             }
                           }}
                         >
@@ -921,33 +946,48 @@ export function EventsManager({
     return "";
   };
 
-  const save = (approve = false) => {
+  const save = async (approve = false) => {
     if (!editor) return;
     const msg = validate(editor.form);
     if (msg) return setErr(msg);
     const payload = toPayload(editor.form, kind);
+    const isEdit = Boolean(editor.id);
     if (isBds) {
       if (editor.id) cms.updateTournament(editor.id, payload as Partial<TournamentItem>);
       else cms.addTournament(payload as Omit<TournamentItem, "id">);
-      notify(editor.id ? "Tournament updated. Live on the site." : "Tournament published. Live on the site.");
     } else if (editor.id) {
       const finalStatus = approve ? "Verified" : (payload as CircuitTournamentItem).status;
       cms.updateCircuitTournament(editor.id, { ...payload, status: finalStatus } as Partial<CircuitTournamentItem>);
       if (approve) cms.approveCircuitTournament(editor.id);
-      notify(approve ? "Approved! External tournament is now live on directory." : "External tournament updated. Live on directory.");
     } else {
-      cms.addCircuitTournament({ ...(payload as Omit<CircuitTournamentItem, "id">), status: approve ? "Verified" : (payload as CircuitTournamentItem).status || "Verified" });
-      notify("External tournament published. Live on directory.");
+      await cms.addCircuitTournament({ ...(payload as Omit<CircuitTournamentItem, "id">), status: approve ? "Verified" : (payload as CircuitTournamentItem).status || "Verified" });
     }
     setEditor(null);
+    const res = await cms.flushPushNow();
+    if (!res.success) {
+      notify(res.error || "Save failed — check connection or sign in again.");
+      return;
+    }
+    if (isBds) {
+      notify(isEdit ? "Tournament updated. Live on the site." : "Tournament published. Live on the site.");
+    } else if (isEdit) {
+      notify(approve ? "Approved! External tournament is now live on directory." : "External tournament updated. Live on directory.");
+    } else {
+      notify("External tournament published. Live on directory.");
+    }
   };
 
-  const remove = (it: TournamentItem | CircuitTournamentItem) => {
+  const remove = async (it: TournamentItem | CircuitTournamentItem) => {
     const rejecting = !isBds && it.status === "Pending Review";
     const ask = rejecting ? `Reject and move “${it.title}” to Trash?` : `Move “${it.title}” to Trash?`;
     if (!confirm(ask)) return;
     if (isBds) cms.deleteTournament(it.id);
     else cms.deleteCircuitTournament(it.id);
+    const res = await cms.flushPushNow();
+    if (!res.success) {
+      notify(res.error || "Save failed — check connection or sign in again.");
+      return;
+    }
     notify(
       rejecting
         ? `Submission moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`
@@ -955,10 +995,15 @@ export function EventsManager({
     );
   };
 
-  const duplicate = (it: TournamentItem) => {
+  const duplicate = async (it: TournamentItem) => {
     const { id: _id, ...rest } = it;
     cms.addTournament({ ...rest, title: `${it.title} (copy)`, status: "Pre-Registration Scheduled", isSignature: false });
-    notify("Copy created. Edit its dates and publish when ready.");
+    const res = await cms.flushPushNow();
+    if (res.success) {
+      notify("Copy created. Edit its dates and publish when ready.");
+    } else {
+      notify(res.error || "Save failed — check connection or sign in again.");
+    }
   };
 
   if (editor) {
@@ -1622,7 +1667,6 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   }, [selectedTenure, q]);
   const [isAddingTenure, setIsAddingTenure] = useState(false);
   const [newTenureInput, setNewTenureInput] = useState("");
-  const [customTenures, setCustomTenures] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: LeaderForm } | null>(null);
 
@@ -1632,10 +1676,12 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     cms.leadership.forEach((l) => {
       if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
     });
-    customTenures.forEach((t) => set.add(t));
+    cms.leadershipTenures.forEach((t) => {
+      if (t && t.trim()) set.add(t.trim());
+    });
     if (set.size === 0) set.add("2026–2027");
     return Array.from(set).sort().reverse();
-  }, [cms.leadership, customTenures]);
+  }, [cms.leadership, cms.leadershipTenures]);
 
   const defaultTenure = allTenures[0] || "2026–2027";
 
@@ -1674,17 +1720,20 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   };
   useAutoNew(autoNew, () => open());
 
-  const handleCreateTenure = (e: React.FormEvent) => {
+  const handleCreateTenure = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newTenureInput.trim();
     if (!clean) return;
-    if (!customTenures.includes(clean)) {
-      setCustomTenures((prev) => [clean, ...prev]);
-    }
+    cms.addLeadershipTenure(clean);
     setSelectedTenure(clean);
     setIsAddingTenure(false);
     setNewTenureInput("");
-    notify(`Created new tenure "${clean}". You can now add leaders to this tenure.`);
+    const res = await cms.flushPushNow();
+    if (res.success) {
+      notify(`Created new tenure "${clean}". You can now add leaders to this tenure.`);
+    } else {
+      notify(res.error || "Save failed — check connection or sign in again.");
+    }
   };
 
   const list = useMemo(() => {
@@ -1701,7 +1750,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     });
   }, [cms.leadership, selectedTenure, q]);
 
-  const save = () => {
+  const save = async () => {
     if (!editor) return;
     const f = editor.form;
     if (!f.name.trim()) return setErr("Please enter the leader's full name.");
@@ -1731,20 +1780,30 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       imageUrl: f.imageUrl.trim() || undefined,
     };
 
+    const isEdit = Boolean(editor.id);
     if (editor.id) {
       cms.updateLeadership(editor.id, payload);
-      notify(`Updated leadership profile for "${payload.name}". Live on the site.`);
     } else {
       cms.addLeadership(payload);
-      notify(`Added "${payload.name}" to ${payload.tenure}. Live on the site.`);
     }
     setEditor(null);
+    const res = await cms.flushPushNow();
+    if (res.success) {
+      notify(isEdit ? `Updated leadership profile for "${payload.name}". Live on the site.` : `Added "${payload.name}" to ${payload.tenure}. Live on the site.`);
+    } else {
+      notify(res.error || "Save failed — check connection or sign in again.");
+    }
   };
 
-  const remove = (leader: LeadershipMember) => {
+  const remove = async (leader: LeadershipMember) => {
     if (confirm(`Move "${leader.name}" (${leader.role}) to Trash?`)) {
       cms.deleteLeadership(leader.id);
-      notify(`Moved "${leader.name}" to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+      const res = await cms.flushPushNow();
+      if (res.success) {
+        notify(`Moved "${leader.name}" to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
+      } else {
+        notify(res.error || "Save failed — check connection or sign in again.");
+      }
     }
   };
 
@@ -1998,7 +2057,12 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                 if (!confirm(`Move ${targetIds.length} selected leader profile(s) to Trash?`)) return;
                 const moved = await cms.bulkDeleteToTrash("leadership", targetIds);
                 setSelectedIds([]);
-                notify(`Moved ${moved} leader profile(s) to Trash.`);
+                const res = await cms.flushPushNow();
+                if (res.success) {
+                  notify(`Moved ${moved} leader profile(s) to Trash.`);
+                } else {
+                  notify(res.error || "Save failed — check connection or sign in again.");
+                }
               }}
             />
             <table className="wp-table">

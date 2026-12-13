@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::auth::is_admin_request_async;
 use crate::security::verify_csrf_request;
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,10 +73,14 @@ pub fn default_resources() -> Vec<ResourceItem> {
 }
 
 fn supabase_config() -> Option<(String, String)> {
-    let url = std::env::var("NEXT_PUBLIC_SUPABASE_URL").ok()?;
-    let key = std::env::var("NEXT_PUBLIC_SUPABASE_ANON_KEY").ok()?;
-    let url_trim = url.trim().trim_end_matches('/');
-    let key_trim = key.trim();
+    let url = std::env::var("SUPABASE_URL")
+        .or_else(|_| std::env::var("NEXT_PUBLIC_SUPABASE_URL"))
+        .ok()?;
+    let key = std::env::var("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+        .or_else(|_| std::env::var("NEXT_PUBLIC_SUPABASE_ANON_KEY"))
+        .ok()?;
+    let url_trim = crate::supabase_sync::sanitize_env_value(&url).trim_end_matches('/').to_string();
+    let key_trim = crate::supabase_sync::sanitize_env_value(&key);
 
     if url_trim.is_empty()
         || !url_trim.starts_with("http")
@@ -90,7 +94,7 @@ fn supabase_config() -> Option<(String, String)> {
         return None;
     }
 
-    Some((url_trim.to_string(), key_trim.to_string()))
+    Some((url_trim, key_trim))
 }
 
 fn read_local_extra_resources(data_dir: &Path) -> Vec<ResourceItem> {
@@ -104,12 +108,12 @@ fn read_local_extra_resources(data_dir: &Path) -> Vec<ResourceItem> {
     serde_json::from_str::<Vec<ResourceItem>>(&raw).unwrap_or_default()
 }
 
-fn append_local_resource(data_dir: &Path, item: &ResourceItem) {
+async fn append_local_resource(data_dir: &Path, item: &ResourceItem) {
     let path = data_dir.join("resources.json");
     let mut existing = read_local_extra_resources(data_dir);
     existing.push(item.clone());
     if let Ok(bytes) = serde_json::to_vec_pretty(&existing) {
-        let _ = atomic_write_json(&path, &bytes);
+        let _ = atomic_write_json_synced(&path, &bytes).await;
     }
 }
 
@@ -120,16 +124,29 @@ fn combined_local_resources(data_dir: &Path) -> Vec<ResourceItem> {
 }
 
 pub async fn get_resources(State(state): State<Arc<AppState>>) -> Response {
+    let cms_snap = state.cms_state.read_store().await;
+    if let Some(cms_resources) = cms_snap
+        .data
+        .as_ref()
+        .and_then(|d| d.get("resources"))
+        .and_then(|v| v.as_array())
+    {
+        if !cms_resources.is_empty() {
+            return Json(serde_json::json!({
+                "success": true,
+                "resources": cms_resources,
+            }))
+            .into_response();
+        }
+    }
+
     if let Some((sb_url, sb_key)) = supabase_config() {
         let endpoint = format!("{sb_url}/rest/v1/resources?select=*&order=created_at.asc");
-        if let Ok(res) = state
-            .http_client
-            .get(&endpoint)
-            .header("apikey", &sb_key)
-            .header("Authorization", format!("Bearer {sb_key}"))
-            .send()
-            .await
-        {
+        let mut req = state.http_client.get(&endpoint).header("apikey", &sb_key);
+        if !sb_key.starts_with("sb_") {
+            req = req.header("Authorization", format!("Bearer {sb_key}"));
+        }
+        if let Ok(res) = req.send().await {
             if res.status().is_success() {
                 if let Ok(Value::Array(rows)) = res.json::<Value>().await {
                     if !rows.is_empty() {
@@ -276,11 +293,14 @@ pub async fn create_resource(
             "updated_at": new_resource.updated_at,
         });
 
-        if let Ok(res) = state
+        let mut req = state
             .http_client
             .post(&endpoint)
-            .header("apikey", &sb_key)
-            .header("Authorization", format!("Bearer {sb_key}"))
+            .header("apikey", &sb_key);
+        if !sb_key.starts_with("sb_") {
+            req = req.header("Authorization", format!("Bearer {sb_key}"));
+        }
+        if let Ok(res) = req
             .header("Prefer", "return=representation")
             .json(&insert_body)
             .send()
@@ -303,7 +323,7 @@ pub async fn create_resource(
         }
     }
 
-    append_local_resource(&state.data_dir, &new_resource);
+    append_local_resource(&state.data_dir, &new_resource).await;
 
     (
         StatusCode::CREATED,

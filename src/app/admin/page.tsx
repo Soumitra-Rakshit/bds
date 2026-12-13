@@ -630,11 +630,12 @@ export default function AdminPage() {
       if (savedAuth === "true") {
         // Only restore when the user opted into "Remember Me" AND the server
         // still holds a valid session cookie. Never trust localStorage alone.
-        fetch("/api/cms", { credentials: "same-origin", cache: "no-store" })
+        fetch(`/api/cms?_t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
             if (j && j.canEdit) {
               setIsAuthenticated(true);
+              cms.syncNow();
             } else {
               localStorage.removeItem("bds_cms_authenticated");
             }
@@ -1534,10 +1535,13 @@ export default function AdminPage() {
       circuitTournaments: cms.circuitTournaments,
       notices: cms.notices,
       leadership: cms.leadership,
+      leadershipTenures: cms.leadershipTenures,
       resources: cms.resources,
       contact: cms.contact,
       socials: cms.socials,
       formFields: cms.formFields,
+      tournamentForms: cms.tournamentForms,
+      trash: cms.trash,
       securityLogs: cms.securityLogs,
     };
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
@@ -1563,14 +1567,12 @@ export default function AdminPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const data = JSON.parse(event.target?.result as string);
-        if (data.system && (data.tournaments || data.brand)) {
+        if (data.system && (data.tournaments || data.brand || data.leadership)) {
           if (confirm(`Restore enterprise database from "${file.name}"? Current configurations will be updated and synchronized.`)) {
-            if (data.brand) cms.updateBrand(data.brand);
-            if (data.contact) cms.updateContact(data.contact);
-            if (data.socials) cms.updateSocials(data.socials);
+            const res = await cms.restoreSnapshot(data);
             cms.addSecurityLog({
               event: "USER_CREATED",
               ipAddress: CLIENT_IP,
@@ -1578,7 +1580,11 @@ export default function AdminPage() {
               status: "SECURE",
               details: `Enterprise database restored from snapshot "${file.name}".`,
             });
-            notify("Enterprise database restored and synchronized!");
+            if (res.success) {
+              notify("Enterprise database restored and synchronized!");
+            } else {
+              notify(res.error || "Restored locally, but cloud sync failed. Please retry.");
+            }
           }
         } else {
           alert("Invalid snapshot file. Missing required BDS enterprise tags.");
@@ -1957,14 +1963,27 @@ export default function AdminPage() {
           )}
         </div>
         {cms.syncState !== "idle" && (
-          <span className={`wpa-sync is-${cms.syncState}`} role="status">
-            <span className="hidden sm:inline">
-              {cms.syncState === "saving" ? "Publishing…" : cms.syncState === "saved" ? "Live" : cms.syncState === "unauthorized" ? "Not published · sign in again" : "Offline · will retry"}
+          cms.syncState === "error" ? (
+            <button
+              type="button"
+              onClick={() => void cms.flushPushNow()}
+              title={cms.syncError || "Save failed — click to retry"}
+              className={`wpa-sync is-${cms.syncState} cursor-pointer`}
+              role="status"
+            >
+              <span className="hidden sm:inline">Save failed · Click to retry</span>
+              <span className="sm:hidden">Retry</span>
+            </button>
+          ) : (
+            <span className={`wpa-sync is-${cms.syncState}`} role="status">
+              <span className="hidden sm:inline">
+                {cms.syncState === "saving" ? "Publishing…" : cms.syncState === "saved" ? "Live" : "Not published · sign in again"}
+              </span>
+              <span className="sm:hidden">
+                {cms.syncState === "saving" ? "Saving…" : cms.syncState === "saved" ? "Live" : "Expired"}
+              </span>
             </span>
-            <span className="sm:hidden">
-              {cms.syncState === "saving" ? "Saving…" : cms.syncState === "saved" ? "Live" : cms.syncState === "unauthorized" ? "Expired" : "Offline"}
-            </span>
-          </span>
+          )
         )}
         <span className="wpa-spacer" />
         <AdminThemeToggle />
@@ -2125,6 +2144,38 @@ export default function AdminPage() {
 
         <main ref={mainRef} className="wpa-main">
           <AdminMainScroller scrollRef={mainRef} headerRef={headerRef} />
+          {(cms.syncState === "unauthorized" || cms.syncState === "error") && (
+            <div
+              role="alert"
+              className="mb-4 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-200"
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  {cms.syncState === "unauthorized"
+                    ? "Session expired — your recent changes have NOT been saved to the database yet. Sign in again to save them automatically."
+                    : cms.syncError || "Could not save changes to cloud database."}
+                </span>
+              </div>
+              {cms.syncState === "unauthorized" ? (
+                <button
+                  type="button"
+                  className="wp-btn wp-btn-primary"
+                  onClick={() => setIsAuthenticated(false)}
+                >
+                  Sign In to Save
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="wp-btn wp-btn-primary"
+                  onClick={() => void cms.flushPushNow()}
+                >
+                  Retry Save Now
+                </button>
+              )}
+            </div>
+          )}
           <div key={activeTab} className="wpa-view-enter">
           {/* MODULE: DASHBOARD */}
           {activeTab === "dashboard" && <DashboardHome go={goTo} canAccess={canAccess as never} />}

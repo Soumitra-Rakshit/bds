@@ -18,7 +18,7 @@ use url::Url;
 
 use crate::auth::is_admin_request_async;
 use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt, verify_csrf_request};
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 const SUBMIT_WINDOW_MS: i64 = 60 * 60 * 1000;
 const SUBMIT_MAX_PER_WINDOW: usize = 15;
@@ -248,14 +248,35 @@ impl RegistrationsState {
         }
     }
 
+    pub async fn reload_from_disk(&self) {
+        if let Ok(raw) = std::fs::read_to_string(&self.records_path) {
+            if let Ok(loaded) = serde_json::from_str::<Vec<RegistrationRecord>>(&raw) {
+                let mut guard = self.records.write().await;
+                *guard = loaded;
+            }
+        }
+        if let Ok(raw) = std::fs::read_to_string(&self.sheets_config_path) {
+            if let Ok(mut loaded) = serde_json::from_str::<GoogleSheetsConfig>(&raw) {
+                if loaded.webhook_secret.trim().is_empty() {
+                    loaded.webhook_secret = generate_hex_secret();
+                }
+                if loaded.sheet_tab_name.trim().is_empty() {
+                    loaded.sheet_tab_name = default_tab_name();
+                }
+                let mut guard = self.sheets_config.write().await;
+                *guard = loaded;
+            }
+        }
+    }
+
     async fn persist_records(&self, records: &[RegistrationRecord]) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(records).map_err(|e| e.to_string())?;
-        atomic_write_json(&self.records_path, &bytes).map_err(|e| e.to_string())
+        atomic_write_json_synced(&self.records_path, &bytes).await
     }
 
     async fn persist_sheets_config(&self, cfg: &GoogleSheetsConfig) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(cfg).map_err(|e| e.to_string())?;
-        atomic_write_json(&self.sheets_config_path, &bytes).map_err(|e| e.to_string())
+        atomic_write_json_synced(&self.sheets_config_path, &bytes).await
     }
 }
 

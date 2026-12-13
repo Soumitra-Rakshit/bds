@@ -1,8 +1,7 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v3";
+const STATIC_CACHE = "bds-static-v4";
 const MEDIA_CACHE = "bds-media-v1";
-const API_CACHE = "bds-api-v1";
-const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, API_CACHE]);
+const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 
 async function trimCache(cacheName, maxEntries) {
   try {
@@ -56,7 +55,13 @@ self.addEventListener("message", (event) => {
 
 function isAdminHost(hostname) {
   const h = (hostname || "").toLowerCase();
-  return h.startsWith("desk.") || h.startsWith("admin.") || h.startsWith("executive.");
+  return (
+    h.startsWith("desk.") ||
+    h.startsWith("admin.") ||
+    h.startsWith("executive.") ||
+    h.includes("-desk.") ||
+    h.includes("-admin.")
+  );
 }
 
 function isLocalDevHost(hostname) {
@@ -171,9 +176,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Only cache public GET /api/cms; bypass all other /api/* endpoints
-  if (pathname === "/api/cms") {
-    event.respondWith(staleWhileRevalidate(request, API_CACHE, event));
+  // Never intercept or cache /api/* requests
+  if (pathname.startsWith("/api/")) {
     return;
   }
 });

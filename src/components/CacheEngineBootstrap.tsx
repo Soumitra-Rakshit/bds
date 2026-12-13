@@ -8,9 +8,7 @@ export default function CacheEngineBootstrap() {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
     const host = window.location.hostname.toLowerCase();
-    const isAdmin = isAdminHostname(host);
-
-    if (isAdmin) return;
+    const isAdmin = isAdminHostname(host) || window.location.pathname.startsWith("/admin");
 
     const isDevOrLan =
       process.env.NODE_ENV !== "production" ||
@@ -22,7 +20,7 @@ export default function CacheEngineBootstrap() {
       /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
       host.endsWith(".local");
 
-    if (isDevOrLan) {
+    if (isAdmin || isDevOrLan) {
       navigator.serviceWorker
         .getRegistrations()
         .then((regs) => Promise.all(regs.map((r) => r.unregister())))

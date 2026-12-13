@@ -16,7 +16,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::auth::is_admin_request_async;
 use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt, verify_csrf_request};
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json, atomic_write_json_local, now_millis, AppState};
 
 pub const PUBLIC_KEYS: &[&str] = &[
     "brand",
@@ -26,6 +26,7 @@ pub const PUBLIC_KEYS: &[&str] = &[
     "circuitTournaments",
     "notices",
     "leadership",
+    "leadershipTenures",
     "resources",
     "formFields",
     "tournamentForms",
@@ -78,8 +79,17 @@ pub struct CmsSnapshot {
     pub trash_retention_days: u32,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TournamentFormsSnapshot {
+    #[serde(default)]
+    pub version: i64,
+    #[serde(default)]
+    pub forms: Vec<Value>,
+}
+
 pub struct CmsState {
     file_path: PathBuf,
+    forms_file_path: PathBuf,
     pub write_lock: Mutex<()>,
     submit_hits: RwLock<HashMap<String, Vec<i64>>>,
 }
@@ -88,8 +98,58 @@ impl CmsState {
     pub fn new(data_dir: &Path) -> Self {
         Self {
             file_path: data_dir.join("cms-content.json"),
+            forms_file_path: data_dir.join("tournament-forms.json"),
             write_lock: Mutex::new(()),
             submit_hits: RwLock::new(HashMap::new()),
+        }
+    }
+
+    pub fn read_forms(&self) -> Option<TournamentFormsSnapshot> {
+        let raw = std::fs::read_to_string(&self.forms_file_path).ok()?;
+        serde_json::from_str::<TournamentFormsSnapshot>(&raw).ok()
+    }
+
+    pub async fn write_forms_synced(&self, snap: TournamentFormsSnapshot) -> Result<(), String> {
+        let bytes = serde_json::to_vec(&snap)
+            .map_err(|e| format!("Failed to serialize tournament forms: {e}"))?;
+        atomic_write_json_local(&self.forms_file_path, &bytes)
+            .map_err(|e| format!("Failed to write tournament forms locally: {e}"))?;
+        crate::supabase_sync::sync_key_now("tournament-forms.json", &bytes).await?;
+        Ok(())
+    }
+
+    pub async fn migrate_forms_if_needed(&self) {
+        if self.forms_file_path.exists() {
+            return;
+        }
+        let Ok(raw) = std::fs::read_to_string(&self.file_path) else {
+            return;
+        };
+        let Ok(parsed) = serde_json::from_str::<Value>(&raw) else {
+            return;
+        };
+        let version = parsed
+            .get("version")
+            .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+            .unwrap_or(0);
+        let Some(forms) = parsed
+            .get("data")
+            .and_then(|d| d.get("tournamentForms"))
+            .and_then(|f| f.as_array())
+            .cloned()
+        else {
+            return;
+        };
+        if forms.is_empty() {
+            return;
+        }
+        let snap = TournamentFormsSnapshot { version, forms };
+        if let Ok(bytes) = serde_json::to_vec_pretty(&snap) {
+            if atomic_write_json_local(&self.forms_file_path, &bytes).is_ok()
+                && crate::supabase_sync::is_hydrated()
+            {
+                let _ = crate::supabase_sync::sync_key_now("tournament-forms.json", &bytes).await;
+            }
         }
     }
 
@@ -102,15 +162,21 @@ impl CmsState {
             return CmsSnapshot::default();
         };
 
-        let version = parsed
+        let mut version = parsed
             .get("version")
             .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
             .unwrap_or(0);
 
-        let data = parsed
+        let mut data = parsed
             .get("data")
             .and_then(|v| v.as_object())
             .cloned();
+
+        if let Some(forms_snap) = self.read_forms() {
+            let map = data.get_or_insert_with(Map::new);
+            map.insert("tournamentForms".to_string(), Value::Array(forms_snap.forms));
+            version = version.max(forms_snap.version);
+        }
 
         let submissions = parsed
             .get("submissions")
@@ -333,6 +399,11 @@ pub async fn put_cms(
         .unwrap_or(prev.trash_retention_days);
     purge_expired_trash(&mut trash, trash_retention_days, now_millis());
 
+    let incoming_forms: Option<Vec<Value>> = incoming
+        .get("tournamentForms")
+        .and_then(|v| v.as_array())
+        .cloned();
+
     let version = now_millis().max(prev.version + 1);
     let diff_summary = summarize_cms_changes(&prev_data_snapshot, &data, &prev_trash_snapshot, &trash);
 
@@ -340,23 +411,37 @@ pub async fn put_cms(
         let resp = Json(serde_json::json!({
             "success": true,
             "version": prev.version,
+            "cloudSynced": true,
         }))
         .into_response();
         return with_no_store(resp);
     }
 
-    if let Err(err) = state
-        .cms_state
-        .write_store(CmsSnapshot {
-            version,
-            data: Some(data),
-            submissions,
-            trash,
-            trash_retention_days,
-        })
-        .await
-    {
-        tracing::error!("Failed to persist CMS store: {err}");
+    let snap = CmsSnapshot {
+        version,
+        data: Some(data),
+        submissions,
+        trash,
+        trash_retention_days,
+    };
+
+    let cms_bytes = match serde_json::to_vec(&snap) {
+        Ok(b) => b,
+        Err(err) => {
+            tracing::error!("Failed to serialize CMS store: {err}");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Could not save content."
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    if let Err(err) = atomic_write_json_local(&state.cms_state.file_path, &cms_bytes) {
+        tracing::error!("Failed to persist local CMS store: {err}");
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
@@ -367,6 +452,39 @@ pub async fn put_cms(
             .into_response();
     }
 
+    if let Err(err) = crate::supabase_sync::sync_key_now("cms-content.json", &cms_bytes).await {
+        tracing::error!("Failed to sync CMS store to Supabase: {err}");
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Cloud database sync failed. Please retry saving."
+            })),
+        )
+            .into_response();
+    }
+
+    if let Some(forms_arr) = incoming_forms {
+        if let Err(err) = state
+            .cms_state
+            .write_forms_synced(TournamentFormsSnapshot {
+                version,
+                forms: forms_arr,
+            })
+            .await
+        {
+            tracing::error!("Failed to sync tournament forms to Supabase: {err}");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Cloud database sync failed. Please retry saving."
+                })),
+            )
+                .into_response();
+        }
+    }
+
     if let Some((module, summary)) = diff_summary {
         crate::audit::record_admin_action(&state, &headers, "UPDATE", &module, summary, None).await;
     }
@@ -374,9 +492,59 @@ pub async fn put_cms(
     let resp = Json(serde_json::json!({
         "success": true,
         "version": version,
+        "cloudSynced": true,
     }))
     .into_response();
 
+    with_no_store(resp)
+}
+
+pub async fn get_cms_sync_status(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
+    let Some((_, _, _, role)) = crate::auth::resolve_session_actor(&headers, &state).await else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    };
+    if role != "Super Admin" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Forbidden." })),
+        )
+            .into_response();
+    }
+
+    let snap = state.cms_state.read_store().await;
+    let forms_count = snap
+        .data
+        .as_ref()
+        .and_then(|d| d.get("tournamentForms"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+    let leadership_count = snap
+        .data
+        .as_ref()
+        .and_then(|d| d.get("leadership"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+    let audit_count = state.audit_state.list().await.len();
+    let sync = crate::supabase_sync::get_sync_diagnostics().await;
+
+    let resp = Json(serde_json::json!({
+        "success": true,
+        "sync": sync,
+        "cmsVersion": snap.version,
+        "formsCount": forms_count,
+        "leadershipCount": leadership_count,
+        "auditEntriesCount": audit_count,
+    }))
+    .into_response();
     with_no_store(resp)
 }
 
@@ -391,6 +559,7 @@ fn summarize_cms_changes(
         ("circuitTournaments", "External Tournaments"),
         ("notices", "Notices"),
         ("leadership", "Leadership"),
+        ("leadershipTenures", "Leadership"),
         ("resources", "Resources"),
         ("users", "Users"),
         ("formFields", "Form Builder"),

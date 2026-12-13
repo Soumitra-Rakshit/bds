@@ -39,3 +39,7 @@ next-env.d.ts
 
 # temporary scratch files
 /scratch
+
+# runtime isolated form builder store
+/data/tournament-forms.json
+/data/server-secrets.json

@@ -12,7 +12,7 @@ use url::Url;
 
 use crate::auth::is_admin_request_async;
 use crate::security::verify_csrf_request;
-use crate::state::{atomic_write_json, now_millis, AppState};
+use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
 const DEFAULT_CALENDAR_POST_URL: &str = "https://www.facebook.com/share/p/192DGXpdVi/";
 const DEFAULT_SYNC_INTERVAL_HOURS: u64 = 48;
@@ -92,6 +92,17 @@ impl AgentsState {
         Self {
             file_path,
             config: RwLock::new(config),
+        }
+    }
+
+    pub async fn reload_from_disk(&self) {
+        if let Ok(raw) = std::fs::read_to_string(&self.file_path) {
+            if let Ok(mut loaded) = serde_json::from_str::<AgentsConfig>(&raw) {
+                loaded.fb_calendar_sync_interval_hours =
+                    loaded.fb_calendar_sync_interval_hours.clamp(1, 168);
+                let mut guard = self.config.write().await;
+                *guard = loaded;
+            }
         }
     }
 
@@ -220,7 +231,7 @@ pub async fn put_agents_config(
         None
     };
 
-    let updated_cfg = {
+    let (updated_cfg, cfg_bytes) = {
         let mut cfg = state.agents_state.config.write().await;
         if let Some(v) = req.fb_calendar_sync_enabled {
             cfg.fb_calendar_sync_enabled = v;
@@ -245,18 +256,20 @@ pub async fn put_agents_config(
         }
         cfg.updated_at = now_millis();
 
-        if let Ok(bytes) = serde_json::to_vec_pretty(&*cfg) {
-            if let Err(err) = atomic_write_json(&state.agents_state.file_path, &bytes) {
-                tracing::error!("[AgentsConfig] Failed to persist config: {err}");
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "success": false, "error": "Failed to save agent configuration." })),
-                )
-                    .into_response();
-            }
-        }
-        cfg.clone()
+        let bytes = serde_json::to_vec_pretty(&*cfg).unwrap_or_default();
+        (cfg.clone(), bytes)
     };
+
+    if !cfg_bytes.is_empty() {
+        if let Err(err) = atomic_write_json_synced(&state.agents_state.file_path, &cfg_bytes).await {
+            tracing::error!("[AgentsConfig] Failed to persist config: {err}");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "success": false, "error": "Cloud database sync failed. Please retry." })),
+            )
+                .into_response();
+        }
+    }
 
     state
         .fb_calendar_sync

@@ -11,6 +11,8 @@ use tokio::sync::{mpsc, oneshot};
 
 const SYNCED_FILES: &[&str] = &[
     "cms-content.json",
+    "tournament-forms.json",
+    "server-secrets.json",
     "auth-users.json",
     "registrations.json",
     "google-sheets-config.json",
@@ -35,7 +37,90 @@ enum SyncCmd {
 }
 
 static CONNECTED: AtomicBool = AtomicBool::new(false);
+static HYDRATED_OK: AtomicBool = AtomicBool::new(false);
+static LAST_SYNC_ERROR: OnceLock<tokio::sync::RwLock<Option<String>>> = OnceLock::new();
+static APP_STATE_WEAK: OnceLock<std::sync::Weak<crate::state::AppState>> = OnceLock::new();
 static SYNC_TX: OnceLock<mpsc::UnboundedSender<SyncCmd>> = OnceLock::new();
+
+pub fn register_app_state(state: &std::sync::Arc<crate::state::AppState>) {
+    let _ = APP_STATE_WEAK.set(std::sync::Arc::downgrade(state));
+}
+
+fn sync_error_lock() -> &'static tokio::sync::RwLock<Option<String>> {
+    LAST_SYNC_ERROR.get_or_init(|| tokio::sync::RwLock::new(None))
+}
+
+async fn set_sync_error(err: Option<String>) {
+    let mut guard = sync_error_lock().write().await;
+    *guard = err;
+}
+
+pub fn is_hydrated() -> bool {
+    if !is_configured() {
+        return true;
+    }
+    HYDRATED_OK.load(Ordering::Relaxed)
+}
+
+pub fn has_sync_error() -> bool {
+    sync_error_lock()
+        .try_read()
+        .map(|g| g.is_some())
+        .unwrap_or(false)
+}
+
+pub async fn get_sync_diagnostics() -> Value {
+    let last_error = sync_error_lock().read().await.clone();
+    json!({
+        "configured": is_configured(),
+        "connected": is_connected(),
+        "hydrated": is_hydrated(),
+        "syncHealthy": !has_sync_error(),
+        "lastError": last_error,
+    })
+}
+
+pub fn merge_audit_json_values(remote_val: &Value, local_val: &Value) -> (Value, bool) {
+    let remote_arr = remote_val.as_array().cloned().unwrap_or_default();
+    let local_arr = local_val.as_array().cloned().unwrap_or_default();
+    let remote_len = remote_arr.len();
+
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut merged: Vec<Value> = Vec::with_capacity(remote_arr.len() + local_arr.len());
+
+    for item in remote_arr.into_iter().chain(local_arr.into_iter()) {
+        if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+            if !id.is_empty() && !seen.insert(id.to_string()) {
+                continue;
+            }
+        }
+        merged.push(item);
+    }
+
+    merged.sort_by(|a, b| {
+        let ta = a.get("timestamp").and_then(|v| v.as_i64()).unwrap_or(0);
+        let tb = b.get("timestamp").and_then(|v| v.as_i64()).unwrap_or(0);
+        tb.cmp(&ta)
+    });
+    if merged.len() > 10_000 {
+        merged.truncate(10_000);
+    }
+
+    let added_from_local = merged.len() > remote_len;
+    (Value::Array(merged), added_from_local)
+}
+
+pub async fn sync_server_secrets_if_needed(data_dir: &Path) {
+    if !is_hydrated() {
+        return;
+    }
+    let path = data_dir.join("server-secrets.json");
+    if let Ok(bytes) = std::fs::read(&path) {
+        if let Err(e) = sync_key_now("server-secrets.json", &bytes).await {
+            tracing::warn!("[Supabase] Failed to sync server-secrets.json: {e}");
+        }
+    }
+}
 
 pub fn is_synced_file(name: &str) -> bool {
     SYNCED_FILES.contains(&name)
@@ -122,9 +207,179 @@ pub fn is_connected() -> bool {
 }
 
 #[derive(Deserialize)]
+struct KeyOnlyRow {
+    key: String,
+}
+
+#[derive(Deserialize)]
 struct StoreRow {
     key: String,
     value: Value,
+}
+
+fn should_write_hydrated_file(key: &str, local_path: &Path, remote_val: &Value, _is_prod: bool) -> bool {
+    if !local_path.exists() {
+        return true;
+    }
+    if key == "cms-content.json" || key == "tournament-forms.json" {
+        let remote_ver = remote_val
+            .get("version")
+            .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+            .unwrap_or(0);
+        if remote_ver <= 0 {
+            return false;
+        }
+        let local_ver = std::fs::read_to_string(local_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|v| {
+                v.get("version")
+                    .and_then(|vv| vv.as_i64().or_else(|| vv.as_f64().map(|f| f as i64)))
+            })
+            .unwrap_or(0);
+        return remote_ver >= local_ver;
+    }
+    true
+}
+
+async fn hydrate_once(
+    client: &reqwest::Client,
+    cfg: &SupabaseConfig,
+    data_dir: &Path,
+) -> Result<HashSet<String>, String> {
+    let keys_endpoint = format!("{}/rest/v1/bds_backend_store?select=key", cfg.url);
+    let keys_res = apply_auth(client.get(&keys_endpoint), cfg)
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Supabase on startup: {e}"))?;
+
+    if !keys_res.status().is_success() {
+        let status = keys_res.status().as_u16();
+        let body = keys_res.text().await.unwrap_or_default();
+        return Err(format!(
+            "bds_backend_store not ready (status {status}): {body}. Run migration 20261213_backend_kv_store.sql."
+        ));
+    }
+
+    let key_rows = keys_res
+        .json::<Vec<KeyOnlyRow>>()
+        .await
+        .map_err(|e| format!("Invalid key listing from Supabase: {e}"))?;
+
+    let is_prod = std::env::var("NODE_ENV").as_deref() == Ok("production");
+    let mut remote_keys = HashSet::new();
+    let mut hydrated = 0usize;
+
+    for row in key_rows {
+        if !is_synced_file(&row.key) {
+            continue;
+        }
+        let encoded_key: String = url::form_urlencoded::byte_serialize(row.key.as_bytes()).collect();
+        let row_endpoint = format!(
+            "{}/rest/v1/bds_backend_store?select=key,value&key=eq.{encoded_key}",
+            cfg.url
+        );
+        let row_res = apply_auth(client.get(&row_endpoint), cfg)
+            .send()
+            .await
+            .map_err(|e| format!("Failed to fetch {} from Supabase: {e}", row.key))?;
+
+        if !row_res.status().is_success() {
+            let status = row_res.status().as_u16();
+            let body = row_res.text().await.unwrap_or_default();
+            return Err(format!(
+                "Failed to fetch {} from Supabase ({status}): {body}",
+                row.key
+            ));
+        }
+
+        let rows = row_res
+            .json::<Vec<StoreRow>>()
+            .await
+            .map_err(|e| format!("Invalid JSON row for {}: {e}", row.key))?;
+
+        if let Some(fetched) = rows.into_iter().next() {
+            remote_keys.insert(fetched.key.clone());
+            let target = data_dir.join(&fetched.key);
+            if fetched.key == "audit_history.json" && target.exists() {
+                let local_val = std::fs::read_to_string(&target)
+                    .ok()
+                    .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                    .unwrap_or_else(|| Value::Array(Vec::new()));
+                let (merged_val, added_from_local) =
+                    merge_audit_json_values(&fetched.value, &local_val);
+                if let Ok(bytes) = serde_json::to_vec_pretty(&merged_val) {
+                    if crate::state::atomic_write_json_local(&target, &bytes).is_ok() {
+                        hydrated += 1;
+                    }
+                    if added_from_local {
+                        let _ = upsert_key_value(client, cfg, "audit_history.json", &bytes).await;
+                    }
+                }
+            } else if should_write_hydrated_file(&fetched.key, &target, &fetched.value, is_prod) {
+                if let Ok(bytes) = serde_json::to_vec_pretty(&fetched.value) {
+                    if let Err(e) = crate::state::atomic_write_json_local(&target, &bytes) {
+                        tracing::warn!("[Supabase] Failed to hydrate {}: {e}", fetched.key);
+                    } else {
+                        hydrated += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    tracing::info!("[Supabase] Hydrated {hydrated} backend store(s) from cloud.");
+    Ok(remote_keys)
+}
+
+async fn seed_missing_remote_keys(
+    client: &reqwest::Client,
+    cfg: &SupabaseConfig,
+    data_dir: &Path,
+    remote_keys: &HashSet<String>,
+) {
+    // If tournament-forms.json is not yet in Supabase or on disk, extract from cms-content.json first
+    let forms_path = data_dir.join("tournament-forms.json");
+    if !remote_keys.contains("tournament-forms.json") && !forms_path.exists() {
+        let cms_path = data_dir.join("cms-content.json");
+        if let Ok(raw) = std::fs::read_to_string(&cms_path) {
+            if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
+                let ver = parsed
+                    .get("version")
+                    .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+                    .unwrap_or(0);
+                if let Some(forms_arr) = parsed
+                    .get("data")
+                    .and_then(|d| d.get("tournamentForms"))
+                    .and_then(|f| f.as_array())
+                {
+                    if !forms_arr.is_empty() {
+                        let snap = json!({
+                            "version": ver,
+                            "forms": forms_arr,
+                        });
+                        if let Ok(bytes) = serde_json::to_vec_pretty(&snap) {
+                            let _ = crate::state::atomic_write_json_local(&forms_path, &bytes);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for &file_name in SYNCED_FILES {
+        if remote_keys.contains(file_name) {
+            continue;
+        }
+        let local_path = data_dir.join(file_name);
+        if let Ok(bytes) = std::fs::read(&local_path) {
+            if let Err(e) = upsert_key_value(client, cfg, file_name, &bytes).await {
+                tracing::warn!("[Supabase] Seed {file_name} skipped: {e}");
+            } else {
+                tracing::info!("[Supabase] Seeded {file_name} to cloud store.");
+            }
+        }
+    }
 }
 
 async fn upsert_key_value(
@@ -198,69 +453,99 @@ async fn ensure_storage_bucket(client: &reqwest::Client, cfg: &SupabaseConfig) {
     }
 }
 
+async fn flush_pending_map(
+    client: &reqwest::Client,
+    cfg: &SupabaseConfig,
+    pending: &mut HashMap<String, Vec<u8>>,
+) {
+    if !HYDRATED_OK.load(Ordering::Relaxed) || pending.is_empty() {
+        return;
+    }
+    let items: Vec<(String, Vec<u8>)> = pending.drain().collect();
+    for (k, b) in items {
+        if let Err(e) = upsert_key_value(client, cfg, &k, &b).await {
+            tracing::warn!("[Supabase] {e}");
+            set_sync_error(Some(e)).await;
+            // Re-insert only if a newer write for `k` didn't arrive while we were awaiting
+            pending.entry(k).or_insert(b);
+        } else {
+            set_sync_error(None).await;
+        }
+    }
+}
+
 pub async fn init_and_hydrate(data_dir: &Path) {
     let Some(cfg) = load_config() else {
+        HYDRATED_OK.store(true, Ordering::Relaxed);
         tracing::info!("[Persistence] Supabase service role not configured; using local JSON store.");
         return;
     };
 
     let Ok(client) = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
         .build()
     else {
         return;
     };
 
-    let endpoint = format!("{}/rest/v1/bds_backend_store?select=key,value", cfg.url);
-    let mut remote_keys = HashSet::new();
+    let retry_delays_ms = [500u64, 1500, 3000];
+    let mut hydrated_keys: Option<HashSet<String>> = None;
+    let mut last_err = String::new();
 
-    match apply_auth(client.get(&endpoint), &cfg).send().await {
-        Ok(res) if res.status().is_success() => {
-            CONNECTED.store(true, Ordering::Relaxed);
-            if let Ok(rows) = res.json::<Vec<StoreRow>>().await {
-                let mut hydrated = 0usize;
-                for row in rows {
-                    if !is_synced_file(&row.key) {
-                        continue;
-                    }
-                    remote_keys.insert(row.key.clone());
-                    if let Ok(bytes) = serde_json::to_vec_pretty(&row.value) {
-                        let target = data_dir.join(&row.key);
-                        if let Err(e) = crate::state::atomic_write_json_local(&target, &bytes) {
-                            tracing::warn!("[Supabase] Failed to hydrate {}: {e}", row.key);
-                        } else {
-                            hydrated += 1;
+    for attempt in 0..=retry_delays_ms.len() {
+        match hydrate_once(&client, &cfg, data_dir).await {
+            Ok(keys) => {
+                hydrated_keys = Some(keys);
+                break;
+            }
+            Err(e) => {
+                last_err = e;
+                tracing::warn!("[Supabase] Hydration attempt {} failed: {last_err}", attempt + 1);
+                if attempt < retry_delays_ms.len() {
+                    tokio::time::sleep(Duration::from_millis(retry_delays_ms[attempt])).await;
+                }
+            }
+        }
+    }
+
+    if let Some(remote_keys) = hydrated_keys {
+        CONNECTED.store(true, Ordering::Relaxed);
+        HYDRATED_OK.store(true, Ordering::Relaxed);
+        set_sync_error(None).await;
+        seed_missing_remote_keys(&client, &cfg, data_dir, &remote_keys).await;
+    } else {
+        HYDRATED_OK.store(false, Ordering::Relaxed);
+        set_sync_error(Some(last_err)).await;
+        let bg_client = client.clone();
+        let bg_cfg = cfg.clone();
+        let bg_dir = data_dir.to_path_buf();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(15)).await;
+                if HYDRATED_OK.load(Ordering::Relaxed) {
+                    break;
+                }
+                match hydrate_once(&bg_client, &bg_cfg, &bg_dir).await {
+                    Ok(remote_keys) => {
+                        if let Some(w) = APP_STATE_WEAK.get() {
+                            if let Some(st) = w.upgrade() {
+                                st.reload_all_from_disk().await;
+                            }
                         }
+                        CONNECTED.store(true, Ordering::Relaxed);
+                        HYDRATED_OK.store(true, Ordering::Relaxed);
+                        set_sync_error(None).await;
+                        seed_missing_remote_keys(&bg_client, &bg_cfg, &bg_dir, &remote_keys).await;
+                        tracing::info!("[Supabase] Background re-hydration succeeded.");
+                        break;
                     }
-                }
-                tracing::info!("[Supabase] Hydrated {hydrated} backend store(s) from cloud.");
-            }
-
-            // Seed any local allowlisted files that are not yet in Supabase
-            for &file_name in SYNCED_FILES {
-                if remote_keys.contains(file_name) {
-                    continue;
-                }
-                let local_path = data_dir.join(file_name);
-                if let Ok(bytes) = std::fs::read(&local_path) {
-                    if let Err(e) = upsert_key_value(&client, &cfg, file_name, &bytes).await {
-                        tracing::warn!("[Supabase] Seed {file_name} skipped: {e}");
-                    } else {
-                        tracing::info!("[Supabase] Seeded {file_name} to cloud store.");
+                    Err(e) => {
+                        tracing::warn!("[Supabase] Background re-hydration failed: {e}");
+                        set_sync_error(Some(e)).await;
                     }
                 }
             }
-        }
-        Ok(res) => {
-            let status = res.status().as_u16();
-            let body = res.text().await.unwrap_or_default();
-            tracing::warn!(
-                "[Supabase] bds_backend_store not ready (status {status}): {body}. Run migration 20261213_backend_kv_store.sql."
-            );
-        }
-        Err(e) => {
-            tracing::warn!("[Supabase] Could not reach Supabase on startup: {e}");
-        }
+        });
     }
 
     ensure_storage_bucket(&client, &cfg).await;
@@ -270,46 +555,87 @@ pub async fn init_and_hydrate(data_dir: &Path) {
 
     tokio::spawn(async move {
         let mut pending: HashMap<String, Vec<u8>> = HashMap::new();
+        let mut retry_tick = tokio::time::interval(Duration::from_secs(5));
+        retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
         loop {
-            let Some(cmd) = rx.recv().await else {
-                break;
-            };
-            match cmd {
-                SyncCmd::Upsert { key, bytes } => {
-                    pending.insert(key, bytes);
-                    // Drain any immediately queued updates to coalesce rapid writes
-                    while let Ok(next_cmd) = rx.try_recv() {
-                        match next_cmd {
-                            SyncCmd::Upsert { key: k, bytes: b } => {
-                                pending.insert(k, b);
-                            }
-                            SyncCmd::Flush(ack) => {
-                                for (k, b) in pending.drain() {
-                                    if let Err(e) = upsert_key_value(&client, &cfg, &k, &b).await {
-                                        tracing::warn!("[Supabase] {e}");
+            tokio::select! {
+                maybe_cmd = rx.recv() => {
+                    let Some(cmd) = maybe_cmd else {
+                        break;
+                    };
+                    match cmd {
+                        SyncCmd::Upsert { key, bytes } => {
+                            pending.insert(key, bytes);
+                            while let Ok(next_cmd) = rx.try_recv() {
+                                match next_cmd {
+                                    SyncCmd::Upsert { key: k, bytes: b } => {
+                                        pending.insert(k, b);
+                                    }
+                                    SyncCmd::Flush(ack) => {
+                                        flush_pending_map(&client, &cfg, &mut pending).await;
+                                        let _ = ack.send(());
                                     }
                                 }
-                                let _ = ack.send(());
                             }
+                            flush_pending_map(&client, &cfg, &mut pending).await;
                         }
-                    }
-                    for (k, b) in pending.drain() {
-                        if let Err(e) = upsert_key_value(&client, &cfg, &k, &b).await {
-                            tracing::warn!("[Supabase] {e}");
+                        SyncCmd::Flush(ack) => {
+                            flush_pending_map(&client, &cfg, &mut pending).await;
+                            let _ = ack.send(());
                         }
                     }
                 }
-                SyncCmd::Flush(ack) => {
-                    for (k, b) in pending.drain() {
-                        if let Err(e) = upsert_key_value(&client, &cfg, &k, &b).await {
-                            tracing::warn!("[Supabase] {e}");
-                        }
+                _ = retry_tick.tick() => {
+                    if !pending.is_empty() && HYDRATED_OK.load(Ordering::Relaxed) {
+                        flush_pending_map(&client, &cfg, &mut pending).await;
                     }
-                    let _ = ack.send(());
                 }
             }
         }
     });
+}
+
+pub async fn sync_key_now(key: &str, bytes: &[u8]) -> Result<(), String> {
+    if !is_synced_file(key) {
+        return Ok(());
+    }
+    let Some(cfg) = load_config() else {
+        return Ok(());
+    };
+    if !is_hydrated() {
+        return Err("Backend is still syncing with cloud database. Please retry in a few seconds.".to_string());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
+
+    let mut last_err = String::new();
+    for attempt in 0..3 {
+        match upsert_key_value(&client, &cfg, key, bytes).await {
+            Ok(()) => {
+                CONNECTED.store(true, Ordering::Relaxed);
+                set_sync_error(None).await;
+                return Ok(());
+            }
+            Err(e) => {
+                last_err = e;
+                if attempt < 2 {
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
+                }
+            }
+        }
+    }
+
+    set_sync_error(Some(last_err.clone())).await;
+    if let Some(tx) = SYNC_TX.get() {
+        let _ = tx.send(SyncCmd::Upsert {
+            key: key.to_string(),
+            bytes: bytes.to_vec(),
+        });
+    }
+    Err(last_err)
 }
 
 pub fn enqueue_sync(path: &Path, bytes: &[u8]) {
@@ -339,39 +665,56 @@ pub async fn flush_pending() {
 }
 
 pub async fn upload_asset_to_storage(
-    http_client: &reqwest::Client,
+    _http_client: &reqwest::Client,
     folder: &str,
     file_name: &str,
     bytes: &[u8],
     mime_type: &str,
 ) -> Option<String> {
     let cfg = load_config()?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .ok()?;
     let object_path = format!("{folder}/{file_name}");
     let endpoint = format!(
         "{}/storage/v1/object/{}/{}",
         cfg.url, STORAGE_BUCKET, object_path
     );
 
-    let res = apply_auth(http_client.post(&endpoint), &cfg)
-        .header("x-upsert", "true")
-        .header("Content-Type", mime_type)
-        .body(bytes.to_vec())
-        .send()
-        .await;
+    for attempt in 0..2 {
+        let res = apply_auth(client.post(&endpoint), &cfg)
+            .header("x-upsert", "true")
+            .header("Content-Type", mime_type)
+            .body(bytes.to_vec())
+            .send()
+            .await;
 
-    match res {
-        Ok(r) if r.status().is_success() => Some(format!(
-            "{}/storage/v1/object/public/{}/{}",
-            cfg.url, STORAGE_BUCKET, object_path
-        )),
-        Ok(r) => {
-            let status = r.status().as_u16();
-            tracing::warn!("[Supabase] Storage upload failed ({status}) for {object_path}");
-            None
-        }
-        Err(e) => {
-            tracing::warn!("[Supabase] Storage upload network error for {object_path}: {e}");
-            None
+        match res {
+            Ok(r) if r.status().is_success() => {
+                return Some(format!(
+                    "{}/storage/v1/object/public/{}/{}",
+                    cfg.url, STORAGE_BUCKET, object_path
+                ));
+            }
+            Ok(r) => {
+                let status = r.status().as_u16();
+                tracing::warn!("[Supabase] Storage upload failed ({status}) for {object_path}");
+                if attempt == 0 && (status == 400 || status == 404) {
+                    ensure_storage_bucket(&client, &cfg).await;
+                    continue;
+                }
+                return None;
+            }
+            Err(e) => {
+                tracing::warn!("[Supabase] Storage upload network error for {object_path}: {e}");
+                if attempt == 0 {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    continue;
+                }
+                return None;
+            }
         }
     }
+    None
 }
