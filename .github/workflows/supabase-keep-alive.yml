@@ -14,12 +14,24 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+          URL=$(printf '%s' "$SUPABASE_URL" | tr -d '\r\n"' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s:/*$::')
+          KEY=$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n"' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
             echo "SUPABASE_URL or SUPABASE_ANON_KEY secret is not configured yet."
             exit 1
           fi
-          curl -fsS --max-time 30 --retry 2 \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/rest/v1/" > /dev/null
+          if [[ "$KEY" == sb_* ]]; then
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 \
+              -H "apikey: $KEY" \
+              "$URL/rest/v1/tournaments?select=id&limit=1")
+          else
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 \
+              -H "apikey: $KEY" \
+              -H "Authorization: Bearer $KEY" \
+              "$URL/rest/v1/tournaments?select=id&limit=1")
+          fi
+          echo "Supabase ping HTTP status: $STATUS"
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            exit 1
+          fi
           echo "Supabase keep-alive ping succeeded."
