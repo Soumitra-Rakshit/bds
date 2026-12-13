@@ -25,6 +25,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const isHome = pathname === "/";
   const { isAdminPortal } = usePortal();
+  const isAdminPath = Boolean(
+    pathname && (pathname === "/admin" || pathname.startsWith("/admin/"))
+  );
 
   const [isClientSubdomain, setIsClientSubdomain] = useState(false);
 
@@ -34,7 +37,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [pathname]);
 
-  const isAdmin = isAdminPortal || isClientSubdomain;
+  const isAdmin = isAdminPortal || isAdminPath || isClientSubdomain;
 
   useEffect(() => {
     if (typeof document === "undefined") return;

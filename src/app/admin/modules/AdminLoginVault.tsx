@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   Clock,
   Eye,
@@ -360,40 +359,27 @@ export function AdminLoginVault({
       ? "Choose a password with at least 8 characters."
       : null;
 
-  const publicSiteHref = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/";
-
   return (
     <div
       id="bds-admin-portal"
       data-vault-state={vaultState}
-      className="min-h-[100dvh] w-full flex flex-col md:items-center md:justify-center bg-white dark:bg-[#0F0F12] md:bg-[#F0F2F5] md:dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 md:px-6 md:py-8 overflow-x-hidden"
+      className="min-h-[100dvh] w-full flex flex-col sm:items-center sm:justify-center bg-white dark:bg-[#141418] sm:bg-[#F0F2F5] sm:dark:bg-[#09090B] text-slate-900 dark:text-zinc-100 sm:px-6 sm:py-6 overflow-x-hidden"
     >
-      {/* Minimal Back Link */}
-      <div className="w-full md:max-w-[880px] flex items-center justify-between px-4 pt-3 pb-2 md:px-1 md:pt-0 md:pb-3">
-        <a
-          href={publicSiteHref}
-          className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 -ml-2 md:ml-0 rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to BDS</span>
-        </a>
-      </div>
-
-      {/* Main Responsive Split Container */}
+      {/* Main Responsive Container: Full-bleed vertical stack on mobile, centered stacked card on tablet, split card on desktop */}
       <div
         key={authShakeCount}
-        className={`w-full flex-1 md:flex-initial md:max-w-[880px] md:rounded-[20px] overflow-hidden grid grid-cols-1 md:grid-cols-12 bg-white dark:bg-[#141418] md:border md:border-slate-200/90 md:dark:border-white/10 md:shadow-[0_8px_30px_rgba(15,23,42,0.08)] md:dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] ${
+        className={`w-full flex-1 sm:flex-initial flex flex-col sm:max-w-[460px] md:max-w-[500px] lg:max-w-[880px] sm:rounded-[24px] lg:rounded-[22px] overflow-hidden lg:grid lg:grid-cols-12 bg-white dark:bg-[#141418] sm:border sm:border-slate-200/90 sm:dark:border-white/10 sm:shadow-[0_10px_36px_rgba(15,23,42,0.08)] sm:dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] ${
           authShakeCount > 0 ? "bds-vault-shake" : ""
         }`}
       >
-        {/* LEFT PANEL — Centered 4-Character Animated Stage */}
+        {/* CHARACTER STAGE — Compact top banner on mobile/tablet, full left panel on desktop */}
         <div
           ref={stageRef}
-          className="md:col-span-6 relative flex items-center justify-center overflow-hidden bg-[#F3F5F8] dark:bg-[#1A1B20] border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-white/10 h-[158px] sm:h-[180px] md:h-auto md:min-h-[500px] px-4 select-none"
+          className="lg:col-span-6 relative shrink-0 flex items-end lg:items-center justify-center overflow-hidden bg-[#F3F5F8] dark:bg-[#1A1B20] border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-white/10 h-[128px] sm:h-[164px] lg:h-auto lg:min-h-[500px] px-4 pb-2.5 sm:pb-3 lg:pb-0 select-none"
         >
           {/* Centered Character Assembly */}
           <div
-            className={`relative w-[270px] h-[195px] origin-center scale-[0.68] sm:scale-[0.78] md:scale-[0.96] lg:scale-[1.06] flex items-end justify-center ${
+            className={`relative w-[270px] h-[195px] origin-bottom lg:origin-center scale-[0.55] sm:scale-[0.72] lg:scale-[1.04] flex items-end justify-center ${
               mood === "worried" ? "bds-char-worried" : ""
             }`}
           >
@@ -762,19 +748,19 @@ export function AdminLoginVault({
           </div>
         </div>
 
-        {/* RIGHT PANEL — Clean Functional Auth Form */}
-        <div className="md:col-span-6 flex flex-col justify-center px-5 py-6 sm:px-9 sm:py-8 lg:px-11 lg:py-10">
+        {/* AUTH FORM PANEL — Fits cleanly on one mobile/tablet screen, centered right panel on desktop */}
+        <div className="lg:col-span-6 flex-1 lg:flex-initial flex flex-col justify-center px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-7 lg:px-11 lg:py-10">
           <div className="w-full max-w-[360px] mx-auto">
             {/* Brand & Heading */}
-            <div className="flex flex-col items-center text-center mb-6">
-              <div className="mb-3">
-                <BDSBrandLogo size={40} className="w-10 h-10" priority />
+            <div className="flex flex-col items-center text-center mb-4 sm:mb-5 lg:mb-6">
+              <div className="mb-2 sm:mb-3">
+                <BDSBrandLogo size={40} className="w-9 h-9 sm:w-10 sm:h-10" priority />
               </div>
-              <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+              <h1 className="text-[22px] sm:text-[24px] lg:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
                 {headingText}
               </h1>
               {subheadingText && (
-                <p className="mt-1.5 text-[13.5px] text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-[13px] sm:text-[13.5px] text-slate-500 dark:text-slate-400">
                   {subheadingText}
                 </p>
               )}
@@ -830,11 +816,11 @@ export function AdminLoginVault({
 
             {/* VIEW 1: LOGIN */}
             {authView === "login" && (
-              <form onSubmit={onLogin} className="bds-vault-view-in space-y-4">
+              <form onSubmit={onLogin} className="bds-vault-view-in space-y-3 sm:space-y-3.5 lg:space-y-4">
                 <div>
                   <label
                     htmlFor="bds-admin-user"
-                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1 sm:mb-1.5"
                   >
                     Email or username
                   </label>
@@ -856,14 +842,14 @@ export function AdminLoginVault({
                       if (authError) setAuthError("");
                     }}
                     placeholder="name@bds.org.bd"
-                    className="w-full h-12 px-3.5 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
+                    className="w-full h-11 sm:h-12 px-3.5 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="bds-admin-pass"
-                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1 sm:mb-1.5"
                   >
                     Password
                   </label>
@@ -885,13 +871,13 @@ export function AdminLoginVault({
                         if (authError) setAuthError("");
                       }}
                       placeholder="Enter password"
-                      className="w-full h-12 pl-3.5 pr-12 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
+                      className="w-full h-11 sm:h-12 pl-3.5 pr-12 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                     />
                     <button
                       type="button"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-1 w-11 h-11 inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors touch-manipulation"
+                      className="absolute right-1 w-10 h-10 sm:w-11 sm:h-11 inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors touch-manipulation"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -905,7 +891,7 @@ export function AdminLoginVault({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[36px] text-[13px] text-slate-600 dark:text-slate-300">
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[34px] text-[13px] text-slate-600 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={rememberMe}
@@ -924,7 +910,7 @@ export function AdminLoginVault({
                       }
                       setAuthView("lost_password");
                     }}
-                    className="min-h-[36px] text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] dark:hover:text-[#93C5FD] transition-colors touch-manipulation"
+                    className="min-h-[34px] text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] dark:hover:text-[#93C5FD] transition-colors touch-manipulation"
                   >
                     Forgot password?
                   </button>
@@ -933,7 +919,7 @@ export function AdminLoginVault({
                 <button
                   type="submit"
                   disabled={isSubmitting || isUnlocking || isLocked}
-                  className="w-full h-12 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 disabled:cursor-not-allowed transition-colors active:scale-[0.99] touch-manipulation"
+                  className="w-full h-11 sm:h-12 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 disabled:cursor-not-allowed transition-colors active:scale-[0.99] touch-manipulation"
                 >
                   {isUnlocking ? (
                     <>

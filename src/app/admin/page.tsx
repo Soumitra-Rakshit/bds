@@ -349,6 +349,84 @@ export default function AdminPage() {
     }
   };
 
+  // Mobile & tablet foldable sidebar state, auto-close on desktop, and edge-swipe gestures
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const edgeTouchRef = React.useRef<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+  const drawerTouchRef = React.useRef<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+
+  const handlePortalTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (typeof window === "undefined" || window.innerWidth >= 1024 || isMobileMenuOpen) return;
+    const t = e.touches[0];
+    if (t && t.clientX <= 24) {
+      edgeTouchRef.current = { x: t.clientX, y: t.clientY, active: true };
+    } else {
+      edgeTouchRef.current.active = false;
+    }
+  };
+
+  const handlePortalTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!edgeTouchRef.current.active) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = t.clientX - edgeTouchRef.current.x;
+    const dy = t.clientY - edgeTouchRef.current.y;
+    if (dx > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      edgeTouchRef.current.active = false;
+      haptics.light();
+      setIsMobileMenuOpen(true);
+    } else if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) {
+      edgeTouchRef.current.active = false;
+    }
+  };
+
+  const handlePortalTouchEnd = () => {
+    edgeTouchRef.current.active = false;
+  };
+
+  const handleDrawerTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    if (t) {
+      drawerTouchRef.current = { x: t.clientX, y: t.clientY, active: true };
+    }
+  };
+
+  const handleDrawerTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!drawerTouchRef.current.active) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = t.clientX - drawerTouchRef.current.x;
+    const dy = t.clientY - drawerTouchRef.current.y;
+    if (dx < -55 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      drawerTouchRef.current.active = false;
+      haptics.light();
+      setIsMobileMenuOpen(false);
+    } else if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) {
+      drawerTouchRef.current.active = false;
+    }
+  };
+
+  const handleDrawerTouchEnd = () => {
+    drawerTouchRef.current.active = false;
+  };
+
   // Global Keyboard Shortcut: Ctrl+K or Cmd+K to focus inline search
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1785,7 +1863,13 @@ export default function AdminPage() {
       .join("") || "A";
 
   return (
-    <div id="bds-admin-portal" className="wpa">
+    <div
+      id="bds-admin-portal"
+      className="wpa"
+      onTouchStart={handlePortalTouchStart}
+      onTouchMove={handlePortalTouchMove}
+      onTouchEnd={handlePortalTouchEnd}
+    >
       {/* Ambient Liquid-Glass Canvas Glows & Film Grain */}
       <div aria-hidden="true" className="wpa-ambient">
         <div className="wpa-ambient-glow-1" />
@@ -1801,12 +1885,20 @@ export default function AdminPage() {
         <div aria-hidden="true" className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none" />
         <button
           type="button"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="wpa-burger"
-          aria-label="Toggle menu"
+          onClick={() => {
+            haptics.light();
+            setIsMobileMenuOpen((prev) => !prev);
+          }}
+          className="wpa-burger wpa-icon-shader"
+          aria-label={isMobileMenuOpen ? "Fold sidebar" : "Unfold sidebar"}
+          title={isMobileMenuOpen ? "Fold sidebar" : "Unfold sidebar"}
           aria-expanded={isMobileMenuOpen}
         >
-          <span /><span /><span />
+          {isMobileMenuOpen ? (
+            <PanelLeftClose className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+          ) : (
+            <PanelLeftOpen className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+          )}
         </button>
         <a
           href={process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/"}
@@ -2104,42 +2196,59 @@ export default function AdminPage() {
           {renderNav(false)}
         </aside>
 
-        {/* Mobile & tablet drawer */}
-        {isMobileMenuOpen && (
-          <div className="wpa-drawer-wrap">
-            <div className="wpa-scrim" onClick={() => setIsMobileMenuOpen(false)} />
-            <div className="wpa-drawer" role="dialog" aria-label="Menu">
-              <div className="wpa-drawer-head">
-                <div className="flex items-center gap-2.5">
-                  <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
-                  <div className="wpa-drawer-sub">{cms.currentUser.name} · {cms.currentUser.role}</div>
-                </div>
-                <button type="button" onClick={() => setIsMobileMenuOpen(false)} className="wpa-drawer-close" aria-label="Close menu">
-                  <X className="w-4 h-4" />
-                  <span>Close</span>
-                </button>
+        {/* Mobile & tablet foldable sidebar drawer */}
+        <div
+          className={`wpa-drawer-wrap ${isMobileMenuOpen ? "is-open" : ""}`}
+          aria-hidden={!isMobileMenuOpen}
+        >
+          <div className="wpa-scrim" onClick={() => setIsMobileMenuOpen(false)} />
+          <div
+            className="wpa-drawer"
+            role="dialog"
+            aria-label="Admin sidebar menu"
+            onTouchStart={handleDrawerTouchStart}
+            onTouchMove={handleDrawerTouchMove}
+            onTouchEnd={handleDrawerTouchEnd}
+          >
+            <div className="wpa-drawer-head">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <BDSBrandLogo className="h-8 w-auto aspect-[565/728] shrink-0" size={56} />
+                <div className="wpa-drawer-sub truncate">{cms.currentUser.name} · {cms.currentUser.role}</div>
               </div>
-              {renderNav(true)}
-              <div className="wpa-drawer-actions">
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); setTimeout(() => searchInputRef.current?.focus(), 60); }}>
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Search</span>
-                </button>
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
-                  <Users className="w-3.5 h-3.5" />
-                  <span>Profile</span>
-                </button>
-                <div className="flex items-center justify-center bg-[var(--wp-card-solid)]">
-                  <AdminThemeToggle compact />
-                </div>
-                <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Log Out</span>
-                </button>
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  setIsMobileMenuOpen(false);
+                }}
+                className="wpa-drawer-close shrink-0"
+                aria-label="Fold sidebar"
+                title="Fold sidebar"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+                <span>Fold</span>
+              </button>
+            </div>
+            {renderNav(true)}
+            <div className="wpa-drawer-actions">
+              <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); setTimeout(() => searchInputRef.current?.focus(), 60); }}>
+                <Search className="w-3.5 h-3.5" />
+                <span>Search</span>
+              </button>
+              <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
+                <Users className="w-3.5 h-3.5" />
+                <span>Profile</span>
+              </button>
+              <div className="flex items-center justify-center bg-[var(--wp-card-solid)]">
+                <AdminThemeToggle compact />
               </div>
+              <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Log Out</span>
+              </button>
             </div>
           </div>
-        )}
+        </div>
 
 
         <main ref={mainRef} className="wpa-main">

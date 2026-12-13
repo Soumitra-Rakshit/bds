@@ -1189,8 +1189,12 @@ body:has(#bds-admin-portal) footer,
 body:has(#bds-admin-portal-wrapper) footer,
 body:has(#bds-admin-portal) #mobile-bottom-dock,
 body:has(#bds-admin-portal-wrapper) #mobile-bottom-dock,
-body:has(#bds-admin-portal) .duds-pill-nav,
-body:has(#bds-admin-portal-wrapper) .duds-pill-nav {
+body:has(#bds-admin-portal) .glass-tab-bar,
+body:has(#bds-admin-portal-wrapper) .glass-tab-bar,
+body:has(#bds-admin-portal) .bds-mobile-bottom-scrim,
+body:has(#bds-admin-portal-wrapper) .bds-mobile-bottom-scrim,
+body:has(#bds-admin-portal) .duds-pill-nav:not(.wpa-bar),
+body:has(#bds-admin-portal-wrapper) .duds-pill-nav:not(.wpa-bar) {
   display: none !important;
 }
 

@@ -28,19 +28,26 @@ export function isAdminHostname(host: string): boolean {
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [isAdminPortal, setIsAdminPortal] = useState(false);
+  const isAdminPath = Boolean(
+    pathname && (pathname === "/admin" || pathname.startsWith("/admin/"))
+  );
+  const [isHostAdmin, setIsHostAdmin] = useState<boolean>(() =>
+    typeof window !== "undefined" ? isAdminHostname(window.location.hostname) : false
+  );
+  const [manualAdminPortal, setManualAdminPortal] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setIsAdminPortal(
-        isAdminHostname(window.location.hostname) ||
-          window.location.pathname.startsWith("/admin")
-      );
+      setIsHostAdmin(isAdminHostname(window.location.hostname));
     }
   }, [pathname]);
 
+  const isAdminPortal = isAdminPath || isHostAdmin || manualAdminPortal;
+
   return (
-    <PortalContext.Provider value={{ isAdminPortal, setIsAdminPortal }}>
+    <PortalContext.Provider
+      value={{ isAdminPortal, setIsAdminPortal: setManualAdminPortal }}
+    >
       {children}
     </PortalContext.Provider>
   );
