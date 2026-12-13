@@ -177,6 +177,7 @@ export default function AdminPage() {
   }, [setIsAdminPortal]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [authView, setAuthView] = useState<AuthView>("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -720,25 +721,53 @@ export default function AdminPage() {
     setTimeout(() => setNotification(""), 3000);
   }, []);
 
-  // Load saved session / lockout state
+  // Load saved session / lockout state (30-day Remember Me auto-login)
   React.useEffect(() => {
+    let active = true;
+    const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+
     try {
       const savedAuth = localStorage.getItem("bds_cms_authenticated");
-      if (savedAuth === "true") {
-        // Only restore when the user opted into "Remember Me" AND the server
-        // still holds a valid session cookie. Never trust localStorage alone.
-        fetch(`/api/cms?_t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((j) => {
-            if (j && j.canEdit) {
-              setIsAuthenticated(true);
-              cms.syncNow();
-            } else {
-              localStorage.removeItem("bds_cms_authenticated");
-            }
-          })
-          .catch(() => localStorage.removeItem("bds_cms_authenticated"));
+      const rememberUntilRaw = localStorage.getItem("bds_cms_remember_until");
+      const rememberUntil = rememberUntilRaw ? parseInt(rememberUntilRaw, 10) : 0;
+      const isRememberWithin30Days =
+        savedAuth === "true" && (!rememberUntilRaw || (Number.isFinite(rememberUntil) && rememberUntil > Date.now()));
+
+      if (savedAuth === "true" && !isRememberWithin30Days) {
+        localStorage.removeItem("bds_cms_authenticated");
+        localStorage.removeItem("bds_cms_remember_until");
       }
+
+      fetch(`/api/auth/session?_t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!active) return;
+          if (j && j.authenticated && (j.rememberMe || isRememberWithin30Days)) {
+            localStorage.setItem("bds_cms_authenticated", "true");
+            if (!rememberUntilRaw) {
+              localStorage.setItem(
+                "bds_cms_remember_until",
+                String(j.expiresAt || Date.now() + REMEMBER_MS)
+              );
+            }
+            setIsAuthenticated(true);
+            cms.syncNow();
+          } else if (savedAuth === "true") {
+            localStorage.removeItem("bds_cms_authenticated");
+            localStorage.removeItem("bds_cms_remember_until");
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          if (savedAuth === "true") {
+            localStorage.removeItem("bds_cms_authenticated");
+            localStorage.removeItem("bds_cms_remember_until");
+          }
+        })
+        .finally(() => {
+          if (active) setIsCheckingSession(false);
+        });
+
       const savedLockout = localStorage.getItem("bds_cms_ip_lockout_until");
       if (savedLockout) {
         const lockoutTime = parseInt(savedLockout, 10);
@@ -755,7 +784,12 @@ export default function AdminPage() {
       }
     } catch (e) {
       console.warn("Storage check error:", e);
+      if (active) setIsCheckingSession(false);
     }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // IP Lockout interval ticker
@@ -812,6 +846,13 @@ export default function AdminPage() {
         localStorage.removeItem("bds_cms_ip_lockout_until");
         if (rememberMe) {
           localStorage.setItem("bds_cms_authenticated", "true");
+          localStorage.setItem(
+            "bds_cms_remember_until",
+            String(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          );
+        } else {
+          localStorage.removeItem("bds_cms_authenticated");
+          localStorage.removeItem("bds_cms_remember_until");
         }
         setAuthError("");
         setAuthSuccess("Authentication confirmed. Access granted to Executive CMS.");
@@ -982,6 +1023,7 @@ export default function AdminPage() {
     setIsUnlocking(false);
     setIsAuthenticated(false);
     localStorage.removeItem("bds_cms_authenticated");
+    localStorage.removeItem("bds_cms_remember_until");
     setLoginPassword("");
     setAuthSuccess("You have been securely logged out from the BDS Executive CMS.");
   };
@@ -1697,6 +1739,16 @@ export default function AdminPage() {
   // LOGIN SCREEN
   // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
   if (!isAuthenticated) {
+    if (isCheckingSession) {
+      return (
+        <div className="min-h-screen min-h-[100dvh] flex items-center justify-center bg-slate-50 dark:bg-[#071324]">
+          <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+            <div className="w-7 h-7 rounded-full border-2 border-[#2563EB]/30 border-t-[#2563EB] animate-spin" />
+            <span className="text-xs font-medium tracking-wide">Restoring session...</span>
+          </div>
+        </div>
+      );
+    }
     return (
       <AdminLoginVault
         authView={authView}
@@ -2003,7 +2055,6 @@ export default function AdminPage() {
               title="Fold sidebar"
             >
               <PanelLeftClose className="w-4 h-4" />
-              <span>Fold</span>
             </button>
           </div>
           {renderNav(true)}

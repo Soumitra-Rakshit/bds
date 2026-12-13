@@ -1672,15 +1672,13 @@ html.dark .wpa-drawer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   color: var(--wp-text-2);
   background: var(--wp-card);
   border: 1px solid var(--wp-line);
   border-radius: 9999px;
-  padding: 5px 12px;
-  min-height: 36px;
-  font-size: 12.5px;
-  font-weight: 500;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   cursor: pointer;
 }
 .wpa-drawer-close:hover { background: var(--wp-surface-hover); color: var(--wp-text); }

@@ -118,6 +118,8 @@ pub struct SessionPayload {
     pub ip_hash: String,
     pub ua_hash: String,
     pub exp: i64,
+    #[serde(default)]
+    pub remember_me: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -463,6 +465,7 @@ pub fn create_session_token(
     client_ip: &str,
     user_agent: &str,
     ttl_ms: i64,
+    remember_me: bool,
 ) -> String {
     let payload = SessionPayload {
         user_id: user.id.clone(),
@@ -472,6 +475,7 @@ pub fn create_session_token(
         ip_hash: hash_binding(client_ip, session_secret),
         ua_hash: hash_binding(user_agent, session_secret),
         exp: now_millis() + ttl_ms,
+        remember_me,
     };
     let json = serde_json::to_vec(&payload).unwrap_or_default();
     let data = URL_SAFE_NO_PAD.encode(json);
@@ -741,7 +745,14 @@ pub async fn login(
     let ua = extract_ua(&headers);
     let ttl_secs = if req.remember_me { REMEMBER_ME_TTL_SECS } else { SESSION_TTL_SECS };
     let ttl_ms = if req.remember_me { REMEMBER_ME_TTL_MS } else { SESSION_TTL_MS };
-    let token = create_session_token(&user, &state.auth_state.session_secret, &ip, ua, ttl_ms);
+    let token = create_session_token(
+        &user,
+        &state.auth_state.session_secret,
+        &ip,
+        ua,
+        ttl_ms,
+        req.remember_me,
+    );
     let session_cookie = build_session_cookie_header(
         &token,
         ttl_secs,
@@ -823,6 +834,42 @@ pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R
     }
 
     resp
+}
+
+pub async fn session_status(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let Some(token) = extract_session_cookie_value(&headers, state.auth_state.cookie_secure) else {
+        return Json(serde_json::json!({ "authenticated": false })).into_response();
+    };
+    let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) else {
+        return Json(serde_json::json!({ "authenticated": false })).into_response();
+    };
+    {
+        let revoked = state.auth_state.revoked_jtis.read().await;
+        if revoked.contains_key(&payload.jti) {
+            return Json(serde_json::json!({ "authenticated": false })).into_response();
+        }
+    }
+
+    let users = state.auth_state.users.read().await;
+    let user_json = users
+        .iter()
+        .find(|u| u.id == payload.user_id)
+        .map(|u| serde_json::to_value(u.to_sanitized()).unwrap_or(serde_json::Value::Null))
+        .unwrap_or_else(|| {
+            serde_json::json!({
+                "id": payload.user_id,
+                "email": payload.email,
+                "role": payload.role,
+            })
+        });
+
+    Json(serde_json::json!({
+        "authenticated": true,
+        "rememberMe": payload.remember_me,
+        "expiresAt": payload.exp,
+        "user": user_json,
+    }))
+    .into_response()
 }
 
 #[derive(Deserialize)]

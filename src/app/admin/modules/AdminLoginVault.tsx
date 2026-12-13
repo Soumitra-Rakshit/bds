@@ -904,7 +904,7 @@ export function AdminLoginVault({
                       onChange={(e) => setRememberMe(e.target.checked)}
                       className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#2563EB] cursor-pointer"
                     />
-                    <span>Remember me</span>
+                    <span>Remember me for 30 days</span>
                   </label>
 
                   <button

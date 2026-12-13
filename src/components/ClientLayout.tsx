@@ -257,7 +257,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </div>
 
         <PullToRefresh>
-          <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-2 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-8 lg:pt-10"} pb-12 sm:pb-16 lg:pb-20 flex-1 w-full`}>
+          <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-0 sm:pt-3 lg:pt-6" : "pt-3 sm:pt-6 lg:pt-10"} pb-12 sm:pb-16 lg:pb-20 flex-1 w-full`}>
             <MobilePageTransition>
               {children}
             </MobilePageTransition>

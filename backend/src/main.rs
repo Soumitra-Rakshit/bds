@@ -196,6 +196,7 @@ async fn main() {
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/auth/csrf", get(auth::get_csrf))
+        .route("/api/auth/session", get(auth::session_status))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/reset-password", post(auth::reset_password))
@@ -326,7 +327,7 @@ mod tests {
             created_at: "2025-06-01".to_string(),
             permissions: None,
         };
-        let token = create_session_token(&user, secret, "127.0.0.1", "test-agent", 60_000);
+        let token = create_session_token(&user, secret, "127.0.0.1", "test-agent", 60_000, false);
         let verified = verify_session_token(&token, secret).expect("valid token");
         assert_eq!(verified.user_id, "usr-3");
         assert_eq!(verified.email, "admin@bds.org.bd");
