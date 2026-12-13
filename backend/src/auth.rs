@@ -195,7 +195,10 @@ pub fn find_user_index(users: &[ServerAdminUser], clean_id: &str) -> Option<usiz
         u.username.to_lowercase() == clean_id
             || u.email.to_lowercase() == clean_id
             || u.recovery_email.to_lowercase() == clean_id
-            || (clean_id == "bddebaterssociety@gmail.com" && u.username == "admin")
+            || (clean_id == "chairman@bds.org.bd" && u.id == "usr-1")
+            || (clean_id == "deputy@bds.org.bd" && u.id == "usr-2")
+            || ((clean_id == "admin@bds.org.bd" || clean_id == "bddebaterssociety@gmail.com")
+                && (u.id == "usr-3" || u.username == "admin"))
     })
 }
 
@@ -243,7 +246,7 @@ impl AuthState {
                 id: "usr-1".to_string(),
                 name: "Zaman Apple".to_string(),
                 username: "chairman".to_string(),
-                email: "chairman@bds.org.bd".to_string(),
+                email: chairman_recovery.clone(),
                 recovery_email: chairman_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Chairman, Bangladesh Debaters Society".to_string(),
@@ -259,7 +262,7 @@ impl AuthState {
                 id: "usr-2".to_string(),
                 name: "Soumitra Rakshit".to_string(),
                 username: "deputy".to_string(),
-                email: "deputy@bds.org.bd".to_string(),
+                email: deputy_recovery.clone(),
                 recovery_email: deputy_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Deputy Chairman, Bangladesh Debaters Society".to_string(),
@@ -275,7 +278,7 @@ impl AuthState {
                 id: "usr-3".to_string(),
                 name: "Executive Administrator".to_string(),
                 username: "admin".to_string(),
-                email: "admin@bds.org.bd".to_string(),
+                email: admin_recovery.clone(),
                 recovery_email: admin_recovery.clone(),
                 role: "Super Admin".to_string(),
                 designation: "Executive Operations Director".to_string(),
@@ -307,10 +310,13 @@ impl AuthState {
                     u.recovery_email = u.email.clone();
                 }
                 if u.id == "usr-1" && u.email.ends_with("@bds.org.bd") && !chairman_recovery.ends_with("@bds.org.bd") {
+                    u.email = chairman_recovery.clone();
                     u.recovery_email = chairman_recovery.clone();
                 } else if u.id == "usr-2" && u.email.ends_with("@bds.org.bd") && !deputy_recovery.ends_with("@bds.org.bd") {
+                    u.email = deputy_recovery.clone();
                     u.recovery_email = deputy_recovery.clone();
                 } else if u.id == "usr-3" && u.email.ends_with("@bds.org.bd") && !admin_recovery.ends_with("@bds.org.bd") {
+                    u.email = admin_recovery.clone();
                     u.recovery_email = admin_recovery.clone();
                 }
             }
@@ -1106,7 +1112,7 @@ pub async fn reset_password(
         }
 
         if crate::mailer::is_mail_configured() {
-            if let Err(err_msg) = crate::mailer::send_otp_email(
+            match crate::mailer::send_otp_email(
                 &state.http_client,
                 &user.recovery_email,
                 &user.name,
@@ -1115,16 +1121,22 @@ pub async fn reset_password(
             )
             .await
             {
-                let mut challenges = state.auth_state.reset_challenges.write().await;
-                challenges.remove(&user.id);
-                return (
-                    StatusCode::BAD_GATEWAY,
-                    Json(serde_json::json!({
-                        "success": false,
-                        "error": err_msg
-                    })),
-                )
-                    .into_response();
+                Ok(provider) => {
+                    tracing::info!("Password reset OTP dispatched via {provider} for user {}", user.id);
+                }
+                Err(err_msg) => {
+                    tracing::warn!("Password reset OTP dispatch failed for user {}: {err_msg}", user.id);
+                    let mut challenges = state.auth_state.reset_challenges.write().await;
+                    challenges.remove(&user.id);
+                    return (
+                        StatusCode::BAD_GATEWAY,
+                        Json(serde_json::json!({
+                            "success": false,
+                            "error": err_msg
+                        })),
+                    )
+                        .into_response();
+                }
             }
         } else if !state.security_state.is_production {
             tracing::info!(
@@ -1133,6 +1145,8 @@ pub async fn reset_password(
                 user.recovery_email
             );
         }
+    } else {
+        tracing::warn!("Password reset requested for unrecognized identifier");
     }
 
     // Never return the OTP code or delivery payload in the HTTP response.

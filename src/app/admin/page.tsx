@@ -910,17 +910,21 @@ export default function AdminPage() {
     }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    cms.updateCurrentUserProfile({
+    const res = await cms.updateCurrentUserProfile({
       name: profileFormData.name,
       email: profileFormData.email,
       designation: profileFormData.designation,
       avatarUrl: profileFormData.avatarUrl || "",
       ...(profileFormData.newPassword ? { password: profileFormData.newPassword } : {}),
     });
-    notify("Profile and security credentials updated!");
-    setIsProfileModalOpen(false);
+    if (res.success) {
+      notify("Profile and security credentials updated!");
+      setIsProfileModalOpen(false);
+    } else {
+      notify(res.error || "Could not save profile.");
+    }
   };
 
   // USER HANDLERS

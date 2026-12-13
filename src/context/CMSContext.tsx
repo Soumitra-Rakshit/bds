@@ -312,10 +312,10 @@ interface CMSContextType {
   deleteInquiry: (id: string) => Promise<void>;
 
   // Users & Access Control
-  addUser: (u: Omit<AdminUser, "id" | "createdAt">) => void;
-  updateUser: (id: string, u: Partial<AdminUser>) => void;
-  deleteUser: (id: string) => void;
-  updateCurrentUserProfile: (p: Partial<AdminUser>) => void;
+  addUser: (u: Omit<AdminUser, "id" | "createdAt">) => Promise<{ success: boolean; error?: string }>;
+  updateUser: (id: string, u: Partial<AdminUser>) => Promise<{ success: boolean; error?: string }>;
+  deleteUser: (id: string) => Promise<{ success: boolean; error?: string }>;
+  updateCurrentUserProfile: (p: Partial<AdminUser>) => Promise<{ success: boolean; error?: string }>;
 
   // Security & Authentication
   securityLogs: SecurityLogItem[];
@@ -1548,67 +1548,89 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addUser = (u: Omit<AdminUser, "id" | "createdAt">) => {
+  const addUser = async (
+    u: Omit<AdminUser, "id" | "createdAt">
+  ): Promise<{ success: boolean; error?: string }> => {
     const newUser: AdminUser = {
       ...u,
       id: `usr-${Date.now()}`,
       createdAt: new Date().toISOString().split("T")[0],
     };
     setUsers((prev) => [...prev, newUser]);
-    void secureFetch("/api/auth/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(u),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.success && Array.isArray(data.users)) {
+    try {
+      const r = await secureFetch("/api/auth/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(u),
+      });
+      const data = await r.json().catch(() => null);
+      if (r.ok && data?.success) {
+        if (Array.isArray(data.users)) {
           setUsers(data.users);
           latestRef.current.users = data.users;
         }
-      })
-      .catch(() => {});
+        return { success: true };
+      }
+      return { success: false, error: data?.error || "Failed to create user on server." };
+    } catch {
+      return { success: false, error: "Could not reach server." };
+    }
   };
 
-  const updateUser = (id: string, u: Partial<AdminUser>) => {
+  const updateUser = async (
+    id: string,
+    u: Partial<AdminUser>
+  ): Promise<{ success: boolean; error?: string }> => {
     setUsers((prev) => prev.map((item) => (item.id === id ? { ...item, ...u } : item)));
-    void secureFetch("/api/auth/users", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...u }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.success && Array.isArray(data.users)) {
+    try {
+      const r = await secureFetch("/api/auth/users", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...u }),
+      });
+      const data = await r.json().catch(() => null);
+      if (r.ok && data?.success) {
+        if (Array.isArray(data.users)) {
           setUsers(data.users);
           latestRef.current.users = data.users;
         }
-      })
-      .catch(() => {});
+        return { success: true };
+      }
+      return { success: false, error: data?.error || "Failed to update user on server." };
+    } catch {
+      return { success: false, error: "Could not reach server." };
+    }
   };
 
-  const deleteUser = (id: string) => {
+  const deleteUser = async (id: string): Promise<{ success: boolean; error?: string }> => {
     setUsers((prev) => {
       const target = prev.find((item) => item.id === id);
       if (target) moveToTrash("user", target);
       return prev.filter((item) => item.id !== id);
     });
-    void secureFetch("/api/auth/users", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.success && Array.isArray(data.users)) {
+    try {
+      const r = await secureFetch("/api/auth/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await r.json().catch(() => null);
+      if (r.ok && data?.success) {
+        if (Array.isArray(data.users)) {
           setUsers(data.users);
           latestRef.current.users = data.users;
         }
-      })
-      .catch(() => {});
+        return { success: true };
+      }
+      return { success: false, error: data?.error || "Failed to delete user on server." };
+    } catch {
+      return { success: false, error: "Could not reach server." };
+    }
   };
 
-  const updateCurrentUserProfile = (p: Partial<AdminUser>) => {
+  const updateCurrentUserProfile = async (
+    p: Partial<AdminUser>
+  ): Promise<{ success: boolean; error?: string }> => {
     setCurrentUser((prev) => {
       const updated = { ...prev, ...p };
       const currentUsers = (latestRef.current.users as AdminUser[]) || users;
@@ -1622,25 +1644,28 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       latestRef.current.users = updatedUsers;
       return updated;
     });
-    void secureFetch("/api/auth/profile", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(p),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.success) {
-          if (data.user) {
-            setCurrentUser(data.user);
-            latestRef.current.currentUser = data.user;
-          }
-          if (Array.isArray(data.users)) {
-            setUsers(data.users);
-            latestRef.current.users = data.users;
-          }
+    try {
+      const r = await secureFetch("/api/auth/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      const data = await r.json().catch(() => null);
+      if (r.ok && data?.success) {
+        if (data.user) {
+          setCurrentUser(data.user);
+          latestRef.current.currentUser = data.user;
         }
-      })
-      .catch(() => {});
+        if (Array.isArray(data.users)) {
+          setUsers(data.users);
+          latestRef.current.users = data.users;
+        }
+        return { success: true };
+      }
+      return { success: false, error: data?.error || "Failed to save profile on server." };
+    } catch {
+      return { success: false, error: "Could not reach server." };
+    }
   };
 
   // Security & Authentication Handlers
