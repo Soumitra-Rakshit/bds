@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
@@ -361,6 +360,8 @@ export function AdminLoginVault({
       ? "Choose a password with at least 8 characters."
       : null;
 
+  const publicSiteHref = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/";
+
   return (
     <div
       id="bds-admin-portal"
@@ -369,13 +370,13 @@ export function AdminLoginVault({
     >
       {/* Minimal Back Link */}
       <div className="w-full md:max-w-[880px] flex items-center justify-between px-4 pt-3 pb-2 md:px-1 md:pt-0 md:pb-3">
-        <Link
-          href="/"
+        <a
+          href={publicSiteHref}
           className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 -ml-2 md:ml-0 rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to BDS</span>
-        </Link>
+        </a>
       </div>
 
       {/* Main Responsive Split Container */}

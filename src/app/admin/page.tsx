@@ -1802,9 +1802,10 @@ export default function AdminPage() {
         >
           <span /><span /><span />
         </button>
-        <Link
-          href="/"
+        <a
+          href={process.env.NEXT_PUBLIC_SITE_URL?.trim() || "/"}
           target="_blank"
+          rel="noopener noreferrer"
           className="group flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-[var(--wp-surface-hover)] transition shrink-0"
           title="Visit public website"
         >
@@ -1815,7 +1816,7 @@ export default function AdminPage() {
               Visit Site
             </span>
           </span>
-        </Link>
+        </a>
         <div ref={searchBoxRef} className="wpa-search-wrap">
           {!isSearchOpen && !searchQuery.trim() ? (
             <button
