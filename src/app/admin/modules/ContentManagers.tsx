@@ -1310,7 +1310,24 @@ export function EventsManager({
       <div className="wp-wrap">
         <div className="wp-head">
           <h1 className="wp-h1">{editor.id ? `Edit ${isBds ? "Tournament" : "External Tournament"}` : `Add New ${isBds ? "Tournament" : "External Tournament"}`}</h1>
-          <button type="button" className="wp-btn" onClick={() => setEditor(null)}>← All {isBds ? "Tournaments" : "External Tournaments"}</button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {isBds && editor.id && (
+              <button
+                type="button"
+                className="wp-btn"
+                onClick={() => {
+                  const url = buildShareableEventUrl({
+                    id: editor.id!,
+                    title: f.title || editor.id!,
+                  });
+                  navigator.clipboard?.writeText(url).then(() => notify("Event link copied!")).catch(() => {});
+                }}
+              >
+                Copy Event Link
+              </button>
+            )}
+            <button type="button" className="wp-btn" onClick={() => setEditor(null)}>← All {isBds ? "Tournaments" : "External Tournaments"}</button>
+          </div>
         </div>
         {isPending && (
           <Notice tone="info">
@@ -1925,18 +1942,18 @@ export function EventsManager({
                           <>
                             <span> | </span>
                             <button type="button" onClick={() => duplicate(it as TournamentItem)}>Duplicate</button>
+                            <span> | </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const url = buildShareableEventUrl(it);
+                                navigator.clipboard?.writeText(url).then(() => notify("Event link copied!")).catch(() => {});
+                              }}
+                            >
+                              Copy Event Link
+                            </button>
                             {!(it.preRegUrl && !it.isPreRegTba && it.preRegUrl.trim() !== "" && it.preRegUrl.trim().toUpperCase() !== "TBA") && (
                               <>
-                                <span> | </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const url = buildShareableEventUrl(it);
-                                    navigator.clipboard?.writeText(url).then(() => notify("Event link copied!")).catch(() => {});
-                                  }}
-                                >
-                                  Copy Event Link
-                                </button>
                                 <span> | </span>
                                 <button
                                   type="button"
