@@ -192,6 +192,8 @@ export default function MobileBottomDock({
 
   const isPointerDownRef = useRef<boolean>(false);
   const pointerStartX = useRef<number>(0);
+  const pointerStartY = useRef<number>(0);
+  const canDragRef = useRef<boolean>(false);
   const initialGliderX = useRef<number>(0);
   const hasDragged = useRef<boolean>(false);
   const suppressClickRef = useRef<boolean>(false);
@@ -275,11 +277,15 @@ export default function MobileBottomDock({
     if (!containerRef.current) return;
 
     const rect = containerRef.current.getBoundingClientRect();
+    const tabWidth = rect.width / DOCK_TABS.length;
+    const touchedTabIdx = Math.floor((e.clientX - rect.left) / tabWidth);
+    canDragRef.current = touchedTabIdx === activeIndex;
+
     isPointerDownRef.current = true;
     pointerStartX.current = e.clientX;
+    pointerStartY.current = e.clientY;
     hasDragged.current = false;
 
-    const tabWidth = rect.width / DOCK_TABS.length;
     const insetX = 2;
     const currentX = activeIndex * tabWidth + insetX;
     initialGliderX.current = currentX;
@@ -288,12 +294,17 @@ export default function MobileBottomDock({
     previewIndexRef.current = activeIndex;
   };
 
-  // Pointer Move: Activate drag mode only after > 6px horizontal movement
+  // Pointer Move: Activate drag mode only when dragging from the active tab
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isPointerDownRef.current || !containerRef.current) return;
+    if (!isPointerDownRef.current || !canDragRef.current || !containerRef.current) return;
 
     const deltaX = e.clientX - pointerStartX.current;
-    if (Math.abs(deltaX) > 6 && !hasDragged.current) {
+    const deltaY = e.clientY - pointerStartY.current;
+    if (
+      Math.abs(deltaX) > 12 &&
+      Math.abs(deltaX) > Math.abs(deltaY) * 1.3 &&
+      !hasDragged.current
+    ) {
       hasDragged.current = true;
       setIsDragging(true);
       setDragTranslateX(initialGliderX.current);

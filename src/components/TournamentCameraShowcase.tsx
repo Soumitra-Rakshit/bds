@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import {
   getTournamentCategories,
   formatDateRange,
@@ -10,8 +11,13 @@ import {
   getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
-import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
-import TournamentTapeRollCanvas from "@/components/TournamentTapeRollCanvas";
+const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
+  ssr: false,
+});
+const TournamentTapeRollCanvas = dynamic(
+  () => import("@/components/TournamentTapeRollCanvas"),
+  { ssr: false }
+);
 import { haptics } from "@/lib/haptics";
 import { useCMS } from "@/context/CMSContext";
 import {

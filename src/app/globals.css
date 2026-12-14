@@ -2510,7 +2510,7 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   );
 }
 
-/* Scroll-only water-reflection corner rim for BDS curved logo */
+/* Scroll-only border-to-border water & oil reflection rim for BDS curved logo */
 .bds-logo-scroll-rim {
   position: relative;
   overflow: hidden;
@@ -2521,41 +2521,68 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.5px;
+  padding: 2px;
   pointer-events: none;
-  z-index: 4;
+  z-index: 10;
   opacity: var(--logo-rim-op, 0);
   background: conic-gradient(
     from 0deg,
-    transparent 0deg,
-    transparent 55deg,
-    rgba(255, 255, 255, 0.92) 95deg,
-    rgba(150, 204, 222, 0.78) 125deg,
-    transparent 175deg,
-    transparent 245deg,
-    rgba(226, 232, 240, 0.85) 280deg,
-    rgba(150, 204, 222, 0.62) 305deg,
-    transparent 345deg
+    rgba(255, 255, 255, 0.92) 0deg,
+    rgba(150, 204, 222, 0.85) 52deg,
+    rgba(67, 116, 218, 0.72) 108deg,
+    rgba(196, 181, 253, 0.68) 164deg,
+    rgba(255, 255, 255, 0.94) 216deg,
+    rgba(150, 204, 222, 0.82) 272deg,
+    rgba(96, 165, 250, 0.70) 320deg,
+    rgba(255, 255, 255, 0.92) 360deg
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  animation: bdsShaderRotor 9s linear infinite;
+  animation: bdsShaderRotor 7s linear infinite;
+}
+
+.bds-logo-scroll-rim::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 9;
+  opacity: calc(var(--logo-rim-op, 0) * 0.55);
+  background: linear-gradient(
+    125deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.44) 44%,
+    rgba(150, 204, 222, 0.34) 51%,
+    rgba(196, 181, 253, 0.24) 58%,
+    transparent 74%
+  );
+  animation: bdsLogoOilSheen 5.5s ease-in-out infinite;
+}
+
+@keyframes bdsLogoOilSheen {
+  0%, 100% {
+    transform: translate3d(-18%, -18%, 0);
+  }
+  50% {
+    transform: translate3d(18%, 18%, 0);
+  }
 }
 
 .dark .bds-logo-scroll-rim::before {
-  padding: 1px;
+  padding: 2px;
   background: conic-gradient(
     from 0deg,
-    rgba(150, 204, 222, 0.08) 0deg,
-    rgba(186, 230, 253, 0.62) 88deg,
-    rgba(226, 242, 255, 0.76) 112deg,
-    rgba(96, 165, 250, 0.30) 150deg,
-    rgba(150, 204, 222, 0.08) 190deg,
-    rgba(186, 230, 253, 0.55) 272deg,
-    rgba(226, 242, 255, 0.68) 298deg,
-    rgba(150, 204, 222, 0.08) 360deg
+    rgba(226, 242, 255, 0.88) 0deg,
+    rgba(150, 204, 222, 0.78) 54deg,
+    rgba(96, 165, 250, 0.62) 112deg,
+    rgba(196, 181, 253, 0.58) 168deg,
+    rgba(226, 242, 255, 0.90) 220deg,
+    rgba(150, 204, 222, 0.76) 276deg,
+    rgba(67, 116, 218, 0.62) 324deg,
+    rgba(226, 242, 255, 0.88) 360deg
   );
 }
 

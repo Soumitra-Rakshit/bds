@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 const CORE_PUBLIC_ROUTES = [
-  "/events",
   "/tournaments",
   "/notices",
+  "/events",
   "/resources",
   "/leadership",
   "/contact",
@@ -67,16 +67,19 @@ export default function RoutePreloader() {
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     const staggerTimers: ReturnType<typeof setTimeout>[] = [];
 
-    if (!isAdminHost && !isSlowOrSaveData && typeof window !== "undefined") {
+    if (!isAdminHost && typeof window !== "undefined") {
+      const routesToWarm = isSlowOrSaveData
+        ? ["/tournaments", "/notices"]
+        : CORE_PUBLIC_ROUTES;
       const warmCoreRoutes = () => {
-        CORE_PUBLIC_ROUTES.forEach((route, idx) => {
+        routesToWarm.forEach((route, idx) => {
           if (!prefetchedRef.current.has(route) && window.location.pathname !== route) {
             const t = setTimeout(() => {
               prefetchedRef.current.add(route);
               try {
                 router.prefetch(route);
               } catch {}
-            }, idx * 150);
+            }, idx * 80);
             staggerTimers.push(t);
           }
         });
@@ -88,9 +91,9 @@ export default function RoutePreloader() {
       };
 
       if (typeof winWithIdle.requestIdleCallback === "function") {
-        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 2500 });
+        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 800 });
       } else {
-        fallbackTimer = setTimeout(warmCoreRoutes, 1500);
+        fallbackTimer = setTimeout(warmCoreRoutes, 600);
       }
     }
 
