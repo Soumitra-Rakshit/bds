@@ -22,6 +22,12 @@ const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), 
     <div className="w-[clamp(220px,62vw,275px)] sm:w-[clamp(270px,38vw,320px)] lg:w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] aspect-[3/4] rounded-[28px] sm:rounded-[34px] lg:rounded-[38px]" />
   ),
 });
+const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-[clamp(176px,55vw,225px)] sm:w-[clamp(230px,34vw,276px)] aspect-[3/4] mx-auto rounded-[14px]" />
+  ),
+});
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
 const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
 const HeroOilyFluidCanvas = dynamic(() => import("@/components/HeroOilyFluidCanvas"), { ssr: false });
@@ -382,7 +388,12 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
-          {/* Left Column (Centered on Mobile & Tablet below the card stack, Left-Aligned Editorial Typography on Desktop) */}
+          {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
+          <div className="block lg:hidden order-1 w-full overflow-visible pt-1">
+            <HeroMemoriesTapeSlide />
+          </div>
+
+          {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}
           <div className="order-2 lg:order-1 lg:col-span-7 space-y-4 sm:space-y-6 text-center lg:text-left">
             <div className="space-y-1">
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.16] text-[#0B2545] dark:text-white font-editorial-en">
@@ -409,8 +420,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right / Top Column: Swipeable 3:4 Organizational Memories Card Stack (Above Hero Text on Mobile & Tablet, Right Column on Desktop) */}
-          <div className="hero-crest-container order-1 lg:order-2 lg:col-span-5 flex flex-col items-center justify-center text-center select-none relative pt-4 pb-1 sm:pt-5 sm:pb-2 lg:py-0 lg:my-2 overflow-visible">
+          {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
+          <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
             <HeroMemoriesDeck />
           </div>
         </div>
