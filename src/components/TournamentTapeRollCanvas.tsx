@@ -323,27 +323,31 @@ float smokeNoise(vec2 p) {
 
 float smokeFbm(vec2 p) {
   float v = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
+  float a = 0.6;
+  for (int i = 0; i < 2; i++) {
     v += a * smokeNoise(p);
     p = p * 2.04 + vec2(1.7, 9.2);
-    a *= 0.5;
+    a *= 0.4;
   }
   return v;
 }
 
-float evalOilNode(vec2 uv, vec4 node, float aspect, float t) {
+bool inOilBound(vec2 uv, vec4 node, float aspect) {
+  if (node.z <= 0.005) return false;
+  vec2 tp = uv - node.xy;
+  tp.x *= max(0.5, aspect);
+  float bound = node.w * 1.48;
+  return dot(tp, tp) <= bound * bound;
+}
+
+float evalOilNode(vec2 uv, vec4 node, float aspect, vec2 warp, float edgeNoise) {
   if (node.z <= 0.005) return 0.0;
   vec2 tp = uv - node.xy;
   tp.x *= max(0.5, aspect);
-  vec2 seed = vec2(node.x * 17.3 + node.y * 9.1, node.y * 23.7 - node.x * 11.4);
-  vec2 q = vec2(
-    smokeFbm(tp * 6.5 + seed + vec2(t * 0.28, -t * 0.22)),
-    smokeFbm(tp * 6.5 + seed + vec2(-t * 0.24, t * 0.31) + vec2(5.2, 1.3))
-  );
-  vec2 warped = tp + (q - 0.5) * (node.w * 0.95);
-  float edgeNoise = smokeFbm(warped * 11.0 + seed * 0.7 - vec2(t * 0.18, t * 0.25));
-  float dist = length(warped) + (edgeNoise - 0.5) * (node.w * 0.52);
+  float bound = node.w * 1.48;
+  if (dot(tp, tp) > bound * bound) return 0.0;
+  vec2 warped = tp + warp * (node.w * 0.88);
+  float dist = length(warped) + (edgeNoise - 0.5) * (node.w * 0.48);
   return smoothstep(node.w, node.w * 0.18, dist) * clamp(node.z, 0.0, 1.0);
 }
 
@@ -379,22 +383,34 @@ void main() {
   float oilWisp = 0.0;
   vec2 swirlVec = vec2(0.0);
   if (uTrailAny > 0.5) {
-    vec2 sp = vUv * vec2(max(0.5, uStageAspect), 1.0);
-    float w1 = smokeFbm(sp * 5.2 + vec2(uTime * 0.35, -uTime * 0.28));
-    float w2 = smokeFbm(sp * 8.2 - vec2(uTime * 0.25, uTime * 0.44) + vec2(w1 * 1.3));
-    oilWisp = w1;
-    float f0 = evalOilNode(vUv, uTrail0, uStageAspect, uTime);
-    float f1 = evalOilNode(vUv, uTrail1, uStageAspect, uTime);
-    float f2 = evalOilNode(vUv, uTrail2, uStageAspect, uTime);
-    float f3 = evalOilNode(vUv, uTrail3, uStageAspect, uTime);
-    float f4 = evalOilNode(vUv, uTrail4, uStageAspect, uTime);
-    float f5 = evalOilNode(vUv, uTrail5, uStageAspect, uTime);
-    float maxF = max(max(f0, f1), max(max(f2, f3), max(f4, f5)));
-    float sumF = f0 + f1 + f2 + f3 + f4 + f5;
-    oilField = clamp(maxF + (sumF - maxF) * 0.25, 0.0, 1.0);
-    oilRim = oilField * (1.0 - oilField) * 4.0;
-    vec2 tp0 = (vUv - uTrail0.xy) * vec2(max(0.5, uStageAspect), 1.0);
-    swirlVec = vec2(-tp0.y, tp0.x) * (w2 - 0.45);
+    bool nearTrail =
+      inOilBound(vUv, uTrail0, uStageAspect) ||
+      inOilBound(vUv, uTrail1, uStageAspect) ||
+      inOilBound(vUv, uTrail2, uStageAspect) ||
+      inOilBound(vUv, uTrail3, uStageAspect) ||
+      inOilBound(vUv, uTrail4, uStageAspect) ||
+      inOilBound(vUv, uTrail5, uStageAspect);
+
+    if (nearTrail) {
+      vec2 sp = vUv * vec2(max(0.5, uStageAspect), 1.0);
+      float w1 = smokeFbm(sp * 5.2 + vec2(uTime * 0.35, -uTime * 0.28));
+      float w2 = smokeFbm(sp * 8.2 - vec2(uTime * 0.25, uTime * 0.44) + vec2(w1 * 1.3));
+      float edgeNoise = smokeFbm(sp * 11.5 - vec2(uTime * 0.18, uTime * 0.25));
+      vec2 warp = vec2(w1 - 0.5, w2 - 0.5);
+      oilWisp = w1;
+      float f0 = evalOilNode(vUv, uTrail0, uStageAspect, warp, edgeNoise);
+      float f1 = evalOilNode(vUv, uTrail1, uStageAspect, warp, edgeNoise);
+      float f2 = evalOilNode(vUv, uTrail2, uStageAspect, warp, edgeNoise);
+      float f3 = evalOilNode(vUv, uTrail3, uStageAspect, warp, edgeNoise);
+      float f4 = evalOilNode(vUv, uTrail4, uStageAspect, warp, edgeNoise);
+      float f5 = evalOilNode(vUv, uTrail5, uStageAspect, warp, edgeNoise);
+      float maxF = max(max(f0, f1), max(max(f2, f3), max(f4, f5)));
+      float sumF = f0 + f1 + f2 + f3 + f4 + f5;
+      oilField = clamp(maxF + (sumF - maxF) * 0.25, 0.0, 1.0);
+      oilRim = oilField * (1.0 - oilField) * 4.0;
+      vec2 tp0 = (vUv - uTrail0.xy) * vec2(max(0.5, uStageAspect), 1.0);
+      swirlVec = vec2(-tp0.y, tp0.x) * (w2 - 0.45);
+    }
   }
 
   vec2 wd = d + vec2(waterX, waterY) + swirlVec * oilRim * 0.016;
@@ -777,7 +793,7 @@ export default function TournamentTapeRollCanvas({
         const isLite = document.documentElement.dataset.perfTier === "lite";
         const dpr = isLite
           ? Math.min(window.devicePixelRatio || 1, 1.5)
-          : Math.min(window.devicePixelRatio || 1, 2.25);
+          : Math.min(window.devicePixelRatio || 1, 1.85);
         const bufW = Math.max(2, Math.round(sW * dpr));
         const bufH = Math.max(2, Math.round(sH * dpr));
 

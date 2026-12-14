@@ -1954,15 +1954,6 @@ html[data-perf-tier="lite"] .bg-grainy-noise {
 html[data-perf-tier="lite"] .dock-shader-rotor,
 html[data-perf-tier="lite"] .btn-bds-shader::before,
 html[data-perf-tier="lite"] .bds-icon-shader-rim::before,
-html[data-perf-tier="lite"] .hero-stream-row-1,
-html[data-perf-tier="lite"] .hero-stream-row-2,
-html[data-perf-tier="lite"] .hero-stream-row-3,
-html[data-perf-tier="lite"] .animate-hero-stream-left,
-html[data-perf-tier="lite"] .animate-hero-stream-left-fast,
-html[data-perf-tier="lite"] .animate-hero-stream-left-slow,
-html[data-perf-tier="lite"] .animate-hero-stream-left-steady,
-html[data-perf-tier="lite"] .animate-hero-stream-right,
-html[data-perf-tier="lite"] .animate-hero-stream-right-slow,
 html[data-perf-tier="lite"] .animate-water-ripple-1,
 html[data-perf-tier="lite"] .animate-water-ripple-2,
 html[data-perf-tier="lite"] .animate-water-ripple-3,
@@ -2036,21 +2027,6 @@ section[data-offscreen="true"] .animate-hero-stream-left-steady,
 section[data-offscreen="true"] .animate-hero-stream-right,
 section[data-offscreen="true"] .animate-hero-stream-right-slow {
   animation-play-state: paused !important;
-}
-
-@media (max-width: 767px) {
-  .hero-stream-row-1,
-  .hero-stream-row-2,
-  .hero-stream-row-3,
-  .animate-hero-stream-left,
-  .animate-hero-stream-left-fast,
-  .animate-hero-stream-left-slow,
-  .animate-hero-stream-left-steady,
-  .animate-hero-stream-right,
-  .animate-hero-stream-right-slow {
-    animation: none !important;
-    will-change: auto !important;
-  }
 }
 
 @media (max-width: 1023px) {

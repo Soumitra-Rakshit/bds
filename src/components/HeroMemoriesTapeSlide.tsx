@@ -134,7 +134,7 @@ function HeroMemoriesTapeSlide({
   const gyroRequestedRef = useRef(false);
   const gyroHandlerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
   const oilyTrailRef = useRef<OilyTrailNode[]>(
-    Array.from({ length: 6 }, () => ({ x: 0.5, y: 0.5, strength: 0, radius: 0.125 }))
+    Array.from({ length: 6 }, () => ({ x: 0.5, y: 0.5, strength: 0, radius: 0.098 }))
   );
   const oilyActiveRef = useRef(false);
   const oilyPointerUvRef = useRef({ x: 0.5, y: 0.5 });
@@ -360,11 +360,11 @@ function HeroMemoriesTapeSlide({
         trail[0].x += (oilyPointerUvRef.current.x - trail[0].x) * moveRate;
         trail[0].y += (oilyPointerUvRef.current.y - trail[0].y) * moveRate;
         trail[0].strength += (1.0 - trail[0].strength) * attackRate;
-        trail[0].radius = 0.125;
+        trail[0].radius = 0.098;
         const tailDecay = Math.pow(0.94, dt * 60);
         for (let i = 1; i < 6; i++) {
           trail[i].strength *= tailDecay;
-          trail[i].radius = Math.max(0.07, trail[i].radius - dt * 0.03);
+          trail[i].radius = Math.max(0.055, trail[i].radius - dt * 0.03);
         }
       } else {
         const releaseDecay = Math.pow(0.935, dt * 60);
@@ -585,7 +585,7 @@ function HeroMemoriesTapeSlide({
       for (let i = 5; i >= 1; i--) {
         trail[i] = { ...trail[i - 1] };
       }
-      trail[1].radius = 0.095 + Math.random() * 0.055;
+      trail[1].radius = 0.075 + Math.random() * 0.042;
       trail[1].x = Math.max(0, Math.min(1, trail[1].x + (Math.random() - 0.5) * 0.012));
       trail[1].y = Math.max(0, Math.min(1, trail[1].y + (Math.random() - 0.5) * 0.012));
       lastTrailDropRef.current = { x: u, y: v, t: now };
@@ -652,7 +652,6 @@ function HeroMemoriesTapeSlide({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    updateOilyFromPointer(e.clientX, e.clientY);
     if (stageRef.current && e.pointerType !== "touch") {
       const rect = stageRef.current.getBoundingClientRect();
       targetOrbitXRef.current = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -671,11 +670,11 @@ function HeroMemoriesTapeSlide({
     const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
     const now = performance.now();
     const dtMs = Math.max(1, now - lastDragTimeRef.current);
-    dragVelRef.current = ((e.clientX - lastDragXRef.current) / dtMs) * (1000 / stepX);
+    dragVelRef.current = (((e.clientX - lastDragXRef.current) / dtMs) * (1000 / stepX)) * 1.12;
     lastDragXRef.current = e.clientX;
     lastDragTimeRef.current = now;
 
-    let nextGoal = dragStartOffsetRef.current - dx / stepX;
+    let nextGoal = dragStartOffsetRef.current - (dx * 1.12) / stepX;
     if (count < 3) {
       if (nextGoal < 0) nextGoal *= 0.22;
       else if (nextGoal > count - 1) nextGoal = count - 1 + (nextGoal - (count - 1)) * 0.22;
@@ -744,10 +743,10 @@ function HeroMemoriesTapeSlide({
       {/* Layer 1: Tighter Photo-Tinted Ambient Halo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[48px] saturate-[210%] opacity-55 dark:opacity-70 transition-all duration-700 z-0"
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[42px] saturate-[210%] opacity-55 dark:opacity-70 transition-all duration-700 z-0"
         style={{
-          width: `${Math.round(dims.cardW * 1.32)}px`,
-          height: `${Math.round(dims.cardH * 1.24)}px`,
+          width: `${Math.round(dims.cardW * 1.22)}px`,
+          height: `${Math.round(dims.cardH * 1.15)}px`,
           background: `radial-gradient(circle at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.48) 0%, rgba(${ar}, ${ag}, ${ab}, 0.18) 52%, transparent 78%)`,
         }}
       />
@@ -755,10 +754,10 @@ function HeroMemoriesTapeSlide({
       {/* Layer 2: Focused Corner-Hugging Glow + Colored Drop Shadow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[24px] blur-[22px] saturate-[195%] opacity-50 dark:opacity-65 transition-all duration-700 z-0"
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[24px] blur-[20px] saturate-[195%] opacity-50 dark:opacity-65 transition-all duration-700 z-0"
         style={{
-          width: `${Math.round(dims.cardW * 1.04)}px`,
-          height: `${Math.round(dims.cardH * 1.04)}px`,
+          width: `${Math.round(dims.cardW * 1.02)}px`,
+          height: `${Math.round(dims.cardH * 1.02)}px`,
           background: `radial-gradient(circle at 50% 50%, rgba(${ar}, ${ag}, ${ab}, 0.42) 0%, rgba(${ar}, ${ag}, ${ab}, 0.20) 60%, transparent 86%)`,
           boxShadow: `0 20px 44px -8px rgba(${ar}, ${ag}, ${ab}, 0.44), 0 0 28px rgba(${ar}, ${ag}, ${ab}, 0.24)`,
         }}
