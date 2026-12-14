@@ -204,8 +204,7 @@ export default function TournamentSwipeDeck({
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (exiting || e.button !== 0) return;
-    if ((e.target as HTMLElement).closest("button, a")) return;
+    if (exiting || (e.pointerType === "mouse" && e.button !== 0)) return;
     downRef.current = true;
     movedRef.current = false;
     lockedRef.current = null;
@@ -223,13 +222,13 @@ export default function TournamentSwipeDeck({
     }
 
     if (!lockedRef.current) {
-      if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 0.6) {
+      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 0.55) {
         lockedRef.current = "x";
         setIsDragging(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {}
-      } else if (Math.abs(dy) > 12) {
+      } else if (Math.abs(dy) > 14) {
         lockedRef.current = "y";
         downRef.current = false;
         return;
@@ -264,9 +263,17 @@ export default function TournamentSwipeDeck({
         setDrag({ x: 0, y: 0 });
         lastDragRef.current = { x: 0, y: 0 };
       }
+      setTimeout(() => {
+        movedRef.current = false;
+      }, 60);
     } else {
       setIsDragging(false);
       lockedRef.current = null;
+      if (movedRef.current) {
+        setTimeout(() => {
+          movedRef.current = false;
+        }, 60);
+      }
     }
   };
 
@@ -278,7 +285,7 @@ export default function TournamentSwipeDeck({
     <div className="space-y-4 pt-1 pb-6">
       {/* Stacked Wallet / Tinder Deck with 3D Perspective */}
       <div
-        className="relative h-[504px] sm:h-[524px] pt-8 max-w-[368px] sm:max-w-[420px] mx-auto select-none"
+        className="relative h-[584px] sm:h-[604px] pt-8 max-w-[368px] sm:max-w-[420px] mx-auto select-none"
         style={{ perspective: "1100px" }}
       >
         {Array.from({ length: visibleCount })
@@ -306,7 +313,7 @@ export default function TournamentSwipeDeck({
                 blurPx = swipeRatio * 5;
                 opacity = Math.max(0.25, 1 - Math.max(0, dist - 55) / 220);
               } else {
-                transform = "none";
+                transform = "translate3d(0, 0, 0) scale(1) rotateY(0deg) rotateZ(0deg)";
               }
             } else {
               // Stack upward like credit cards in an Apple Wallet
@@ -345,6 +352,17 @@ export default function TournamentSwipeDeck({
                 onPointerMove={isTop ? onPointerMove : undefined}
                 onPointerUp={isTop ? onPointerEnd : undefined}
                 onPointerCancel={isTop ? onPointerEnd : undefined}
+                onClickCapture={
+                  isTop
+                    ? (e) => {
+                        if (movedRef.current) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
+                      }
+                    : undefined
+                }
+                onDragStart={(e) => e.preventDefault()}
                 style={{
                   zIndex: visibleCount - depth,
                   transform,
@@ -362,7 +380,7 @@ export default function TournamentSwipeDeck({
                   transformOrigin: "center top",
                   willChange: isTop && !isDragging && !exiting ? "auto" : "transform, opacity",
                 }}
-                className={`absolute inset-x-0 top-8 h-[528px] sm:h-[548px] ${
+                className={`absolute inset-x-0 top-8 h-[552px] sm:h-[572px] ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
@@ -428,7 +446,7 @@ export default function TournamentSwipeDeck({
                   }}
                 />
 
-                <div className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pb-2">
+                <div className="relative z-10 flex-1 min-h-0 overflow-hidden space-y-2 pb-2">
                   <div
                     onPointerDown={(e) =>
                       handleBannerPointerDown(
