@@ -147,6 +147,11 @@ export default function HomePage() {
       isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
       preRegUrl: t.preRegUrl,
       isPreRegTba: Boolean(t.isPreRegTba),
+      activeFormId: t.activeFormId,
+      attachedFormIds: t.attachedFormIds,
+      activeFormType: t.activeFormType,
+      preRegForm: t.preRegForm,
+      slotConfirmationForm: t.slotConfirmationForm,
     }));
 
     const circuitItems = (circuitTournaments || [])

@@ -174,6 +174,8 @@ export default function TournamentsPage() {
       isFacebookUrlTba: Boolean(t.isFacebookUrlTba),
       preRegUrl: t.preRegUrl || "",
       isPreRegTba: Boolean(t.isPreRegTba),
+      activeFormId: t.activeFormId,
+      attachedFormIds: t.attachedFormIds,
       activeFormType: t.activeFormType,
       preRegForm: t.preRegForm,
       slotConfirmationForm: t.slotConfirmationForm,
