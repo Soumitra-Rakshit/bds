@@ -177,7 +177,7 @@ export default function NoticesPage() {
             {/* Mobile & Tablet: Swipeable Cards Deck or Editorial Grid */}
             <div className="lg:hidden">
               {mobileViewMode === "deck" ? (
-                <NoticeNotificationStack notices={filteredNotices} showControls={true} />
+                <NoticeNotificationStack notices={filteredNotices} showControls={true} fullContent={true} />
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {filteredNotices.map((notice: NoticeItem) => {

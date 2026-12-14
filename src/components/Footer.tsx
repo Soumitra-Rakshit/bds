@@ -314,7 +314,13 @@ export default function Footer() {
     }
   };
 
-  const exploreLinks = siteContent.navigation.slice(0, 4);
+  const seoLinks = [
+    { id: "sitemap", label: "Sitemap (XML)", href: "/sitemap.xml" },
+    { id: "llms", label: "AI Directory (LLMs)", href: "/llms.txt" },
+    { id: "llms-full", label: "Full Knowledge Index", href: "/llms-full.txt" },
+    { id: "humans", label: "Credits (Humans)", href: "/humans.txt" },
+    { id: "security", label: "Security Policy", href: "/.well-known/security.txt" },
+  ];
   const orgLinks = siteContent.navigation.slice(4);
 
   return (
@@ -393,28 +399,29 @@ export default function Footer() {
                 </div>
               </div>
 
-              {/* Right Link Columns (Full width on tablet, 8 cols on desktop; symmetric center window frames the Open Door with zero overlap) */}
-              <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-[1fr_1fr_1.45fr] lg:grid-cols-[0.92fr_1.18fr_1.32fr] gap-6 sm:gap-8">
-                <div ref={exploreColRef} className="space-y-2.5 sm:space-y-3 lg:-ml-5 will-change-transform">
+              {/* Right Link Columns (Mobile/Tablet: Get in Touch only; Desktop: Site Index + Organization + Get in Touch) */}
+              <div className="lg:col-span-8 grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr_1.32fr] gap-6 sm:gap-8">
+                <div ref={exploreColRef} className="hidden lg:block space-y-2.5 sm:space-y-3 lg:-ml-5 will-change-transform">
                   <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
-                    Explore
+                    Site Index
                   </h4>
                   <ul className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[#0B2545] dark:text-white font-semibold">
-                    {exploreLinks.map((item) => (
+                    {seoLinks.map((item) => (
                       <li key={item.id}>
-                        <Link
+                        <a
                           href={item.href}
-                          prefetch={true}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-amber-300 transition-colors"
                         >
                           {item.label}
-                        </Link>
+                        </a>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div ref={orgColRef} className="space-y-2.5 sm:space-y-3 lg:pl-16 will-change-transform">
+                <div ref={orgColRef} className="hidden lg:block space-y-2.5 sm:space-y-3 lg:pl-16 will-change-transform">
                   <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
                     Organization
                   </h4>
@@ -442,7 +449,7 @@ export default function Footer() {
                   </ul>
                 </div>
 
-                <div ref={contactColRef} className="col-span-2 sm:col-span-1 space-y-2.5 sm:space-y-3 will-change-transform">
+                <div ref={contactColRef} className="space-y-2.5 sm:space-y-3 will-change-transform">
                   <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
                     Get in Touch
                   </h4>

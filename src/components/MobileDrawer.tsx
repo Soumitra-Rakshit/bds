@@ -259,10 +259,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       gestureAxisRef.current = null;
       setPullState(null);
       if (shouldLaunch && item) {
-        haptics.medium();
-        onClose();
-        if (item.href.startsWith("/")) announceNavigation(item.href);
-        router.push(item.href);
+        navigateToItem(item);
       }
       return;
     }
@@ -279,12 +276,31 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     startSnapAnimation();
   };
 
-  const handleSelectItem = (item: DialItem) => {
-    if (totalDragRef.current > 8) return;
+  const navigateToItem = (item: DialItem) => {
     haptics.medium();
     onClose();
+    if (item.href === "/#about") {
+      if (pathname === "/") {
+        window.history.pushState(null, "", "/#about");
+        setTimeout(() => {
+          document.getElementById("about")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      } else {
+        try {
+          sessionStorage.setItem("bds:scrollToHash", "#about");
+        } catch {}
+        announceNavigation("/");
+        router.push("/#about");
+      }
+      return;
+    }
     if (item.href.startsWith("/")) announceNavigation(item.href);
     router.push(item.href);
+  };
+
+  const handleSelectItem = (item: DialItem) => {
+    if (totalDragRef.current > 8) return;
+    navigateToItem(item);
   };
 
   useEffect(() => {

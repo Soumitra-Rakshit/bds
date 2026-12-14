@@ -9,16 +9,20 @@ import { Calendar, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 interface NoticeNotificationStackProps {
   notices: NoticeItem[];
   showControls?: boolean;
+  fullContent?: boolean;
 }
 
 export default function NoticeNotificationStack({
   notices,
   showControls = true,
+  fullContent = false,
 }: NoticeNotificationStackProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [exiting, setExiting] = useState<{ dir: -1 | 1; y: number } | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState(220);
+  const topCardRef = useRef<HTMLDivElement | null>(null);
 
   const downRef = useRef(false);
   const lockedRef = useRef<"x" | "y" | null>(null);
@@ -29,6 +33,21 @@ export default function NoticeNotificationStack({
     setDrag({ x: 0, y: 0 });
     setExiting(null);
   }, [notices.length]);
+
+  useEffect(() => {
+    if (!fullContent) return;
+    const el = topCardRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.offsetHeight;
+      if (h > 0) setMeasuredHeight(h);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fullContent, activeIndex, notices.length]);
 
   const total = notices.length;
   if (total === 0) return null;
@@ -116,7 +135,14 @@ export default function NoticeNotificationStack({
   return (
     <div className="space-y-3">
       {/* iOS Lock-Screen Stacked Notifications */}
-      <div className="relative h-[186px] sm:h-[196px] select-none">
+      <div
+        className={`relative select-none ${fullContent ? "" : "h-[186px] sm:h-[196px]"}`}
+        style={
+          fullContent
+            ? { height: `${measuredHeight + Math.max(0, visibleCount - 1) * 14 + 12}px` }
+            : undefined
+        }
+      >
         {Array.from({ length: visibleCount })
           .map((_, idx) => visibleCount - 1 - idx)
           .map((depth) => {
@@ -154,6 +180,7 @@ export default function NoticeNotificationStack({
             return (
               <div
                 key={notice.id}
+                ref={isTop && fullContent ? topCardRef : undefined}
                 onPointerDown={isTop ? onPointerDown : undefined}
                 onPointerMove={isTop ? onPointerMove : undefined}
                 onPointerUp={isTop ? onPointerEnd : undefined}
@@ -163,6 +190,7 @@ export default function NoticeNotificationStack({
                   transform,
                   opacity,
                   filter: blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "none",
+                  ...(fullContent && !isTop ? { maxHeight: `${measuredHeight}px` } : {}),
                   transition:
                     isTop && isDragging
                       ? "none"
@@ -173,7 +201,11 @@ export default function NoticeNotificationStack({
                   pointerEvents: isTop && !exiting ? "auto" : "none",
                   transformOrigin: "center bottom",
                 }}
-                className={`absolute inset-x-0 top-0 h-[138px] sm:h-[146px] rounded-2xl p-4 bg-white/95 dark:bg-[#0D162B]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/15 shadow-[0_10px_28px_-6px_rgba(11,37,69,0.14)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.65)] flex items-center justify-between gap-3 overflow-hidden ${
+                className={`absolute inset-x-0 top-0 ${
+                  fullContent
+                    ? `min-h-[176px] h-auto flex-col items-stretch justify-between gap-3 ${isTop ? "" : "overflow-hidden"}`
+                    : "h-[138px] sm:h-[146px] items-center justify-between gap-3 overflow-hidden"
+                } rounded-2xl p-4 sm:p-5 bg-white/95 dark:bg-[#0D162B]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/15 shadow-[0_10px_28px_-6px_rgba(11,37,69,0.14)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.65)] flex ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
@@ -191,21 +223,43 @@ export default function NoticeNotificationStack({
                     <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE] shrink-0" />
                     <span>{notice.date}</span>
                   </div>
-                  <h4 className="font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en line-clamp-1">
+                  <h4
+                    className={`font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en break-words ${
+                      fullContent ? "leading-snug" : "line-clamp-1"
+                    }`}
+                  >
                     {notice.title}
                   </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                  <p
+                    className={`text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words ${
+                      fullContent ? "" : "line-clamp-2"
+                    }`}
+                  >
                     {notice.summary}
                   </p>
                 </div>
 
-                <Link
-                  href="/notices"
-                  className="relative z-10 shrink-0 inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
-                >
-                  <span>View</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                {!fullContent ? (
+                  <Link
+                    href="/notices"
+                    className="relative z-10 shrink-0 inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
+                  >
+                    <span>View</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                ) : notice.fileUrl ? (
+                  <div className="relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end">
+                    <a
+                      href={notice.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
+                    >
+                      <span>Open Circular</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                ) : null}
               </div>
             );
           })}

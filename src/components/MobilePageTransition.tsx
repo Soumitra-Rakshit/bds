@@ -27,11 +27,16 @@ export default function MobilePageTransition({ children }: MobilePageTransitionP
     if (pathname === prevPathRef.current) return;
     prevPathRef.current = pathname;
 
-    const hash = window.location.hash;
-    if (hash) {
+    let pendingHash = window.location.hash;
+    if (!pendingHash) {
+      try {
+        pendingHash = sessionStorage.getItem("bds:scrollToHash") || "";
+      } catch {}
+    }
+    if (pendingHash) {
       requestAnimationFrame(() => {
         try {
-          const target = document.querySelector(hash);
+          const target = document.querySelector(pendingHash);
           if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
         } catch {}
       });

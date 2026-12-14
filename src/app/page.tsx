@@ -100,16 +100,32 @@ export default function HomePage() {
   // Smooth Section Jump on Mount (e.g. Navigating to /#about from any page)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const hash = window.location.hash;
-    if (hash === "#about") {
-      const timer = setTimeout(() => {
-        const el = document.getElementById("about");
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 120);
-      return () => clearTimeout(timer);
+    const scrollToAbout = () => {
+      const el = document.getElementById("about");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    let pendingAbout = window.location.hash === "#about";
+    if (!pendingAbout) {
+      try {
+        pendingAbout = sessionStorage.getItem("bds:scrollToHash") === "#about";
+      } catch {}
     }
+    if (pendingAbout) {
+      try {
+        sessionStorage.removeItem("bds:scrollToHash");
+      } catch {}
+      const t1 = setTimeout(scrollToAbout, 120);
+      const t2 = setTimeout(scrollToAbout, 450);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+    const onHashChange = () => {
+      if (window.location.hash === "#about") scrollToAbout();
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   // Unified Upcoming Tournaments (Strictly upcoming/ongoing by user's live local date)
