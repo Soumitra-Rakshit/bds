@@ -58,9 +58,6 @@ export default function EventsPage() {
               segments={["BDS", "Tournaments"]}
               className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en leading-tight"
             />
-            <p className="text-xs sm:text-sm md:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl leading-relaxed">
-              Signature championships, invitationals, and parliamentary tournaments organized by Bangladesh Debaters Society.
-            </p>
           </div>
 
           {/* Controls: Timeline Toggle + Slide/Grid Switcher + Format Filter */}
@@ -167,28 +164,6 @@ export default function EventsPage() {
           filterKey={`${timelineFilter}-${filterFormat}`}
         />
       )}
-
-      {/* Gateway to National Debate Calendar */}
-      <SectionSlideReveal>
-        <div className="p-6 rounded-3xl editorial-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-base sm:text-lg text-[#0B2545] dark:text-white font-editorial-en">
-              Looking for Independent Club &amp; University Tournaments?
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Explore the unified schedule of verified debate festivals across all 64 districts in Bangladesh.
-            </p>
-          </div>
-
-          <Link
-            href="/tournaments"
-            className="min-h-[44px] px-6 rounded-full btn-bds-shader text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0"
-          >
-            <span>Browse Debate Calendar</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </SectionSlideReveal>
     </div>
   );
 }

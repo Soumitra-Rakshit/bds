@@ -765,7 +765,7 @@ export default function TournamentCameraShowcase({
     );
 
     return (
-      <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-2.5 w-full">
+      <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full">
         {isBdsPreRegOpen &&
           (tournament.preRegUrl &&
           !tournament.isPreRegTba &&
@@ -775,7 +775,7 @@ export default function TournamentCameraShowcase({
               href={tournament.preRegUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
+              className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
             >
               <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -784,7 +784,7 @@ export default function TournamentCameraShowcase({
             <button
               type="button"
               onClick={() => onOpenPreRegister(tournament.title)}
-              className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
+              className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
             >
               <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -796,7 +796,7 @@ export default function TournamentCameraShowcase({
             href={tournament.preRegUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 min-h-[42px] px-3.5 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition shadow-xs"
+            className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
           >
             <span>Pre-Register</span>
             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -808,8 +808,8 @@ export default function TournamentCameraShowcase({
             href={tournament.facebookEventUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-[13px] font-bold flex items-center justify-center text-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition ${
-              hasPreReg ? "flex-1 btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
+            className={`min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-[13px] leading-tight font-bold flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition ${
+              hasPreReg ? "w-full sm:w-auto sm:flex-1 btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
             }`}
           >
             <span>See the Event</span>
@@ -848,8 +848,8 @@ export default function TournamentCameraShowcase({
       : phase === "entering"
       ? {
           opacity: 1,
-          transform: "translate3d(0, 0, 0) scale(1)",
-          filter: "blur(0px)",
+          transform: "none",
+          filter: "none",
           transition:
             "transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 420ms ease, filter 460ms ease",
         }
@@ -1134,7 +1134,7 @@ export default function TournamentCameraShowcase({
                   style={{
                     width: `${dims.cardW}px`,
                     height: `${dims.cardH}px`,
-                    willChange: "transform, opacity, filter",
+                    willChange: "transform, opacity",
                   }}
                   className="absolute"
                 >
