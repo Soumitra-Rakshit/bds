@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   ArrowLeft,
@@ -106,6 +106,106 @@ const TEMPLATE_FAN_SLOTS = [
 export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const cms = useCMS();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const toolbarBlurRef = useRef<HTMLDivElement>(null);
+  const toolbarPillRef = useRef<HTMLDivElement>(null);
+  const isToolbarInteractingRef = useRef(false);
+  const wakeToolbarSpringRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!editingId) return;
+    const scroller = document.querySelector("main.wpa-main") as HTMLElement | null;
+    let rafId = 0;
+    let lastTs = 0;
+    const getScrollY = () => (scroller ? scroller.scrollTop : 0) || window.scrollY || 0;
+    let smoothP = Math.max(0, Math.min(1, getScrollY() / 88));
+    let targetP = smoothP;
+    let lastSb = "";
+
+    const syncBlurBounds = () => {
+      const blurEl = toolbarBlurRef.current;
+      if (!blurEl || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      blurEl.style.left = `${Math.max(0, Math.round(rect.left))}px`;
+    };
+
+    const applyToolbar = (p: number) => {
+      const pill = toolbarPillRef.current;
+      if (!pill) return;
+      if (p <= 0.0008) {
+        pill.style.transform = "translate3d(0, 0, 0) scale(1)";
+        pill.style.opacity = "1";
+        return;
+      }
+      const dy = -3.0 * p;
+      const sc = 1 - 0.055 * p;
+      const op = 1 - 0.03 * p;
+      pill.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      pill.style.opacity = op.toFixed(3);
+    };
+
+    const updateBlur = (y: number) => {
+      const blurEl = toolbarBlurRef.current;
+      if (!blurEl) return;
+      const t = Math.max(0, Math.min(1, (y - 6) / 70));
+      const next = (t * t * (3 - 2 * t)).toFixed(3);
+      if (lastSb !== next) {
+        lastSb = next;
+        blurEl.style.setProperty("--sb", next);
+      }
+    };
+
+    const tick = (now: number) => {
+      if (!lastTs) lastTs = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const goal = isToolbarInteractingRef.current ? 0 : targetP;
+      const alpha = 1 - Math.exp(-22.0 * dt);
+      smoothP += (goal - smoothP) * alpha;
+
+      if (Math.abs(goal - smoothP) < 0.0025) {
+        smoothP = goal;
+        applyToolbar(smoothP);
+        rafId = 0;
+        lastTs = 0;
+        return;
+      }
+
+      applyToolbar(smoothP);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const wake = () => {
+      if (!rafId) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wakeToolbarSpringRef.current = wake;
+
+    const onScroll = () => {
+      const y = getScrollY();
+      targetP = Math.max(0, Math.min(1, y / 88));
+      updateBlur(y);
+      wake();
+    };
+
+    syncBlurBounds();
+    const initialY = getScrollY();
+    updateBlur(initialY);
+    applyToolbar(smoothP);
+
+    scroller?.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", syncBlurBounds, { passive: true });
+    return () => {
+      scroller?.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", syncBlurBounds);
+      if (rafId) cancelAnimationFrame(rafId);
+      wakeToolbarSpringRef.current = null;
+    };
+  }, [editingId]);
   const [editorPane, setEditorPane] = useState<"questions" | "sheet">("questions");
   const [viewTab, setViewTab] = useState<"all" | "published" | "draft" | "trash">("all");
   const [kindFilter, setKindFilter] = useState<EventFormPhase | "all">("all");
@@ -358,12 +458,62 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
     return (
       <div className="wp-wrap">
-        {/* Editor Toolbar (Non-sticky on mobile/tablet; flush frosted header bar on desktop) */}
+        {/* Progressive Top Scroll Blur (matching frontend ScrollHeaderBlur) */}
         <div
-          className="lg:sticky lg:top-0 lg:z-20 lg:-mx-6 lg:px-6 lg:pt-3 lg:pb-3 lg:pr-16 lg:bg-[var(--wp-bg)]/85 lg:backdrop-blur-xl lg:border-b lg:border-[var(--wp-line-soft)]"
+          ref={toolbarBlurRef}
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none fixed top-0 right-0 z-20 h-[96px]"
+          style={{ left: "260px", ["--sb" as string]: 0 } as React.CSSProperties}
         >
+          <div
+            className="absolute inset-0"
+            style={{
+              backdropFilter: "blur(4px) saturate(145%)",
+              WebkitBackdropFilter: "blur(4px) saturate(145%)",
+              opacity: "var(--sb)",
+              maskImage: "linear-gradient(to bottom, #000 0%, #000 52%, transparent 98%)",
+              WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 52%, transparent 98%)",
+              transform: "translateZ(0)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              backdropFilter: "blur(14px) saturate(180%)",
+              WebkitBackdropFilter: "blur(14px) saturate(180%)",
+              opacity: "var(--sb)",
+              maskImage: "linear-gradient(to bottom, #000 0%, #000 24%, transparent 68%)",
+              WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 24%, transparent 68%)",
+              transform: "translateZ(0)",
+            }}
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/75 via-[#f6fafc]/28 to-transparent dark:from-[#080E1E]/80 dark:via-[#080E1E]/32 dark:to-transparent"
+            style={{ opacity: "var(--sb)" }}
+          />
+        </div>
+
+        {/* Editor Toolbar (Non-sticky on mobile/tablet; floating liquid-glass header that shrinks on scroll & expands on top/interaction on desktop) */}
+        <div className="lg:sticky lg:top-2 lg:z-30 lg:pr-14">
         <div
-          className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] shadow-sm"
+          ref={toolbarPillRef}
+          onMouseEnter={() => {
+            isToolbarInteractingRef.current = true;
+            wakeToolbarSpringRef.current?.();
+          }}
+          onMouseLeave={() => {
+            isToolbarInteractingRef.current = false;
+            wakeToolbarSpringRef.current?.();
+          }}
+          onFocusCapture={() => {
+            isToolbarInteractingRef.current = true;
+            wakeToolbarSpringRef.current?.();
+          }}
+          onBlurCapture={() => {
+            isToolbarInteractingRef.current = false;
+            wakeToolbarSpringRef.current?.();
+          }}
+          className="origin-top will-change-transform flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl lg:rounded-[28px] border border-[var(--wp-line)] lg:border-white/60 lg:dark:border-white/15 bg-[var(--wp-card-solid)] lg:bg-white/75 lg:dark:bg-[#0D1628]/75 lg:backdrop-blur-xl shadow-sm lg:shadow-[0_8px_28px_-10px_rgba(15,23,42,0.14)]"
         >
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <button
