@@ -157,6 +157,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const {
     tournaments,
+    tournamentForms,
     isPreRegisterModalOpen,
     preRegisterTournamentTitle,
     preRegisterTournament,
@@ -168,22 +169,48 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const handledDirectFormRef = useRef<string>("");
   useEffect(() => {
-    if (typeof window === "undefined" || isAdmin || tournaments.length === 0) return;
+    if (typeof window === "undefined" || isAdmin) return;
     const search = window.location.search;
     if (!search || handledDirectFormRef.current === search) return;
     const params = new URLSearchParams(search);
     const registerTarget = params.get("register")?.trim();
-    if (!registerTarget) return;
     const formParam = params.get("form")?.trim();
-    const norm = registerTarget.toLowerCase();
-    const match = tournaments.find(
-      (t) => t.id.toLowerCase() === norm || t.title.toLowerCase() === norm
-    );
-    if (match) {
-      handledDirectFormRef.current = search;
-      openPreRegisterModal(match.id, formParam || undefined);
+    if (!registerTarget && !formParam) return;
+
+    let timer: number | null = null;
+    if (registerTarget && tournaments.length > 0) {
+      const norm = registerTarget.toLowerCase();
+      const match = tournaments.find(
+        (t) => t.id.toLowerCase() === norm || t.title.toLowerCase() === norm
+      );
+      if (match) {
+        handledDirectFormRef.current = search;
+        timer = window.setTimeout(() => {
+          openPreRegisterModal(match.id, formParam || undefined);
+        }, 180);
+      }
+    } else if (!registerTarget && formParam && (tournaments.length > 0 || tournamentForms.length > 0)) {
+      const connectedTournament = tournaments.find(
+        (t) =>
+          t.activeFormId === formParam ||
+          (Array.isArray(t.attachedFormIds) && t.attachedFormIds.includes(formParam))
+      );
+      const matchedForm = tournamentForms.find((f) => f.id === formParam);
+      if (connectedTournament || matchedForm) {
+        handledDirectFormRef.current = search;
+        timer = window.setTimeout(() => {
+          openPreRegisterModal(
+            connectedTournament?.id || matchedForm?.config.title || "BDS Form",
+            formParam
+          );
+        }, 180);
+      }
     }
-  }, [tournaments, isAdmin, openPreRegisterModal]);
+
+    return () => {
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [tournaments, tournamentForms, isAdmin, openPreRegisterModal]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);

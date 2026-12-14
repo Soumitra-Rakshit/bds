@@ -1015,7 +1015,7 @@ function statusLabel(kind: Kind, s: string) {
 }
 
 function buildShareableFormUrl(eventId: string, formIdOrPhase: string): string {
-  const path = `/form/${encodeURIComponent(formIdOrPhase)}?event=${encodeURIComponent(eventId)}`;
+  const path = `/events?register=${encodeURIComponent(eventId)}&form=${encodeURIComponent(formIdOrPhase)}`;
   if (typeof window === "undefined") return path;
   const { protocol, hostname, port } = window.location;
   const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");

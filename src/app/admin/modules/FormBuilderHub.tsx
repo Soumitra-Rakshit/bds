@@ -46,7 +46,7 @@ const KIND_LABELS: Record<EventFormPhase, string> = {
 };
 
 function buildFormLink(formId: string): string {
-  const path = `/form/${encodeURIComponent(formId)}`;
+  const path = `/events?form=${encodeURIComponent(formId)}`;
   if (typeof window === "undefined") return path;
   const { protocol, hostname, port } = window.location;
   const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
