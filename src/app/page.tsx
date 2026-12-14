@@ -60,9 +60,13 @@ export default function HomePage() {
   };
   const [todayStr, setTodayStr] = useState<string>("");
   const [isDesktop, setIsDesktop] = useState<boolean>(false);
+  const [viewportReady, setViewportReady] = useState<boolean>(false);
 
   useEffect(() => {
-    const syncDesktop = () => setIsDesktop(window.innerWidth >= 1024);
+    const syncDesktop = () => {
+      setIsDesktop(window.innerWidth >= 1024);
+      setViewportReady(true);
+    };
     syncDesktop();
     window.addEventListener("resize", syncDesktop, { passive: true });
     return () => window.removeEventListener("resize", syncDesktop);
@@ -398,7 +402,7 @@ export default function HomePage() {
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
           <div className="block lg:hidden order-1 w-full overflow-visible">
-            <HeroMemoriesTapeSlide />
+            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide />}
           </div>
 
           {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}
@@ -430,7 +434,7 @@ export default function HomePage() {
 
           {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
           <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
-            <HeroMemoriesDeck />
+            {isDesktop && <HeroMemoriesDeck />}
           </div>
         </div>
 
@@ -616,14 +620,16 @@ export default function HomePage() {
         </div>
 
         {/* Mobile & Tablet: Cards Mode Only */}
-        <div className="lg:hidden">
-          <TournamentSwipeDeck
-            tournaments={unifiedUpcomingTournaments as never}
-            todayStr={todayStr}
-            getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
-            onOpenPreRegister={openPreRegisterModal}
-          />
-        </div>
+        {(!viewportReady || !isDesktop) && (
+          <div className="lg:hidden">
+            <TournamentSwipeDeck
+              tournaments={unifiedUpcomingTournaments as never}
+              todayStr={todayStr}
+              getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
+              onOpenPreRegister={openPreRegisterModal}
+            />
+          </div>
+        )}
 
         {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
         {isDesktop && (

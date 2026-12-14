@@ -75,6 +75,10 @@ export default function MobileBottomDock({
   const activeIndex = isDrawerOpen ? 3 : (pendingIndex ?? routeActiveIndex);
 
   const [gliderStyle, setGliderStyle] = useState({ left: 0, width: 0, opacity: 0 });
+  const [gliderReady, setGliderReady] = useState(false);
+  const hasPositionedRef = useRef(false);
+  const resetScrollZoomRef = useRef<(() => void) | null>(null);
+  const kickZoomRef = useRef<(() => void) | null>(null);
 
   // Native iOS segmented drag-to-select state
   const [isDragging, setIsDragging] = useState(false);
@@ -84,7 +88,12 @@ export default function MobileBottomDock({
   // Continuous spring-damped top-proximity dock zoom (0px -> 88px) + coalesced nearFooter check (zero synchronous scrollHeight reflows)
   useEffect(() => {
     holdFullRef.current = isDrawerOpen || isDragging;
+    kickZoomRef.current?.();
   }, [isDrawerOpen, isDragging]);
+
+  useEffect(() => {
+    resetScrollZoomRef.current?.();
+  }, [pathname]);
 
   useEffect(() => {
     const el = navRef.current;
@@ -180,16 +189,37 @@ export default function MobileBottomDock({
       rafId = window.requestAnimationFrame(tick);
     }
 
+    resetScrollZoomRef.current = () => {
+      targetP = 0;
+      smoothP = 0;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+      applyTransform(0);
+    };
+
+    kickZoomRef.current = () => {
+      const goal = holdFullRef.current ? 0 : targetP;
+      if (Math.abs(goal - smoothP) > 0.0008 && !rafId) {
+        lastTs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     return () => {
+      resetScrollZoomRef.current = null;
+      kickZoomRef.current = null;
       ro?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
       if (footerRafId) window.cancelAnimationFrame(footerRafId);
     };
-  }, [pathname, isDrawerOpen, isDragging]);
+  }, []);
 
   const isPointerDownRef = useRef<boolean>(false);
   const pointerStartX = useRef<number>(0);
@@ -229,13 +259,17 @@ export default function MobileBottomDock({
         const insetX = 2;
         const rectWidth = targetBtn.offsetWidth - insetX * 2;
         const rectLeft = targetBtn.offsetLeft + insetX;
-        setGliderStyle({
-          left: rectLeft,
-          width: rectWidth,
-          opacity: 1,
-        });
+        setGliderStyle((prev) =>
+          prev.left === rectLeft && prev.width === rectWidth && prev.opacity === 1
+            ? prev
+            : { left: rectLeft, width: rectWidth, opacity: 1 }
+        );
+        if (!hasPositionedRef.current) {
+          hasPositionedRef.current = true;
+          requestAnimationFrame(() => setGliderReady(true));
+        }
       } else {
-        setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
+        setGliderStyle((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
       }
     };
 
@@ -457,6 +491,7 @@ export default function MobileBottomDock({
               height: "44px",
               top: "5px",
               borderRadius: "9999px",
+              transition: !gliderReady || isDragging ? "none" : undefined,
             }}
           />
 

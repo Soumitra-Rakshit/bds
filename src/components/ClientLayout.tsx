@@ -12,7 +12,6 @@ import CacheEngineBootstrap from "./CacheEngineBootstrap";
 import HapticsListener from "./HapticsListener";
 import FluidInputListener from "./FluidInputListener";
 import ScrollHeaderBlur from "./ScrollHeaderBlur";
-import SmoothWheelScroll from "./SmoothWheelScroll";
 import PerformanceGuard from "./PerformanceGuard";
 import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
@@ -21,6 +20,7 @@ import { usePortal, isAdminHostname } from "@/context/PortalContext";
 
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
 const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
+const SmoothWheelScroll = dynamic(() => import("./SmoothWheelScroll"), { ssr: false });
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -31,6 +31,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   );
 
   const [isClientSubdomain, setIsClientSubdomain] = useState(false);
+  const [isDesktopFinePointer, setIsDesktopFinePointer] = useState(false);
+
+  useEffect(() => {
+    setIsDesktopFinePointer(
+      window.innerWidth >= 1024 && window.matchMedia("(pointer: fine)").matches
+    );
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -230,7 +237,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <HapticsListener />
       <FluidInputListener />
       <ScrollHeaderBlur />
-      <SmoothWheelScroll />
+      {isDesktopFinePointer && <SmoothWheelScroll />}
       <PerformanceGuard />
       
       <Header />

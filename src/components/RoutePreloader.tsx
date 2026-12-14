@@ -90,9 +90,13 @@ export default function RoutePreloader() {
         });
         if (!isSlowOrSaveData) {
           const chunkTimer = setTimeout(() => {
-            void import("@/components/TournamentCameraShowcase").catch(() => {});
-            void import("@/components/TournamentSwipeDeck").catch(() => {});
-            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
+            const isDesktop = window.innerWidth >= 1024;
+            if (isDesktop) {
+              void import("@/components/TournamentCameraShowcase").catch(() => {});
+            } else {
+              void import("@/components/TournamentSwipeDeck").catch(() => {});
+              void import("@/components/TournamentTapeRollCanvas").catch(() => {});
+            }
             void import("@/components/NoticeNotificationStack").catch(() => {});
           }, 200);
           staggerTimers.push(chunkTimer);
