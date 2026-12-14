@@ -95,7 +95,8 @@ export default function TournamentSwipeDeck({
   const [activeIndex, setActiveIndex] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [exiting, setExiting] = useState<{ dir: -1 | 1; y: number } | null>(null);
+  const [exiting, setExiting] = useState<{ phase: "out" | "tuck"; dir: -1 | 1; y: number } | null>(null);
+  const [enteringBackId, setEnteringBackId] = useState<string | null>(null);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
   const [flippedId, setFlippedId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
@@ -109,13 +110,22 @@ export default function TournamentSwipeDeck({
   const longPressFiredRef = useRef(false);
   const lastBannerTapRef = useRef(0);
   const bannerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearAnimTimers = () => {
+    animTimersRef.current.forEach((t) => clearTimeout(t));
+    animTimersRef.current = [];
+  };
 
   useEffect(() => {
+    clearAnimTimers();
     setActiveIndex(0);
     setDrag({ x: 0, y: 0 });
     lastDragRef.current = { x: 0, y: 0 };
     setExiting(null);
+    setEnteringBackId(null);
     setFlippedId(null);
+    return () => clearAnimTimers();
   }, [tournaments.length]);
 
   const total = tournaments.length;
@@ -127,15 +137,33 @@ export default function TournamentSwipeDeck({
       lastDragRef.current = { x: 0, y: 0 };
       return;
     }
+    clearAnimTimers();
     haptics.medium();
     setFlippedId(null);
-    setExiting({ dir, y: Math.max(-260, Math.min(160, exitY)) });
-    setTimeout(() => {
-      setActiveIndex((prev) => (prev + 1) % total);
-      setExiting(null);
-      setDrag({ x: 0, y: 0 });
-      lastDragRef.current = { x: 0, y: 0 };
-    }, 360);
+    const clampedY = Math.max(-220, Math.min(140, exitY));
+    setExiting({ phase: "out", dir, y: clampedY });
+
+    const t1 = setTimeout(() => {
+      setExiting({ phase: "tuck", dir, y: clampedY });
+      const t2 = setTimeout(() => {
+        const vCount = Math.min(4, total);
+        setActiveIndex((prev) => {
+          const nextIdx = (prev + 1) % total;
+          if (total > vCount) {
+            const backItem = tournaments[(nextIdx + vCount - 1) % total];
+            if (backItem) setEnteringBackId(backItem.id);
+          }
+          return nextIdx;
+        });
+        setExiting(null);
+        setDrag({ x: 0, y: 0 });
+        lastDragRef.current = { x: 0, y: 0 };
+        const t3 = setTimeout(() => setEnteringBackId(null), 380);
+        animTimersRef.current.push(t3);
+      }, 320);
+      animTimersRef.current.push(t2);
+    }, 260);
+    animTimersRef.current.push(t1);
   };
 
   const stepPrev = () => {
@@ -301,12 +329,21 @@ export default function TournamentSwipeDeck({
             const dist = isTop ? Math.hypot(drag.x, drag.y * 0.65) : 0;
             const swipeRatio = isTop ? Math.min(1, dist / 190) : 0;
 
+            let zIndex = visibleCount - depth;
+
             if (isTop) {
-              if (exiting) {
-                const yaw = exiting.dir * 14;
-                transform = `translate3d(${exiting.dir * 420}px, ${exiting.y}px, 0) rotateZ(${exiting.dir * 16}deg) rotateY(${yaw}deg) scale(0.94)`;
-                opacity = 0;
+              if (exiting?.phase === "out") {
+                const yaw = -exiting.dir * 26;
+                transform = `translate3d(${exiting.dir * 320}px, ${(exiting.y * 0.55).toFixed(1)}px, 40px) rotateZ(${exiting.dir * 16}deg) rotateY(${yaw}deg) scale(0.95)`;
+                opacity = 0.42;
                 blurPx = 6;
+                zIndex = visibleCount + 2;
+              } else if (exiting?.phase === "tuck") {
+                const backDepth = visibleCount - 1;
+                transform = `translate3d(0, ${-backDepth * 11}px, 0) rotateZ(0deg) rotateY(0deg) scale(${1 - backDepth * 0.055})`;
+                opacity = Math.max(0.45, 1 - backDepth * 0.14);
+                blurPx = backDepth * 1.1;
+                zIndex = 0;
               } else if (isDragging) {
                 const yaw = Math.max(-14, Math.min(14, drag.x * 0.04));
                 transform = `translate3d(${drag.x}px, ${drag.y * 0.65}px, 0) rotateZ(${drag.x * 0.045}deg) rotateY(${yaw}deg)`;
@@ -364,7 +401,7 @@ export default function TournamentSwipeDeck({
                 }
                 onDragStart={(e) => e.preventDefault()}
                 style={{
-                  zIndex: visibleCount - depth,
+                  zIndex,
                   transform,
                   opacity,
                   filter: blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "none",
@@ -372,8 +409,10 @@ export default function TournamentSwipeDeck({
                   transition:
                     isTop && isDragging
                       ? "none"
-                      : exiting
-                      ? "transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease"
+                      : exiting?.phase === "out"
+                      ? "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, filter 240ms ease"
+                      : exiting?.phase === "tuck"
+                      ? "transform 320ms cubic-bezier(0.34, 1.28, 0.64, 1), opacity 280ms ease, filter 280ms ease"
                       : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, filter 300ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !exiting ? "auto" : "none",
@@ -382,7 +421,7 @@ export default function TournamentSwipeDeck({
                 }}
                 className={`absolute inset-x-0 top-8 h-[552px] sm:h-[572px] ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
-                }`}
+                } ${depth === visibleCount - 1 && tournament.id === enteringBackId ? "bds-stack-back-enter" : ""}`}
               >
                 <div
                   style={{

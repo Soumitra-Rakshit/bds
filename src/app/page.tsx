@@ -8,7 +8,6 @@ import Link from "next/link";
 import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
-import TournamentCameraShowcase from "@/components/TournamentCameraShowcase";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
 import CorePillarsTree from "@/components/CorePillarsTree";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
@@ -31,6 +30,7 @@ const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTap
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
 const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
 const HeroOilyFluidCanvas = dynamic(() => import("@/components/HeroOilyFluidCanvas"), { ssr: false });
+const TournamentCameraShowcase = dynamic(() => import("@/components/TournamentCameraShowcase"), { ssr: false });
 import { useCMS } from "@/context/CMSContext";
 import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";

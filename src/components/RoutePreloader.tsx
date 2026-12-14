@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 const CORE_PUBLIC_ROUTES = [
   "/tournaments",
   "/notices",
+  "/",
   "/events",
   "/resources",
   "/leadership",
@@ -83,7 +84,7 @@ export default function RoutePreloader() {
               try {
                 router.prefetch(route);
               } catch {}
-            }, idx * 220);
+            }, idx * 90);
             staggerTimers.push(t);
           }
         });
@@ -91,8 +92,9 @@ export default function RoutePreloader() {
           const chunkTimer = setTimeout(() => {
             void import("@/components/TournamentCameraShowcase").catch(() => {});
             void import("@/components/TournamentSwipeDeck").catch(() => {});
+            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
             void import("@/components/NoticeNotificationStack").catch(() => {});
-          }, 350);
+          }, 200);
           staggerTimers.push(chunkTimer);
         }
       };
@@ -104,22 +106,14 @@ export default function RoutePreloader() {
 
       const scheduleIdle = () => {
         if (typeof winWithIdle.requestIdleCallback === "function") {
-          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 500 });
+          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 350 });
         } else {
-          fallbackTimer = setTimeout(warmCoreRoutes, 600);
+          fallbackTimer = setTimeout(warmCoreRoutes, 180);
         }
       };
 
-      // Wait until the home page has fully loaded, then warm silently in background.
-      if (document.readyState === "complete") {
-        fallbackTimer = setTimeout(scheduleIdle, 150);
-      } else {
-        const onLoad = () => {
-          fallbackTimer = setTimeout(scheduleIdle, 150);
-        };
-        window.addEventListener("load", onLoad, { once: true });
-        staggerTimers.push(setTimeout(() => window.removeEventListener("load", onLoad), 60_000));
-      }
+      // Start warming shortly after mount without waiting for heavy images/WebGL window.load
+      fallbackTimer = setTimeout(scheduleIdle, 120);
     }
 
     return () => {

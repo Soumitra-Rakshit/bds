@@ -2648,3 +2648,20 @@ html:not([data-footer-curtain="fixed"]) .bds-reveal-footer {
 .dark .bds-footer-reveal-grain {
   mix-blend-mode: overlay;
 }
+
+@keyframes bdsStackBackEnter {
+  0% {
+    opacity: 0;
+    translate: 0 -14px;
+    scale: 0.94;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+.bds-stack-back-enter {
+  animation: bdsStackBackEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
