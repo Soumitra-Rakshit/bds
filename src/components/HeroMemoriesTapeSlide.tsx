@@ -122,8 +122,10 @@ function HeroMemoriesTapeSlide({
   const baseIdxRef = useRef(0);
   const baseGammaRef = useRef<number | null>(null);
   const baseBetaRef = useRef<number | null>(null);
+  const gyroRequestedRef = useRef(false);
+  const gyroHandlerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
   const oilyTrailRef = useRef<OilyTrailNode[]>(
-    Array.from({ length: 6 }, () => ({ x: 0.5, y: 0.5, strength: 0, radius: 0.24 }))
+    Array.from({ length: 6 }, () => ({ x: 0.5, y: 0.5, strength: 0, radius: 0.125 }))
   );
   const oilyActiveRef = useRef(false);
   const oilyPointerUvRef = useRef({ x: 0.5, y: 0.5 });
@@ -336,11 +338,11 @@ function HeroMemoriesTapeSlide({
             ? 1 - Math.pow(1 - 0.19, dt * 60)
             : 1 - Math.pow(1 - 0.048, dt * 60);
         pullRef.current += (targetPull - pullRef.current) * pullRate;
-
-        const orbitRate = 1 - Math.pow(0.972, dt * 60);
-        orbitXRef.current += (targetOrbitXRef.current - orbitXRef.current) * orbitRate;
-        orbitYRef.current += (targetOrbitYRef.current - orbitYRef.current) * orbitRate;
       }
+
+      const orbitRate = 1 - Math.pow(0.962, dt * 60);
+      orbitXRef.current += (targetOrbitXRef.current - orbitXRef.current) * orbitRate;
+      orbitYRef.current += (targetOrbitYRef.current - orbitYRef.current) * orbitRate;
 
       const trail = oilyTrailRef.current;
       if (oilyActiveRef.current) {
@@ -349,14 +351,14 @@ function HeroMemoriesTapeSlide({
         trail[0].x += (oilyPointerUvRef.current.x - trail[0].x) * moveRate;
         trail[0].y += (oilyPointerUvRef.current.y - trail[0].y) * moveRate;
         trail[0].strength += (1.0 - trail[0].strength) * attackRate;
-        trail[0].radius = 0.24;
-        const tailDecay = Math.pow(0.955, dt * 60);
+        trail[0].radius = 0.125;
+        const tailDecay = Math.pow(0.94, dt * 60);
         for (let i = 1; i < 6; i++) {
           trail[i].strength *= tailDecay;
-          trail[i].radius = Math.min(0.32, trail[i].radius + dt * 0.04);
+          trail[i].radius = Math.max(0.07, trail[i].radius - dt * 0.03);
         }
       } else {
-        const releaseDecay = Math.pow(0.942, dt * 60);
+        const releaseDecay = Math.pow(0.935, dt * 60);
         for (let i = 0; i < 6; i++) {
           trail[i].strength *= releaseDecay;
         }
@@ -441,7 +443,25 @@ function HeroMemoriesTapeSlide({
     };
   }, [dims.isMobileOrTablet, count, applySlotTransforms, useDomFallback]);
 
-  // Slow, weighted device gyroscope 3D tilt for mobile & tablet
+  // Slow, weighted device gyroscope 3D tilt for mobile & tablet (with iOS permission support)
+  const requestGyroIfNeeded = useCallback(() => {
+    if (gyroRequestedRef.current || typeof window === "undefined") return;
+    const doe = window.DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<string>;
+    };
+    if (typeof doe?.requestPermission === "function") {
+      gyroRequestedRef.current = true;
+      doe
+        .requestPermission()
+        .then((res) => {
+          if (res === "granted" && gyroHandlerRef.current) {
+            window.addEventListener("deviceorientation", gyroHandlerRef.current, true);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
 
@@ -449,18 +469,31 @@ function HeroMemoriesTapeSlide({
       if (typeof e.gamma === "number") {
         if (baseGammaRef.current === null) baseGammaRef.current = e.gamma;
         const deltaGamma = e.gamma - baseGammaRef.current;
-        targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 42));
+        targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 26));
       }
       if (typeof e.beta === "number") {
         if (baseBetaRef.current === null) baseBetaRef.current = e.beta;
         const deltaBeta = e.beta - baseBetaRef.current;
-        targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 42));
+        targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 26));
       }
     };
+    gyroHandlerRef.current = onOrientation;
 
-    window.addEventListener("deviceorientation", onOrientation, true);
-    return () => window.removeEventListener("deviceorientation", onOrientation, true);
-  }, [dims.isMobileOrTablet, count]);
+    const doe = window.DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<string>;
+    };
+    if (typeof doe?.requestPermission !== "function") {
+      window.addEventListener("deviceorientation", onOrientation, true);
+    }
+
+    const onFirstTouch = () => requestGyroIfNeeded();
+    window.addEventListener("touchstart", onFirstTouch, { passive: true, once: true });
+
+    return () => {
+      window.removeEventListener("deviceorientation", onOrientation, true);
+      window.removeEventListener("touchstart", onFirstTouch);
+    };
+  }, [dims.isMobileOrTablet, count, requestGyroIfNeeded]);
 
   // Horizontal wheel/trackpad slide support without blocking vertical page scroll
   useEffect(() => {
@@ -506,7 +539,7 @@ function HeroMemoriesTapeSlide({
     return () => stageEl.removeEventListener("wheel", onWheel);
   }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw]);
 
-  const updateOilyFromPointer = (clientX: number, clientY: number) => {
+  const updateOilyFromPointer = useCallback((clientX: number, clientY: number) => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 1 || rect.height <= 1) return;
     const u = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
@@ -524,9 +557,55 @@ function HeroMemoriesTapeSlide({
       }
       lastTrailDropRef.current = { x: u, y: v, t: now };
     }
-  };
+  }, []);
+
+  // Cross-element drag / touch-through oily B&W tracking (works even if drag starts outside the picture)
+  useEffect(() => {
+    if (!dims.isMobileOrTablet || count === 0) return;
+
+    const checkAndTrack = (clientX: number, clientY: number) => {
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 1 || rect.height <= 1) return;
+      if (
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom
+      ) {
+        updateOilyFromPointer(clientX, clientY);
+      } else {
+        oilyActiveRef.current = false;
+      }
+    };
+
+    const onWinPointerMove = (e: PointerEvent) => checkAndTrack(e.clientX, e.clientY);
+    const onWinTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) checkAndTrack(t.clientX, t.clientY);
+    };
+    const onWinEnd = () => {
+      oilyActiveRef.current = false;
+    };
+
+    window.addEventListener("pointermove", onWinPointerMove, { passive: true });
+    window.addEventListener("touchmove", onWinTouchMove, { passive: true });
+    window.addEventListener("pointerup", onWinEnd, { passive: true });
+    window.addEventListener("pointercancel", onWinEnd, { passive: true });
+    window.addEventListener("touchend", onWinEnd, { passive: true });
+    window.addEventListener("touchcancel", onWinEnd, { passive: true });
+
+    return () => {
+      window.removeEventListener("pointermove", onWinPointerMove);
+      window.removeEventListener("touchmove", onWinTouchMove);
+      window.removeEventListener("pointerup", onWinEnd);
+      window.removeEventListener("pointercancel", onWinEnd);
+      window.removeEventListener("touchend", onWinEnd);
+      window.removeEventListener("touchcancel", onWinEnd);
+    };
+  }, [dims.isMobileOrTablet, count, updateOilyFromPointer]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    requestGyroIfNeeded();
     if (e.button !== 0 || count <= 1) return;
     updateOilyFromPointer(e.clientX, e.clientY);
     introRollingRef.current = false;

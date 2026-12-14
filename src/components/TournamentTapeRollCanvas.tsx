@@ -211,7 +211,7 @@ uniform float uRadiusPx;
 uniform float uAbsRel;
 uniform float uNoCenterZoom;
 uniform float uSheenEnabled;
-uniform vec2 uSheenPos;
+uniform float uTiltMag;
 uniform float uSheenYaw;
 
 void main() {
@@ -250,12 +250,11 @@ void main() {
   float rim = smoothstep(-2.0, -0.6, dist) * (1.0 - smoothstep(-0.6, 0.7, dist)) * centerWeight;
   col = mix(col, vec3(0.90, 0.95, 1.0), rim * 0.24);
 
-  if (uSheenEnabled > 0.5) {
-    float diagBand = abs((vUv.x * 0.78 + vUv.y * 0.62) - (0.72 - uSheenYaw * 1.4));
-    float diagSheen = smoothstep(0.42, 0.0, diagBand) * 0.13 * centerWeight;
-    vec2 sp = (vUv - uSheenPos) * vec2(1.0, 1.25);
-    float domeSpec = exp(-dot(sp, sp) * 5.2) * 0.26 * centerWeight;
-    col += vec3(0.96, 0.98, 1.0) * (diagSheen + domeSpec);
+  if (uSheenEnabled > 0.5 && uTiltMag > 0.04) {
+    float tiltWeight = smoothstep(0.06, 0.35, uTiltMag);
+    float diagBand = abs((vUv.x * 0.78 + vUv.y * 0.62) - (0.72 - uSheenYaw * 1.6));
+    float diagSheen = smoothstep(0.38, 0.0, diagBand) * 0.22 * centerWeight * tiltWeight;
+    col += vec3(0.96, 0.98, 1.0) * diagSheen;
   }
 
   float slotFade = 1.0 - smoothstep(1.9, 3.1, uAbsRel);
@@ -327,7 +326,7 @@ float evalOilNode(vec2 uv, vec4 node, float aspect, float w1, float w2) {
   if (node.z <= 0.005) return 0.0;
   vec2 tp = uv - node.xy;
   tp.x *= max(0.5, aspect);
-  float dist = length(tp) + (w1 - 0.5) * 0.14 + (w2 - 0.5) * 0.06;
+  float dist = length(tp) + (w1 - 0.5) * 0.055 + (w2 - 0.5) * 0.025;
   return smoothstep(node.w, node.w * 0.16, dist) * clamp(node.z, 0.0, 1.0);
 }
 
@@ -360,11 +359,13 @@ void main() {
 
   float oilField = 0.0;
   float oilRim = 0.0;
+  float oilWisp = 0.0;
   vec2 swirlVec = vec2(0.0);
   if (uTrailAny > 0.5) {
     vec2 sp = vUv * vec2(max(0.5, uStageAspect), 1.0);
     float w1 = smokeFbm(sp * 4.4 + vec2(uTime * 0.35, -uTime * 0.28));
     float w2 = smokeFbm(sp * 8.2 - vec2(uTime * 0.25, uTime * 0.44) + vec2(w1 * 1.3));
+    oilWisp = w1;
     float f0 = evalOilNode(vUv, uTrail0, uStageAspect, w1, w2);
     float f1 = evalOilNode(vUv, uTrail1, uStageAspect, w1, w2);
     float f2 = evalOilNode(vUv, uTrail2, uStageAspect, w1, w2);
@@ -390,7 +391,7 @@ void main() {
   // Immediate gentle depth-of-field blur on the left & right flanking slides, ramping smoothly outward
   float neighborBlur = smoothstep(0.0, 0.12, sideT) * 2.8;
   float rollBlur = pow(sideT, 1.35) * 9.5 + sideT * motion * 4.5;
-  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + oilRim * 2.4;
+  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + oilField * 5.2 + oilRim * 2.0;
 
   // Smooth multi-directional feather so blur dissolves seamlessly into page background with zero frame cut-off
   float vFeather = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
@@ -450,12 +451,15 @@ void main() {
   float grain = (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.055 * e;
   straight = clamp(straight + grain, 0.0, 1.0);
 
-  // Continuous oily black & white discoloration trail under active swipe / hover
+  // Continuous oily black & white discoloration trail with blur & glossy liquid reflection
   if (oilField > 0.005) {
     float bwLuma = dot(straight, vec3(0.299, 0.587, 0.114));
     float bw = clamp((bwLuma - 0.5) * 1.12 + 0.5, 0.0, 1.0);
     vec3 bwCol = vec3(bw);
-    straight = mix(straight, bwCol + vec3(0.04, 0.06, 0.08) * oilRim, smoothstep(0.06, 0.68, oilField));
+    float oilWave = sin(vUv.x * 22.0 + vUv.y * 16.0 - uTime * 3.2 + oilWisp * 5.0) * 0.5 + 0.5;
+    float oilRefl = pow(oilWave, 4.0) * oilField * 0.26 + oilRim * 0.16;
+    vec3 oilySurface = clamp(bwCol + vec3(0.88, 0.94, 1.0) * oilRefl, 0.0, 1.0);
+    straight = mix(straight, oilySurface, smoothstep(0.08, 0.65, oilField));
   }
 
   float featheredA = clamp(outA * stageFeather, 0.0, 1.0);
@@ -646,7 +650,7 @@ export default function TournamentTapeRollCanvas({
       uRadiusPx: gl.getUniformLocation(prog1, "uRadiusPx"),
       uNoCenterZoom: gl.getUniformLocation(prog1, "uNoCenterZoom"),
       uSheenEnabled: gl.getUniformLocation(prog1, "uSheenEnabled"),
-      uSheenPos: gl.getUniformLocation(prog1, "uSheenPos"),
+      uTiltMag: gl.getUniformLocation(prog1, "uTiltMag"),
       uSheenYaw: gl.getUniformLocation(prog1, "uSheenYaw"),
     };
 
@@ -772,8 +776,9 @@ export default function TournamentTapeRollCanvas({
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.145 : 0.095);
-        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.105 : -0.06);
+        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.24 : 0.095);
+        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.18 : -0.06);
+        const tiltMag = Math.min(1, Math.hypot(orbitXRef.current, orbitYRef.current));
 
         // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -804,11 +809,7 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p1Loc.uRadiusPx, sW < 640 ? 12.0 : 15.0);
         gl.uniform1f(p1Loc.uNoCenterZoom, preserveAspect ? 1.0 : 0.0);
         gl.uniform1f(p1Loc.uSheenEnabled, sideCurveMode === "shrink" ? 1.0 : 0.0);
-        gl.uniform2f(
-          p1Loc.uSheenPos,
-          0.5 + orbitXRef.current * 0.36,
-          0.5 - orbitYRef.current * 0.36
-        );
+        gl.uniform1f(p1Loc.uTiltMag, tiltMag);
         gl.uniform1f(p1Loc.uSheenYaw, yaw);
         gl.uniform1i(p1Loc.uTex, 0);
 
