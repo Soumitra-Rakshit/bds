@@ -842,27 +842,23 @@ export default function TournamentCameraShowcase({
       ? renderedMode === "slide"
         ? {
             opacity: 0,
-            transform: "scale(0.88)",
-            filter: "blur(8px)",
-            transition: "transform 240ms ease-in, opacity 220ms ease-in, filter 220ms ease-in",
+            transform: "scale(0.94)",
+            transition: "transform 200ms ease-in, opacity 180ms ease-in",
           }
         : {
             opacity: 0,
-            transform: "translate3d(0, -32px, 0)",
-            transition: "transform 240ms ease-in, opacity 220ms ease-in",
+            transform: "translate3d(0, -24px, 0)",
+            transition: "transform 200ms ease-in, opacity 180ms ease-in",
           }
       : phase === "entering"
       ? {
           opacity: 1,
           transform: "none",
-          filter: "none",
-          transition:
-            "transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 420ms ease, filter 460ms ease",
+          transition: "transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms ease",
         }
       : {
-          opacity: filterPulse ? 0.65 : 1,
-          filter: filterPulse ? "blur(4px)" : "none",
-          transition: "opacity 280ms ease, filter 320ms ease",
+          opacity: filterPulse ? 0.82 : 1,
+          transition: "opacity 200ms ease",
         };
 
   if (renderedMode === "cards" && !isDesktop) {

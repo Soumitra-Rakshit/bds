@@ -2740,24 +2740,52 @@ html.dark .wpa .wp-views.is-pill button.is-current {
 .wpa .wp-rowtitle:hover { color: var(--wp-blue); }
 
 .wpa .wp-actions {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--wp-line-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wpa .wp-actions > span {
+  display: none;
 }
 .wpa .wp-actions button,
 .wpa .wp-actions a {
-  background: none;
-  border: 0;
-  padding: 0;
-  min-height: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wp-surface);
+  border: 1px solid var(--wp-line);
+  border-radius: 9999px;
+  padding: 5px 11px;
+  min-height: 30px;
   color: var(--wp-blue);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 .wpa .wp-actions button:hover,
-.wpa .wp-actions a:hover { text-decoration: underline; }
+.wpa .wp-actions a:hover {
+  background: var(--wp-card-solid);
+  border-color: var(--wp-line-strong);
+  text-decoration: none;
+}
+.wpa .wp-actions button:active,
+.wpa .wp-actions a:active {
+  transform: scale(0.95);
+}
+.wpa .wp-actions button.wp-danger {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.22);
+  background: rgba(220, 38, 38, 0.06);
+}
+.wpa .wp-actions button.wp-ok {
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.25);
+  background: rgba(5, 150, 105, 0.08);
+}
 
 .wpa .wp-tag {
   margin-left: 8px;
@@ -3144,22 +3172,15 @@ html.dark .wpa .wp-stickybar {
   }
   .wpa .wp-toolbar input[type="search"] { max-width: none; margin-left: 0; width: 100%; }
   .wpa .wp-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
-    margin-top: 8px;
+    gap: 8px;
+    margin-top: 10px;
   }
-  .wpa .wp-actions span { display: none; }
   .wpa .wp-actions button,
   .wpa .wp-actions a {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 11px;
-    min-height: 36px;
-    border-radius: 9999px;
+    padding: 7px 14px;
+    min-height: 38px !important;
+    font-size: 13px;
     background: var(--wp-card-solid);
-    border: 1px solid var(--wp-line);
   }
 }
 

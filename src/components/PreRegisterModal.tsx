@@ -29,6 +29,7 @@ interface PreRegisterModalProps {
   forcedFormConfig?: PreRegFormConfig | null;
   forcedFormKind?: EventFormPhase | null;
   previewOnly?: boolean;
+  inline?: boolean;
   onClose: () => void;
 }
 
@@ -59,6 +60,7 @@ export default function PreRegisterModal({
   forcedFormConfig,
   forcedFormKind,
   previewOnly = false,
+  inline = false,
   onClose,
 }: PreRegisterModalProps) {
   const { tournamentForms } = useCMS();
@@ -180,7 +182,7 @@ export default function PreRegisterModal({
     };
   }, [isOpen, onClose]);
 
-  if (!mounted || !isRendered) return null;
+  if (!inline && (!mounted || !isRendered)) return null;
 
   const setFieldValue = (field: PreRegFormField, val: string | string[]) => {
     setAnswers((prev) => ({ ...prev, [field.key]: val }));
@@ -491,34 +493,26 @@ export default function PreRegisterModal({
 
   const displayTournament = tournament?.title || tournamentTitle;
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-hidden={!isVisible}
-      className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end lg:items-center justify-center p-0 lg:p-4 transition-opacity duration-280 ease-out ${
-        isVisible
-          ? "opacity-100 backdrop-blur-sm lg:backdrop-blur-md pointer-events-auto visible"
-          : "opacity-0 pointer-events-none invisible"
-      }`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+  const cardInner = (
       <div
-        className={`bg-[#F4F6FA] dark:bg-[#0B1222] lg:bg-[#F4F6FA]/95 lg:dark:bg-[#0B1222]/95 lg:backdrop-blur-2xl rounded-t-[24px] lg:rounded-2xl w-full sm:max-w-[540px] lg:max-w-[580px] shadow-2xl overflow-hidden max-h-[90vh] max-h-[90dvh] lg:max-h-[86vh] flex flex-col border-t lg:border border-white/60 dark:border-white/15 transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
-          isVisible ? "translate-y-0 opacity-100" : "translate-y-full lg:translate-y-6 opacity-0"
-        }`}
-        style={{ willChange: "transform", ...sheetSwipe.sheetStyle }}
+        className={
+          inline
+            ? "bg-[#F4F6FA] dark:bg-[#0B1222] rounded-2xl w-full max-w-2xl mx-auto shadow-xl overflow-hidden flex flex-col border border-slate-200/80 dark:border-white/15"
+            : `bg-[#F4F6FA] dark:bg-[#0B1222] lg:bg-[#F4F6FA]/95 lg:dark:bg-[#0B1222]/95 lg:backdrop-blur-2xl rounded-t-[24px] lg:rounded-2xl w-full sm:max-w-[540px] lg:max-w-[580px] shadow-2xl overflow-hidden max-h-[90vh] max-h-[90dvh] lg:max-h-[86vh] flex flex-col border-t lg:border border-white/60 dark:border-white/15 transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+                isVisible ? "translate-y-0 opacity-100" : "translate-y-full lg:translate-y-6 opacity-0"
+              }`
+        }
+        style={inline ? undefined : { willChange: "transform", ...sheetSwipe.sheetStyle }}
       >
-        {/* Tactile Grab Handle (Mobile & Tablet, swipe down to dismiss) */}
-        <div
-          {...sheetSwipe.bind}
-          className="w-full pt-2.5 pb-1.5 lg:hidden shrink-0 cursor-grab bg-white dark:bg-[#080E1E]"
-          style={sheetSwipe.bind.style}
-        >
-          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto" />
-        </div>
+        {!inline && (
+          <div
+            {...sheetSwipe.bind}
+            className="w-full pt-2.5 pb-1.5 lg:hidden shrink-0 cursor-grab bg-white dark:bg-[#080E1E]"
+            style={sheetSwipe.bind.style}
+          >
+            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto" />
+          </div>
+        )}
 
         {/* Single Original Accented Header */}
         <div
@@ -998,6 +992,27 @@ export default function PreRegisterModal({
           </form>
         )}
       </div>
+  );
+
+  if (inline) {
+    return cardInner;
+  }
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-hidden={!isVisible}
+      className={`fixed inset-0 z-[9999] bg-black/60 dark:bg-black/80 flex items-end lg:items-center justify-center p-0 lg:p-4 transition-opacity duration-280 ease-out ${
+        isVisible
+          ? "opacity-100 backdrop-blur-sm lg:backdrop-blur-md pointer-events-auto visible"
+          : "opacity-0 pointer-events-none invisible"
+      }`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {cardInner}
     </div>,
     document.body
   );

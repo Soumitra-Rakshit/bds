@@ -24,6 +24,7 @@ import {
   TOURNAMENT_FORMAT_META,
   BANGLADESH_DIVISIONS,
   SUPPORTED_CURRENCIES,
+  getActiveEventForms,
   getTournamentCategories,
   formatDateRange,
   formatFeeString,
@@ -1014,7 +1015,7 @@ function statusLabel(kind: Kind, s: string) {
 }
 
 function buildShareableFormUrl(eventId: string, formIdOrPhase: string): string {
-  const path = `/events?register=${encodeURIComponent(eventId)}&form=${encodeURIComponent(formIdOrPhase)}`;
+  const path = `/form/${encodeURIComponent(formIdOrPhase)}?event=${encodeURIComponent(eventId)}`;
   if (typeof window === "undefined") return path;
   const { protocol, hostname, port } = window.location;
   const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
@@ -1046,6 +1047,11 @@ export function EventsManager({
   const [fbAutoFillStatus, setFbAutoFillStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [fbAutoFillError, setFbAutoFillError] = useState("");
   const lastFetchedFbUrlRef = useRef("");
+  const [copyFormPicker, setCopyFormPicker] = useState<{
+    eventId: string;
+    eventTitle: string;
+    forms: { id: string; label: string; ctaLabel: string }[];
+  } | null>(null);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -1912,9 +1918,22 @@ export function EventsManager({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const phase = (it as TournamentItem).activeFormType || "pre_registration";
-                                    const url = buildShareableFormUrl(it.id, phase);
-                                    navigator.clipboard?.writeText(url).then(() => notify("Form link copied!")).catch(() => {});
+                                    const forms = getActiveEventForms(it as TournamentItem, cms.tournamentForms);
+                                    if (forms.length <= 1) {
+                                      const target = forms[0]?.formId || (it as TournamentItem).activeFormType || "pre_registration";
+                                      const url = buildShareableFormUrl(it.id, target);
+                                      navigator.clipboard?.writeText(url).then(() => notify("Form link copied!")).catch(() => {});
+                                      return;
+                                    }
+                                    setCopyFormPicker({
+                                      eventId: it.id,
+                                      eventTitle: it.title,
+                                      forms: forms.map((fm, idx) => ({
+                                        id: fm.formId || fm.phase,
+                                        label: `Form ${idx + 1}: ${fm.config.title?.trim() || fm.ctaLabel}`,
+                                        ctaLabel: fm.ctaLabel,
+                                      })),
+                                    });
                                   }}
                                 >
                                   Copy Form Link
@@ -2001,6 +2020,51 @@ export function EventsManager({
           </>
         );
       })()}
+        </div>
+      )}
+      {copyFormPicker && (
+        <div
+          className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setCopyFormPicker(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-sm font-bold text-[var(--wp-text)] m-0">
+                Choose Form Link to Copy
+              </h3>
+              <p className="text-xs text-[var(--wp-muted)] m-0 mt-1">
+                {copyFormPicker.eventTitle} has 2 connected forms.
+              </p>
+            </div>
+            <div className="space-y-2">
+              {copyFormPicker.forms.map((fm) => (
+                <button
+                  key={fm.id}
+                  type="button"
+                  className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-surface)] hover:border-[var(--wp-blue)] text-left transition cursor-pointer"
+                  onClick={() => {
+                    const url = buildShareableFormUrl(copyFormPicker.eventId, fm.id);
+                    navigator.clipboard?.writeText(url).then(() => notify(`Copied link for "${fm.ctaLabel}"!`)).catch(() => {});
+                    setCopyFormPicker(null);
+                  }}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[var(--wp-text)] truncate">{fm.label}</div>
+                    <div className="text-[11px] text-[var(--wp-muted)] truncate">Button: {fm.ctaLabel}</div>
+                  </div>
+                  <span className="wp-btn !min-h-[30px] !px-3 text-xs shrink-0">Copy Link</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" className="wp-btn" onClick={() => setCopyFormPicker(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

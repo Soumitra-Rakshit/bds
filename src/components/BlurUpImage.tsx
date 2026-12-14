@@ -72,16 +72,7 @@ export default function BlurUpImage({
   };
 
   return (
-    <div className={`blur-up-container ${containerClassName}`}>
-      {/* Perceived Performance: Left-to-Right Shimmer (Only rendered during actual network loading) */}
-      {!isLoaded && (
-        <div
-          aria-hidden="true"
-          className="skeleton-shimmer absolute inset-0 z-0 pointer-events-none"
-        />
-      )}
-
-      {/* Progressive Blur-Up Image (Falls back to Official BDS Default Cover if missing/error) */}
+    <div className={containerClassName}>
       <img
         ref={imgRef}
         src={finalSrc}
@@ -93,12 +84,8 @@ export default function BlurUpImage({
         onError={() => {
           if (!hasError) setHasError(true);
         }}
-        className={`transition-all duration-500 ${
-          isLoaded
-            ? shouldAnimate
-              ? "blur-up-image is-loaded"
-              : "opacity-100 filter-none scale-100"
-            : "blur-up-image is-loading"
+        className={`transition-opacity duration-200 ${
+          isLoaded ? "opacity-100" : "opacity-0"
         } ${className}`}
       />
     </div>
