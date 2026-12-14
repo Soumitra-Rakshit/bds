@@ -93,16 +93,9 @@ export default function TournamentSwipeDeck({
 }: TournamentSwipeDeckProps) {
   const { tournamentForms } = useCMS();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  // 2-phase arc-out & tuck-back-into-stack (mirrors the PC Hero Memories deck)
-  const [flipState, setFlipState] = useState<{ phase: "out" | "tuck"; dir: -1 | 1; y: number } | null>(null);
-  const exiting = flipState;
-  const dragValRef = useRef({ x: 0, y: 0 });
-  const rafRef = useRef<number | null>(null);
-  const topCardRef = useRef<HTMLDivElement | null>(null);
-  const nextCardRef = useRef<HTMLDivElement | null>(null);
-  const grainRef = useRef<HTMLDivElement | null>(null);
-  const flipTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [exiting, setExiting] = useState<{ dir: -1 | 1; y: number } | null>(null);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
   const [flippedId, setFlippedId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
@@ -111,6 +104,7 @@ export default function TournamentSwipeDeck({
   const movedRef = useRef(false);
   const lockedRef = useRef<"x" | "y" | null>(null);
   const startRef = useRef({ x: 0, y: 0, t: 0 });
+  const lastDragRef = useRef({ x: 0, y: 0 });
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = useRef(false);
   const lastBannerTapRef = useRef(0);
@@ -118,121 +112,34 @@ export default function TournamentSwipeDeck({
 
   useEffect(() => {
     setActiveIndex(0);
-    setFlipState(null);
+    setDrag({ x: 0, y: 0 });
+    lastDragRef.current = { x: 0, y: 0 };
+    setExiting(null);
     setFlippedId(null);
-    dragValRef.current = { x: 0, y: 0 };
   }, [tournaments.length]);
-
-  useEffect(() => {
-    const timers = flipTimersRef.current;
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      timers.forEach((t) => clearTimeout(t));
-    };
-  }, []);
 
   const total = tournaments.length;
   if (total === 0) return null;
 
-  const visibleCount = Math.min(4, total);
-
-  // Apple-Wallet style resting stack slot for a given depth
-  const slotFor = (d: number) => {
-    const scale = 1 - d * 0.055;
-    const ty = -d * 11;
-    return {
-      transform: `translate3d(0, ${ty}px, 0) scale(${scale})`,
-      opacity: Math.max(0.45, 1 - d * 0.14),
-      blur: d * 1.1,
-    };
-  };
-
-  const SPRING_BACK =
-    "transform 560ms cubic-bezier(0.34, 1.36, 0.64, 1), opacity 360ms ease, filter 360ms ease";
-
-  const applyDragFrame = () => {
-    rafRef.current = null;
-    const { x: dx, y: dy } = dragValRef.current;
-    const progress = Math.min(1, Math.abs(dx) / 160);
-    const topEl = topCardRef.current;
-    if (topEl) {
-      const yaw = Math.max(-12, Math.min(12, dx * 0.035));
-      const blur = Math.min(7, Math.max(0, Math.abs(dx) - 20) / 22);
-      topEl.style.opacity = String(Math.max(0.4, 1 - progress * 0.6).toFixed(3));
-      topEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${(dy * 0.38).toFixed(1)}px, 0) rotateZ(${(dx * 0.038).toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale(${(1 + progress * 0.03).toFixed(4)})`;
-      topEl.style.filter = blur > 0.1 ? `blur(${blur.toFixed(2)}px)` : "none";
-    }
-    if (grainRef.current) {
-      grainRef.current.style.opacity = String(Math.min(1, Math.abs(dx) / 170) * 0.5);
-    }
-    const nextEl = nextCardRef.current;
-    if (nextEl) {
-      const d = 1 - progress;
-      const s = slotFor(d);
-      nextEl.style.transform = s.transform;
-      nextEl.style.opacity = String(s.opacity);
-      nextEl.style.filter = s.blur > 0.1 ? `blur(${s.blur.toFixed(2)}px)` : "none";
-    }
-  };
-
-  const springBackDom = () => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    dragValRef.current = { x: 0, y: 0 };
-    const topEl = topCardRef.current;
-    if (topEl) {
-      topEl.style.transition = SPRING_BACK;
-      topEl.style.transform = "none";
-      topEl.style.filter = "none";
-      topEl.style.opacity = "1";
-    }
-    if (grainRef.current) grainRef.current.style.opacity = "0";
-    const nextEl = nextCardRef.current;
-    if (nextEl) {
-      const s = slotFor(1);
-      nextEl.style.transition = SPRING_BACK;
-      nextEl.style.transform = s.transform;
-      nextEl.style.opacity = String(s.opacity);
-      nextEl.style.filter = `blur(${s.blur.toFixed(2)}px)`;
-    }
-  };
-
-  // Card arcs out in the user's swipe direction (right -> right, left -> left), then glides & tucks back behind the stack
   const triggerAdvance = (dir: -1 | 1, exitY = 0) => {
-    if (flipState || total <= 1) {
-      springBackDom();
+    if (exiting || total <= 1) {
+      setDrag({ x: 0, y: 0 });
+      lastDragRef.current = { x: 0, y: 0 };
       return;
     }
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    // Clear imperative drag inline transitions so React's Phase 1/2 transitions run cleanly
-    if (topCardRef.current) topCardRef.current.style.transition = "";
-    if (nextCardRef.current) nextCardRef.current.style.transition = "";
     haptics.medium();
     setFlippedId(null);
-    const y = Math.max(-90, Math.min(70, exitY));
-    setFlipState({ phase: "out", dir, y });
-    flipTimersRef.current.push(
-      setTimeout(() => {
-        setFlipState({ phase: "tuck", dir, y });
-        flipTimersRef.current.push(
-          setTimeout(() => {
-            setActiveIndex((prev) => (prev + 1) % total);
-            setFlipState(null);
-            dragValRef.current = { x: 0, y: 0 };
-            if (grainRef.current) grainRef.current.style.opacity = "0";
-          }, 440)
-        );
-      }, 340)
-    );
+    setExiting({ dir, y: Math.max(-260, Math.min(160, exitY)) });
+    setTimeout(() => {
+      setActiveIndex((prev) => (prev + 1) % total);
+      setExiting(null);
+      setDrag({ x: 0, y: 0 });
+      lastDragRef.current = { x: 0, y: 0 };
+    }, 360);
   };
 
   const stepPrev = () => {
-    if (flipState || total <= 1) return;
+    if (exiting || total <= 1) return;
     haptics.light();
     setFlippedId(null);
     setActiveIndex((prev) => (prev - 1 + total) % total);
@@ -302,6 +209,7 @@ export default function TournamentSwipeDeck({
     downRef.current = true;
     movedRef.current = false;
     lockedRef.current = null;
+    lastDragRef.current = { x: 0, y: 0 };
     startRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
   };
 
@@ -309,7 +217,7 @@ export default function TournamentSwipeDeck({
     if (!downRef.current || exiting) return;
     const dx = e.clientX - startRef.current.x;
     const dy = e.clientY - startRef.current.y;
-    if (Math.hypot(dx, dy) > 14) {
+    if (Math.hypot(dx, dy) > 8) {
       movedRef.current = true;
       clearHoldTimer();
     }
@@ -318,8 +226,6 @@ export default function TournamentSwipeDeck({
       if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 0.6) {
         lockedRef.current = "x";
         setIsDragging(true);
-        if (topCardRef.current) topCardRef.current.style.transition = "none";
-        if (nextCardRef.current) nextCardRef.current.style.transition = "none";
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {}
@@ -331,10 +237,8 @@ export default function TournamentSwipeDeck({
     }
 
     if (lockedRef.current === "x") {
-      dragValRef.current = { x: dx, y: dy };
-      if (rafRef.current === null) {
-        rafRef.current = requestAnimationFrame(applyDragFrame);
-      }
+      lastDragRef.current = { x: dx, y: dy };
+      setDrag({ x: dx, y: dy });
     }
   };
 
@@ -346,24 +250,28 @@ export default function TournamentSwipeDeck({
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {}
-      const useTracked = e.type === "pointercancel" || (e.clientX === 0 && dragValRef.current.x !== 0);
-      const dx = useTracked ? dragValRef.current.x : (e.clientX - startRef.current.x);
-      const dy = useTracked ? dragValRef.current.y : (e.clientY - startRef.current.y);
+      const useTracked = e.type === "pointercancel" || (e.clientX === 0 && lastDragRef.current.x !== 0);
+      const dx = useTracked ? lastDragRef.current.x : (e.clientX - startRef.current.x);
+      const dy = useTracked ? lastDragRef.current.y : (e.clientY - startRef.current.y);
       const dt = Math.max(1, performance.now() - startRef.current.t);
       const velocity = Math.abs(dx) / dt;
       setIsDragging(false);
       lockedRef.current = null;
 
-      if (Math.abs(dx) > 56 || (Math.abs(dx) > 22 && velocity > 0.32)) {
-        triggerAdvance(dx > 0 ? 1 : -1, dy * 0.55);
+      if (Math.abs(dx) > 65 || (Math.abs(dx) > 24 && velocity > 0.35)) {
+        triggerAdvance(dx > 0 ? 1 : -1, dy * 1.5);
       } else {
-        springBackDom();
+        setDrag({ x: 0, y: 0 });
+        lastDragRef.current = { x: 0, y: 0 };
       }
     } else {
       setIsDragging(false);
       lockedRef.current = null;
     }
   };
+
+  const visibleCount = Math.min(4, total);
+  const dragProgress = Math.min(1, Math.abs(drag.x) / 140);
 
 
   return (
@@ -383,31 +291,31 @@ export default function TournamentSwipeDeck({
             let transform = "";
             let opacity = 1;
             let blurPx = 0;
-            let zIndex = visibleCount - depth;
+            const dist = isTop ? Math.hypot(drag.x, drag.y * 0.65) : 0;
+            const swipeRatio = isTop ? Math.min(1, dist / 190) : 0;
 
             if (isTop) {
-              if (flipState?.phase === "out") {
-                // Phase 1: smooth arc out in the exact swipe direction (right -> right, left -> left) with blur & fade
-                transform = `translate3d(${flipState.dir * 315}px, ${flipState.y - 16}px, 40px) rotateY(${-flipState.dir * 22}deg) rotateZ(${flipState.dir * 12}deg) scale(1.02)`;
-                opacity = 0.42;
-                blurPx = 7.5;
-                zIndex = visibleCount + 2;
-              } else if (flipState?.phase === "tuck") {
-                // Phase 2: glide back from the swiped side & tuck behind the stack
-                const back = slotFor(visibleCount - 1);
-                transform = back.transform;
-                opacity = back.opacity;
-                blurPx = back.blur + 3;
-                zIndex = 0;
+              if (exiting) {
+                const yaw = exiting.dir * 14;
+                transform = `translate3d(${exiting.dir * 420}px, ${exiting.y}px, 0) rotateZ(${exiting.dir * 16}deg) rotateY(${yaw}deg) scale(0.94)`;
+                opacity = 0;
+                blurPx = 6;
+              } else if (isDragging) {
+                const yaw = Math.max(-14, Math.min(14, drag.x * 0.04));
+                transform = `translate3d(${drag.x}px, ${drag.y * 0.65}px, 0) rotateZ(${drag.x * 0.045}deg) rotateY(${yaw}deg)`;
+                blurPx = swipeRatio * 5;
+                opacity = Math.max(0.25, 1 - Math.max(0, dist - 55) / 220);
               } else {
                 transform = "none";
               }
             } else {
-              // Stack upward like credit cards in an Apple Wallet; promote one slot while flipping
-              const s = slotFor(flipState ? depth - 1 : depth);
-              transform = s.transform;
-              opacity = s.opacity;
-              blurPx = s.blur;
+              // Stack upward like credit cards in an Apple Wallet
+              const effDepth = Math.max(0, depth - (exiting ? 1 : dragProgress));
+              const scale = 1 - effDepth * 0.055;
+              const ty = -effDepth * 11;
+              blurPx = effDepth * 1.1;
+              opacity = Math.max(0.45, 1 - effDepth * 0.14);
+              transform = `translate3d(0, ${ty}px, 0) scale(${scale})`;
             }
 
             const endKey = getTournamentEndDateKey(tournament);
@@ -433,25 +341,22 @@ export default function TournamentSwipeDeck({
             return (
               <div
                 key={tournament.id}
-                ref={isTop ? topCardRef : depth === 1 ? nextCardRef : undefined}
                 onPointerDown={isTop ? onPointerDown : undefined}
                 onPointerMove={isTop ? onPointerMove : undefined}
                 onPointerUp={isTop ? onPointerEnd : undefined}
                 onPointerCancel={isTop ? onPointerEnd : undefined}
                 style={{
-                  zIndex,
+                  zIndex: visibleCount - depth,
                   transform,
                   opacity,
                   filter: blurPx > 0.1 ? `blur(${blurPx.toFixed(2)}px)` : "none",
                   perspective: isTop && !isDragging && !exiting ? undefined : "1200px",
                   transition:
-                    isDragging && depth <= 1
+                    isTop && isDragging
                       ? "none"
-                      : flipState?.phase === "out"
-                      ? "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease"
-                      : flipState?.phase === "tuck"
-                      ? "transform 440ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 380ms ease, filter 380ms ease"
-                      : SPRING_BACK,
+                      : exiting
+                      ? "transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease"
+                      : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, filter 300ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !exiting ? "auto" : "none",
                   transformOrigin: "center top",
@@ -516,11 +421,10 @@ export default function TournamentSwipeDeck({
 
                 {/* Gradual Swipe Grain Overlay */}
                 <div
-                  ref={isTop ? grainRef : undefined}
                   aria-hidden="true"
-                  className="absolute inset-0 bg-grainy-noise pointer-events-none z-20 transition-opacity duration-200"
+                  className="absolute inset-0 bg-grainy-noise pointer-events-none z-20 transition-opacity duration-150"
                   style={{
-                    opacity: isTop && flipState ? 0.5 : 0,
+                    opacity: isTop ? (exiting ? 0.55 : isDragging ? swipeRatio * 0.45 : 0) : 0,
                   }}
                 />
 
