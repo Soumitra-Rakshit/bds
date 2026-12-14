@@ -826,6 +826,59 @@ function defaultCtaForKind(kind: EventFormPhase): string {
   }
 }
 
+export function slugifyUrlSegment(raw: string, maxLen = 40): string {
+  const clean = (raw || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (clean.length <= maxLen) return clean;
+  return clean.slice(0, maxLen).replace(/-+$/g, "");
+}
+
+export function getEventSlug(t: Pick<TournamentItem, "id" | "title">): string {
+  return slugifyUrlSegment(t.title, 44) || t.id;
+}
+
+export function getFormSlug(
+  form: Pick<TournamentFormDocument, "id" | "name" | "kind" | "config">
+): string {
+  if (form.kind === "pre_registration") return "pre-reg";
+  if (form.kind === "slot_confirmation") return "slot-confirmation";
+  if (form.kind === "adjudicator") return "adjudicator";
+  return slugifyUrlSegment(form.config?.title || form.name || form.id, 28) || form.id;
+}
+
+export function findTournamentBySlug(
+  tournaments: TournamentItem[],
+  slug: string
+): TournamentItem | null {
+  const clean = decodeURIComponent(slug || "").trim().toLowerCase();
+  if (!clean) return null;
+  return (
+    tournaments.find(
+      (t) => getEventSlug(t).toLowerCase() === clean || t.id.toLowerCase() === clean
+    ) || null
+  );
+}
+
+export function findFormBySlug(
+  tournamentForms: TournamentFormDocument[],
+  formSlug: string,
+  preferredIds?: string[]
+): TournamentFormDocument | null {
+  const clean = decodeURIComponent(formSlug || "").trim().toLowerCase();
+  if (!clean) return null;
+  const preferredSet = new Set((preferredIds || []).filter(Boolean));
+  const preferred = preferredSet.size > 0
+    ? tournamentForms.filter((f) => preferredSet.has(f.id))
+    : [];
+  const matchFn = (f: TournamentFormDocument) =>
+    getFormSlug(f).toLowerCase() === clean ||
+    f.id.toLowerCase() === clean ||
+    f.kind.toLowerCase() === clean;
+  return preferred.find(matchFn) || tournamentForms.find(matchFn) || null;
+}
+
 export function getActiveEventForm(
   tournament?: TournamentItem | null,
   tournamentForms?: TournamentFormDocument[]

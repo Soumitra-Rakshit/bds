@@ -25,6 +25,8 @@ import {
   BANGLADESH_DIVISIONS,
   SUPPORTED_CURRENCIES,
   getActiveEventForms,
+  getEventSlug,
+  getFormSlug,
   getTournamentCategories,
   formatDateRange,
   formatFeeString,
@@ -1014,13 +1016,24 @@ function statusLabel(kind: Kind, s: string) {
   return s;
 }
 
-function buildShareableFormUrl(eventId: string, formIdOrPhase: string): string {
-  const path = `/events?register=${encodeURIComponent(eventId)}&form=${encodeURIComponent(formIdOrPhase)}`;
-  if (typeof window === "undefined") return path;
+function getPublicBaseOrigin(): string {
+  if (typeof window === "undefined") return "";
   const { protocol, hostname, port } = window.location;
   const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
   const portPart = port ? `:${port}` : "";
-  return `${protocol}//${publicHost}${portPart}${path}`;
+  return `${protocol}//${publicHost}${portPart}`;
+}
+
+function buildShareableEventUrl(t: { id: string; title: string }): string {
+  return `${getPublicBaseOrigin()}/events/${encodeURIComponent(getEventSlug(t))}`;
+}
+
+function buildShareableFormUrl(
+  t: { id: string; title: string },
+  formOrSlug: string | { id: string; name: string; kind: EventFormPhase; config: PreRegFormConfig }
+): string {
+  const formSlug = typeof formOrSlug === "string" ? formOrSlug : getFormSlug(formOrSlug);
+  return `${getPublicBaseOrigin()}/events/${encodeURIComponent(getEventSlug(t))}/${encodeURIComponent(formSlug)}`;
 }
 
 export function EventsManager({
@@ -1050,7 +1063,7 @@ export function EventsManager({
   const [copyFormPicker, setCopyFormPicker] = useState<{
     eventId: string;
     eventTitle: string;
-    forms: { id: string; label: string; ctaLabel: string }[];
+    forms: { id: string; slug: string; label: string; ctaLabel: string }[];
   } | null>(null);
 
   useEffect(() => {
@@ -1643,7 +1656,7 @@ export function EventsManager({
                     {/* Shareable Direct Links */}
                     {editor.id && connectedFormsList.length > 0 ? (
                       connectedFormsList.map((cf) => {
-                        const url = buildShareableFormUrl(editor.id!, cf.id);
+                        const url = buildShareableFormUrl({ id: editor.id!, title: f.title || editor.id! }, cf);
                         return (
                           <div
                             key={`share-${cf.id}`}
@@ -1918,21 +1931,54 @@ export function EventsManager({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    const url = buildShareableEventUrl(it);
+                                    navigator.clipboard?.writeText(url).then(() => notify("Event link copied!")).catch(() => {});
+                                  }}
+                                >
+                                  Copy Event Link
+                                </button>
+                                <span> | </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
                                     const forms = getActiveEventForms(it as TournamentItem, cms.tournamentForms);
                                     if (forms.length <= 1) {
-                                      const target = forms[0]?.formId || (it as TournamentItem).activeFormType || "pre_registration";
-                                      const url = buildShareableFormUrl(it.id, target);
+                                      const fm = forms[0];
+                                      const matchedDoc = fm?.formId
+                                        ? cms.tournamentForms.find((tf) => tf.id === fm.formId)
+                                        : undefined;
+                                      const targetSlug = matchedDoc
+                                        ? getFormSlug(matchedDoc)
+                                        : fm?.phase === "slot_confirmation"
+                                        ? "slot-confirmation"
+                                        : fm?.phase === "adjudicator"
+                                        ? "adjudicator"
+                                        : "pre-reg";
+                                      const url = buildShareableFormUrl(it, targetSlug);
                                       navigator.clipboard?.writeText(url).then(() => notify("Form link copied!")).catch(() => {});
                                       return;
                                     }
                                     setCopyFormPicker({
                                       eventId: it.id,
                                       eventTitle: it.title,
-                                      forms: forms.map((fm, idx) => ({
-                                        id: fm.formId || fm.phase,
-                                        label: `Form ${idx + 1}: ${fm.config.title?.trim() || fm.ctaLabel}`,
-                                        ctaLabel: fm.ctaLabel,
-                                      })),
+                                      forms: forms.map((fm, idx) => {
+                                        const matchedDoc = fm.formId
+                                          ? cms.tournamentForms.find((tf) => tf.id === fm.formId)
+                                          : undefined;
+                                        const slug = matchedDoc
+                                          ? getFormSlug(matchedDoc)
+                                          : fm.phase === "slot_confirmation"
+                                          ? "slot-confirmation"
+                                          : fm.phase === "adjudicator"
+                                          ? "adjudicator"
+                                          : "pre-reg";
+                                        return {
+                                          id: fm.formId || fm.phase,
+                                          slug,
+                                          label: `Form ${idx + 1}: ${fm.config.title?.trim() || fm.ctaLabel}`,
+                                          ctaLabel: fm.ctaLabel,
+                                        };
+                                      }),
                                     });
                                   }}
                                 >
@@ -1945,7 +1991,7 @@ export function EventsManager({
                         <span> | </span>
                         <button type="button" className="wp-danger" onClick={() => remove(it)}>Delete</button>
                         <span> | </span>
-                        <Link href={isBds ? "/events" : "/tournaments"} target="_blank">View</Link>
+                        <Link href={isBds ? `/events/${encodeURIComponent(getEventSlug(it))}` : "/tournaments"} target="_blank">View</Link>
                       </>
                     )}
                   </div>
@@ -2046,7 +2092,10 @@ export function EventsManager({
                   type="button"
                   className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--wp-line)] bg-[var(--wp-surface)] hover:border-[var(--wp-blue)] text-left transition cursor-pointer"
                   onClick={() => {
-                    const url = buildShareableFormUrl(copyFormPicker.eventId, fm.id);
+                    const url = buildShareableFormUrl(
+                      { id: copyFormPicker.eventId, title: copyFormPicker.eventTitle },
+                      fm.slug
+                    );
                     navigator.clipboard?.writeText(url).then(() => notify(`Copied link for "${fm.ctaLabel}"!`)).catch(() => {});
                     setCopyFormPicker(null);
                   }}

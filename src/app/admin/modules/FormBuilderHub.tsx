@@ -28,6 +28,8 @@ import {
   createDefaultPreRegForm,
   createDefaultSlotConfirmationForm,
   createDefaultAdjudicatorForm,
+  getEventSlug,
+  getFormSlug,
 } from "@/content/siteContent";
 import { AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 import PreRegFormBuilder from "./PreRegFormBuilder";
@@ -45,8 +47,18 @@ const KIND_LABELS: Record<EventFormPhase, string> = {
   custom: "Custom",
 };
 
-function buildFormLink(formId: string): string {
-  const path = `/events?form=${encodeURIComponent(formId)}`;
+function buildFormLink(
+  form: TournamentFormDocument,
+  tournaments: { id: string; title: string; activeFormId?: string; attachedFormIds?: string[] }[]
+): string {
+  const connected = tournaments.find(
+    (t) =>
+      t.activeFormId === form.id ||
+      (Array.isArray(t.attachedFormIds) && t.attachedFormIds.includes(form.id))
+  );
+  const path = connected
+    ? `/events/${encodeURIComponent(getEventSlug(connected))}/${encodeURIComponent(getFormSlug(form))}`
+    : `/events?form=${encodeURIComponent(form.id)}`;
   if (typeof window === "undefined") return path;
   const { protocol, hostname, port } = window.location;
   const publicHost = hostname.replace(/^(desk|admin|executive)\./i, "");
@@ -653,7 +665,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               type="button"
               className="wp-btn justify-center"
               onClick={() => {
-                const link = buildFormLink(editingForm.id);
+                const link = buildFormLink(editingForm, cms.tournaments);
                 navigator.clipboard
                   ?.writeText(link)
                   .then(() => notify("Form link copied! Paste it in a BDS Tournament to connect."))
@@ -1353,7 +1365,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         type="button"
                         className="wp-btn"
                         onClick={() => {
-                          const link = buildFormLink(doc.id);
+                          const link = buildFormLink(doc, cms.tournaments);
                           navigator.clipboard
                             ?.writeText(link)
                             .then(() => notify("Form link copied! Paste it in a BDS Tournament to connect."))
