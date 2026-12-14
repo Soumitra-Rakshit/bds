@@ -919,9 +919,8 @@ pub async fn login(
             "requiresOtp": true,
             "challengeToken": challenge_token,
             "maskedEmail": masked,
-            "detectedIp": ip,
             "cooldownSeconds": 45,
-            "message": format!("New IP ({ip}) detected. Enter the 6-digit verification code sent to {masked}.")
+            "message": format!("Enter the 6-digit verification code sent to {masked}.")
         }))
         .into_response();
     }
@@ -1217,7 +1216,7 @@ pub async fn verify_login_otp(
         &sanitized_user,
         &ip,
         ch.remember_me,
-        "New IP verified. Authentication successful.",
+        "Verification complete. Authentication successful.",
     );
 
     crate::audit::record_system_action(
@@ -1306,8 +1305,7 @@ pub async fn session_status(
         let mut resp = Json(serde_json::json!({
             "authenticated": false,
             "reason": "new_ip",
-            "detectedIp": ip,
-            "message": format!("New IP ({ip}) detected. Please sign in again to verify this network."),
+            "message": "Please sign in again to continue.",
         }))
         .into_response();
         if let Ok(hv) = HeaderValue::from_str(&cookie_val) {

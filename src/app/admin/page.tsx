@@ -770,7 +770,7 @@ export default function AdminPage() {
             setIsAuthenticated(false);
             if (j.reason === "new_ip") {
               setAuthView("login");
-              setAuthNotice(j.message || "New IP detected. Please sign in again to verify this network.");
+              setAuthNotice("Please sign in again to continue.");
             }
           }
         })
@@ -821,7 +821,7 @@ export default function AdminPage() {
             setIsAuthenticated(false);
             setAuthView("login");
             if (j.reason === "new_ip") {
-              setAuthNotice(j.message || "New IP detected. Please sign in again to verify this network.");
+              setAuthNotice("Please sign in again to continue.");
             }
           }
         })
@@ -886,7 +886,7 @@ export default function AdminPage() {
       if (result.requiresOtp && result.challengeToken) {
         setLoginChallengeToken(result.challengeToken);
         setLoginOtpEmail(result.maskedEmail || "");
-        setLoginOtpIp(result.detectedIp || "");
+        setLoginOtpIp("");
         setInputResetCode("");
         setResendCooldown(typeof result.cooldownSeconds === "number" ? result.cooldownSeconds : 45);
         setAuthNotice("");
@@ -1011,7 +1011,7 @@ export default function AdminPage() {
         setLoginOtpIp("");
         setInputResetCode("");
         setAuthError("");
-        setAuthSuccess("New IP verified. Access granted to Executive CMS.");
+        setAuthSuccess("Verification complete. Access granted.");
         setIsUnlocking(false);
         setIsAuthenticated(true);
       } else {

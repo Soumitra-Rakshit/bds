@@ -792,14 +792,6 @@ export function AdminLoginVault({
                         : resetIdentifier || "your email"}
                     </span>
                   </p>
-                  {authView === "verify_login_otp" && otpIp && (
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[11.5px] text-slate-600 dark:text-slate-300">
-                      <Globe className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
-                      <span className="font-mono font-medium">{otpIp}</span>
-                      <span className="text-slate-400">·</span>
-                      <span>New network</span>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

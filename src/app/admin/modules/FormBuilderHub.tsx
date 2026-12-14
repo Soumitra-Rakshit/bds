@@ -358,9 +358,12 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
     return (
       <div className="wp-wrap">
-        {/* Editor Toolbar (Non-sticky on mobile/tablet so it never floats over fields) */}
+        {/* Editor Toolbar (Non-sticky on mobile/tablet; flush frosted header bar on desktop) */}
         <div
-          className="lg:sticky lg:top-2 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] lg:bg-[var(--wp-card-solid)]/95 lg:backdrop-blur-md shadow-sm"
+          className="lg:sticky lg:top-0 lg:z-20 lg:-mx-6 lg:px-6 lg:pt-3 lg:pb-3 lg:pr-16 lg:bg-[var(--wp-bg)]/85 lg:backdrop-blur-xl lg:border-b lg:border-[var(--wp-line-soft)]"
+        >
+        <div
+          className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] shadow-sm"
         >
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <button
@@ -514,6 +517,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               )}
             </button>
           </div>
+        </div>
         </div>
 
         {cms.syncState === "error" || cms.syncState === "unauthorized" ? (
