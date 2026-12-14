@@ -131,37 +131,37 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/favicon-light-32x32.png?v=3",
+        url: "/favicon-light-32x32.png?v=4",
         sizes: "32x32",
         type: "image/png",
         media: "(prefers-color-scheme: light)",
       },
       {
-        url: "/favicon-light.png?v=3",
+        url: "/favicon-light.png?v=4",
         sizes: "192x192",
         type: "image/png",
         media: "(prefers-color-scheme: light)",
       },
       {
-        url: "/favicon-dark-32x32.png?v=3",
+        url: "/favicon-dark-32x32.png?v=4",
         sizes: "32x32",
         type: "image/png",
         media: "(prefers-color-scheme: dark)",
       },
       {
-        url: "/favicon-dark.png?v=3",
+        url: "/favicon-dark.png?v=4",
         sizes: "192x192",
         type: "image/png",
         media: "(prefers-color-scheme: dark)",
       },
       {
-        url: "/favicon.ico?v=3",
+        url: "/favicon.ico?v=4",
         sizes: "any",
       },
     ],
-    shortcut: "/favicon-light-32x32.png?v=3",
+    shortcut: "/favicon-light-32x32.png?v=4",
     apple: [
-      { url: "/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {
