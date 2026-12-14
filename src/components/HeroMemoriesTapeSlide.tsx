@@ -35,8 +35,10 @@ function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number,
     if (!ctx) return hashAccent(fallbackKey);
     ctx.drawImage(img, 0, 0, 24, 24);
     const data = ctx.getImageData(0, 0, 24, 24).data;
-    let bestScore = -1;
-    let bestRgb: [number, number, number] = hashAccent(fallbackKey);
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    let totalW = 0;
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i];
       const g = data[i + 1];
@@ -45,14 +47,21 @@ function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number,
       const min = Math.min(r, g, b);
       const sat = max === 0 ? 0 : (max - min) / max;
       const lum = (r + g + b) / 3;
-      if (lum < 28 || lum > 235) continue;
-      const score = sat * 2.2 + (1 - Math.abs(lum - 128) / 128);
-      if (score > bestScore) {
-        bestScore = score;
-        bestRgb = [r, g, b];
-      }
+      if (lum < 26 || lum > 225) continue;
+      const w = Math.pow(sat, 1.6) * 3.0 + 0.15;
+      sumR += r * w;
+      sumG += g * w;
+      sumB += b * w;
+      totalW += w;
     }
-    return bestRgb;
+    if (totalW > 0) {
+      return [
+        Math.round(sumR / totalW),
+        Math.round(sumG / totalW),
+        Math.round(sumB / totalW),
+      ];
+    }
+    return hashAccent(fallbackKey);
   } catch {
     return hashAccent(fallbackKey);
   }
@@ -340,7 +349,7 @@ function HeroMemoriesTapeSlide({
         pullRef.current += (targetPull - pullRef.current) * pullRate;
       }
 
-      const orbitRate = 1 - Math.pow(0.962, dt * 60);
+      const orbitRate = 1 - Math.pow(0.955, dt * 60);
       orbitXRef.current += (targetOrbitXRef.current - orbitXRef.current) * orbitRate;
       orbitYRef.current += (targetOrbitYRef.current - orbitYRef.current) * orbitRate;
 
@@ -443,14 +452,14 @@ function HeroMemoriesTapeSlide({
     };
   }, [dims.isMobileOrTablet, count, applySlotTransforms, useDomFallback]);
 
-  // Slow, weighted device gyroscope 3D tilt for mobile & tablet (with iOS permission support)
+  // Slow, weighted device gyroscope 3D tilt for mobile & tablet (with iOS permission & devicemotion fallback)
   const requestGyroIfNeeded = useCallback(() => {
     if (gyroRequestedRef.current || typeof window === "undefined") return;
+    gyroRequestedRef.current = true;
     const doe = window.DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<string>;
     };
     if (typeof doe?.requestPermission === "function") {
-      gyroRequestedRef.current = true;
       doe
         .requestPermission()
         .then((res) => {
@@ -460,24 +469,43 @@ function HeroMemoriesTapeSlide({
         })
         .catch(() => {});
     }
+    const dme = window.DeviceMotionEvent as unknown as {
+      requestPermission?: () => Promise<string>;
+    };
+    if (typeof dme?.requestPermission === "function") {
+      dme.requestPermission().catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
 
+    let hasOrientationReading = false;
+    let baseAx: number | null = null;
+    let baseAy: number | null = null;
+
     const onOrientation = (e: DeviceOrientationEvent) => {
-      if (typeof e.gamma === "number") {
-        if (baseGammaRef.current === null) baseGammaRef.current = e.gamma;
-        const deltaGamma = e.gamma - baseGammaRef.current;
-        targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 26));
-      }
-      if (typeof e.beta === "number") {
-        if (baseBetaRef.current === null) baseBetaRef.current = e.beta;
-        const deltaBeta = e.beta - baseBetaRef.current;
-        targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 26));
-      }
+      if (e.gamma === null || e.beta === null) return;
+      if (Math.abs(e.gamma) < 0.01 && Math.abs(e.beta) < 0.01) return;
+      hasOrientationReading = true;
+      if (baseGammaRef.current === null) baseGammaRef.current = e.gamma;
+      if (baseBetaRef.current === null) baseBetaRef.current = e.beta;
+      const deltaGamma = e.gamma - baseGammaRef.current;
+      const deltaBeta = e.beta - baseBetaRef.current;
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 20));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 20));
     };
     gyroHandlerRef.current = onOrientation;
+
+    const onMotion = (e: DeviceMotionEvent) => {
+      if (hasOrientationReading) return;
+      const acc = e.accelerationIncludingGravity;
+      if (!acc || acc.x === null || acc.y === null) return;
+      if (baseAx === null) baseAx = acc.x;
+      if (baseAy === null) baseAy = acc.y;
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 4.2));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 4.2));
+    };
 
     const doe = window.DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<string>;
@@ -485,12 +513,14 @@ function HeroMemoriesTapeSlide({
     if (typeof doe?.requestPermission !== "function") {
       window.addEventListener("deviceorientation", onOrientation, true);
     }
+    window.addEventListener("devicemotion", onMotion, true);
 
     const onFirstTouch = () => requestGyroIfNeeded();
     window.addEventListener("touchstart", onFirstTouch, { passive: true, once: true });
 
     return () => {
       window.removeEventListener("deviceorientation", onOrientation, true);
+      window.removeEventListener("devicemotion", onMotion, true);
       window.removeEventListener("touchstart", onFirstTouch);
     };
   }, [dims.isMobileOrTablet, count, requestGyroIfNeeded]);
@@ -699,7 +729,7 @@ function HeroMemoriesTapeSlide({
       style={{
         height: `${dims.stageH}px`,
         marginTop: `${-Math.round((dims.stageH - dims.cardH) * 0.44)}px`,
-        marginBottom: `${-Math.round((dims.stageH - dims.cardH) * 0.48)}px`,
+        marginBottom: `${-Math.round((dims.stageH - dims.cardH) * 0.30)}px`,
         touchAction: "pan-y",
         perspective: useDomFallback ? "780px" : undefined,
         perspectiveOrigin: useDomFallback ? "50% 50%" : undefined,
@@ -708,26 +738,26 @@ function HeroMemoriesTapeSlide({
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >
-      {/* Layer 1: Wide Spread-Out Photo-Tinted Ambient Halo */}
+      {/* Layer 1: Tighter Photo-Tinted Ambient Halo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[72px] saturate-[220%] opacity-65 dark:opacity-80 transition-all duration-700 z-0"
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[48px] saturate-[210%] opacity-55 dark:opacity-70 transition-all duration-700 z-0"
         style={{
-          width: `${Math.round(dims.cardW * 1.85)}px`,
-          height: `${Math.round(dims.cardH * 1.65)}px`,
-          background: `radial-gradient(circle at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.52) 0%, rgba(${ar}, ${ag}, ${ab}, 0.22) 48%, transparent 76%)`,
+          width: `${Math.round(dims.cardW * 1.32)}px`,
+          height: `${Math.round(dims.cardH * 1.24)}px`,
+          background: `radial-gradient(circle at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.48) 0%, rgba(${ar}, ${ag}, ${ab}, 0.18) 52%, transparent 78%)`,
         }}
       />
 
       {/* Layer 2: Focused Corner-Hugging Glow + Colored Drop Shadow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[26px] blur-[30px] saturate-[200%] opacity-55 dark:opacity-72 transition-all duration-700 z-0"
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[24px] blur-[22px] saturate-[195%] opacity-50 dark:opacity-65 transition-all duration-700 z-0"
         style={{
-          width: `${Math.round(dims.cardW * 1.08)}px`,
-          height: `${Math.round(dims.cardH * 1.08)}px`,
-          background: `radial-gradient(circle at 50% 50%, rgba(${ar}, ${ag}, ${ab}, 0.44) 0%, rgba(${ar}, ${ag}, ${ab}, 0.24) 62%, transparent 88%)`,
-          boxShadow: `0 24px 56px -8px rgba(${ar}, ${ag}, ${ab}, 0.48), 0 0 36px rgba(${ar}, ${ag}, ${ab}, 0.28)`,
+          width: `${Math.round(dims.cardW * 1.04)}px`,
+          height: `${Math.round(dims.cardH * 1.04)}px`,
+          background: `radial-gradient(circle at 50% 50%, rgba(${ar}, ${ag}, ${ab}, 0.42) 0%, rgba(${ar}, ${ag}, ${ab}, 0.20) 60%, transparent 86%)`,
+          boxShadow: `0 20px 44px -8px rgba(${ar}, ${ag}, ${ab}, 0.44), 0 0 28px rgba(${ar}, ${ag}, ${ab}, 0.24)`,
         }}
       />
 

@@ -387,7 +387,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 lg:gap-10 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
           <div className="block lg:hidden order-1 w-full overflow-visible">
             <HeroMemoriesTapeSlide />

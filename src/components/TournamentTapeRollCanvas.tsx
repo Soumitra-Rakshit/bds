@@ -139,6 +139,7 @@ function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPoste
 const PASS1_VS = `
 attribute vec2 aUv;
 uniform float uRel;
+uniform float uAbsRel;
 uniform float uStepX;
 uniform float uCardW;
 uniform float uCardH;
@@ -157,8 +158,11 @@ varying float vTheta;
 
 void main() {
   vUv = aUv;
-  float linearX = uRel * uStepX + (aUv.x - 0.5) * uCardW;
-  float linearY = (aUv.y - 0.5) * uCardH * (1.0 - uSqueeze * 0.6);
+  float sideScale = uCurveDir < 0.0
+    ? max(0.64, 1.0 - smoothstep(0.10, 1.25, uAbsRel) * 0.32)
+    : 1.0;
+  float linearX = uRel * uStepX + (aUv.x - 0.5) * uCardW * sideScale;
+  float linearY = (aUv.y - 0.5) * uCardH * sideScale * (1.0 - uSqueeze * 0.6);
 
   // Keep the focused center card 100% flat across mobile, tablet, and desktop;
   // smoothly wrap neighboring cards onto the concave or convex film-tape cylinder
@@ -170,8 +174,8 @@ void main() {
   float vx = clamp(linearX, -flatHalf, flatHalf) + uDrumRadius * sin(theta);
   float vz = uCurveDir >= 0.0
     ? uDrumRadius * (1.0 - cos(theta)) * 0.44 - uPullZ
-    : -uDrumRadius * (1.0 - cos(theta)) * 0.62 - uPullZ;
-  float vy = linearY * (1.0 - max(0.0, -uCurveDir) * (1.0 - cos(theta)) * 0.24);
+    : -uDrumRadius * (1.0 - cos(theta)) * 1.05 - uPullZ;
+  float vy = linearY * (1.0 - max(0.0, -uCurveDir) * (1.0 - cos(theta)) * 0.40);
 
   // Apply 3D hover/gyro orbit gently, strongest on center hero
   float orbitWeight = 1.0 - smoothstep(0.0, 0.9, abs(theta));
@@ -188,9 +192,16 @@ void main() {
   float ry = vy * cp - rz1 * sp;
   float rz = vy * sp + rz1 * cp;
 
+  // Subtle coupled corner-to-corner roll when tilting diagonally
+  float roll = yaw * pitch * 0.85;
+  float cr = cos(roll);
+  float sr = sin(roll);
+  float fx = rx * cr - ry * sr;
+  float fy = rx * sr + ry * cr;
+
   float depth = max(120.0, uCamDist - rz);
-  float ndcX = (rx * uCamDist / depth) / (uStageW * 0.5);
-  float ndcY = (ry * uCamDist / depth) / (uStageH * 0.5);
+  float ndcX = (fx * uCamDist / depth) / (uStageW * 0.5);
+  float ndcY = (fy * uCamDist / depth) / (uStageH * 0.5);
 
   gl_Position = vec4(ndcX, ndcY, 0.0, 1.0);
 }
@@ -347,7 +358,7 @@ void main() {
   float e = pow(sideT, 1.65);
   float m = uCurveDir >= 0.0
     ? (1.0 + uMaxFlare * e)
-    : (1.0 / (1.0 + uMaxFlare * 0.72 * e));
+    : (1.0 / (1.0 + uMaxFlare * 1.15 * e));
 
   float motion = min(abs(uVelocity) * 0.35, 1.0);
 
@@ -380,7 +391,7 @@ void main() {
     swirlVec = vec2(-tp0.y, tp0.x) * (w2 - 0.45);
   }
 
-  vec2 wd = d + vec2(waterX, waterY) + swirlVec * oilRim * 0.012;
+  vec2 wd = d + vec2(waterX, waterY) + swirlVec * oilRim * 0.016;
 
   // Vibrant RGB chromatic dispersion along curved tape edges
   float ca = e * (0.032 + motion * 0.015) + oilRim * 0.014;
@@ -388,10 +399,11 @@ void main() {
   vec2 uvG = vec2(0.5 + wd.x,                     0.5 + wd.y / m);
   vec2 uvB = vec2(0.5 + wd.x * (1.0 + ca * 0.52), 0.5 + wd.y / (m * (1.0 - ca)));
 
-  // Immediate gentle depth-of-field blur on the left & right flanking slides, ramping smoothly outward
+  // Immediate gentle depth-of-field blur on the left & right flanking slides;
+  // water-drop B&W interior stays crystal clear with blur only on its outer rim
   float neighborBlur = smoothstep(0.0, 0.12, sideT) * 2.8;
   float rollBlur = pow(sideT, 1.35) * 9.5 + sideT * motion * 4.5;
-  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + oilField * 5.2 + oilRim * 2.0;
+  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + oilRim * 2.8;
 
   // Smooth multi-directional feather so blur dissolves seamlessly into page background with zero frame cut-off
   float vFeather = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
@@ -451,13 +463,13 @@ void main() {
   float grain = (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.055 * e;
   straight = clamp(straight + grain, 0.0, 1.0);
 
-  // Continuous oily black & white discoloration trail with blur & glossy liquid reflection
+  // Continuous water-drop clear B&W discoloration trail (sharp interior, glossy rim reflection)
   if (oilField > 0.005) {
     float bwLuma = dot(straight, vec3(0.299, 0.587, 0.114));
     float bw = clamp((bwLuma - 0.5) * 1.12 + 0.5, 0.0, 1.0);
     vec3 bwCol = vec3(bw);
     float oilWave = sin(vUv.x * 22.0 + vUv.y * 16.0 - uTime * 3.2 + oilWisp * 5.0) * 0.5 + 0.5;
-    float oilRefl = pow(oilWave, 4.0) * oilField * 0.26 + oilRim * 0.16;
+    float oilRefl = oilRim * 0.28 + pow(oilWave, 5.0) * oilField * 0.14;
     vec3 oilySurface = clamp(bwCol + vec3(0.88, 0.94, 1.0) * oilRefl, 0.0, 1.0);
     straight = mix(straight, oilySurface, smoothstep(0.08, 0.65, oilField));
   }
@@ -757,7 +769,9 @@ export default function TournamentTapeRollCanvas({
       const count = curItems.length;
       if (count > 0 && sW > 0 && sH > 0) {
         const isLite = document.documentElement.dataset.perfTier === "lite";
-        const dpr = isLite ? 1 : Math.min(window.devicePixelRatio || 1, sW >= 1280 ? 1.5 : 1.75);
+        const dpr = isLite
+          ? Math.min(window.devicePixelRatio || 1, 1.5)
+          : Math.min(window.devicePixelRatio || 1, 2.25);
         const bufW = Math.max(2, Math.round(sW * dpr));
         const bufH = Math.max(2, Math.round(sH * dpr));
 
@@ -776,8 +790,8 @@ export default function TournamentTapeRollCanvas({
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.24 : 0.095);
-        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.18 : -0.06);
+        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.36 : 0.095);
+        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.30 : -0.06);
         const tiltMag = Math.min(1, Math.hypot(orbitXRef.current, orbitYRef.current));
 
         // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
@@ -869,7 +883,10 @@ export default function TournamentTapeRollCanvas({
         gl.enableVertexAttribArray(p2Loc.aPos);
         gl.vertexAttribPointer(p2Loc.aPos, 2, gl.FLOAT, false, 0, 0);
 
-        const centerFlatNorm = Math.min(0.78, Math.max(0.28, (cW / Math.max(1, sW)) * 1.03));
+        const centerFlatNorm = Math.min(
+          0.84,
+          Math.max(0.30, (cW / Math.max(1, sW)) * (sideCurveMode === "shrink" ? 1.12 : 1.03))
+        );
         const maxFlare = sW < 640 ? 0.34 : sW < 1024 ? 0.42 : 0.48;
 
         gl.activeTexture(gl.TEXTURE0);
