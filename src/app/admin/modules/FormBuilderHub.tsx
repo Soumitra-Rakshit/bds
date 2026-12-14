@@ -126,6 +126,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
       if (!blurEl || !scroller) return;
       const rect = scroller.getBoundingClientRect();
       blurEl.style.left = `${Math.max(0, Math.round(rect.left))}px`;
+      blurEl.style.width = `${Math.max(0, Math.round(rect.width))}px`;
     };
 
     const applyToolbar = (p: number) => {
@@ -198,10 +199,16 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
     scroller?.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", syncBlurBounds, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" && scroller ? new ResizeObserver(syncBlurBounds) : null;
+    if (ro && scroller) ro.observe(scroller);
+    const sideEl = document.querySelector(".wpa-side");
+    sideEl?.addEventListener("transitionend", syncBlurBounds);
     return () => {
       scroller?.removeEventListener("scroll", onScroll);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", syncBlurBounds);
+      ro?.disconnect();
+      sideEl?.removeEventListener("transitionend", syncBlurBounds);
       if (rafId) cancelAnimationFrame(rafId);
       wakeToolbarSpringRef.current = null;
     };
@@ -462,8 +469,8 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
         <div
           ref={toolbarBlurRef}
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none fixed top-0 right-0 z-20 h-[96px]"
-          style={{ left: "260px", ["--sb" as string]: 0 } as React.CSSProperties}
+          className="hidden lg:block pointer-events-none fixed top-0 z-20 h-[84px]"
+          style={{ ["--sb" as string]: 0 } as React.CSSProperties}
         >
           <div
             className="absolute inset-0"
@@ -488,13 +495,13 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             }}
           />
           <div
-            className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/75 via-[#f6fafc]/28 to-transparent dark:from-[#080E1E]/80 dark:via-[#080E1E]/32 dark:to-transparent"
+            className="absolute inset-0 bg-gradient-to-b from-[#f6fafc]/58 via-[#f6fafc]/18 to-transparent dark:from-[#080E1E]/64 dark:via-[#080E1E]/22 dark:to-transparent"
             style={{ opacity: "var(--sb)" }}
           />
         </div>
 
-        {/* Editor Toolbar (Non-sticky on mobile/tablet; floating liquid-glass header that shrinks on scroll & expands on top/interaction on desktop) */}
-        <div className="lg:sticky lg:top-2 lg:z-30 lg:pr-14">
+        {/* Editor Toolbar (Non-sticky on mobile/tablet; centered liquid-glass pill that shrinks on scroll & expands on top/interaction on desktop) */}
+        <div className="lg:sticky lg:top-2.5 lg:z-30 max-w-5xl mx-auto w-full">
         <div
           ref={toolbarPillRef}
           onMouseEnter={() => {
@@ -513,7 +520,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             isToolbarInteractingRef.current = false;
             wakeToolbarSpringRef.current?.();
           }}
-          className="origin-top will-change-transform flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl lg:rounded-[28px] border border-[var(--wp-line)] lg:border-white/60 lg:dark:border-white/15 bg-[var(--wp-card-solid)] lg:bg-white/75 lg:dark:bg-[#0D1628]/75 lg:backdrop-blur-xl shadow-sm lg:shadow-[0_8px_28px_-10px_rgba(15,23,42,0.14)]"
+          className="duds-pill-nav origin-top will-change-transform flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3 p-3 sm:p-3.5 lg:px-3.5 lg:py-2 rounded-2xl lg:rounded-full"
         >
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <button
