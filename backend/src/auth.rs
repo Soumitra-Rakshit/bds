@@ -550,6 +550,23 @@ fn extract_session_cookie_value(headers: &HeaderMap, cookie_secure: bool) -> Opt
     None
 }
 
+fn resolve_request_ip_from_headers(headers: &HeaderMap) -> Option<String> {
+    if let Some(val) = headers.get("x-bds-verified-ip").and_then(|v| v.to_str().ok()) {
+        let trimmed = val.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    crate::security::extract_client_ip_from_headers(headers)
+}
+
+fn is_ip_trusted_for_user(user: &ServerAdminUser, headers: &HeaderMap) -> bool {
+    let Some(ip) = resolve_request_ip_from_headers(headers) else {
+        return false;
+    };
+    user.trusted_ips.iter().any(|known| known == &ip)
+}
+
 pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bool {
     let Some(token) = extract_session_cookie_value(headers, state.auth_state.cookie_secure) else {
         return false;
@@ -557,8 +574,17 @@ pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bo
     let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) else {
         return false;
     };
-    let revoked = state.auth_state.revoked_jtis.read().await;
-    !revoked.contains_key(&payload.jti)
+    {
+        let revoked = state.auth_state.revoked_jtis.read().await;
+        if revoked.contains_key(&payload.jti) {
+            return false;
+        }
+    }
+    let users = state.auth_state.users.read().await;
+    let Some(user) = users.iter().find(|u| u.id == payload.user_id) else {
+        return false;
+    };
+    is_ip_trusted_for_user(user, headers)
 }
 
 pub async fn resolve_session_actor(
@@ -574,16 +600,11 @@ pub async fn resolve_session_actor(
         }
     }
     let users = state.auth_state.users.read().await;
-    if let Some(u) = users.iter().find(|u| u.id == payload.user_id) {
-        Some((u.id.clone(), u.name.clone(), u.email.clone(), u.role.clone()))
-    } else {
-        Some((
-            payload.user_id,
-            payload.email.clone(),
-            payload.email,
-            payload.role,
-        ))
+    let u = users.iter().find(|u| u.id == payload.user_id)?;
+    if !is_ip_trusted_for_user(u, headers) {
+        return None;
     }
+    Some((u.id.clone(), u.name.clone(), u.email.clone(), u.role.clone()))
 }
 
 fn build_session_cookie_header(value: &str, max_age: i64, secure: bool) -> String {
@@ -1182,7 +1203,12 @@ pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R
     resp
 }
 
-pub async fn session_status(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+pub async fn session_status(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let ip = extract_verified_client_ip(Some(peer), &headers, &state);
     let Some(token) = extract_session_cookie_value(&headers, state.auth_state.cookie_secure) else {
         return Json(serde_json::json!({ "authenticated": false })).into_response();
     };
@@ -1197,17 +1223,26 @@ pub async fn session_status(State(state): State<Arc<AppState>>, headers: HeaderM
     }
 
     let users = state.auth_state.users.read().await;
-    let user_json = users
-        .iter()
-        .find(|u| u.id == payload.user_id)
-        .map(|u| serde_json::to_value(u.to_sanitized()).unwrap_or(serde_json::Value::Null))
-        .unwrap_or_else(|| {
-            serde_json::json!({
-                "id": payload.user_id,
-                "email": payload.email,
-                "role": payload.role,
-            })
-        });
+    let Some(user) = users.iter().find(|u| u.id == payload.user_id) else {
+        return Json(serde_json::json!({ "authenticated": false })).into_response();
+    };
+
+    if !user.trusted_ips.iter().any(|known| known == &ip) {
+        let cookie_val = build_session_cookie_header("", 0, state.auth_state.cookie_secure);
+        let mut resp = Json(serde_json::json!({
+            "authenticated": false,
+            "reason": "new_ip",
+            "detectedIp": ip,
+            "message": format!("New IP ({ip}) detected. Please sign in again to verify this network."),
+        }))
+        .into_response();
+        if let Ok(hv) = HeaderValue::from_str(&cookie_val) {
+            resp.headers_mut().insert(SET_COOKIE, hv);
+        }
+        return resp;
+    }
+
+    let user_json = serde_json::to_value(user.to_sanitized()).unwrap_or(serde_json::Value::Null);
 
     Json(serde_json::json!({
         "authenticated": true,

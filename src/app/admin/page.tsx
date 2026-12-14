@@ -691,8 +691,6 @@ export default function AdminPage() {
       if (savedAuth === "true" && !isRememberWithin30Days) {
         localStorage.removeItem("bds_cms_authenticated");
         localStorage.removeItem("bds_cms_remember_until");
-      } else if (isRememberWithin30Days) {
-        setIsAuthenticated(true);
       }
 
       fetch(`/api/auth/session?_t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
@@ -713,6 +711,10 @@ export default function AdminPage() {
             localStorage.removeItem("bds_cms_authenticated");
             localStorage.removeItem("bds_cms_remember_until");
             setIsAuthenticated(false);
+            if (j.reason === "new_ip") {
+              setAuthView("login");
+              setAuthNotice(j.message || "New IP detected. Please sign in again to verify this network.");
+            }
           }
         })
         .catch(() => {
@@ -741,6 +743,37 @@ export default function AdminPage() {
       active = false;
     };
   }, []);
+
+  // Re-verify session & trusted IP when returning to tab or network reconnects
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+    let lastChecked = 0;
+    const recheckSession = () => {
+      const now = Date.now();
+      if (now - lastChecked < 10_000) return;
+      lastChecked = now;
+      fetch(`/api/auth/session?_t=${now}`, { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j && !j.authenticated) {
+            localStorage.removeItem("bds_cms_authenticated");
+            localStorage.removeItem("bds_cms_remember_until");
+            setIsAuthenticated(false);
+            setAuthView("login");
+            if (j.reason === "new_ip") {
+              setAuthNotice(j.message || "New IP detected. Please sign in again to verify this network.");
+            }
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", recheckSession);
+    window.addEventListener("online", recheckSession);
+    return () => {
+      window.removeEventListener("focus", recheckSession);
+      window.removeEventListener("online", recheckSession);
+    };
+  }, [isAuthenticated]);
 
   // IP Lockout interval ticker
   React.useEffect(() => {

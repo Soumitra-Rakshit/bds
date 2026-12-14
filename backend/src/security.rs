@@ -504,14 +504,18 @@ pub async fn verify_pow_solution(
 
 pub async fn security_middleware(
     State(state): State<Arc<AppState>>,
-    req: Request<Body>,
+    mut req: Request<Body>,
     next: Next,
 ) -> Response {
+    req.headers_mut().remove("x-bds-verified-ip");
     let peer = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0);
     let ip = extract_verified_client_ip(peer, req.headers(), &state);
+    if let Ok(hv) = HeaderValue::from_str(&ip) {
+        req.headers_mut().insert("x-bds-verified-ip", hv);
+    }
 
     // 1. Offensive Scanner User-Agent Blocker
     if let Some(ua) = req.headers().get(USER_AGENT).and_then(|v| v.to_str().ok()) {
