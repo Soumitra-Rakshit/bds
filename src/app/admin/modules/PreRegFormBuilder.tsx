@@ -426,13 +426,16 @@ export default function PreRegFormBuilder({
 
         <div className="wp-grid">
           <label className="wp-field">
-            <span className="wp-label">Frontend Button Label</span>
+            <span className="wp-label">Frontend Button Text</span>
             <input
               type="text"
               value={value.ctaLabel || ""}
               onChange={(e) => updateConfig({ ctaLabel: e.target.value })}
-              placeholder="Pre-Register / Confirm Your Slot / Pay Now"
+              placeholder="Confirm your slot / Register as Adjudicator"
             />
+            <span className="text-[11px] text-[var(--wp-muted)]">
+              Shown on tournament cards on the public website.
+            </span>
           </label>
           <label className="wp-field">
             <span className="wp-label">Submit Button Label</span>

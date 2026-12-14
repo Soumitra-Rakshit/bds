@@ -379,7 +379,7 @@ export function createDefaultPreRegForm(categories?: TournamentCategory[]): PreR
     description: "",
     headerImageUrl: "",
     accentColor: "#4374DA",
-    ctaLabel: "Pre-Register",
+    ctaLabel: "Confirm your slot",
     submitLabel: "Submit",
     fields: [
       {
@@ -813,6 +813,19 @@ export function createDefaultAdjudicatorForm(): PreRegFormConfig {
   };
 }
 
+function defaultCtaForKind(kind: EventFormPhase): string {
+  switch (kind) {
+    case "pre_registration":
+      return "Confirm your slot";
+    case "slot_confirmation":
+      return "Confirm Your Slot";
+    case "adjudicator":
+      return "Register as Adjudicator";
+    default:
+      return "Register";
+  }
+}
+
 export function getActiveEventForm(
   tournament?: TournamentItem | null,
   tournamentForms?: TournamentFormDocument[]
@@ -833,7 +846,7 @@ export function getActiveEventForm(
       return {
         phase: anyMatch.kind,
         config: anyMatch.config,
-        ctaLabel: anyMatch.config.ctaLabel?.trim() || "Register",
+        ctaLabel: anyMatch.config.ctaLabel?.trim() || defaultCtaForKind(anyMatch.kind),
         formId: anyMatch.id,
       };
     }
@@ -859,7 +872,7 @@ export function getActiveEventForm(
   return {
     phase,
     config,
-    ctaLabel: config.ctaLabel?.trim() || "Pre-Register",
+    ctaLabel: config.ctaLabel?.trim() || "Confirm your slot",
   };
 }
 
