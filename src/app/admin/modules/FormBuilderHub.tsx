@@ -14,6 +14,7 @@ import {
   FilePenLine,
   Link2,
   SlidersHorizontal,
+  Table,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
@@ -29,6 +30,7 @@ import {
 } from "@/content/siteContent";
 import { AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 import PreRegFormBuilder from "./PreRegFormBuilder";
+import FormSheetConnector from "./FormSheetConnector";
 import { TrashSection } from "./TrashManager";
 
 interface FormBuilderHubProps {
@@ -104,6 +106,7 @@ const TEMPLATE_FAN_SLOTS = [
 export function FormBuilderHub({ notify }: FormBuilderHubProps) {
   const cms = useCMS();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorPane, setEditorPane] = useState<"questions" | "sheet">("questions");
   const [viewTab, setViewTab] = useState<"all" | "published" | "draft" | "trash">("all");
   const [kindFilter, setKindFilter] = useState<EventFormPhase | "all">("all");
   const [search, setSearch] = useState("");
@@ -381,6 +384,18 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
             <button
               type="button"
+              className={`wp-btn justify-center ${editorPane === "sheet" ? "wp-btn-primary" : ""}`}
+              onClick={() => setEditorPane((p) => (p === "sheet" ? "questions" : "sheet"))}
+            >
+              <Table className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>{editorPane === "sheet" ? "Questions" : "Google Sheet"}</span>
+              {editingForm.sheetSync?.enabled && editingForm.sheetSync?.webhookUrl && (
+                <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
               className="wp-btn justify-center"
               onClick={() => setPreviewDoc(editingForm)}
             >
@@ -476,16 +491,28 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           </div>
         ) : null}
 
-        <PreRegFormBuilder
-          value={editingForm.config}
-          onChange={(nextConfig) =>
-            cms.updateTournamentForm(editingForm.id, {
-              name: nextConfig.title,
-              config: nextConfig,
-            })
-          }
-          hidePresets
-        />
+        {editorPane === "sheet" ? (
+          <FormSheetConnector
+            key={editingForm.id}
+            form={editingForm}
+            onUpdateSheetSync={(next) =>
+              cms.updateTournamentForm(editingForm.id, { sheetSync: next })
+            }
+            onFlushCms={() => cms.flushPushNow()}
+            notify={notify}
+          />
+        ) : (
+          <PreRegFormBuilder
+            value={editingForm.config}
+            onChange={(nextConfig) =>
+              cms.updateTournamentForm(editingForm.id, {
+                name: nextConfig.title,
+                config: nextConfig,
+              })
+            }
+            hidePresets
+          />
+        )}
 
         {/* Bottom Action Bar (Convenient Save/Preview after long forms) */}
         <div className="p-3.5 sm:p-4 rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card-solid)] flex flex-wrap items-center justify-between gap-2.5">
@@ -985,6 +1012,12 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         })}
                       </p>
 
+                      {doc.sheetSync?.enabled && doc.sheetSync?.webhookUrl && (
+                        <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <Table className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                          <span>Google Sheet connected</span>
+                        </div>
+                      )}
                       {connectedTo.length > 0 && (
                         <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />

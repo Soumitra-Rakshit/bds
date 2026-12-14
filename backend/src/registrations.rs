@@ -110,6 +110,37 @@ pub struct TournamentSheetRoute {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FormSheetColumn {
+    pub key: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormSheetRoute {
+    pub form_id: String,
+    #[serde(default)]
+    pub form_name: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub sheet_url: String,
+    #[serde(default)]
+    pub webhook_url: String,
+    #[serde(default = "default_tab_name")]
+    pub sheet_tab_name: String,
+    #[serde(default = "generate_hex_secret")]
+    pub webhook_secret: String,
+    #[serde(default = "default_true")]
+    pub auto_create_summary: bool,
+    #[serde(default = "default_true")]
+    pub sync_status_updates: bool,
+    #[serde(default)]
+    pub columns: Vec<FormSheetColumn>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GoogleSheetsConfig {
     #[serde(default)]
     pub enabled: bool,
@@ -127,6 +158,8 @@ pub struct GoogleSheetsConfig {
     pub sync_status_updates: bool,
     #[serde(default)]
     pub tournament_routes: Vec<TournamentSheetRoute>,
+    #[serde(default)]
+    pub form_routes: Vec<FormSheetRoute>,
     #[serde(default)]
     pub last_sync_at: i64,
     #[serde(default)]
@@ -148,6 +181,7 @@ impl Default for GoogleSheetsConfig {
             auto_create_summary: true,
             sync_status_updates: true,
             tournament_routes: Vec::new(),
+            form_routes: Vec::new(),
             last_sync_at: 0,
             last_sync_ok: None,
             last_sync_error: None,
@@ -162,12 +196,31 @@ struct ResolvedSheetTarget {
     sheet_tab_name: String,
     auto_create_summary: bool,
     sync_status_updates: bool,
+    columns: Vec<FormSheetColumn>,
 }
 
 fn resolve_sheet_target(
     cfg: &GoogleSheetsConfig,
+    form_id: Option<&str>,
     tournament_title: Option<&str>,
 ) -> Option<ResolvedSheetTarget> {
+    let fid = form_id.unwrap_or("").trim();
+    if !fid.is_empty() {
+        if let Some(route) = cfg.form_routes.iter().find(|r| r.form_id.trim() == fid) {
+            if !route.enabled || route.webhook_url.trim().is_empty() {
+                return None;
+            }
+            return Some(ResolvedSheetTarget {
+                webhook_url: route.webhook_url.trim().to_string(),
+                webhook_secret: route.webhook_secret.clone(),
+                sheet_tab_name: route.sheet_tab_name.clone(),
+                auto_create_summary: route.auto_create_summary,
+                sync_status_updates: route.sync_status_updates,
+                columns: route.columns.clone(),
+            });
+        }
+    }
+
     let title_norm = tournament_title.unwrap_or("").trim().to_lowercase();
     if !title_norm.is_empty() {
         if let Some(route) = cfg
@@ -184,6 +237,7 @@ fn resolve_sheet_target(
                 sheet_tab_name: route.sheet_tab_name.clone(),
                 auto_create_summary: route.auto_create_summary,
                 sync_status_updates: route.sync_status_updates,
+                columns: Vec::new(),
             });
         }
     }
@@ -197,6 +251,7 @@ fn resolve_sheet_target(
         sheet_tab_name: cfg.sheet_tab_name.clone(),
         auto_create_summary: cfg.auto_create_summary,
         sync_status_updates: cfg.sync_status_updates,
+        columns: Vec::new(),
     })
 }
 
@@ -693,7 +748,11 @@ pub async fn post_registration(
 
     // Automatically push to Google Sheets if enabled (per-tournament route or default)
     let cfg = state.registrations_state.sheets_config.read().await.clone();
-    if let Some(target) = resolve_sheet_target(&cfg, record.tournament_title.as_deref()) {
+    if let Some(target) = resolve_sheet_target(
+        &cfg,
+        record.form_id.as_deref(),
+        record.tournament_title.as_deref(),
+    ) {
         let state_clone = state.clone();
         let rec_clone = record.clone();
         tokio::spawn(async move {
@@ -702,6 +761,7 @@ pub async fn post_registration(
                 "secret": target.webhook_secret,
                 "sheetTabName": target.sheet_tab_name,
                 "autoCreateSummary": target.auto_create_summary,
+                "columns": target.columns,
                 "record": rec_clone,
             });
             if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
@@ -840,7 +900,11 @@ pub async fn patch_registration(
     };
 
     let cfg = state.registrations_state.sheets_config.read().await.clone();
-    if let Some(target) = resolve_sheet_target(&cfg, updated.tournament_title.as_deref()) {
+    if let Some(target) = resolve_sheet_target(
+        &cfg,
+        updated.form_id.as_deref(),
+        updated.tournament_title.as_deref(),
+    ) {
         if target.sync_status_updates {
             let state_clone = state.clone();
             let ref_code = updated.reference_code.clone();
@@ -850,6 +914,7 @@ pub async fn patch_registration(
                     "action": "updateStatus",
                     "secret": target.webhook_secret,
                     "sheetTabName": target.sheet_tab_name,
+                    "columns": target.columns,
                     "referenceCode": ref_code,
                     "status": status,
                 });
@@ -974,6 +1039,9 @@ struct UpdateSheetsConfigReq {
     auto_create_summary: Option<bool>,
     sync_status_updates: Option<bool>,
     tournament_routes: Option<Vec<TournamentSheetRoute>>,
+    form_routes: Option<Vec<FormSheetRoute>>,
+    upsert_form_route: Option<FormSheetRoute>,
+    remove_form_route_id: Option<String>,
 }
 
 pub async fn put_sheets_config(
@@ -1102,6 +1170,53 @@ pub async fn put_sheets_config(
             cfg.tournament_routes = routes;
         }
 
+        if let Some(routes) = req.form_routes {
+            cfg.form_routes = routes;
+        }
+        if let Some(mut fr) = req.upsert_form_route {
+            fr.form_id = fr.form_id.trim().to_string();
+            fr.form_name = fr.form_name.trim().to_string();
+            if fr.sheet_tab_name.trim().is_empty() {
+                fr.sheet_tab_name = if fr.form_name.is_empty() {
+                    default_tab_name()
+                } else {
+                    fr.form_name.chars().take(60).collect()
+                };
+            }
+            if fr.webhook_secret.trim().is_empty() {
+                fr.webhook_secret = generate_hex_secret();
+            }
+            fr.sheet_url = match validate_google_sheet_url(&fr.sheet_url) {
+                Ok(u) => u,
+                Err(msg) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "success": false, "error": msg })),
+                    )
+                        .into_response();
+                }
+            };
+            fr.webhook_url = match validate_google_webhook_url(&fr.webhook_url) {
+                Ok(u) => u,
+                Err(msg) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "success": false, "error": msg })),
+                    )
+                        .into_response();
+                }
+            };
+            if let Some(existing) = cfg.form_routes.iter_mut().find(|r| r.form_id == fr.form_id) {
+                *existing = fr;
+            } else {
+                cfg.form_routes.push(fr);
+            }
+        }
+        if let Some(rem_id) = req.remove_form_route_id {
+            let trimmed = rem_id.trim();
+            cfg.form_routes.retain(|r| r.form_id != trimmed);
+        }
+
         if let Err(err) = state.registrations_state.persist_sheets_config(&cfg).await {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -1123,6 +1238,7 @@ pub async fn put_sheets_config(
 #[serde(rename_all = "camelCase")]
 struct RouteActionReq {
     route_id: Option<String>,
+    form_id: Option<String>,
 }
 
 pub async fn test_sheets_connection(
@@ -1148,13 +1264,30 @@ pub async fn test_sheets_connection(
     let req: RouteActionReq = serde_json::from_slice(&body).unwrap_or_default();
     let cfg = state.registrations_state.sheets_config.read().await.clone();
 
-    let (webhook_url, secret, tab_name, auto_summary) = if let Some(ref rid) = req.route_id {
+    let (webhook_url, secret, tab_name, auto_summary, columns) = if let Some(ref fid) = req.form_id {
+        if let Some(route) = cfg.form_routes.iter().find(|r| &r.form_id == fid) {
+            (
+                route.webhook_url.clone(),
+                route.webhook_secret.clone(),
+                route.sheet_tab_name.clone(),
+                route.auto_create_summary,
+                route.columns.clone(),
+            )
+        } else {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "Form sheet route not found." })),
+            )
+                .into_response();
+        }
+    } else if let Some(ref rid) = req.route_id {
         if let Some(route) = cfg.tournament_routes.iter().find(|r| &r.id == rid) {
             (
                 route.webhook_url.clone(),
                 route.webhook_secret.clone(),
                 route.sheet_tab_name.clone(),
                 route.auto_create_summary,
+                Vec::new(),
             )
         } else {
             return (
@@ -1169,6 +1302,7 @@ pub async fn test_sheets_connection(
             cfg.webhook_secret.clone(),
             cfg.sheet_tab_name.clone(),
             cfg.auto_create_summary,
+            Vec::new(),
         )
     };
 
@@ -1177,6 +1311,7 @@ pub async fn test_sheets_connection(
         "secret": secret,
         "sheetTabName": tab_name,
         "autoCreateSummary": auto_summary,
+        "columns": columns,
     });
 
     match push_to_sheets_url(&state, &webhook_url, payload).await {
@@ -1229,7 +1364,28 @@ pub async fn sync_all_to_sheets(
     let cfg = state.registrations_state.sheets_config.read().await.clone();
     let all_records = state.registrations_state.records.read().await.clone();
 
-    let (webhook_url, secret, tab_name, auto_summary, records) = if let Some(ref rid) = req.route_id {
+    let (webhook_url, secret, tab_name, auto_summary, columns, records) = if let Some(ref fid) = req.form_id {
+        if let Some(route) = cfg.form_routes.iter().find(|r| &r.form_id == fid) {
+            let filtered: Vec<RegistrationRecord> = all_records
+                .into_iter()
+                .filter(|r| r.form_id.as_deref().unwrap_or("").trim() == fid.trim())
+                .collect();
+            (
+                route.webhook_url.clone(),
+                route.webhook_secret.clone(),
+                route.sheet_tab_name.clone(),
+                route.auto_create_summary,
+                route.columns.clone(),
+                filtered,
+            )
+        } else {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "success": false, "error": "Form sheet route not found." })),
+            )
+                .into_response();
+        }
+    } else if let Some(ref rid) = req.route_id {
         if let Some(route) = cfg.tournament_routes.iter().find(|r| &r.id == rid) {
             let target_title = route.tournament_title.trim().to_lowercase();
             let filtered: Vec<RegistrationRecord> = all_records
@@ -1248,6 +1404,7 @@ pub async fn sync_all_to_sheets(
                 route.webhook_secret.clone(),
                 route.sheet_tab_name.clone(),
                 route.auto_create_summary,
+                Vec::new(),
                 filtered,
             )
         } else {
@@ -1263,6 +1420,7 @@ pub async fn sync_all_to_sheets(
             cfg.webhook_secret.clone(),
             cfg.sheet_tab_name.clone(),
             cfg.auto_create_summary,
+            Vec::new(),
             all_records,
         )
     };
@@ -1273,6 +1431,7 @@ pub async fn sync_all_to_sheets(
         "secret": secret,
         "sheetTabName": tab_name,
         "autoCreateSummary": auto_summary,
+        "columns": columns,
         "records": records,
     });
 

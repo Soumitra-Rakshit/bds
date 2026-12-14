@@ -348,12 +348,22 @@ export interface PreRegFormConfig {
   fields: PreRegFormField[];
 }
 
+export interface FormSheetSyncConfig {
+  enabled: boolean;
+  sheetUrl: string;
+  webhookUrl: string;
+  sheetTabName: string;
+  webhookSecret: string;
+  autoCreateSummary: boolean;
+}
+
 export interface TournamentFormDocument {
   id: string;
   name: string;
   kind: EventFormPhase;
   status: TournamentFormStatus;
   config: PreRegFormConfig;
+  sheetSync?: FormSheetSyncConfig;
   createdAt: string;
   updatedAt: string;
 }
