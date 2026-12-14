@@ -862,7 +862,6 @@ interface EventForm {
   imageUrl: string;
   description: string;
   status: string;
-  isSignature: boolean;
   activeFormId: string;
   attachedFormIds: string[];
   activeFormType: EventFormPhase;
@@ -899,7 +898,6 @@ function blankForm(kind: Kind): EventForm {
     imageUrl: "",
     description: "",
     status: kind === "bds" ? "Pre-Registration Open" : "Verified",
-    isSignature: false,
     activeFormId: "",
     attachedFormIds: [],
     activeFormType: "pre_registration",
@@ -939,7 +937,6 @@ function toForm(item: TournamentItem | CircuitTournamentItem, kind: Kind): Event
     imageUrl: item.imageUrl || "",
     description: item.description || "",
     status: item.status,
-    isSignature: kind === "bds" ? Boolean((item as TournamentItem).isSignature) : false,
     activeFormId: kind === "bds" ? (item as TournamentItem).activeFormId || "" : "",
     attachedFormIds: kind === "bds" && Array.isArray((item as TournamentItem).attachedFormIds)
       ? [...((item as TournamentItem).attachedFormIds || [])]
@@ -996,7 +993,6 @@ function toPayload(f: EventForm, kind: Kind) {
     ? {
         ...base,
         status: f.status as TournamentItem["status"],
-        isSignature: f.isSignature,
         activeFormId: f.activeFormId || undefined,
         attachedFormIds: f.attachedFormIds.length > 0 ? f.attachedFormIds : undefined,
         activeFormType: f.activeFormType,
@@ -1255,7 +1251,7 @@ export function EventsManager({
 
   const duplicate = async (it: TournamentItem) => {
     const { id: _id, ...rest } = it;
-    cms.addTournament({ ...rest, title: `${it.title} (copy)`, status: "Pre-Registration Scheduled", isSignature: false });
+    cms.addTournament({ ...rest, title: `${it.title} (copy)`, status: "Pre-Registration Scheduled" });
     const res = await cms.flushPushNow();
     if (res.success) {
       notify("Copy created. Edit its dates and publish when ready.");
@@ -1668,7 +1664,6 @@ export function EventsManager({
                       className="w-full !rounded-xl !h-10"
                     />
                   </Field>
-                  <label className="wp-check"><input type="checkbox" checked={f.isSignature} onChange={(e) => set({ isSignature: e.target.checked })} /><span>Feature as the signature event</span></label>
                 </>
               ) : (
                 <>
@@ -1836,7 +1831,6 @@ export function EventsManager({
                 </td>
                 <td data-label="Title">
                   <button type="button" className="wp-rowtitle" onClick={() => open(it)}>{it.title}</button>
-                  {isBds && (it as TournamentItem).isSignature && <span className="wp-tag">Signature</span>}
                   <div className="wp-actions">
                     {isPending ? (
                       <>

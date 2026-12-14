@@ -893,7 +893,6 @@ export interface TournamentItem {
   isPreRegTba?: boolean;
   imageUrl?: string;
   status: "Pre-Registration Open" | "Pre-Registration Scheduled" | "Registration Closed";
-  isSignature?: boolean;
   description: string;
   activeFormId?: string;
   attachedFormIds?: string[];
@@ -1155,7 +1154,6 @@ export const siteContent = {
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "/images/bds-invitationals-2026.jpg",
       status: "Pre-Registration Open",
-      isSignature: true,
       description:
         "Signature BDS Championship • AP (Asian Parliamentary 3v3) • Unique auction-based team builder pool drafting across school, college, and open circuits.",
     },
@@ -1178,7 +1176,6 @@ export const siteContent = {
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "/images/bds-nationals-2026.jpg",
       status: "Pre-Registration Open",
-      isSignature: true,
       description:
         "The Stage. The Glory. The Legacy. Flagship national championship uniting premier debaters and adjudicators across Bangladesh.",
     },
@@ -1201,7 +1198,6 @@ export const siteContent = {
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "/images/bds-default-cover.jpg",
       status: "Pre-Registration Open",
-      isSignature: false,
       description:
         "Inter School & College category • 48 Schools & Colleges competing in dual-bracket national debate stages.",
     },
@@ -1224,7 +1220,6 @@ export const siteContent = {
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "/images/bds-default-cover.jpg",
       status: "Pre-Registration Open",
-      isSignature: false,
       description:
         "Inter School category • Exclusively for school debaters with novice speaker awards and workshops.",
     },
@@ -1247,7 +1242,6 @@ export const siteContent = {
       facebookEventUrl: "https://www.facebook.com/BangladeshDebatersSociety",
       imageUrl: "/images/bds-default-cover.jpg",
       status: "Pre-Registration Scheduled",
-      isSignature: false,
       description:
         "Inter Club category • Premier club-vs-club national invitational tournament in BP format.",
     },

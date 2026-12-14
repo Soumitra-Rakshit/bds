@@ -691,7 +691,6 @@ export default function AdminPage() {
     isPreRegTba: false,
     imageUrl: "",
     status: "Pre-Registration Open",
-    isSignature: false,
     description: "",
   });
 
@@ -1367,7 +1366,6 @@ export default function AdminPage() {
         isPreRegTba: isPreTba,
         imageUrl: item.imageUrl || "",
         status: item.status,
-        isSignature: Boolean(item.isSignature),
         description: item.description || "",
       });
     } else {
@@ -1401,7 +1399,6 @@ export default function AdminPage() {
         isPreRegTba: false,
         imageUrl: "",
         status: "Pre-Registration Open",
-        isSignature: false,
         description: "",
       });
     }
