@@ -25,7 +25,7 @@ const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), 
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
   ssr: false,
   loading: () => (
-    <div className="w-[clamp(176px,55vw,225px)] sm:w-[clamp(230px,34vw,276px)] aspect-[3/4] mx-auto rounded-[14px]" />
+    <div className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] mx-auto rounded-[14px]" />
   ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
@@ -387,9 +387,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="block lg:hidden order-1 w-full overflow-visible pt-1">
+          <div className="block lg:hidden order-1 w-full overflow-visible">
             <HeroMemoriesTapeSlide />
           </div>
 

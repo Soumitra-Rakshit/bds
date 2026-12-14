@@ -83,9 +83,9 @@ function HeroMemoriesTapeSlide({
   const [baseOffsetIdx, setBaseOffsetIdx] = useState(0);
   const [dims, setDims] = useState({
     vw: 390,
-    cardW: 226,
-    cardH: 267,
-    stageH: 395,
+    cardW: 256,
+    cardH: 302,
+    stageH: 441,
     isMobileOrTablet: true,
   });
   const [dimsReady, setDimsReady] = useState(false);
@@ -120,6 +120,8 @@ function HeroMemoriesTapeSlide({
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIndexRef = useRef(0);
   const baseIdxRef = useRef(0);
+  const smokyTouchRef = useRef({ x: 0.5, y: 0.5, active: 0, vx: 0, vy: 0 });
+  const smokyTargetRef = useRef({ x: 0.5, y: 0.5, active: 0, vx: 0, vy: 0 });
 
   const handleWebglFallback = useCallback(() => {
     setUseDomFallback(true);
@@ -143,14 +145,14 @@ function HeroMemoriesTapeSlide({
       const vw = window.innerWidth;
       const isMobileOrTablet = vw < 1024;
       if (vw < 640) {
-        const cardW = Math.min(238, Math.max(190, Math.round(vw * 0.58)));
-        const cardH = Math.min(278, Math.max(222, Math.round(cardW * 1.18)));
-        const stageH = Math.round(cardH * 1.48);
+        const cardW = Math.min(272, Math.max(216, Math.round(vw * 0.66)));
+        const cardH = Math.min(318, Math.max(252, Math.round(cardW * 1.18)));
+        const stageH = Math.round(cardH * 1.46);
         setDims({ vw, cardW, cardH, stageH, isMobileOrTablet });
       } else {
-        const cardW = Math.min(290, Math.max(240, Math.round(vw * 0.36)));
-        const cardH = Math.min(340, Math.max(280, Math.round(cardW * 1.18)));
-        const stageH = Math.round(cardH * 1.48);
+        const cardW = Math.min(334, Math.max(276, Math.round(vw * 0.42)));
+        const cardH = Math.min(392, Math.max(324, Math.round(cardW * 1.18)));
+        const stageH = Math.round(cardH * 1.46);
         setDims({ vw, cardW, cardH, stageH, isMobileOrTablet });
       }
       setDimsReady(true);
@@ -334,6 +336,17 @@ function HeroMemoriesTapeSlide({
         orbitYRef.current += (targetOrbitYRef.current - orbitYRef.current) * orbitRate;
       }
 
+      const st = smokyTouchRef.current;
+      const stTgt = smokyTargetRef.current;
+      const stRate = stTgt.active > 0.5 ? 1 - Math.pow(0.74, dt * 60) : 1 - Math.pow(0.925, dt * 60);
+      st.x += (stTgt.x - st.x) * stRate;
+      st.y += (stTgt.y - st.y) * stRate;
+      st.active += (stTgt.active - st.active) * stRate;
+      st.vx += (stTgt.vx - st.vx) * 0.25;
+      st.vy += (stTgt.vy - st.vy) * 0.25;
+      stTgt.vx *= 0.85;
+      stTgt.vy *= 0.85;
+
       if (useDomFallback && orbitRef.current) {
         orbitRef.current.style.transform = `rotateY(${(
           orbitXRef.current * 3.5
@@ -474,8 +487,24 @@ function HeroMemoriesTapeSlide({
     return () => stageEl.removeEventListener("wheel", onWheel);
   }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw]);
 
+  const updateSmokyFromPointer = (clientX: number, clientY: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 1 || rect.height <= 1) return;
+    const u = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const v = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
+    const prev = smokyTargetRef.current;
+    smokyTargetRef.current = {
+      x: u,
+      y: v,
+      active: 1,
+      vx: Math.max(-0.5, Math.min(0.5, (u - prev.x) * 8)),
+      vy: Math.max(-0.5, Math.min(0.5, (v - prev.y) * 8)),
+    };
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || count <= 1) return;
+    updateSmokyFromPointer(e.clientX, e.clientY);
     introRollingRef.current = false;
     isDraggingRef.current = true;
     dragStartXRef.current = e.clientX;
@@ -487,6 +516,7 @@ function HeroMemoriesTapeSlide({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    updateSmokyFromPointer(e.clientX, e.clientY);
     if (stageRef.current && e.pointerType !== "touch") {
       const rect = stageRef.current.getBoundingClientRect();
       targetOrbitXRef.current = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -518,6 +548,7 @@ function HeroMemoriesTapeSlide({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    smokyTargetRef.current.active = 0;
     if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
     if (dragMovedRef.current) {
@@ -560,23 +591,37 @@ function HeroMemoriesTapeSlide({
       onPointerLeave={() => {
         targetOrbitXRef.current = 0;
         targetOrbitYRef.current = 0;
+        smokyTargetRef.current.active = 0;
       }}
       style={{
         height: `${dims.stageH}px`,
+        marginTop: `${-Math.round((dims.stageH - dims.cardH) * 0.44)}px`,
+        marginBottom: `${-Math.round((dims.stageH - dims.cardH) * 0.48)}px`,
         touchAction: "pan-y",
         perspective: useDomFallback ? "780px" : undefined,
         perspectiveOrigin: useDomFallback ? "50% 50%" : undefined,
       }}
-      className={`relative left-1/2 -translate-x-1/2 w-screen -mt-12 -mb-10 sm:-mt-16 sm:-mb-12 overflow-x-clip overflow-y-visible flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${className}`}
+      className={`relative left-1/2 -translate-x-1/2 w-screen overflow-x-clip overflow-y-visible flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${className}`}
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >
       {/* Wide, Subtle Background Color Wash (fills ambient backdrop gently) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-8 -inset-y-12 transition-all duration-700 z-0 blur-[72px]"
+        className="pointer-events-none absolute -inset-x-10 -inset-y-12 transition-all duration-700 z-0 blur-[78px]"
         style={{
-          background: `radial-gradient(ellipse 68% 60% at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.20) 0%, rgba(${ar}, ${ag}, ${ab}, 0.08) 44%, transparent 74%)`,
+          background: `radial-gradient(ellipse 68% 60% at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.22) 0%, rgba(${ar}, ${ag}, ${ab}, 0.09) 44%, transparent 74%)`,
+        }}
+      />
+
+      {/* Spread-out Photo-Tinted Corner Glow Shadow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[36px] blur-[42px] saturate-[180%] opacity-55 dark:opacity-75 transition-all duration-700 z-0"
+        style={{
+          width: `${Math.round(dims.cardW * 1.18)}px`,
+          height: `${Math.round(dims.cardH * 1.18)}px`,
+          background: `radial-gradient(circle at 14% 14%, rgba(${ar}, ${ag}, ${ab}, 0.44) 0%, transparent 52%), radial-gradient(circle at 86% 14%, rgba(${ar}, ${ag}, ${ab}, 0.38) 0%, transparent 52%), radial-gradient(circle at 14% 86%, rgba(${ar}, ${ag}, ${ab}, 0.38) 0%, transparent 52%), radial-gradient(circle at 86% 86%, rgba(${ar}, ${ag}, ${ab}, 0.44) 0%, transparent 52%)`,
         }}
       />
 
@@ -596,6 +641,7 @@ function HeroMemoriesTapeSlide({
             filterBlur={0}
             sideCurveMode="shrink"
             preserveAspect={true}
+            smokyTouchRef={smokyTouchRef}
             onFallbackNeeded={handleWebglFallback}
             onReady={handleCanvasReady}
           />
