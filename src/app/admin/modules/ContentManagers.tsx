@@ -1128,7 +1128,9 @@ export function EventsManager({
                 }
               : {}),
             ...(d.totalSlots ? { totalSlots: d.totalSlots, isSlotsTba: false } : {}),
-            ...(d.preRegUrl ? { preRegUrl: d.preRegUrl, isPreRegTba: false } : {}),
+            ...(d.preRegUrl && !(isBds && prev.form.activeFormId)
+              ? { preRegUrl: d.preRegUrl, isPreRegTba: false }
+              : {}),
             ...(d.facebookEventUrl
               ? { facebookEventUrl: d.facebookEventUrl, isFacebookUrlTba: false }
               : {}),
@@ -1143,12 +1145,12 @@ export function EventsManager({
       setFbAutoFillStatus("error");
       setFbAutoFillError("Could not reach auto-fill service — please fill in details manually.");
     }
-  }, [fbAutoFillStatus, notify]);
+  }, [fbAutoFillStatus, isBds, notify]);
 
   const activeFbUrl = editor?.form.facebookEventUrl || "";
   const activeFbTba = editor?.form.isFacebookUrlTba ?? false;
   useEffect(() => {
-    if (isBds || !editor || activeFbTba) return;
+    if (!editor || activeFbTba) return;
     const candidate = activeFbUrl.trim();
     if (!candidate) return;
     const looksLikeFbEvent =
@@ -1160,7 +1162,7 @@ export function EventsManager({
       void handleFbAutoFill(candidate);
     }, 500);
     return () => clearTimeout(timer);
-  }, [isBds, editor, activeFbUrl, activeFbTba, handleFbAutoFill]);
+  }, [editor, activeFbUrl, activeFbTba, handleFbAutoFill]);
 
   const pending = !isBds ? (items as CircuitTournamentItem[]).filter((c) => c.status === "Pending Review") : [];
   const trashEntityType = isBds ? "tournament" : "circuit";
@@ -1304,8 +1306,7 @@ export function EventsManager({
 
         <div className="wp-editor">
           <div className="wp-editor-main">
-            {!isBds && (
-              <Box title="Facebook Event Link (Auto-Fill)">
+            <Box title="Facebook Event Link (Auto-Fill)">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="url"
@@ -1360,9 +1361,8 @@ export function EventsManager({
                   <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">{fbAutoFillError}</p>
                 )}
               </Box>
-            )}
 
-            <input className="wp-title-input" placeholder={`${isBds ? "Tournament" : "Tournament Title"}`} value={f.title} onChange={(e) => set({ title: e.target.value })} autoFocus />
+            <input className="wp-title-input" placeholder="Tournament Title" value={f.title} onChange={(e) => set({ title: e.target.value })} autoFocus />
 
             <Box title="About">
               <textarea rows={5} placeholder="Short description shown on the event card" value={f.description} onChange={(e) => set({ description: e.target.value })} />
@@ -1487,12 +1487,6 @@ export function EventsManager({
                     <span>Not announced yet</span>
                   </label>
                 </Field>
-                {isBds && (
-                  <Field label="Facebook event">
-                    <input disabled={f.isFacebookUrlTba} value={f.facebookEventUrl} onChange={(e) => set({ facebookEventUrl: e.target.value })} placeholder="https://facebook.com/events/…" />
-                    <label className="wp-check"><input type="checkbox" checked={f.isFacebookUrlTba} onChange={(e) => set({ isFacebookUrlTba: e.target.checked })} /><span>Not announced yet</span></label>
-                  </Field>
-                )}
               </div>
             </Box>
 
