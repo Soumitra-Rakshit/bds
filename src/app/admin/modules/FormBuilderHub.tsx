@@ -7,11 +7,11 @@ import {
   Eye,
   Copy,
   Trash2,
-  Edit3,
+  Pencil,
   CheckCircle2,
   FileText,
   Globe,
-  FileEdit,
+  FilePenLine,
   Link2,
   SlidersHorizontal,
 } from "lucide-react";
@@ -324,7 +324,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                 setEditingId(null);
               }}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Back to Forms</span>
             </button>
 
@@ -357,7 +357,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                 className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 inline-flex items-center gap-1"
                 title={`Live on: ${connectedTo.join(", ")}`}
               >
-                <Link2 className="w-3 h-3" />
+                <Link2 className="w-3 h-3" strokeWidth={1.6} />
                 Live on {connectedTo.length} {connectedTo.length === 1 ? "event" : "events"}
               </span>
             )}
@@ -375,7 +375,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                   .catch(() => {});
               }}
             >
-              <Link2 className="w-3.5 h-3.5" />
+              <Link2 className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Copy Link</span>
             </button>
 
@@ -384,7 +384,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="wp-btn justify-center"
               onClick={() => setPreviewDoc(editingForm)}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Preview</span>
             </button>
 
@@ -437,12 +437,12 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             >
               {isPublished ? (
                 <>
-                  <FileEdit className="w-3.5 h-3.5" />
+                  <FilePenLine className="w-3.5 h-3.5" strokeWidth={1.6} />
                   <span>Move to Draft</span>
                 </>
               ) : (
                 <>
-                  <Globe className="w-3.5 h-3.5" />
+                  <Globe className="w-3.5 h-3.5" strokeWidth={1.6} />
                   <span>Publish Form</span>
                 </>
               )}
@@ -498,7 +498,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="wp-btn"
               onClick={() => setPreviewDoc(editingForm)}
             >
-              <Eye className="w-3.5 h-3.5" />
+              <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Preview</span>
             </button>
             <button
@@ -549,12 +549,12 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             >
               {isPublished ? (
                 <>
-                  <FileEdit className="w-3.5 h-3.5" />
+                  <FilePenLine className="w-3.5 h-3.5" strokeWidth={1.6} />
                   <span>Move to Draft</span>
                 </>
               ) : (
                 <>
-                  <Globe className="w-3.5 h-3.5" />
+                  <Globe className="w-3.5 h-3.5" strokeWidth={1.6} />
                   <span>Publish Form</span>
                 </>
               )}
@@ -603,7 +603,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             onClick={() => handleCreateFromTemplate(TEMPLATE_CARDS[0])}
             className="wp-btn wp-btn-shader lg:hidden"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
             <span>Blank Form</span>
           </button>
         </div>
@@ -745,7 +745,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                           });
                         }}
                       >
-                        <Eye className="w-3 h-3" />
+                        <Eye className="w-3 h-3" strokeWidth={1.6} />
                         <span>Preview</span>
                       </button>
                     </div>
@@ -780,7 +780,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               >
                 {tpl.isBlank ? (
                   <div className="m-auto w-10 h-10 rounded-full bg-[var(--wp-blue)]/10 text-[var(--wp-blue)] flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Plus className="w-5 h-5" />
+                    <Plus className="w-5 h-5" strokeWidth={1.6} />
                   </div>
                 ) : (
                   <div className="h-full w-full rounded-lg border border-[var(--wp-line)] bg-[var(--wp-card)] p-2 flex flex-col justify-between overflow-hidden shadow-2xs">
@@ -886,7 +886,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                 ariaLabel="Filter by form type"
                 value={kindFilter}
                 onChange={(v) => setKindFilter(v as EventFormPhase | "all")}
-                icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                icon={<SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.6} />}
                 options={[
                   { value: "all", label: "All Types" },
                   { value: "pre_registration", label: "Pre-Registration" },
@@ -913,7 +913,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           <TrashSection entityType="tournamentForm" notify={notify} />
         ) : filteredForms.length === 0 ? (
           <div className="p-10 text-center rounded-2xl border border-dashed border-[var(--wp-line)] bg-[var(--wp-card)] space-y-2">
-            <FileText className="w-8 h-8 mx-auto text-[var(--wp-muted)] opacity-60" />
+            <FileText className="w-8 h-8 mx-auto text-[var(--wp-muted)] opacity-60" strokeWidth={1.4} />
             <p className="text-sm font-semibold text-[var(--wp-text)]">
               No forms found
             </p>
@@ -987,7 +987,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
 
                       {connectedTo.length > 0 && (
                         <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 truncate">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
                           <span className="truncate">
                             Connected: {connectedTo.join(", ")}
                           </span>
@@ -1005,7 +1005,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         onClick={() => setEditingId(doc.id)}
                         title="Edit form"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.6} />
                         <span>Edit</span>
                       </button>
                       <button
@@ -1014,7 +1014,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         onClick={() => setPreviewDoc(doc)}
                         title="Preview form"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
                       <button
                         type="button"
@@ -1028,7 +1028,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         }}
                         title="Copy form link"
                       >
-                        <Link2 className="w-3.5 h-3.5" />
+                        <Link2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
                       <button
                         type="button"
@@ -1039,7 +1039,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         }}
                         title="Duplicate form"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
 
@@ -1077,7 +1077,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
                         title="Move to Trash"
                         style={{ color: "var(--wp-red, #B42318)" }}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
                   </div>

@@ -7,7 +7,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  FileSpreadsheet,
+  Table,
   Plus,
   RefreshCw,
   Send,
@@ -588,7 +588,7 @@ export function GoogleSheetsSyncPanel({
     <div className="wpa-subview-enter space-y-4">
       {error && (
         <div className="wp-notice is-error" role="alert">
-          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
           <span>{error}</span>
         </div>
       )}
@@ -601,7 +601,7 @@ export function GoogleSheetsSyncPanel({
           onChange={setSelectedTarget}
           views={[
             { id: "default", label: "Default Sheet" },
-            ...config.tournamentRoutes.map((r) => ({ id: r.id, label: r.tournamentTitle })),
+            ...config.tournamentRoutes.map((r) => ({ id: r.id, label: r.tournamentTitle, icon: Table })),
           ]}
         />
         <div className="flex items-center gap-1.5">
@@ -621,7 +621,7 @@ export function GoogleSheetsSyncPanel({
             onClick={handleAddRoute}
             disabled={!newRouteTitle.trim() || saving}
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
             <span>Add</span>
           </button>
         </div>
@@ -630,7 +630,7 @@ export function GoogleSheetsSyncPanel({
       <form onSubmit={handleSave} className="wp-box">
         <div className="wp-box-head flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <FileSpreadsheet className="w-4 h-4 text-[var(--wp-text)] shrink-0" strokeWidth={1.75} />
+            <Table className="w-4 h-4 text-[var(--wp-text)] shrink-0" strokeWidth={1.6} />
             <span className="truncate">
               {activeRoute
                 ? `${activeRoute.tournamentTitle} — Google Sheet`
@@ -648,7 +648,7 @@ export function GoogleSheetsSyncPanel({
                 onClick={() => handleDeleteRoute(activeRoute)}
                 title="Remove this event route"
               >
-                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
               </button>
             )}
             <button
@@ -709,7 +709,7 @@ export function GoogleSheetsSyncPanel({
                     className="wp-btn"
                     title="Open Google Sheet"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </a>
                 )}
               </div>
@@ -810,7 +810,7 @@ export function GoogleSheetsSyncPanel({
               onClick={handleTest}
               disabled={testing || loading || !activeFields.webhookUrl.trim()}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              <RefreshCw className={`w-3.5 h-3.5 ${testing ? "animate-spin" : ""}`} strokeWidth={1.6} />
               <span>{testing ? "Testing…" : "Test & Format Sheet"}</span>
             </button>
             <button
@@ -819,7 +819,7 @@ export function GoogleSheetsSyncPanel({
               onClick={handleSyncAll}
               disabled={syncingAll || loading || !activeFields.webhookUrl.trim()}
             >
-              <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Send className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>{syncingAll ? "Syncing…" : `Sync Existing (${activeRegCount})`}</span>
             </button>
           </div>

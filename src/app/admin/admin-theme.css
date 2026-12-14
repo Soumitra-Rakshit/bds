@@ -1516,8 +1516,8 @@ html.dark .wpa-side-glider {
   white-space: nowrap;
 }
 .wpa-nav-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   color: var(--wp-muted);
   transition: color 140ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -2610,8 +2610,8 @@ html.dark .wpa .wp-views.is-pill > li.wpa-views-glider {
   padding: 6px 13px;
 }
 .wpa .wp-views-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 .wpa .wp-views-text {

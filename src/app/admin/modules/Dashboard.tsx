@@ -146,11 +146,11 @@ export function DashboardHome({ go, canAccess }: { go: Go; canAccess: (m: never)
             onClick={() => setScreenOpen((v) => !v)}
             aria-expanded={screenOpen}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.6} />
             <span>Screen Options</span>
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform duration-200 ${screenOpen ? "rotate-180" : ""}`}
-              strokeWidth={1.8}
+              strokeWidth={1.6}
             />
           </button>
         </div>
@@ -216,7 +216,7 @@ export function DashboardHome({ go, canAccess }: { go: Go; canAccess: (m: never)
           <Widget title="Needs attention" delay={80}>
             {attention.length === 0 ? (
               <p className="wp-allclear">
-                <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.6} />
                 <span>All caught up — nothing is waiting for review.</span>
               </p>
             ) : (
@@ -228,7 +228,7 @@ export function DashboardHome({ go, canAccess }: { go: Go; canAccess: (m: never)
                         <span className="wp-attn-count">{a.n}</span>
                         <span>{a.text}</span>
                       </span>
-                      <ChevronRight className="w-4 h-4 shrink-0 opacity-50" strokeWidth={1.75} />
+                      <ChevronRight className="w-4 h-4 shrink-0 opacity-50" strokeWidth={1.6} />
                     </button>
                   </li>
                 ))}
@@ -247,7 +247,7 @@ export function DashboardHome({ go, canAccess }: { go: Go; canAccess: (m: never)
                   className={idx === 0 ? "wp-btn wp-btn-primary" : "wp-btn wp-btn-shader"}
                   onClick={() => go(q.tab, true)}
                 >
-                  {q.tab === "resources" ? <FileUp className="w-3.5 h-3.5" strokeWidth={1.75} /> : <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                  {q.tab === "resources" ? <FileUp className="w-3.5 h-3.5" strokeWidth={1.6} /> : <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />}
                   <span>{q.label}</span>
                 </button>
               ))}

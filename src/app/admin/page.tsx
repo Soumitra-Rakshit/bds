@@ -68,84 +68,26 @@ import { RegistrationRecord, isSupabaseConfigured } from "@/lib/supabase";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 import { haptics } from "@/lib/haptics";
 import {
-  Lock,
-  LayoutGrid,
+  LayoutDashboard,
   Trophy,
-  FileText,
-  Users,
-  UsersRound,
-  Compass,
+  SquarePen,
+  Globe,
+  Megaphone,
   BookOpen,
-  FolderKanban,
-  Settings,
-  SlidersHorizontal,
-  Plus,
-  Trash2,
-  Edit3,
-  ExternalLink,
-  Search,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  Download,
-  Database,
-  ArrowLeft,
-  X,
-  FileUp,
-  RotateCcw,
-  Shield,
-  Eye,
-  EyeOff,
-  Check,
-  Building,
+  Users,
+  User,
+  ClipboardCheck,
   Mail,
-  Phone,
-  Tag,
-  Paperclip,
-  UserCheck,
-  UserPlus,
-  Sliders,
-  Image as ImageIcon,
-  KeyRound,
-  CheckSquare,
-  Square,
-  HelpCircle,
+  UserCog,
+  History,
+  Workflow,
+  Trash2,
+  Pencil,
+  Download,
+  X,
   LogOut,
-  ChevronRight,
-  ShieldAlert,
-  ShieldCheck,
   AlertTriangle,
   RefreshCw,
-  Send,
-  AlertCircle,
-  Server,
-  Activity,
-  MapPin,
-  Globe,
-  Globe2,
-  Newspaper,
-  Radio,
-  Inbox,
-  ClipboardList,
-  MessageSquare,
-  MessageSquareMore,
-  Calendar,
-  Filter,
-  TrendingUp,
-  Smartphone,
-  Monitor,
-  Tablet,
-  CornerDownLeft,
-  Menu,
-  ChevronDown,
-  Layers,
-  Cloud,
-  HardDrive,
-  Zap,
-  Sparkles,
-  Key,
-  Cpu,
-  History,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -1875,38 +1817,38 @@ export default function AdminPage() {
 
   const navGroups: {
     label: string;
-    items: { id: CMSTab; label: string; icon: React.ComponentType<{ className?: string }>; show: boolean; badge?: number; alert?: boolean }[];
+    items: { id: CMSTab; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; show: boolean; badge?: number; alert?: boolean }[];
   }[] = [
     {
       label: "",
       items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutGrid, show: canAccess("dashboard") },
+        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, show: canAccess("dashboard") },
       ],
     },
     {
       label: "Content",
       items: [
         { id: "tournaments", label: "BDS Tournaments", icon: Trophy, show: canAccess("tournaments"), badge: cms.tournaments.length },
-        { id: "forms", label: "Form Builder", icon: Sliders, show: canAccess("forms") || canAccess("tournaments"), badge: cms.tournamentForms.length },
-        { id: "circuit", label: "External Tournaments", icon: Globe2, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
-        { id: "notices", label: "Notices & Circulars", icon: Newspaper, show: canAccess("notices"), badge: cms.notices.length },
-        { id: "resources", label: "Resources", icon: FolderKanban, show: canAccess("resources") },
-        { id: "leadership", label: "Leadership Tenures", icon: UsersRound, show: canAccess("leadership") },
+        { id: "forms", label: "Form Builder", icon: SquarePen, show: canAccess("forms") || canAccess("tournaments"), badge: cms.tournamentForms.length },
+        { id: "circuit", label: "External Tournaments", icon: Globe, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
+        { id: "notices", label: "Notices & Circulars", icon: Megaphone, show: canAccess("notices"), badge: cms.notices.length },
+        { id: "resources", label: "Resources", icon: BookOpen, show: canAccess("resources") },
+        { id: "leadership", label: "Leadership Tenures", icon: Users, show: canAccess("leadership") },
       ],
     },
     {
       label: "Submissions",
       items: [
-        { id: "registrations", label: "Pre-Registrations", icon: ClipboardList, show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
-        { id: "inquiries", label: "Public Inquiries", icon: MessageSquareMore, show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
+        { id: "registrations", label: "Pre-Registrations", icon: ClipboardCheck, show: canAccess("registrations"), badge: pendingRegistrationsCount, alert: true },
+        { id: "inquiries", label: "Public Inquiries", icon: Mail, show: canAccess("inquiries"), badge: unreadInquiriesCount, alert: true },
       ],
     },
     {
       label: "Administration",
       items: [
-        { id: "users", label: "Users", icon: ShieldCheck, show: isSuperAdmin },
+        { id: "users", label: "Users", icon: UserCog, show: isSuperAdmin },
         { id: "audit", label: "Change History", icon: History, show: isSuperAdmin },
-        { id: "agents", label: "Automation", icon: Cpu, show: canAccess("settings") },
+        { id: "agents", label: "Automation", icon: Workflow, show: canAccess("settings") },
         { id: "trash", label: "Trash", icon: Trash2, show: true, badge: cms.trash.length },
       ],
     },
@@ -1971,7 +1913,7 @@ export default function AdminPage() {
                   className={`wpa-nav ${activeTab === item.id ? "is-active" : ""} ${isDragTarget ? "is-drag-target" : ""}`}
                 >
                   <span className="wpa-nav-main">
-                    <Icon className="wpa-nav-icon" />
+                    <Icon className="wpa-nav-icon" strokeWidth={1.5} />
                     <span className="wpa-nav-label">{item.label}</span>
                   </span>
                   {collapsed && item.alert && (item.badge || 0) > 0 && (
@@ -2048,9 +1990,9 @@ export default function AdminPage() {
           aria-expanded={isMobileMenuOpen}
         >
           {isMobileMenuOpen ? (
-            <PanelLeftClose className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+            <PanelLeftClose className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
           ) : (
-            <PanelLeftOpen className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+            <PanelLeftOpen className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
           )}
         </button>
 
@@ -2063,7 +2005,7 @@ export default function AdminPage() {
           aria-label="Log Out"
           title="Log Out"
         >
-          <LogOut className="w-4 h-4 relative z-[2]" strokeWidth={1.9} />
+          <LogOut className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
         </button>
       </div>
 
@@ -2083,7 +2025,7 @@ export default function AdminPage() {
           />
           <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
             <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-rose-500/15 flex items-center justify-center">
-              <LogOut className="w-5 h-5 text-rose-500" />
+              <LogOut className="w-5 h-5 text-rose-500" strokeWidth={1.6} />
             </div>
             <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
               Sign out of Executive CMS?
@@ -2107,7 +2049,7 @@ export default function AdminPage() {
                 }}
                 className="wp-btn min-w-[90px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-700"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} />
                 <span>Log Out</span>
               </button>
             </div>
@@ -2140,17 +2082,17 @@ export default function AdminPage() {
               aria-label="Fold sidebar"
               title="Fold sidebar"
             >
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelLeftClose className="w-4 h-4" strokeWidth={1.6} />
             </button>
           </div>
           {renderNav(true)}
           <div className="wpa-drawer-actions">
             <button type="button" onClick={() => { setIsMobileMenuOpen(false); openProfile(); }}>
-              <Users className="w-3.5 h-3.5" />
+              <User className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Profile</span>
             </button>
             <button type="button" onClick={() => { setIsMobileMenuOpen(false); setIsLogoutDialogOpen(true); }}>
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Log Out</span>
             </button>
           </div>
@@ -2169,9 +2111,9 @@ export default function AdminPage() {
               title={isSidebarCollapsed ? "Expand sidebar" : "Shrink sidebar"}
             >
               {isSidebarCollapsed ? (
-                <PanelLeftOpen className="w-4 h-4" strokeWidth={1.85} />
+                <PanelLeftOpen className="w-4 h-4" strokeWidth={1.6} />
               ) : (
-                <PanelLeftClose className="w-4 h-4" strokeWidth={1.85} />
+                <PanelLeftClose className="w-4 h-4" strokeWidth={1.6} />
               )}
             </button>
           </div>
@@ -2187,7 +2129,7 @@ export default function AdminPage() {
               className="mb-4 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-200"
             >
               <div className="flex items-center gap-2 font-semibold">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
                 <span>
                   {cms.syncState === "unauthorized"
                     ? "Session expired — your recent changes have NOT been saved to the database yet. Sign in again to save them automatically."
@@ -2360,7 +2302,7 @@ export default function AdminPage() {
                               className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition"
                               title="Edit Permissions & Password"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Pencil className="w-3.5 h-3.5" strokeWidth={1.6} />
                             </button>
                             {cms.users.length > 1 && (
                               <button
@@ -2788,7 +2730,7 @@ export default function AdminPage() {
                     onClick={exportCSV}
                     className="wp-btn wp-btn-shader !h-9 !px-3.5 text-xs"
                   >
-                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.6} />
                     <span>Export CSV</span>
                   </button>
                 </div>
@@ -3123,7 +3065,7 @@ export default function AdminPage() {
                     current={inquiryView}
                     onChange={(v) => setInquiryView(v as "active" | "trash")}
                     views={[
-                      { id: "active", label: "Active", count: cms.inquiries.length },
+                      { id: "active", label: "Active", count: cms.inquiries.length, icon: Mail },
                       { id: "trash", label: "Trash", count: cms.trash.filter((t) => t.entityType === "inquiry").length },
                     ]}
                   />

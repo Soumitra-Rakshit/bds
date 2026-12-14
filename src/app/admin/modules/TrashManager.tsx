@@ -170,7 +170,7 @@ export function TrashSection({
           <label
             className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--wp-muted)] whitespace-nowrap"
           >
-            <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
             <span className="hidden sm:inline">Auto-delete after:</span>
             <span className="sm:hidden">Auto-delete:</span>
             <AdminSelect
@@ -208,7 +208,7 @@ export function TrashSection({
           />
           {items.length > 0 && (
             <button type="button" className="wp-btn wp-danger" onClick={handleEmpty}>
-              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>{entityType ? "Empty Trash" : "Empty All Trash"}</span>
             </button>
           )}
@@ -244,7 +244,7 @@ export function TrashSection({
                         }
                       }}
                     >
-                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.6} />
                       <span>Restore ({selectedVisible.length})</span>
                     </button>
                     <button
@@ -262,7 +262,7 @@ export function TrashSection({
                         }
                       }}
                     >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                       <span>Delete Forever ({selectedVisible.length})</span>
                     </button>
                   </>
@@ -347,7 +347,7 @@ export function TrashSection({
                               }
                             }}
                           >
-                            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.6} />
                             <span>Restore</span>
                           </button>
                           <button
@@ -366,7 +366,7 @@ export function TrashSection({
                               }
                             }}
                           >
-                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                             <span>Delete Forever</span>
                           </button>
                         </div>
@@ -378,7 +378,7 @@ export function TrashSection({
                   <tr>
                     <td colSpan={showTypeBadge ? 6 : 5} className="wp-empty">
                       <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.6} />
                         <span>{q ? "No trashed items match your search." : "Trash is empty."}</span>
                       </div>
                     </td>

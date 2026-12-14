@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, ArrowUp, Check, CheckCircle2, ChevronDown, Clock, FileEdit, FileSpreadsheet, Layers, LayoutGrid, Lock, Moon, RotateCcw, Search, Sun, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Calendar, Check, CheckCircle2, ChevronDown, CircleCheck, CircleDashed, Clock, FilePenLine, FileText, Globe, Inbox, List, Lock, Moon, RotateCcw, Search, Shield, Sun, Table, Trash2, Users, X } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect =
@@ -81,9 +81,9 @@ export function AdminThemeToggle({
     >
       <span className="wpa-theme-icon-wrap relative z-[2]" aria-hidden="true">
         {isDark ? (
-          <Sun className="w-3.5 h-3.5 text-amber-300" strokeWidth={2} />
+          <Sun className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.6} />
         ) : (
-          <Moon className="w-3.5 h-3.5" strokeWidth={1.9} />
+          <Moon className="w-3.5 h-3.5" strokeWidth={1.6} />
         )}
       </span>
       {!compact && <span className="hidden xl:inline relative z-[2]">{isDark ? "Light" : "Dark"}</span>}
@@ -520,15 +520,21 @@ export function AdminMainScroller({
 function getViewIcon(id: string, label: string) {
   const key = `${id} ${label}`.toLowerCase();
   if (key.includes("trash")) return Trash2;
-  if (key.includes("sheet") || id === "default") return FileSpreadsheet;
-  if (key.includes("draft")) return FileEdit;
+  if (key.includes("sheet") || id === "default") return Table;
+  if (key.includes("security") || key.includes("firewall")) return Shield;
+  if (key.includes("account") || key.includes("user")) return Users;
+  if (key.includes("draft")) return FilePenLine;
+  if (key.includes("not launched") || key.includes("unlaunched")) return CircleDashed;
   if (key.includes("schedul") || key.includes("pending")) return Clock;
   if (key.includes("closed") || key.includes("archiv")) return Lock;
-  if (key.includes("open") || key.includes("publish") || key.includes("approv") || key.includes("verif")) {
-    return CheckCircle2;
+  if (key.includes("publish")) return Globe;
+  if (key.includes("open") || key.includes("approv") || key.includes("verif")) {
+    return CircleCheck;
   }
-  if (id === "all" || id === "active") return LayoutGrid;
-  return Layers;
+  if (id === "active") return Inbox;
+  if (id === "all") return List;
+  if (/^\d{4}/.test(id.trim()) || /^\d{4}/.test(label.trim())) return Calendar;
+  return FileText;
 }
 
 export function AdminViewsBar({
@@ -537,7 +543,7 @@ export function AdminViewsBar({
   onChange,
   variant = "underline",
 }: {
-  views: { id: string; label: string; count?: number }[];
+  views: { id: string; label: string; count?: number; icon?: React.ComponentType<{ className?: string; strokeWidth?: number }> }[];
   current: string;
   onChange: (id: string) => void;
   variant?: "pill" | "underline";
@@ -756,7 +762,7 @@ export function AdminViewsBar({
       {views.map((v) => {
         const isCurrent = current === v.id;
         const isDragTarget = isDragging && previewId === v.id;
-        const Icon = getViewIcon(v.id, v.label);
+        const Icon = v.icon ?? getViewIcon(v.id, v.label);
         const accessibleLabel = v.count !== undefined ? `${v.label} (${v.count})` : v.label;
         return (
           <li key={v.id} role="presentation">
@@ -784,7 +790,7 @@ export function AdminViewsBar({
             >
               {variant === "pill" ? (
                 <>
-                  <Icon className="wp-views-icon" strokeWidth={1.85} aria-hidden="true" />
+                  <Icon className="wp-views-icon" strokeWidth={1.55} aria-hidden="true" />
                   <span className="wp-views-text">
                     <span>{v.label}</span>
                     {v.count !== undefined && (

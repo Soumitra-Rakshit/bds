@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RefreshCw, History, ChevronRight, RotateCcw } from "lucide-react";
+import { AlertCircle, RefreshCw, History, ChevronRight, RotateCcw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
 import { secureFetch } from "@/lib/securityClient";
@@ -174,7 +174,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             onClick={() => loadHistory(true)}
             disabled={loading}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "wpa-spin" : ""}`} strokeWidth={1.8} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "wpa-spin" : ""}`} strokeWidth={1.6} />
             <span>Refresh</span>
           </button>
         </div>
@@ -182,7 +182,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
 
       {error && (
         <div className="wp-notice is-error" role="alert">
-          <History className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
           <span>{error}</span>
         </div>
       )}
@@ -400,7 +400,7 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
             <tr>
               <td colSpan={6} className="wp-empty">
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                  <History className="w-4 h-4" strokeWidth={1.75} />
+                  <History className="w-4 h-4" strokeWidth={1.6} />
                   <span>
                     {q || actorFilter !== "all" || moduleFilter !== "all"
                       ? "No records match your filters."

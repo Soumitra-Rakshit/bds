@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, CheckCircle2, RefreshCw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
@@ -1186,9 +1186,9 @@ export function EventsManager({
                       onClick={() => void handleFbAutoFill(f.facebookEventUrl)}
                     >
                       {fbAutoFillStatus === "loading" ? (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.6} />
                       ) : (
-                        <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <ArrowDownToLine className="w-3.5 h-3.5" strokeWidth={1.6} />
                       )}
                       <span>{fbAutoFillStatus === "loading" ? "Fetching…" : "Auto-Fill"}</span>
                     </button>
@@ -1210,7 +1210,7 @@ export function EventsManager({
                   </label>
                   {fbAutoFillStatus === "success" && (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                       <span>Details fetched from Facebook</span>
                     </span>
                   )}
@@ -1554,7 +1554,7 @@ export function EventsManager({
                   </Field>
                   {isPending && (
                     <div className="wp-notice is-info" style={{ marginTop: "8px", padding: "8px", fontSize: "12px" }}>
-                      <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
                       <span><strong>Awaiting Approval</strong>: This submission is hidden from the public directory until approved.</span>
                     </div>
                   )}

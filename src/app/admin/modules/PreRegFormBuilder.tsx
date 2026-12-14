@@ -365,7 +365,7 @@ export default function PreRegFormBuilder({
 
               <div className="flex items-center gap-2">
                 <label className="wp-btn" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <ImageIcon className="w-3.5 h-3.5" />
+                  <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                   <span>{uploadingId === "header" ? "Uploading..." : value.headerImageUrl ? "Change Header Photo" : "Add Header Photo"}</span>
                   <input
                     type="file"
@@ -557,7 +557,7 @@ export default function PreRegFormBuilder({
                       title="Attach photo to question"
                       style={{ cursor: "pointer", padding: "5px 10px", display: "inline-flex", alignItems: "center", gap: "4px" }}
                     >
-                      <ImageIcon className="w-3.5 h-3.5" />
+                      <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       <span>{uploadingId === field.id ? "..." : "Photo"}</span>
                       <input
                         type="file"
@@ -577,7 +577,7 @@ export default function PreRegFormBuilder({
               {isImageBlock && (
                 <div className="pl-0 sm:pl-6 flex flex-col gap-2">
                   <label className="wp-btn" style={{ alignSelf: "flex-start", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                    <ImageIcon className="w-3.5 h-3.5" />
+                    <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                     <span>{uploadingId === field.id ? "Uploading..." : field.imageUrl ? "Change Image" : "Upload Image"}</span>
                     <input
                       type="file"
@@ -652,7 +652,7 @@ export default function PreRegFormBuilder({
                         }}
                         title="Remove option"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
                   ))}
@@ -671,7 +671,7 @@ export default function PreRegFormBuilder({
                       style={{ flex: "1 1 180px" }}
                     />
                     <button type="button" className="wp-btn" onClick={() => addOption(field)}>
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
                       <span>Add</span>
                     </button>
                     {(field.type === "radio" || field.type === "checkbox") && (
@@ -846,7 +846,7 @@ export default function PreRegFormBuilder({
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
                       <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--wp-text, #15171A)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                        <GitBranch className="w-3.5 h-3.5" />
+                        <GitBranch className="w-3.5 h-3.5" strokeWidth={1.6} />
                         <span>Show this when</span>
                       </span>
                       <AdminSelect
@@ -936,7 +936,7 @@ export default function PreRegFormBuilder({
                                 }}
                                 title="Remove condition"
                               >
-                                <X className="w-3.5 h-3.5" />
+                                <X className="w-3.5 h-3.5" strokeWidth={1.6} />
                               </button>
                             </div>
                           );
@@ -959,7 +959,7 @@ export default function PreRegFormBuilder({
                             })
                           }
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
                           <span>Add condition</span>
                         </button>
                       </>
@@ -1022,7 +1022,7 @@ export default function PreRegFormBuilder({
                       fontWeight: field.condition?.enabled ? 700 : undefined,
                     }}
                   >
-                    <GitBranch className="w-3.5 h-3.5" />
+                    <GitBranch className="w-3.5 h-3.5" strokeWidth={1.6} />
                     <span>
                       {field.condition?.enabled
                         ? `If (${field.condition.rules?.length || 0})`
@@ -1035,7 +1035,7 @@ export default function PreRegFormBuilder({
                     onClick={() => updateField(field.id, { enabled: !field.enabled })}
                     style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                   >
-                    {field.enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {field.enabled ? <Eye className="w-3.5 h-3.5" strokeWidth={1.6} /> : <EyeOff className="w-3.5 h-3.5" strokeWidth={1.6} />}
                     <span>{field.enabled ? "Visible" : "Hidden"}</span>
                   </button>
                 </div>
@@ -1050,7 +1050,7 @@ export default function PreRegFormBuilder({
                     }}
                     title="Insert question below"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </button>
                   <button
                     type="button"
@@ -1059,7 +1059,7 @@ export default function PreRegFormBuilder({
                     onClick={() => moveField(index, -1)}
                     title="Move up"
                   >
-                    <ChevronUp className="w-3.5 h-3.5" />
+                    <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </button>
                   <button
                     type="button"
@@ -1068,7 +1068,7 @@ export default function PreRegFormBuilder({
                     onClick={() => moveField(index, 1)}
                     title="Move down"
                   >
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </button>
                   <button
                     type="button"
@@ -1076,7 +1076,7 @@ export default function PreRegFormBuilder({
                     onClick={() => duplicateField(index)}
                     title="Duplicate"
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </button>
                   <button
                     type="button"
@@ -1085,7 +1085,7 @@ export default function PreRegFormBuilder({
                     onClick={() => deleteField(field.id)}
                     title="Delete"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                   </button>
                 </div>
               </div>
@@ -1097,23 +1097,23 @@ export default function PreRegFormBuilder({
       {/* Google-Forms-Style Bottom Add Toolbar */}
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 pt-1">
         <button type="button" className="wp-btn wp-btn-primary col-span-2 sm:w-auto justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("text")}>
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" strokeWidth={1.6} />
           <span>Add Question</span>
         </button>
         <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("file")}>
-          <FileUp className="w-3.5 h-3.5" />
+          <FileUp className="w-3.5 h-3.5" strokeWidth={1.6} />
           <span>Add File Upload</span>
         </button>
         <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("section")}>
-          <SplitSquareVertical className="w-3.5 h-3.5" />
+          <SplitSquareVertical className="w-3.5 h-3.5" strokeWidth={1.6} />
           <span>Add Section</span>
         </button>
         <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("title_block")}>
-          <Type className="w-3.5 h-3.5" />
+          <Type className="w-3.5 h-3.5" strokeWidth={1.6} />
           <span>Add Title &amp; Text</span>
         </button>
         <button type="button" className="wp-btn justify-center inline-flex items-center gap-1.5" onClick={() => addBlock("image_block")}>
-          <ImageIcon className="w-3.5 h-3.5" />
+          <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
           <span>Add Image</span>
         </button>
       </div>

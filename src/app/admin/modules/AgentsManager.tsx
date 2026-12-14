@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Play, Layers, AlertCircle, Save } from "lucide-react";
+import { RefreshCw, Play, CopyMinus, AlertCircle, Save } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { secureFetch } from "@/lib/securityClient";
 
@@ -259,14 +259,14 @@ export function AgentsManager({ notify }: { notify: Notify }) {
           onClick={loadConfig}
           disabled={loading}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.6} />
           <span>Refresh</span>
         </button>
       </div>
 
       {error && (
         <div className="wp-notice is-error" role="alert">
-          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
           <span>{error}</span>
         </div>
       )}
@@ -403,7 +403,7 @@ export function AgentsManager({ notify }: { notify: Notify }) {
 
           {syncStatus?.lastError && (
             <div className="wp-notice is-error">
-              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
               <span>Last scan error: {syncStatus.lastError}</span>
             </div>
           )}
@@ -417,7 +417,7 @@ export function AgentsManager({ notify }: { notify: Notify }) {
               onClick={handleScanNow}
               disabled={scanning || loading || !config.fbCalendarPostUrl.trim()}
             >
-              <Play className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Play className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>{scanning ? "Starting…" : "Scan Now"}</span>
             </button>
             <button
@@ -426,7 +426,7 @@ export function AgentsManager({ notify }: { notify: Notify }) {
               onClick={handleDeduplicate}
               disabled={deduping || loading}
             >
-              <Layers className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <CopyMinus className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>{deduping ? "Deduplicating…" : "Run Deduplicator"}</span>
             </button>
           </div>
@@ -436,9 +436,9 @@ export function AgentsManager({ notify }: { notify: Notify }) {
             disabled={saving || loading}
           >
             {saving ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.6} />
             ) : (
-              <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Save className="w-3.5 h-3.5" strokeWidth={1.6} />
             )}
             <span>{saving ? "Saving…" : "Save Settings"}</span>
           </button>
