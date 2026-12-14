@@ -142,6 +142,8 @@ export default function AdminPage() {
   // Password Reset / Email OTP State
   const [resetIdentifier, setResetIdentifier] = useState("");
   const [loginChallengeToken, setLoginChallengeToken] = useState("");
+  const [loginOtpEmail, setLoginOtpEmail] = useState("");
+  const [loginOtpIp, setLoginOtpIp] = useState("");
   const [inputResetCode, setInputResetCode] = useState("");
   const [newResetPassword, setNewResetPassword] = useState("");
   const [confirmResetPassword, setConfirmResetPassword] = useState("");
@@ -825,11 +827,11 @@ export default function AdminPage() {
 
       if (result.requiresOtp && result.challengeToken) {
         setLoginChallengeToken(result.challengeToken);
+        setLoginOtpEmail(result.maskedEmail || "");
+        setLoginOtpIp(result.detectedIp || "");
         setInputResetCode("");
         setResendCooldown(typeof result.cooldownSeconds === "number" ? result.cooldownSeconds : 45);
-        setAuthNotice(
-          result.message || "New IP detected. Enter the 6-digit verification code sent to your email."
-        );
+        setAuthNotice("");
         setAuthView("verify_login_otp");
       } else if (result.success) {
         setFailedAttempts(0);
@@ -947,6 +949,8 @@ export default function AdminPage() {
           localStorage.removeItem("bds_cms_remember_until");
         }
         setLoginChallengeToken("");
+        setLoginOtpEmail("");
+        setLoginOtpIp("");
         setInputResetCode("");
         setAuthError("");
         setAuthSuccess("New IP verified. Access granted to Executive CMS.");
@@ -973,7 +977,7 @@ export default function AdminPage() {
       const result = await cms.resendLoginOtp(loginChallengeToken);
       if (result.success) {
         setResendCooldown(typeof result.cooldownSeconds === "number" ? result.cooldownSeconds : 45);
-        setAuthNotice(result.message || "A fresh 6-digit verification code has been sent.");
+        setAuthNotice("New verification code sent.");
       } else {
         setAuthError(result.error || "Could not resend verification code.");
         setAuthShakeCount((c) => c + 1);
@@ -1713,6 +1717,8 @@ export default function AdminPage() {
       <AdminLoginVault
         authView={authView}
         setAuthView={setAuthView}
+        otpEmail={loginOtpEmail}
+        otpIp={loginOtpIp}
         usernameOrEmail={usernameOrEmail}
         setUsernameOrEmail={setUsernameOrEmail}
         loginPassword={loginPassword}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ArrowLeft, Eye, EyeOff, Plus, Shield, ShieldAlert, Trash2, UserCog, Users } from "lucide-react";
+import { ArrowLeft, CheckSquare, Eye, EyeOff, Loader2, Pencil, Plus, Shield, ShieldAlert, Trash2, UserCheck, UserCog, UserX, Users } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import {
   AdminRole,
@@ -61,6 +61,10 @@ export function UsersManager({ notify }: { notify: Notify }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<AdminUser | null>(null);
+  const [confirmBulkTrash, setConfirmBulkTrash] = useState(false);
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
 
   const trashCount = cms.trash.filter((t) => t.entityType === "user").length;
   const superCount = cms.users.filter((u) => u.role === "Super Admin").length;
@@ -229,15 +233,20 @@ export function UsersManager({ notify }: { notify: Notify }) {
       return;
     }
     const nextStatus: AdminUser["status"] = u.status === "Active" ? "Inactive" : "Active";
-    const res = await cms.updateUser(u.id, { status: nextStatus });
-    if (res.success) {
-      notify(`${u.name} marked ${nextStatus}.`);
-    } else {
-      notify(res.error || "Could not update status.");
+    setBusyUserId(u.id);
+    try {
+      const res = await cms.updateUser(u.id, { status: nextStatus });
+      if (res.success) {
+        notify(`${u.name} ${nextStatus === "Active" ? "activated" : "suspended"}.`);
+      } else {
+        notify(res.error || "Could not update status.");
+      }
+    } finally {
+      setBusyUserId(null);
     }
   };
 
-  const handleDeleteUser = async (u: AdminUser) => {
+  const executeDeleteUser = async (u: AdminUser) => {
     if (u.id === cms.currentUser.id) {
       notify("You cannot delete your own account.");
       return;
@@ -246,20 +255,25 @@ export function UsersManager({ notify }: { notify: Notify }) {
       notify("At least one administrator account must remain.");
       return;
     }
-    if (!confirm(`Move "${u.name}" to Trash?`)) return;
-    const res = await cms.deleteUser(u.id);
-    if (res.success) {
-      cms.addSecurityLog({
-        event: "USER_CREATED",
-        ipAddress: "server-verified",
-        targetUser: u.email,
-        status: "WARNING",
-        details: `Moved "${u.name}" to Trash`,
-      });
-      notify(`Moved "${u.name}" to Trash.`);
-      if (editor?.id === u.id) setEditor(null);
-    } else {
-      notify(res.error || "Could not delete user.");
+    setBusyUserId(u.id);
+    try {
+      const res = await cms.deleteUser(u.id);
+      if (res.success) {
+        cms.addSecurityLog({
+          event: "USER_CREATED",
+          ipAddress: "server-verified",
+          targetUser: u.email,
+          status: "WARNING",
+          details: `Moved "${u.name}" to Trash`,
+        });
+        notify(`Moved "${u.name}" to Trash.`);
+        if (editor?.id === u.id) setEditor(null);
+      } else {
+        notify(res.error || "Could not delete user.");
+      }
+    } finally {
+      setBusyUserId(null);
+      setConfirmDeleteUser(null);
     }
   };
 
@@ -590,7 +604,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
                       <button
                         type="button"
                         className="wp-link wp-danger"
-                        onClick={() => void handleDeleteUser(existingRecord)}
+                        onClick={() => setConfirmDeleteUser(existingRecord)}
                       >
                         Move to Trash
                       </button>
@@ -701,17 +715,36 @@ export function UsersManager({ notify }: { notify: Notify }) {
                 onChange={setSecQ}
               />
               {cms.securityLogs.length > 0 && (
-                <button
-                  type="button"
-                  className="wp-btn"
-                  onClick={() => {
-                    if (!confirm("Clear all recorded security log entries?")) return;
-                    cms.clearSecurityLogs();
-                    notify("Security log cleared.");
-                  }}
-                >
-                  Clear Log
-                </button>
+                confirmClearLogs ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className="wp-btn !bg-rose-600 !text-white !border-rose-700"
+                      onClick={() => {
+                        cms.clearSecurityLogs();
+                        setConfirmClearLogs(false);
+                        notify("Security log cleared.");
+                      }}
+                    >
+                      Confirm Clear
+                    </button>
+                    <button
+                      type="button"
+                      className="wp-btn"
+                      onClick={() => setConfirmClearLogs(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="wp-btn"
+                    onClick={() => setConfirmClearLogs(true)}
+                  >
+                    Clear Log
+                  </button>
+                )
               )}
             </div>
           </div>
@@ -769,11 +802,23 @@ export function UsersManager({ notify }: { notify: Notify }) {
           </table>
         </div>
       ) : (
-        <div key={`users-${view}`} className="wpa-subview-enter space-y-4">
+        <div key={`users-${view}`} className="wpa-subview-enter space-y-3">
           <div className="wp-toolbar">
-            <span className="wp-count">
-              {filteredUsers.length} {filteredUsers.length === 1 ? "user" : "users"}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="wp-count">
+                {filteredUsers.length} {filteredUsers.length === 1 ? "user" : "users"}
+              </span>
+              {selectableIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(allSelected ? [] : selectableIds)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--wp-muted)] hover:text-[var(--wp-text)] transition-colors"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  <span>{allSelected ? "Deselect all" : "Select all"}</span>
+                </button>
+              )}
+            </div>
             <div className="flex items-center gap-2 flex-wrap">
               {view !== "super" && (
                 <AdminSelect
@@ -816,175 +861,269 @@ export function UsersManager({ notify }: { notify: Notify }) {
             </div>
           </div>
 
-          <AdminBulkBar
-            totalCount={selectableIds.length}
-            selectedCount={selectedIds.filter((id) => selectableIds.includes(id)).length}
-            allSelected={allSelected}
-            onToggleAll={() => setSelectedIds(allSelected ? [] : selectableIds)}
-            onClear={() => setSelectedIds([])}
-            onBulkTrash={async () => {
-              const targetIds = selectedIds.filter(
-                (id) => selectableIds.includes(id) && id !== cms.currentUser.id
-              );
-              if (targetIds.length === 0) return;
-              if (cms.users.length - targetIds.length < 1) {
-                notify("At least one administrator account must remain.");
-                return;
-              }
-              if (!confirm(`Move ${targetIds.length} selected user(s) to Trash?`)) return;
-              const moved = await cms.bulkDeleteToTrash("user", targetIds);
-              setSelectedIds([]);
-              const res = await cms.flushPushNow();
-              if (res.success) {
-                notify(`Moved ${moved} user(s) to Trash.`);
-              } else {
-                notify(res.error || "Save failed — check connection or sign in again.");
-              }
-            }}
-          />
+          {selectedIds.length > 0 && (
+            <AdminBulkBar
+              totalCount={selectableIds.length}
+              selectedCount={selectedIds.filter((id) => selectableIds.includes(id)).length}
+              allSelected={allSelected}
+              onToggleAll={() => setSelectedIds(allSelected ? [] : selectableIds)}
+              onClear={() => setSelectedIds([])}
+              onBulkTrash={() => setConfirmBulkTrash(true)}
+            />
+          )}
 
-          <table className="wp-table">
-            <thead>
-              <tr>
-                <th className="wp-check-cell">
-                  <input
-                    type="checkbox"
-                    className="wpa-checkbox"
-                    aria-label="Select all users"
-                    checked={allSelected}
-                    disabled={selectableIds.length === 0}
-                    onChange={() => setSelectedIds(allSelected ? [] : selectableIds)}
-                  />
-                </th>
-                <th>User</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Access</th>
-                <th>Status</th>
-                <th>Last Login</th>
-              </tr>
-            </thead>
-            <tbody>
+          {filteredUsers.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--wp-line)] bg-[var(--wp-card)] p-8 text-center text-sm text-[var(--wp-muted)]">
+              No users match your filters.
+            </div>
+          ) : (
+            <div className="space-y-2.5 lg:space-y-0 lg:rounded-2xl lg:border lg:border-[var(--wp-line)] lg:bg-[var(--wp-card)] lg:divide-y lg:divide-[var(--wp-line-soft)] overflow-hidden">
               {filteredUsers.map((u) => {
                 const isSelf = u.id === cms.currentUser.id;
+                const isBusy = busyUserId === u.id;
                 const access = formatShortAccess(u);
+                const username = u.username || u.email.split("@")[0];
+                const cleanDesignation = u.designation?.trim();
                 const showDesignation =
-                  Boolean(u.designation?.trim()) &&
-                  u.designation.trim().toLowerCase() !== u.role.toLowerCase();
+                  Boolean(cleanDesignation) &&
+                  cleanDesignation!.toLowerCase() !== u.role.toLowerCase() &&
+                  cleanDesignation!.toLowerCase() !== username.toLowerCase();
+                const lastLoginText = u.lastLogin?.trim();
+                const showLastLogin =
+                  Boolean(lastLoginText) && !lastLoginText!.toLowerCase().includes("active");
 
                 return (
-                  <tr key={u.id}>
-                    <td className="wp-check-cell">
-                      <input
-                        type="checkbox"
-                        className="wpa-checkbox"
-                        aria-label={`Select ${u.name}`}
-                        disabled={isSelf}
-                        checked={selectedIds.includes(u.id)}
-                        onChange={() =>
-                          setSelectedIds((prev) =>
-                            prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
-                          )
-                        }
-                      />
-                    </td>
-                    <td>
-                      <div className="flex items-start gap-2.5">
+                  <div
+                    key={u.id}
+                    className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 p-4 rounded-2xl lg:rounded-none border border-[var(--wp-line)] lg:border-0 bg-[var(--wp-card)] lg:bg-transparent transition-colors hover:bg-[var(--wp-hover)]"
+                  >
+                    {/* Left: Checkbox + Avatar + Identity */}
+                    <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                      {!isSelf && (
+                        <input
+                          type="checkbox"
+                          className="wpa-checkbox shrink-0 mt-1 sm:mt-0"
+                          aria-label={`Select ${u.name}`}
+                          checked={selectedIds.includes(u.id)}
+                          onChange={() =>
+                            setSelectedIds((prev) =>
+                              prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
+                            )
+                          }
+                        />
+                      )}
+                      <div className="relative shrink-0">
                         {u.avatarUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={u.avatarUrl}
                             alt={u.name}
-                            className="w-8 h-8 rounded-full object-cover border border-[var(--wp-line-strong)] shrink-0 mt-0.5"
+                            className="w-10 h-10 rounded-full object-cover border border-[var(--wp-line-strong)]"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-full bg-[var(--wp-accent-soft)] text-[var(--wp-accent)] font-bold flex items-center justify-center text-xs border border-[var(--wp-line)] shrink-0 mt-0.5">
+                          <div className="w-10 h-10 rounded-full bg-[var(--wp-accent-soft)] text-[var(--wp-accent)] font-bold flex items-center justify-center text-xs border border-[var(--wp-line)]">
                             {u.name.slice(0, 2).toUpperCase()}
                           </div>
                         )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              className="wp-row-title"
-                              onClick={() => openEditor(u)}
-                            >
-                              {u.name}
-                            </button>
-                            <span className="text-[11px] font-mono text-[var(--wp-muted)]">
-                              @{u.username || u.email.split("@")[0]}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--wp-card-solid)] ${
+                            u.status === "Active" ? "bg-emerald-500" : "bg-amber-500"
+                          }`}
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            className="font-semibold text-sm text-[var(--wp-text)] hover:text-[var(--wp-accent)] transition-colors text-left"
+                            onClick={() => openEditor(u)}
+                          >
+                            {u.name}
+                          </button>
+                          <span className="text-xs font-mono text-[var(--wp-muted)]">
+                            @{username}
+                          </span>
+                          {isSelf && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--wp-accent-soft)] text-[var(--wp-accent)]">
+                              You
                             </span>
-                            {isSelf && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--wp-accent-soft)] text-[var(--wp-accent)]">
-                                You
-                              </span>
-                            )}
-                          </div>
-                          {showDesignation && (
-                            <div className="text-[11px] text-[var(--wp-muted)]">
-                              {u.designation}
-                            </div>
                           )}
-                          <div className="wp-row-actions">
-                            <button type="button" onClick={() => openEditor(u)}>
-                              Edit
-                            </button>
-                            {!isSelf && (
-                              <>
-                                <span>|</span>
-                                <button type="button" onClick={() => void handleToggleStatus(u)}>
-                                  {u.status === "Active" ? "Suspend" : "Activate"}
-                                </button>
-                              </>
-                            )}
-                            {!isSelf && cms.users.length > 1 && (
-                              <>
-                                <span>|</span>
-                                <button
-                                  type="button"
-                                  className="wp-danger"
-                                  onClick={() => void handleDeleteUser(u)}
-                                >
-                                  Trash
-                                </button>
-                              </>
-                            )}
-                          </div>
+                        </div>
+                        <div className="text-xs text-[var(--wp-muted)] truncate mt-0.5">
+                          <span className="font-mono">{u.email}</span>
+                          {showDesignation && <span> · {cleanDesignation}</span>}
                         </div>
                       </div>
-                    </td>
-                    <td className="font-mono text-xs text-[var(--wp-text)]">{u.email}</td>
-                    <td>
+                    </div>
+
+                    {/* Middle: Role, Access, Status */}
+                    <div className="flex items-center gap-2 flex-wrap lg:justify-end">
                       <span className="wp-badge">{u.role}</span>
-                    </td>
-                    <td>
-                      <div className="text-xs font-medium text-[var(--wp-text)]">{access.primary}</div>
-                      {access.secondary && (
-                        <div className="text-[11px] text-[var(--wp-muted)] truncate max-w-[180px]">
-                          {access.secondary}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`wp-status ${u.status === "Inactive" ? "is-pending" : ""}`}>
-                        {u.status}
+                      <span className="text-xs text-[var(--wp-muted)] px-2 py-0.5 rounded-full bg-[var(--wp-line-soft)]">
+                        {access.primary}
                       </span>
-                    </td>
-                    <td className="text-xs text-[var(--wp-muted)] whitespace-nowrap">
-                      {u.lastLogin || "Never"}
-                    </td>
-                  </tr>
+                      <span className={`wp-status ${u.status === "Inactive" ? "is-pending" : ""}`}>
+                        {u.status === "Active" ? "Active" : "Suspended"}
+                      </span>
+                      {showLastLogin && (
+                        <span className="text-[11px] text-[var(--wp-muted)] hidden xl:inline">
+                          {lastLoginText}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Right: Functional Action Buttons */}
+                    <div className="flex items-center gap-2 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-[var(--wp-line-soft)] shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditor(u)}
+                        className="wp-btn !min-h-[34px] !px-3 text-xs"
+                      >
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span>Edit</span>
+                      </button>
+
+                      {!isSelf && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleToggleStatus(u)}
+                          className="wp-btn !min-h-[34px] !px-3 text-xs"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.6} />
+                          ) : u.status === "Active" ? (
+                            <UserX className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          ) : (
+                            <UserCheck className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          )}
+                          <span>{u.status === "Active" ? "Suspend" : "Activate"}</span>
+                        </button>
+                      )}
+
+                      {!isSelf && cms.users.length > 1 && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteUser(u)}
+                          aria-label={`Move ${u.name} to Trash`}
+                          title="Move to Trash"
+                          className="inline-flex items-center justify-center min-h-[34px] min-w-[34px] rounded-xl border border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 );
               })}
-              {filteredUsers.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="wp-empty">
-                    No users match your filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* IN-APP CONFIRMATION MODAL: DELETE USER */}
+      {confirmDeleteUser && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm move user to trash"
+        >
+          <div
+            className="wpa-modal-backdrop"
+            onClick={() => setConfirmDeleteUser(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
+            <div className="mx-auto mb-4 w-11 h-11 rounded-full bg-rose-500/15 flex items-center justify-center">
+              <Trash2 className="w-5 h-5 text-rose-500" strokeWidth={1.6} />
+            </div>
+            <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
+              Move {confirmDeleteUser.name} to Trash?
+            </h3>
+            <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
+              This user will lose access immediately. You can restore them from Trash later.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteUser(null)}
+                className="wp-btn min-w-[90px]"
+              >
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyUserId === confirmDeleteUser.id}
+                onClick={() => void executeDeleteUser(confirmDeleteUser)}
+                className="wp-btn min-w-[110px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-700"
+              >
+                <span>{busyUserId === confirmDeleteUser.id ? "Moving…" : "Move to Trash"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* IN-APP CONFIRMATION MODAL: BULK TRASH */}
+      {confirmBulkTrash && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm bulk move to trash"
+        >
+          <div
+            className="wpa-modal-backdrop"
+            onClick={() => setConfirmBulkTrash(false)}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-[var(--wp-card-solid)] border border-[var(--wp-line)] p-6 shadow-2xl wpa-subview-enter text-center">
+            <div className="mx-auto mb-4 w-11 h-11 rounded-full bg-rose-500/15 flex items-center justify-center">
+              <Trash2 className="w-5 h-5 text-rose-500" strokeWidth={1.6} />
+            </div>
+            <h3 className="text-base font-bold text-[var(--wp-text)] mb-1.5">
+              Move {selectedIds.length} user{selectedIds.length === 1 ? "" : "s"} to Trash?
+            </h3>
+            <p className="text-xs text-[var(--wp-muted)] mb-5 leading-relaxed">
+              Selected accounts will be suspended and moved to Trash.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmBulkTrash(false)}
+                className="wp-btn min-w-[90px]"
+              >
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetIds = selectedIds.filter(
+                    (id) => selectableIds.includes(id) && id !== cms.currentUser.id
+                  );
+                  setConfirmBulkTrash(false);
+                  if (targetIds.length === 0) return;
+                  if (cms.users.length - targetIds.length < 1) {
+                    notify("At least one administrator account must remain.");
+                    return;
+                  }
+                  const moved = await cms.bulkDeleteToTrash("user", targetIds);
+                  setSelectedIds([]);
+                  const res = await cms.flushPushNow();
+                  if (res.success) {
+                    notify(`Moved ${moved} user(s) to Trash.`);
+                  } else {
+                    notify(res.error || "Save failed — check connection or sign in again.");
+                  }
+                }}
+                className="wp-btn min-w-[110px] !bg-rose-600 hover:!bg-rose-500 !text-white !border-rose-700"
+              >
+                <span>Move to Trash</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

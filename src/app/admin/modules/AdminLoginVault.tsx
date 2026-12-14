@@ -3,10 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Loader2,
   Mail,
@@ -20,6 +22,8 @@ export type AuthView = "login" | "lost_password" | "verify_otp" | "reset_passwor
 export interface AdminLoginVaultProps {
   authView: AuthView;
   setAuthView: (v: AuthView) => void;
+  otpEmail?: string;
+  otpIp?: string;
   usernameOrEmail: string;
   setUsernameOrEmail: (v: string) => void;
   loginPassword: string;
@@ -63,6 +67,8 @@ type CharacterMood = "idle" | "typing" | "shy" | "peeking" | "worried" | "celebr
 export function AdminLoginVault({
   authView,
   setAuthView,
+  otpEmail,
+  otpIp,
   usernameOrEmail,
   setUsernameOrEmail,
   loginPassword,
@@ -354,19 +360,13 @@ export function AdminLoginVault({
       ? "Log in"
       : authView === "lost_password"
       ? "Forgot password"
-      : authView === "verify_otp"
-      ? "Enter code"
-      : authView === "verify_login_otp"
-      ? "Verify new IP"
+      : authView === "verify_otp" || authView === "verify_login_otp"
+      ? "Check your email"
       : "New password";
 
   const subheadingText =
     authView === "lost_password"
       ? "Enter your email or username to get a 6-digit code."
-      : authView === "verify_otp"
-      ? `We sent a 6-digit code to ${resetIdentifier || "your email"}.`
-      : authView === "verify_login_otp"
-      ? "New IP detected. Enter the 6-digit code sent to your email."
       : authView === "reset_password"
       ? "Choose a password with at least 8 characters."
       : null;
@@ -782,6 +782,26 @@ export function AdminLoginVault({
                   {subheadingText}
                 </p>
               )}
+              {(authView === "verify_login_otp" || authView === "verify_otp") && (
+                <div className="mt-1.5 flex flex-col items-center gap-2">
+                  <p className="text-[13.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Enter the 6-digit code sent to{" "}
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                      {authView === "verify_login_otp"
+                        ? otpEmail || "your email"
+                        : resetIdentifier || "your email"}
+                    </span>
+                  </p>
+                  {authView === "verify_login_otp" && otpIp && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[11.5px] text-slate-600 dark:text-slate-300">
+                      <Globe className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.6} />
+                      <span className="font-mono font-medium">{otpIp}</span>
+                      <span className="text-slate-400">·</span>
+                      <span>New network</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Alerts */}
@@ -1036,65 +1056,104 @@ export function AdminLoginVault({
                     }
                   }
                 }}
-                className="bds-vault-view-in space-y-4"
+                className="bds-vault-view-in space-y-5"
               >
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-2 text-center">
-                    6-digit code
-                  </label>
-                  <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
-                    {otpDigits.map((digit, idx) => (
-                      <input
-                        key={idx}
-                        ref={(el) => {
-                          otpRefs.current[idx] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        autoComplete={idx === 0 ? "one-time-code" : "off"}
-                        maxLength={6}
-                        aria-label={`Verification code digit ${idx + 1}`}
-                        value={digit}
-                        disabled={isSubmitting}
-                        onFocus={() => setFocusedField("identifier")}
-                        onBlur={() => setFocusedField("none")}
-                        onChange={(e) => handleOtpBoxChange(idx, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                        onPaste={handleOtpPaste}
-                        className={`w-full h-12 sm:h-13 text-center rounded-xl bg-white dark:bg-[#0F0F12] border ${
-                          authError
-                            ? "border-rose-500 dark:border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                            : "border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
-                        } focus:ring-2 outline-none text-[18px] font-semibold tabular-nums text-slate-900 dark:text-white transition-colors`}
-                      />
-                    ))}
-                  </div>
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                  {[0, 1, 2].map((idx) => (
+                    <input
+                      key={idx}
+                      ref={(el) => {
+                        otpRefs.current[idx] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete={idx === 0 ? "one-time-code" : "off"}
+                      maxLength={6}
+                      aria-label={`Verification code digit ${idx + 1}`}
+                      value={otpDigits[idx]}
+                      disabled={isSubmitting}
+                      onFocus={() => setFocusedField("identifier")}
+                      onBlur={() => setFocusedField("none")}
+                      onChange={(e) => handleOtpBoxChange(idx, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                      onPaste={handleOtpPaste}
+                      className={`w-11 sm:w-12 h-[52px] sm:h-[56px] text-center rounded-xl border ${
+                        authError
+                          ? "bg-rose-50/40 dark:bg-rose-950/20 border-rose-500 dark:border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : otpDigits[idx]
+                          ? "bg-slate-50 dark:bg-[#18181D] border-slate-400 dark:border-white/30 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
+                          : "bg-white dark:bg-[#0F0F12] border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
+                      } focus:ring-2 outline-none text-[20px] font-semibold tabular-nums text-slate-900 dark:text-white transition-all`}
+                    />
+                  ))}
+                  <span className="text-slate-300 dark:text-slate-600 font-medium px-0.5 select-none" aria-hidden="true">
+                    –
+                  </span>
+                  {[3, 4, 5].map((idx) => (
+                    <input
+                      key={idx}
+                      ref={(el) => {
+                        otpRefs.current[idx] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
+                      maxLength={6}
+                      aria-label={`Verification code digit ${idx + 1}`}
+                      value={otpDigits[idx]}
+                      disabled={isSubmitting}
+                      onFocus={() => setFocusedField("identifier")}
+                      onBlur={() => setFocusedField("none")}
+                      onChange={(e) => handleOtpBoxChange(idx, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                      onPaste={handleOtpPaste}
+                      className={`w-11 sm:w-12 h-[52px] sm:h-[56px] text-center rounded-xl border ${
+                        authError
+                          ? "bg-rose-50/40 dark:bg-rose-950/20 border-rose-500 dark:border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : otpDigits[idx]
+                          ? "bg-slate-50 dark:bg-[#18181D] border-slate-400 dark:border-white/30 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
+                          : "bg-white dark:bg-[#0F0F12] border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-[#2563EB]/20"
+                      } focus:ring-2 outline-none text-[20px] font-semibold tabular-nums text-slate-900 dark:text-white transition-all`}
+                    />
+                  ))}
                 </div>
 
-                {isSubmitting && (
-                  <div className="flex items-center justify-center gap-2 py-2 text-[13.5px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Verifying code...</span>
-                  </div>
-                )}
+                <button
+                  type="submit"
+                  disabled={inputResetCode.trim().length < 6 || isSubmitting}
+                  className="w-full h-11 sm:h-12 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-[0.99] touch-manipulation"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <span>Verify</span>
+                  )}
+                </button>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isSubmitting || resendCooldown > 0}
-                    onClick={() => {
-                      lastAutoSubmittedCodeRef.current = "";
-                      if (authView === "verify_login_otp") {
-                        onResendLoginOtp();
-                      } else {
-                        onResendResetOtp();
-                      }
-                    }}
-                    className="min-h-[36px] text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] disabled:text-slate-400 dark:disabled:text-slate-500 transition-colors touch-manipulation"
-                  >
-                    {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
-                  </button>
+                <div className="flex flex-col items-center gap-2.5 pt-1 text-[13px]">
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Didn&apos;t receive a code?{" "}
+                    <button
+                      type="button"
+                      disabled={isSubmitting || resendCooldown > 0}
+                      onClick={() => {
+                        lastAutoSubmittedCodeRef.current = "";
+                        if (authView === "verify_login_otp") {
+                          onResendLoginOtp();
+                        } else {
+                          onResendResetOtp();
+                        }
+                      }}
+                      className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] dark:text-[#60A5FA] disabled:text-slate-400 dark:disabled:text-slate-500 tabular-nums transition-colors touch-manipulation"
+                    >
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend"}
+                    </button>
+                  </div>
 
                   <button
                     type="button"
@@ -1104,9 +1163,10 @@ export function AdminLoginVault({
                       lastAutoSubmittedCodeRef.current = "";
                       setAuthView(authView === "verify_login_otp" ? "login" : "lost_password");
                     }}
-                    className="min-h-[36px] text-[13px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors touch-manipulation"
+                    className="inline-flex items-center gap-1.5 min-h-[32px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors touch-manipulation"
                   >
-                    {authView === "verify_login_otp" ? "Back to log in" : "Change email"}
+                    <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>{authView === "verify_login_otp" ? "Back to sign in" : "Use a different email"}</span>
                   </button>
                 </div>
               </form>
