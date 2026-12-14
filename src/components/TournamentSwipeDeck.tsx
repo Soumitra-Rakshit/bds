@@ -199,7 +199,7 @@ export default function TournamentSwipeDeck({
     }
   };
 
-  // Card arcs out in the user's swipe direction, then glides & tucks back behind the stack
+  // Card arcs out in the user's swipe direction (right -> right, left -> left), then glides & tucks back behind the stack
   const triggerAdvance = (dir: -1 | 1, exitY = 0) => {
     if (flipState || total <= 1) {
       springBackDom();
@@ -209,6 +209,9 @@ export default function TournamentSwipeDeck({
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    // Clear imperative drag inline transitions so React's Phase 1/2 transitions run cleanly
+    if (topCardRef.current) topCardRef.current.style.transition = "";
+    if (nextCardRef.current) nextCardRef.current.style.transition = "";
     haptics.medium();
     setFlippedId(null);
     const y = Math.max(-90, Math.min(70, exitY));
@@ -222,9 +225,9 @@ export default function TournamentSwipeDeck({
             setFlipState(null);
             dragValRef.current = { x: 0, y: 0 };
             if (grainRef.current) grainRef.current.style.opacity = "0";
-          }, 460)
+          }, 440)
         );
-      }, 360)
+      }, 340)
     );
   };
 
@@ -343,15 +346,16 @@ export default function TournamentSwipeDeck({
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {}
-      const dx = e.clientX - startRef.current.x;
-      const dy = e.clientY - startRef.current.y;
+      const useTracked = e.type === "pointercancel" || (e.clientX === 0 && dragValRef.current.x !== 0);
+      const dx = useTracked ? dragValRef.current.x : (e.clientX - startRef.current.x);
+      const dy = useTracked ? dragValRef.current.y : (e.clientY - startRef.current.y);
       const dt = Math.max(1, performance.now() - startRef.current.t);
       const velocity = Math.abs(dx) / dt;
       setIsDragging(false);
       lockedRef.current = null;
 
-      if (Math.abs(dx) > 64 || (Math.abs(dx) > 24 && velocity > 0.35)) {
-        triggerAdvance(dx > 0 ? 1 : -1, dy * 0.6);
+      if (Math.abs(dx) > 56 || (Math.abs(dx) > 22 && velocity > 0.32)) {
+        triggerAdvance(dx > 0 ? 1 : -1, dy * 0.55);
       } else {
         springBackDom();
       }
@@ -383,13 +387,13 @@ export default function TournamentSwipeDeck({
 
             if (isTop) {
               if (flipState?.phase === "out") {
-                // Phase 1: smooth arc out in the swipe direction with soft blur
-                transform = `translate3d(${flipState.dir * 300}px, ${flipState.y - 18}px, 40px) rotateY(${-flipState.dir * 26}deg) rotateZ(${flipState.dir * 11}deg) scale(1.02)`;
-                opacity = 0.45;
-                blurPx = 7;
+                // Phase 1: smooth arc out in the exact swipe direction (right -> right, left -> left) with blur & fade
+                transform = `translate3d(${flipState.dir * 315}px, ${flipState.y - 16}px, 40px) rotateY(${-flipState.dir * 22}deg) rotateZ(${flipState.dir * 12}deg) scale(1.02)`;
+                opacity = 0.42;
+                blurPx = 7.5;
                 zIndex = visibleCount + 2;
               } else if (flipState?.phase === "tuck") {
-                // Phase 2: glide back & tuck behind the stack
+                // Phase 2: glide back from the swiped side & tuck behind the stack
                 const back = slotFor(visibleCount - 1);
                 transform = back.transform;
                 opacity = back.opacity;
@@ -444,9 +448,9 @@ export default function TournamentSwipeDeck({
                     isDragging && depth <= 1
                       ? "none"
                       : flipState?.phase === "out"
-                      ? "transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease, filter 340ms ease"
+                      ? "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease"
                       : flipState?.phase === "tuck"
-                      ? "transform 460ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 400ms ease, filter 400ms ease"
+                      ? "transform 440ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 380ms ease, filter 380ms ease"
                       : SPRING_BACK,
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !exiting ? "auto" : "none",

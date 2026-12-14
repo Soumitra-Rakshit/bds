@@ -267,7 +267,6 @@ export function proxy(request: NextRequest) {
   if (isAdminSubdomain) {
     requestHeaders.set("x-bds-is-admin-host", "1");
   }
-  requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
 
   if (!isAdminSubdomain) {
@@ -298,6 +297,16 @@ export function proxy(request: NextRequest) {
 
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", cspHeader);
+    if (!isDev) {
+      res.headers.set(
+        "Cache-Control",
+        "public, max-age=60, s-maxage=300, stale-while-revalidate=86400"
+      );
+      res.headers.set(
+        "Vary",
+        "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding"
+      );
+    }
     return applyDevCacheBust(request, scrubAndDecorate(res, requestId), isDev);
   }
 

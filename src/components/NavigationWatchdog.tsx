@@ -17,7 +17,7 @@ import { usePathname } from "next/navigation";
  * we perform a clean hard navigation to the target URL (same result as the manual
  * refresh the user had to do, but automatic).
  */
-const GRACE_MS = 2600;
+const GRACE_MS = 1500;
 
 function normalize(path: string): string {
   const clean = path.split("#")[0].split("?")[0];

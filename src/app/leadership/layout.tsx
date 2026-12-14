@@ -6,6 +6,8 @@ import {
   serializeJsonLd,
 } from "@/lib/seo";
 
+export const revalidate = 300;
+
 export async function generateMetadata(): Promise<Metadata> {
   const cms = await getPublishedCmsSnapshot();
   const count = cms.leadership.length;

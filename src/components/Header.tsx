@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
+import { announceNavigation } from "./NavigationWatchdog";
 import BDSBrandLogo from "./BDSBrandLogo";
 
 const NAV_ICON_MAP: Record<string, LucideIcon> = {
@@ -582,6 +583,7 @@ function Header() {
         window.scrollTo({ top: 0, behavior: "smooth" });
         window.history.pushState(null, "", "/");
       } else if (targetHref !== activeHref) {
+        announceNavigation(targetHref);
         router.push(targetHref);
       }
     }

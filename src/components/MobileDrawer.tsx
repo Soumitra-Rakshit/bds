@@ -14,6 +14,7 @@ import {
   Headphones,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
+import { announceNavigation } from "./NavigationWatchdog";
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -260,6 +261,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       if (shouldLaunch && item) {
         haptics.medium();
         onClose();
+        if (item.href.startsWith("/")) announceNavigation(item.href);
         router.push(item.href);
       }
       return;
@@ -281,8 +283,20 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     if (totalDragRef.current > 8) return;
     haptics.medium();
     onClose();
+    if (item.href.startsWith("/")) announceNavigation(item.href);
     router.push(item.href);
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    DIAL_ITEMS.forEach((item) => {
+      if (item.href.startsWith("/") && !item.href.startsWith("/#")) {
+        try {
+          router.prefetch(item.href);
+        } catch {}
+      }
+    });
+  }, [isOpen, router]);
 
   if (!mounted) return null;
 

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
@@ -189,20 +188,20 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export const revalidate = 300;
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const hdrs = await headers();
-  const initialIsAdminPortal = hdrs.get("x-bds-is-admin-host") === "1";
   return (
     <html lang="en" className="light bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
       <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
         <SecurityGuard />
         <CMSProvider>
-          <PortalProvider initialIsAdminPortal={initialIsAdminPortal}>
+          <PortalProvider>
             <ClientLayout>{children}</ClientLayout>
           </PortalProvider>
         </CMSProvider>

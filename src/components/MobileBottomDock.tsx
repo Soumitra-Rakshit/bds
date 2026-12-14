@@ -397,6 +397,7 @@ export default function MobileBottomDock({
         setPendingIndex(index);
       }
       haptics.light();
+      announceNavigation(tab.href);
       router.push(tab.href);
     }
   };
