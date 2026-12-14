@@ -1540,9 +1540,11 @@ export function EventsManager({
                         disabled={hasExternalPreRegLink}
                         value={f.activeFormId}
                         onChange={(v) => {
+                          const picked = allForms.find((tf) => tf.id === v);
                           set({
                             activeFormId: v,
                             attachedFormIds: [],
+                            activeFormType: picked?.kind || "pre_registration",
                           });
                         }}
                         options={[

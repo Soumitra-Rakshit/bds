@@ -866,7 +866,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
       if (
         j.data &&
-        (lastVersionRef.current === 0 || j.version > lastVersionRef.current) &&
+        (!adminCtx || lastVersionRef.current === 0 || j.version > lastVersionRef.current) &&
         !isPushPending() &&
         lastLocalMutationAtRef.current <= fetchStartedAt
       ) {
