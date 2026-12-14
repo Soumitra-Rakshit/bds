@@ -20,6 +20,8 @@ interface TournamentTapeRollCanvasProps {
   orbitXRef: React.MutableRefObject<number>;
   orbitYRef: React.MutableRefObject<number>;
   filterBlur: number;
+  sideCurveMode?: "flare" | "shrink";
+  preserveAspect?: boolean;
   onFallbackNeeded?: () => void;
   onReady?: () => void;
 }
@@ -140,6 +142,7 @@ uniform float uPullZ;
 uniform float uSqueeze;
 uniform float uYaw;
 uniform float uPitch;
+uniform float uCurveDir;
 
 varying vec2 vUv;
 varying float vTheta;
@@ -150,15 +153,17 @@ void main() {
   float linearY = (aUv.y - 0.5) * uCardH * (1.0 - uSqueeze * 0.6);
 
   // Keep the focused center card 100% flat across mobile, tablet, and desktop;
-  // smoothly wrap neighboring cards onto the concave film-tape cylinder
+  // smoothly wrap neighboring cards onto the concave or convex film-tape cylinder
   float flatHalf = uCardW * 0.50;
   float wrapDist = max(0.0, abs(linearX) - flatHalf);
   float theta = sign(linearX) * clamp(wrapDist / uDrumRadius, 0.0, 1.24);
   vTheta = theta;
 
   float vx = clamp(linearX, -flatHalf, flatHalf) + uDrumRadius * sin(theta);
-  float vz = uDrumRadius * (1.0 - cos(theta)) * 0.44 - uPullZ;
-  float vy = linearY;
+  float vz = uCurveDir >= 0.0
+    ? uDrumRadius * (1.0 - cos(theta)) * 0.44 - uPullZ
+    : -uDrumRadius * (1.0 - cos(theta)) * 0.62 - uPullZ;
+  float vy = linearY * (1.0 - max(0.0, -uCurveDir) * (1.0 - cos(theta)) * 0.24);
 
   // Apply 3D hover/gyro orbit gently, strongest on center hero
   float orbitWeight = 1.0 - smoothstep(0.0, 0.9, abs(theta));
@@ -196,6 +201,7 @@ uniform float uCardW;
 uniform float uCardH;
 uniform float uRadiusPx;
 uniform float uAbsRel;
+uniform float uNoCenterZoom;
 
 void main() {
   vec2 coverUv = vUv;
@@ -208,7 +214,7 @@ void main() {
   }
 
   float absT = abs(vTheta);
-  float zoom = 1.015 + absT * 0.04;
+  float zoom = (uNoCenterZoom > 0.5 ? 1.0 : 1.015) + absT * 0.04;
   coverUv = (coverUv - 0.5) / zoom + 0.5;
 
   vec2 halfSize = vec2(uCardW, uCardH) * 0.5;
@@ -262,6 +268,7 @@ uniform float uOffset;
 uniform float uFilterBlur;
 uniform float uCenterFlatNorm;
 uniform float uMaxFlare;
+uniform float uCurveDir;
 
 vec4 sampleScene(vec2 uv) {
   if (uv.x <= 0.001 || uv.x >= 0.999 || uv.y <= 0.001 || uv.y >= 0.999) {
@@ -275,10 +282,12 @@ void main() {
   float ax = abs(d.x) * 2.0;
 
   // Center card region (uCenterFlatNorm) stays 100% flat & sharp on mobile, tablet, and PC.
-  // Flanking left & right regions curve outward and pick up progressive optical blur + water shimmer.
+  // Flanking left & right regions curve outward (flare) or inward (shrink) and pick up progressive optical blur + water shimmer.
   float sideT = clamp((ax - uCenterFlatNorm) / max(0.16, 1.0 - uCenterFlatNorm), 0.0, 1.0);
   float e = pow(sideT, 1.65);
-  float m = 1.0 + uMaxFlare * e;
+  float m = uCurveDir >= 0.0
+    ? (1.0 + uMaxFlare * e)
+    : (1.0 / (1.0 + uMaxFlare * 0.72 * e));
 
   float motion = min(abs(uVelocity) * 0.35, 1.0);
 
@@ -429,6 +438,8 @@ export default function TournamentTapeRollCanvas({
   orbitXRef,
   orbitYRef,
   filterBlur,
+  sideCurveMode = "flare",
+  preserveAspect = false,
   onFallbackNeeded,
   onReady,
 }: TournamentTapeRollCanvasProps) {
@@ -443,8 +454,19 @@ export default function TournamentTapeRollCanvas({
     stageW,
     stageH,
     filterBlur,
+    sideCurveMode,
+    preserveAspect,
   });
-  propsRef.current = { items, cardW, cardH, stageW, stageH, filterBlur };
+  propsRef.current = {
+    items,
+    cardW,
+    cardH,
+    stageW,
+    stageH,
+    filterBlur,
+    sideCurveMode,
+    preserveAspect,
+  };
 
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -526,10 +548,12 @@ export default function TournamentTapeRollCanvas({
       uSqueeze: gl.getUniformLocation(prog1, "uSqueeze"),
       uYaw: gl.getUniformLocation(prog1, "uYaw"),
       uPitch: gl.getUniformLocation(prog1, "uPitch"),
+      uCurveDir: gl.getUniformLocation(prog1, "uCurveDir"),
       uTex: gl.getUniformLocation(prog1, "uTex"),
       uTexAspect: gl.getUniformLocation(prog1, "uTexAspect"),
       uCardAspect: gl.getUniformLocation(prog1, "uCardAspect"),
       uRadiusPx: gl.getUniformLocation(prog1, "uRadiusPx"),
+      uNoCenterZoom: gl.getUniformLocation(prog1, "uNoCenterZoom"),
     };
 
     const p2Loc = {
@@ -542,6 +566,7 @@ export default function TournamentTapeRollCanvas({
       uFilterBlur: gl.getUniformLocation(prog2, "uFilterBlur"),
       uCenterFlatNorm: gl.getUniformLocation(prog2, "uCenterFlatNorm"),
       uMaxFlare: gl.getUniformLocation(prog2, "uMaxFlare"),
+      uCurveDir: gl.getUniformLocation(prog2, "uCurveDir"),
     };
 
     const glTexMap = new Map<string, { tex: WebGLTexture; version: number; aspect: number }>();
@@ -618,7 +643,10 @@ export default function TournamentTapeRollCanvas({
         stageW: sW,
         stageH: sH,
         filterBlur: fBlur,
+        sideCurveMode = "flare",
+        preserveAspect = false,
       } = propsRef.current;
+      const curveDir = sideCurveMode === "shrink" ? -1.0 : 1.0;
 
       const count = curItems.length;
       if (count > 0 && sW > 0 && sH > 0) {
@@ -669,8 +697,10 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p1Loc.uSqueeze, squeeze);
         gl.uniform1f(p1Loc.uYaw, yaw);
         gl.uniform1f(p1Loc.uPitch, pitch);
+        gl.uniform1f(p1Loc.uCurveDir, curveDir);
         gl.uniform1f(p1Loc.uCardAspect, cW / Math.max(1, cH));
         gl.uniform1f(p1Loc.uRadiusPx, sW < 640 ? 12.0 : 15.0);
+        gl.uniform1f(p1Loc.uNoCenterZoom, preserveAspect ? 1.0 : 0.0);
         gl.uniform1i(p1Loc.uTex, 0);
 
         const baseIdx = Math.round(offset);
@@ -695,8 +725,22 @@ export default function TournamentTapeRollCanvas({
           if (!gpu) continue;
 
           const rel = slotIdx - offset;
+          let itemW = cW;
+          let itemH = cH;
+          if (preserveAspect && gpu.aspect > 0) {
+            if (gpu.aspect >= cW / Math.max(1, cH)) {
+              itemW = cW;
+              itemH = Math.round(cW / gpu.aspect);
+            } else {
+              itemH = cH;
+              itemW = Math.round(cH * gpu.aspect);
+            }
+          }
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, gpu.tex);
+          gl.uniform1f(p1Loc.uCardW, itemW);
+          gl.uniform1f(p1Loc.uCardH, itemH);
+          gl.uniform1f(p1Loc.uCardAspect, itemW / Math.max(1, itemH));
           gl.uniform1f(p1Loc.uRel, rel);
           gl.uniform1f(p1Loc.uAbsRel, Math.abs(rel));
           gl.uniform1f(p1Loc.uTexAspect, gpu.aspect);
@@ -728,6 +772,7 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p2Loc.uFilterBlur, fBlur);
         gl.uniform1f(p2Loc.uCenterFlatNorm, centerFlatNorm);
         gl.uniform1f(p2Loc.uMaxFlare, maxFlare);
+        gl.uniform1f(p2Loc.uCurveDir, curveDir);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
@@ -828,7 +873,7 @@ export default function TournamentTapeRollCanvas({
         WebkitMaskImage:
           "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 7%, #000 16%, #000 84%, rgba(0,0,0,0.65) 93%, transparent 100%)",
       }}
-      className={`relative z-10 block w-full h-full pointer-events-none select-none transition-opacity duration-200 ${
+      className={`relative z-10 block w-full h-full pointer-events-none select-none transition-opacity duration-500 ${
         isReady ? "opacity-100" : "opacity-0"
       }`}
     />

@@ -11,6 +11,53 @@ const useIsomorphicLayoutEffect =
 
 const RELATIVE_SLOTS = [-3, -2, -1, 0, 1, 2, 3];
 
+const FALLBACK_ACCENTS: [number, number, number][] = [
+  [67, 116, 218],  // BDS Royal Blue
+  [16, 185, 129],  // Emerald
+  [139, 92, 246],  // Violet
+  [245, 158, 11],  // Amber Gold
+  [14, 165, 233],  // Sky Cyan
+  [244, 63, 94],   // Crimson Rose
+];
+
+function hashAccent(key: string): [number, number, number] {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  return FALLBACK_ACCENTS[Math.abs(h) % FALLBACK_ACCENTS.length];
+}
+
+function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number, number, number] {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 24;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return hashAccent(fallbackKey);
+    ctx.drawImage(img, 0, 0, 24, 24);
+    const data = ctx.getImageData(0, 0, 24, 24).data;
+    let bestScore = -1;
+    let bestRgb: [number, number, number] = hashAccent(fallbackKey);
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const lum = (r + g + b) / 3;
+      if (lum < 28 || lum > 235) continue;
+      const score = sat * 2.2 + (1 - Math.abs(lum - 128) / 128);
+      if (score > bestScore) {
+        bestScore = score;
+        bestRgb = [r, g, b];
+      }
+    }
+    return bestRgb;
+  } catch {
+    return hashAccent(fallbackKey);
+  }
+}
+
 interface HeroMemoriesTapeSlideProps {
   memories?: HeroMemoryItem[];
   className?: string;
@@ -25,7 +72,7 @@ function HeroMemoriesTapeSlide({
       memories.map((m) => ({
         id: m.id,
         title: m.title,
-        imageUrl: m.src,
+        imageUrl: m.originalSrc || m.src,
       })),
     [memories]
   );
@@ -36,14 +83,14 @@ function HeroMemoriesTapeSlide({
   const [baseOffsetIdx, setBaseOffsetIdx] = useState(0);
   const [dims, setDims] = useState({
     vw: 390,
-    cardW: 214,
-    cardH: 285,
-    stageH: 422,
+    cardW: 226,
+    cardH: 267,
+    stageH: 395,
     isMobileOrTablet: true,
   });
   const [dimsReady, setDimsReady] = useState(false);
-  const [canvasReady, setCanvasReady] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
+  const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
 
   const stageRef = useRef<HTMLDivElement>(null);
   const orbitRef = useRef<HTMLDivElement>(null);
@@ -52,10 +99,12 @@ function HeroMemoriesTapeSlide({
   const cardFrameRefMap = useRef<Map<number, HTMLDivElement>>(new Map());
   const chromaRefMap = useRef<Map<number, HTMLDivElement>>(new Map());
 
-  const offsetRef = useRef(0);
-  const goalRef = useRef(0);
+  const offsetRef = useRef(2.4);
+  const goalRef = useRef(2.4);
   const velocityRef = useRef(0);
   const pullRef = useRef(0);
+  const introRollingRef = useRef(true);
+  const introStartedRef = useRef(false);
   const orbitXRef = useRef(0);
   const orbitYRef = useRef(0);
   const targetOrbitXRef = useRef(0);
@@ -72,20 +121,35 @@ function HeroMemoriesTapeSlide({
   const activeIndexRef = useRef(0);
   const baseIdxRef = useRef(0);
 
-  const handleWebglFallback = useCallback(() => setUseDomFallback(true), []);
+  const handleWebglFallback = useCallback(() => {
+    setUseDomFallback(true);
+    if (!introStartedRef.current) {
+      introStartedRef.current = true;
+      goalRef.current = 0;
+      velocityRef.current = -1.6;
+    }
+  }, []);
+
+  const handleCanvasReady = useCallback(() => {
+    if (!introStartedRef.current) {
+      introStartedRef.current = true;
+      goalRef.current = 0;
+      velocityRef.current = -1.6;
+    }
+  }, []);
 
   useIsomorphicLayoutEffect(() => {
     const updateDims = () => {
       const vw = window.innerWidth;
       const isMobileOrTablet = vw < 1024;
       if (vw < 640) {
-        const cardW = Math.min(225, Math.max(176, Math.round(vw * 0.55)));
-        const cardH = Math.round(cardW * (4 / 3));
+        const cardW = Math.min(238, Math.max(190, Math.round(vw * 0.58)));
+        const cardH = Math.min(278, Math.max(222, Math.round(cardW * 1.18)));
         const stageH = Math.round(cardH * 1.48);
         setDims({ vw, cardW, cardH, stageH, isMobileOrTablet });
       } else {
-        const cardW = Math.min(276, Math.max(230, Math.round(vw * 0.34)));
-        const cardH = Math.round(cardW * (4 / 3));
+        const cardW = Math.min(290, Math.max(240, Math.round(vw * 0.36)));
+        const cardH = Math.min(340, Math.max(280, Math.round(cardW * 1.18)));
         const stageH = Math.round(cardH * 1.48);
         setDims({ vw, cardW, cardH, stageH, isMobileOrTablet });
       }
@@ -95,6 +159,21 @@ function HeroMemoriesTapeSlide({
     window.addEventListener("resize", updateDims);
     return () => window.removeEventListener("resize", updateDims);
   }, []);
+
+  // Sample dominant color for the active memory image
+  useEffect(() => {
+    if (!dims.isMobileOrTablet || count === 0) return;
+    const active = memories[activeIndex];
+    if (!active || accents[active.id]) return;
+    const src = active.originalSrc || active.src;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const rgb = sampleDominantRgb(img, active.id);
+      setAccents((prev) => (prev[active.id] ? prev : { ...prev, [active.id]: rgb }));
+    };
+    img.src = src;
+  }, [activeIndex, memories, count, dims.isMobileOrTablet, accents]);
 
   const applySlotTransforms = useCallback(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
@@ -111,14 +190,14 @@ function HeroMemoriesTapeSlide({
       const rel = slotIdx - offsetRef.current;
       const absRel = Math.abs(rel);
 
-      const focusScale = Math.max(0.62, 1.07 - Math.pow(absRel, 0.9) * 0.25);
+      const focusScale = Math.max(0.56, 1.0 - Math.pow(absRel, 0.95) * 0.24);
       const scale = focusScale * cameraScale;
-      const flareY = 1 + Math.pow(Math.max(0, absRel - 0.35), 1.85) * 0.16;
+      const taperY = 1 - Math.pow(Math.max(0, absRel - 0.25), 1.4) * 0.14;
       const squeezeAmt = Math.min(0.055, Math.abs(velocityRef.current) * 0.018);
       const speedStretch =
         1 + Math.min(0.14, Math.abs(velocityRef.current) * 0.038 * Math.min(1, absRel));
       const scaleX = scale * speedStretch * (1 + squeezeAmt * 1.35);
-      const scaleY = scale * flareY * (1 - squeezeAmt);
+      const scaleY = scale * taperY * (1 - squeezeAmt);
       const skewX = Math.max(
         -7.5,
         Math.min(7.5, velocityRef.current * -2.2 * Math.min(1, absRel))
@@ -197,6 +276,7 @@ function HeroMemoriesTapeSlide({
   const stepBy = useCallback(
     (delta: number) => {
       if (count <= 1) return;
+      introRollingRef.current = false;
       if (count < 3) {
         goalRef.current = Math.max(0, Math.min(count - 1, Math.round(goalRef.current + delta)));
       } else {
@@ -226,12 +306,21 @@ function HeroMemoriesTapeSlide({
         const targetPull = 0.22 * (1 - Math.exp(-Math.abs(dragVelRef.current) / 3.4));
         pullRef.current += (targetPull - pullRef.current) * (1 - Math.pow(1 - 0.22, dt * 60));
       } else {
-        const k = isWheelingRef.current ? 7.2 : 5.8;
+        const k = introRollingRef.current ? 3.8 : isWheelingRef.current ? 7.2 : 5.8;
         const n = offsetRef.current - goalRef.current;
         const r = (velocityRef.current + k * n) * dt;
         const e = Math.exp(-k * dt);
         offsetRef.current = goalRef.current + (n + r) * e;
         velocityRef.current = (velocityRef.current - r * k) * e;
+
+        if (
+          introRollingRef.current &&
+          introStartedRef.current &&
+          Math.abs(offsetRef.current - goalRef.current) < 0.08 &&
+          Math.abs(velocityRef.current) < 0.12
+        ) {
+          introRollingRef.current = false;
+        }
 
         const targetPull = 0.26 * (1 - Math.exp(-Math.abs(velocityRef.current) / 3.4));
         const pullRate =
@@ -267,7 +356,9 @@ function HeroMemoriesTapeSlide({
       if (wrappedActive !== activeIndexRef.current) {
         activeIndexRef.current = wrappedActive;
         setActiveIndex(wrappedActive);
-        haptics.squeeze();
+        if (!introRollingRef.current) {
+          haptics.squeeze();
+        }
       }
 
       if (useDomFallback) {
@@ -357,6 +448,7 @@ function HeroMemoriesTapeSlide({
       e.preventDefault();
       e.stopPropagation();
 
+      introRollingRef.current = false;
       isWheelingRef.current = true;
       wheelAccum += delta;
 
@@ -384,6 +476,7 @@ function HeroMemoriesTapeSlide({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || count <= 1) return;
+    introRollingRef.current = false;
     isDraggingRef.current = true;
     dragStartXRef.current = e.clientX;
     dragStartOffsetRef.current = offsetRef.current;
@@ -444,6 +537,7 @@ function HeroMemoriesTapeSlide({
 
   const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
   const activeMemory = memories[activeIndex] || memories[0];
+  const [ar, ag, ab] = accents[activeMemory.id] || hashAccent(activeMemory.id);
 
   return (
     <div
@@ -477,57 +571,35 @@ function HeroMemoriesTapeSlide({
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >
-      {/* Ambient Artwork-Tinted Center Shadow */}
-      <img
-        src={activeMemory.src}
-        alt=""
+      {/* Wide, Subtle Background Color Wash (fills ambient backdrop gently) */}
+      <div
         aria-hidden="true"
-        onError={(e) => {
-          (e.currentTarget as HTMLImageElement).style.display = "none";
-        }}
+        className="pointer-events-none absolute -inset-x-8 -inset-y-12 transition-all duration-700 z-0 blur-[72px]"
         style={{
-          width: `${dims.cardW}px`,
-          height: `${dims.cardH}px`,
+          background: `radial-gradient(ellipse 68% 60% at 50% 48%, rgba(${ar}, ${ag}, ${ab}, 0.20) 0%, rgba(${ar}, ${ag}, ${ab}, 0.08) 44%, transparent 74%)`,
         }}
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-3xl object-cover blur-[38px] saturate-[190%] opacity-[0.34] dark:opacity-[0.52] transition-opacity duration-500 z-0"
       />
 
       {!useDomFallback ? (
-        <>
-          {!canvasReady && (
-            <div
-              aria-hidden="true"
-              style={{
-                width: `${dims.cardW}px`,
-                height: `${dims.cardH}px`,
-              }}
-              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[14px] overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shadow-lg z-[5]"
-            >
-              <img
-                src={activeMemory.src}
-                alt={activeMemory.alt}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
-          {dimsReady && (
-            <TournamentTapeRollCanvas
-              items={tapeItems}
-              cardW={dims.cardW}
-              cardH={dims.cardH}
-              stageW={dims.vw}
-              stageH={dims.stageH}
-              offsetRef={offsetRef}
-              velocityRef={velocityRef}
-              pullRef={pullRef}
-              orbitXRef={orbitXRef}
-              orbitYRef={orbitYRef}
-              filterBlur={0}
-              onFallbackNeeded={handleWebglFallback}
-              onReady={() => setCanvasReady(true)}
-            />
-          )}
-        </>
+        dimsReady && (
+          <TournamentTapeRollCanvas
+            items={tapeItems}
+            cardW={dims.cardW}
+            cardH={dims.cardH}
+            stageW={dims.vw}
+            stageH={dims.stageH}
+            offsetRef={offsetRef}
+            velocityRef={velocityRef}
+            pullRef={pullRef}
+            orbitXRef={orbitXRef}
+            orbitYRef={orbitYRef}
+            filterBlur={0}
+            sideCurveMode="shrink"
+            preserveAspect={true}
+            onFallbackNeeded={handleWebglFallback}
+            onReady={handleCanvasReady}
+          />
+        )
       ) : (
         <div
           ref={orbitRef}
@@ -562,28 +634,28 @@ function HeroMemoriesTapeSlide({
                   height: `${dims.cardH}px`,
                   willChange: "transform, opacity",
                 }}
-                className="absolute"
+                className="absolute flex items-center justify-center"
               >
                 <div
                   ref={(el) => {
                     if (el) cardFrameRefMap.current.set(slotIdx, el);
                     else cardFrameRefMap.current.delete(slotIdx);
                   }}
-                  className="relative z-10 w-full h-full rounded-[14px] overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900"
+                  className="relative z-10 w-full h-full rounded-[14px] overflow-hidden"
                 >
                   <div
                     ref={(el) => {
                       if (el) imgRefMap.current.set(slotIdx, el);
                       else imgRefMap.current.delete(slotIdx);
                     }}
-                    className="w-full h-full will-change-transform"
+                    className="w-full h-full will-change-transform flex items-center justify-center"
                   >
                     <BlurUpImage
-                      src={item.src}
+                      src={item.originalSrc || item.src}
                       alt={item.alt}
                       fallbackText={item.title}
-                      className="w-full h-full object-cover pointer-events-none select-none"
-                      containerClassName="w-full h-full"
+                      className="w-full h-full object-contain rounded-[14px] pointer-events-none select-none"
+                      containerClassName="w-full h-full flex items-center justify-center"
                     />
                   </div>
                   <div
