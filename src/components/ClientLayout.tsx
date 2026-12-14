@@ -118,19 +118,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       if (document.documentElement.style.backgroundColor) {
         document.documentElement.style.backgroundColor = "";
       }
-      const existingMetas = document.querySelectorAll('meta[name="theme-color"]');
-      if (existingMetas.length > 0) {
-        existingMetas.forEach((m) => {
-          m.removeAttribute("media");
-          (m as HTMLMetaElement).content = themeColor;
-        });
-      } else {
-        const themeMeta = document.createElement("meta");
-        themeMeta.id = "bds-dynamic-theme-color";
-        themeMeta.name = "theme-color";
-        themeMeta.content = themeColor;
-        document.head.appendChild(themeMeta);
-      }
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+      const themeMeta = document.createElement("meta");
+      themeMeta.id = "bds-dynamic-theme-color";
+      themeMeta.name = "theme-color";
+      themeMeta.content = themeColor;
+      document.head.appendChild(themeMeta);
     };
 
     setFavicon();

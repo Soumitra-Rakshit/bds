@@ -72,7 +72,7 @@ export default function ScrollHeaderBlur() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[92px] lg:h-[96px]"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-30 h-[calc(92px+env(safe-area-inset-top,0px))] lg:h-[96px]"
       style={{ ["--sb" as string]: 0 } as React.CSSProperties}
     >
       {(isLite ? LITE_LAYERS : FULL_LAYERS).map((l, i) => (

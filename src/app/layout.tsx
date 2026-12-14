@@ -90,10 +90,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#080E1E" },
-  ],
+  themeColor: "#f6fafc",
 };
 
 const siteUrl = getSiteUrl();
@@ -202,7 +199,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className="light bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
         <SecurityGuard />
         <CMSProvider>
           <PortalProvider initialIsAdminPortal={initialIsAdminPortal}>

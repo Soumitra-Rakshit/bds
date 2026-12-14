@@ -477,7 +477,7 @@ function Header() {
   return (
     <>
       <header
-        className="sticky top-[max(0.5rem,env(safe-area-inset-top))] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8"
+        className="sticky top-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8"
       >
         <div
           ref={pillRef}
