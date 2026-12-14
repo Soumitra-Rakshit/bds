@@ -158,11 +158,8 @@ varying float vTheta;
 
 void main() {
   vUv = aUv;
-  float sideScale = uCurveDir < 0.0
-    ? max(0.64, 1.0 - smoothstep(0.10, 1.25, uAbsRel) * 0.32)
-    : 1.0;
-  float linearX = uRel * uStepX + (aUv.x - 0.5) * uCardW * sideScale;
-  float linearY = (aUv.y - 0.5) * uCardH * sideScale * (1.0 - uSqueeze * 0.6);
+  float linearX = uRel * uStepX + (aUv.x - 0.5) * uCardW;
+  float linearY = (aUv.y - 0.5) * uCardH * (1.0 - uSqueeze * 0.6);
 
   // Keep the focused center card 100% flat across mobile, tablet, and desktop;
   // smoothly wrap neighboring cards onto the concave or convex film-tape cylinder
@@ -171,11 +168,12 @@ void main() {
   float theta = sign(linearX) * clamp(wrapDist / uDrumRadius, 0.0, 1.24);
   vTheta = theta;
 
+  float bend = 1.0 - cos(theta);
   float vx = clamp(linearX, -flatHalf, flatHalf) + uDrumRadius * sin(theta);
   float vz = uCurveDir >= 0.0
-    ? uDrumRadius * (1.0 - cos(theta)) * 0.44 - uPullZ
-    : -uDrumRadius * (1.0 - cos(theta)) * 1.05 - uPullZ;
-  float vy = linearY * (1.0 - max(0.0, -uCurveDir) * (1.0 - cos(theta)) * 0.40);
+    ? uDrumRadius * bend * 0.44 - uPullZ
+    : -uDrumRadius * bend * 1.18 - uPullZ;
+  float vy = linearY * (1.0 - max(0.0, -uCurveDir) * pow(bend, 0.90) * 0.50);
 
   // Apply 3D hover/gyro orbit gently, strongest on center hero
   float orbitWeight = 1.0 - smoothstep(0.0, 0.9, abs(theta));
@@ -333,12 +331,19 @@ float smokeFbm(vec2 p) {
   return v;
 }
 
-float evalOilNode(vec2 uv, vec4 node, float aspect, float w1, float w2) {
+float evalOilNode(vec2 uv, vec4 node, float aspect, float t) {
   if (node.z <= 0.005) return 0.0;
   vec2 tp = uv - node.xy;
   tp.x *= max(0.5, aspect);
-  float dist = length(tp) + (w1 - 0.5) * 0.055 + (w2 - 0.5) * 0.025;
-  return smoothstep(node.w, node.w * 0.16, dist) * clamp(node.z, 0.0, 1.0);
+  vec2 seed = vec2(node.x * 17.3 + node.y * 9.1, node.y * 23.7 - node.x * 11.4);
+  vec2 q = vec2(
+    smokeFbm(tp * 6.5 + seed + vec2(t * 0.28, -t * 0.22)),
+    smokeFbm(tp * 6.5 + seed + vec2(-t * 0.24, t * 0.31) + vec2(5.2, 1.3))
+  );
+  vec2 warped = tp + (q - 0.5) * (node.w * 0.95);
+  float edgeNoise = smokeFbm(warped * 11.0 + seed * 0.7 - vec2(t * 0.18, t * 0.25));
+  float dist = length(warped) + (edgeNoise - 0.5) * (node.w * 0.52);
+  return smoothstep(node.w, node.w * 0.18, dist) * clamp(node.z, 0.0, 1.0);
 }
 
 vec4 sampleScene(vec2 uv) {
@@ -374,15 +379,15 @@ void main() {
   vec2 swirlVec = vec2(0.0);
   if (uTrailAny > 0.5) {
     vec2 sp = vUv * vec2(max(0.5, uStageAspect), 1.0);
-    float w1 = smokeFbm(sp * 4.4 + vec2(uTime * 0.35, -uTime * 0.28));
+    float w1 = smokeFbm(sp * 5.2 + vec2(uTime * 0.35, -uTime * 0.28));
     float w2 = smokeFbm(sp * 8.2 - vec2(uTime * 0.25, uTime * 0.44) + vec2(w1 * 1.3));
     oilWisp = w1;
-    float f0 = evalOilNode(vUv, uTrail0, uStageAspect, w1, w2);
-    float f1 = evalOilNode(vUv, uTrail1, uStageAspect, w1, w2);
-    float f2 = evalOilNode(vUv, uTrail2, uStageAspect, w1, w2);
-    float f3 = evalOilNode(vUv, uTrail3, uStageAspect, w1, w2);
-    float f4 = evalOilNode(vUv, uTrail4, uStageAspect, w1, w2);
-    float f5 = evalOilNode(vUv, uTrail5, uStageAspect, w1, w2);
+    float f0 = evalOilNode(vUv, uTrail0, uStageAspect, uTime);
+    float f1 = evalOilNode(vUv, uTrail1, uStageAspect, uTime);
+    float f2 = evalOilNode(vUv, uTrail2, uStageAspect, uTime);
+    float f3 = evalOilNode(vUv, uTrail3, uStageAspect, uTime);
+    float f4 = evalOilNode(vUv, uTrail4, uStageAspect, uTime);
+    float f5 = evalOilNode(vUv, uTrail5, uStageAspect, uTime);
     float maxF = max(max(f0, f1), max(max(f2, f3), max(f4, f5)));
     float sumF = f0 + f1 + f2 + f3 + f4 + f5;
     oilField = clamp(maxF + (sumF - maxF) * 0.25, 0.0, 1.0);
@@ -785,8 +790,20 @@ export default function TournamentTapeRollCanvas({
         const vel = velocityRef.current;
         const pull = pullRef.current;
         const camDist = sH * 1.12;
-        const gap = sW >= 1024 ? 26 : sW >= 640 ? 18 : 14;
-        const stepX = cW + gap;
+        const gap =
+          sideCurveMode === "shrink"
+            ? sW >= 1024
+              ? 14
+              : sW >= 640
+              ? 10
+              : 6
+            : sW >= 1024
+            ? 26
+            : sW >= 640
+            ? 18
+            : 14;
+        const stepX =
+          (sideCurveMode === "shrink" && preserveAspect ? Math.round(cW * 0.94) : cW) + gap;
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);

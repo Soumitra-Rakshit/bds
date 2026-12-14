@@ -199,7 +199,7 @@ function HeroMemoriesTapeSlide({
     const currentBase = Math.round(offsetRef.current);
     const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
     const cameraScale = 1 / (1 + pullRef.current * 0.9);
-    const stepX = dims.cardW + (dims.vw >= 640 ? 18 : 14);
+    const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
 
     for (let i = 0; i < slots.length; i++) {
       const slotIdx = count >= 3 ? currentBase + slots[i] : slots[i];
@@ -547,7 +547,7 @@ function HeroMemoriesTapeSlide({
       isWheelingRef.current = true;
       wheelAccum += delta;
 
-      const stepX = dims.cardW + (dims.vw >= 640 ? 18 : 14);
+      const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
       let nextGoal = goalRef.current + delta / stepX;
       if (count < 3) nextGoal = Math.max(0, Math.min(count - 1, nextGoal));
       goalRef.current = nextGoal;
@@ -585,6 +585,9 @@ function HeroMemoriesTapeSlide({
       for (let i = 5; i >= 1; i--) {
         trail[i] = { ...trail[i - 1] };
       }
+      trail[1].radius = 0.095 + Math.random() * 0.055;
+      trail[1].x = Math.max(0, Math.min(1, trail[1].x + (Math.random() - 0.5) * 0.012));
+      trail[1].y = Math.max(0, Math.min(1, trail[1].y + (Math.random() - 0.5) * 0.012));
       lastTrailDropRef.current = { x: u, y: v, t: now };
     }
   }, []);
@@ -665,7 +668,7 @@ function HeroMemoriesTapeSlide({
       } catch {}
     }
 
-    const stepX = dims.cardW + (dims.vw >= 640 ? 18 : 14);
+    const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
     const now = performance.now();
     const dtMs = Math.max(1, now - lastDragTimeRef.current);
     dragVelRef.current = ((e.clientX - lastDragXRef.current) / dtMs) * (1000 / stepX);
