@@ -253,6 +253,44 @@ export default function AdminPage() {
   const sideIsDrawerDragRef = React.useRef(false);
   const sideItemsRectsRef = React.useRef<{ tab: CMSTab; top: number; height: number; center: number }[]>([]);
 
+  const [brandDraft, setBrandDraft] = useState(cms.brand);
+  const brandPendingRef = React.useRef<Partial<typeof cms.brand> | null>(null);
+  const brandDebounceRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (!brandPendingRef.current) {
+      setBrandDraft(cms.brand);
+    }
+  }, [cms.brand]);
+
+  const flushBrandDraft = () => {
+    if (brandDebounceRef.current) {
+      window.clearTimeout(brandDebounceRef.current);
+      brandDebounceRef.current = null;
+    }
+    if (brandPendingRef.current) {
+      const patch = brandPendingRef.current;
+      brandPendingRef.current = null;
+      cms.updateBrand(patch);
+    }
+  };
+
+  const updateBrandDebounced = (patch: Partial<typeof cms.brand>) => {
+    setBrandDraft((prev) => ({ ...prev, ...patch }));
+    brandPendingRef.current = { ...(brandPendingRef.current || {}), ...patch };
+    if (brandDebounceRef.current) {
+      window.clearTimeout(brandDebounceRef.current);
+    }
+    brandDebounceRef.current = window.setTimeout(() => {
+      brandDebounceRef.current = null;
+      const pending = brandPendingRef.current;
+      if (pending) {
+        brandPendingRef.current = null;
+        cms.updateBrand(pending);
+      }
+    }, 450);
+  };
+
   const handleSidePointerDown = (e: React.PointerEvent<HTMLElement>, isDrawer = false) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const navEl = isDrawer ? drawerNavRef.current : sideNavRef.current;
@@ -2270,8 +2308,9 @@ export default function AdminPage() {
                     <div className="flex gap-2 items-center">
                       <input
                         type="url"
-                        value={cms.brand.logoUrl || ""}
-                        onChange={(e) => cms.updateBrand({ logoUrl: e.target.value })}
+                        value={brandDraft.logoUrl || ""}
+                        onChange={(e) => updateBrandDebounced({ logoUrl: e.target.value })}
+                        onBlur={flushBrandDraft}
                         placeholder="https://... or upload local file"
                         className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs"
                       />
@@ -2304,8 +2343,9 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="text"
-                      value={cms.brand.crestMotto || "জ্ঞানই আলো • যুক্তিই শক্তি"}
-                      onChange={(e) => cms.updateBrand({ crestMotto: e.target.value })}
+                      value={brandDraft.crestMotto || "জ্ঞানই আলো • যুক্তিই শক্তি"}
+                      onChange={(e) => updateBrandDebounced({ crestMotto: e.target.value })}
+                      onBlur={flushBrandDraft}
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-editorial-bn font-bold"
                     />
                   </div>
@@ -2316,8 +2356,9 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="url"
-                      value={cms.brand.faviconUrl || ""}
-                      onChange={(e) => cms.updateBrand({ faviconUrl: e.target.value })}
+                      value={brandDraft.faviconUrl || ""}
+                      onChange={(e) => updateBrandDebounced({ faviconUrl: e.target.value })}
+                      onBlur={flushBrandDraft}
                       placeholder="https://.../favicon.ico"
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                     />
@@ -2337,8 +2378,9 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="text"
-                      value={cms.brand.sloganBn}
-                      onChange={(e) => cms.updateBrand({ sloganBn: e.target.value })}
+                      value={brandDraft.sloganBn}
+                      onChange={(e) => updateBrandDebounced({ sloganBn: e.target.value })}
+                      onBlur={flushBrandDraft}
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 font-editorial-bn text-sm font-bold text-amber-400"
                     />
                   </div>
@@ -2349,8 +2391,9 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="text"
-                      value={cms.brand.sloganEn}
-                      onChange={(e) => cms.updateBrand({ sloganEn: e.target.value })}
+                      value={brandDraft.sloganEn}
+                      onChange={(e) => updateBrandDebounced({ sloganEn: e.target.value })}
+                      onBlur={flushBrandDraft}
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 font-editorial-en text-sm font-bold text-white"
                     />
                   </div>
@@ -2361,8 +2404,9 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="number"
-                      value={cms.brand.foundingYear}
-                      onChange={(e) => cms.updateBrand({ foundingYear: Number(e.target.value) })}
+                      value={brandDraft.foundingYear}
+                      onChange={(e) => updateBrandDebounced({ foundingYear: Number(e.target.value) })}
+                      onBlur={flushBrandDraft}
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
                     />
                   </div>
@@ -2373,8 +2417,9 @@ export default function AdminPage() {
                     </label>
                     <textarea
                       rows={3}
-                      value={cms.brand.overview}
-                      onChange={(e) => cms.updateBrand({ overview: e.target.value })}
+                      value={brandDraft.overview}
+                      onChange={(e) => updateBrandDebounced({ overview: e.target.value })}
+                      onBlur={flushBrandDraft}
                       className="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white leading-relaxed"
                     />
                   </div>

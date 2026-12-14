@@ -809,6 +809,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyKeysRef = useRef<Set<string>>(new Set());
   const dirtyTrashRef = useRef(false);
+  const lastLocalMutationAtRef = useRef(0);
   const hasPendingTimerRef = useRef(false);
   const inFlightPushCountRef = useRef(0);
   const inFlightPromiseRef = useRef<Promise<{ success: boolean; error?: string }> | null>(null);
@@ -842,6 +843,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   const syncFromServer = async () => {
     try {
+      const fetchStartedAt = Date.now();
       const adminCtx = isAdminPortalContext() || canEditRef.current;
       const fetchCms = async () => {
         const controller = new AbortController();
@@ -867,7 +869,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       if (
         j.data &&
         (lastVersionRef.current === 0 || j.version > lastVersionRef.current) &&
-        !isPushPending()
+        !isPushPending() &&
+        lastLocalMutationAtRef.current <= fetchStartedAt
       ) {
         lastVersionRef.current = j.version;
         applyData(j.data, true);
@@ -1153,7 +1156,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const schedulePush = (delayMs = 350) => {
+  const schedulePush = (delayMs = 900) => {
     if (!canEditRef.current) {
       setSyncState("unauthorized");
       return;
@@ -1233,6 +1236,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         trashRetentionDays: data.trashRetentionDays !== undefined ? data.trashRetentionDays : base.trashRetentionDays,
       };
       latestRef.current = current;
+      lastLocalMutationAtRef.current = Date.now();
       if (!isAdminPortalContext()) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
       }
