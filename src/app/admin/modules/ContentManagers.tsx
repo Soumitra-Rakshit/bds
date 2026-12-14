@@ -89,6 +89,15 @@ function Views({
   return <AdminViewsBar variant="pill" views={views} current={current} onChange={onChange} />;
 }
 
+function isManagedUploadUrl(url?: string): boolean {
+  if (!url) return false;
+  return (
+    url.startsWith("/uploads/") ||
+    url.startsWith("data:") ||
+    url.includes(".supabase.co/storage/")
+  );
+}
+
 function Upload({
   value,
   onChange,
@@ -106,7 +115,9 @@ function Upload({
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [uploadedName, setUploadedName] = useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const isManaged = isManagedUploadUrl(value);
 
   const pick = async (file?: File | null) => {
     if (!file) return;
@@ -115,6 +126,7 @@ function Upload({
     try {
       const res = await uploadWithLosslessCompression(file, folder);
       if (res.success && res.url) {
+        setUploadedName(file.name);
         onChange(res.url, file);
         setMsg(
           res.bytesSaved > 0
@@ -140,7 +152,9 @@ function Upload({
       )}
       {!preview && value && (
         <div className="wp-upload-file">
-          <a href={value} target="_blank" rel="noopener noreferrer">{value.split("/").pop()}</a>
+          <a href={value} target="_blank" rel="noopener noreferrer">
+            {uploadedName || value.split("/").pop()}
+          </a>
         </div>
       )}
       <button
@@ -169,17 +183,27 @@ function Upload({
         }}
       />
       {value && (
-        <button type="button" className="wp-link wp-danger" onClick={() => onChange("")}>
+        <button
+          type="button"
+          className="wp-link wp-danger"
+          onClick={() => {
+            setUploadedName("");
+            setMsg("");
+            onChange("");
+          }}
+        >
           Remove
         </button>
       )}
       {msg && <div className="wp-hint" role="status">{msg}</div>}
-      <input
-        type="text"
-        placeholder="…or paste a link (https://)"
-        value={value && !value.startsWith("/uploads/") ? value : ""}
-        onChange={(e) => onChange(e.target.value.trim())}
-      />
+      {!isManaged && (
+        <input
+          type="text"
+          placeholder="…or paste a link (https://)"
+          value={value || ""}
+          onChange={(e) => onChange(e.target.value.trim())}
+        />
+      )}
     </div>
   );
 }
@@ -339,46 +363,13 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                   }
                 }}
               />
-              {f.fileUrl && (
-                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[11px] text-[var(--wp-muted)]">
-                    {scanState === "scanning"
-                      ? "Reading document…"
-                      : scanState === "done"
-                      ? "Auto-filled from document — edit freely"
-                      : scanState === "error"
-                      ? "Could not read document — enter manually"
-                      : ""}
-                  </span>
-                  <button
-                    type="button"
-                    className="wp-btn !min-h-[28px] !px-2.5 text-[11px]"
-                    disabled={scanState === "scanning"}
-                    onClick={async () => {
-                      setScanState("scanning");
-                      const res = await scanDocumentMetadata(f.fileUrl || "", "", "notice");
-                      if (res.success) {
-                        setEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                form: {
-                                  ...prev.form,
-                                  title: res.title || prev.form.title,
-                                  summary: res.description || prev.form.summary,
-                                },
-                              }
-                            : prev
-                        );
-                        setScanState("done");
-                      } else {
-                        setScanState("error");
-                      }
-                    }}
-                  >
-                    <RefreshCw className={`w-3 h-3 ${scanState === "scanning" ? "animate-spin" : ""}`} strokeWidth={1.6} />
-                    <span>{scanState === "scanning" ? "Scanning…" : "Auto-Fill"}</span>
-                  </button>
+              {f.fileUrl && scanState !== "idle" && (
+                <div className="mt-2 text-[11px] text-[var(--wp-muted)]" role="status">
+                  {scanState === "scanning"
+                    ? "Reading document…"
+                    : scanState === "done"
+                    ? "Auto-filled from document — edit freely"
+                    : "Could not read document — enter manually"}
                 </div>
               )}
             </Box>
@@ -653,47 +644,13 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                   }
                 }}
               />
-              {f.fileUrl && (
-                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[11px] text-[var(--wp-muted)]">
-                    {scanState === "scanning"
-                      ? "Reading document…"
-                      : scanState === "done"
-                      ? "Auto-filled from document — edit freely"
-                      : scanState === "error"
-                      ? "Could not read document — enter manually"
-                      : ""}
-                  </span>
-                  <button
-                    type="button"
-                    className="wp-btn !min-h-[28px] !px-2.5 text-[11px]"
-                    disabled={scanState === "scanning"}
-                    onClick={async () => {
-                      setScanState("scanning");
-                      const res = await scanDocumentMetadata(f.fileUrl || "", f.fileName || "", "resource");
-                      if (res.success) {
-                        setEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                form: {
-                                  ...prev.form,
-                                  title: res.title || prev.form.title,
-                                  description: res.description || prev.form.description,
-                                  format: (res.format as ResourceItem["format"]) || prev.form.format,
-                                },
-                              }
-                            : prev
-                        );
-                        setScanState("done");
-                      } else {
-                        setScanState("error");
-                      }
-                    }}
-                  >
-                    <RefreshCw className={`w-3 h-3 ${scanState === "scanning" ? "animate-spin" : ""}`} strokeWidth={1.6} />
-                    <span>{scanState === "scanning" ? "Scanning…" : "Auto-Fill"}</span>
-                  </button>
+              {f.fileUrl && scanState !== "idle" && (
+                <div className="mt-2 text-[11px] text-[var(--wp-muted)]" role="status">
+                  {scanState === "scanning"
+                    ? "Reading document…"
+                    : scanState === "done"
+                    ? "Auto-filled from document — edit freely"
+                    : "Could not read document — enter manually"}
                 </div>
               )}
             </Box>

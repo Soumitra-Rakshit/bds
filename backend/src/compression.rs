@@ -225,7 +225,7 @@ fn compress_image_lossless_sync(
     {
         if let Ok(img) = image::load_from_memory_with_format(&buffer, ImageFormat::Jpeg) {
             let mut out = Vec::new();
-            let encoder = JpegEncoder::new_with_quality(&mut out, 100);
+            let encoder = JpegEncoder::new_with_quality(&mut out, 85);
             if img.write_with_encoder(encoder).is_ok() && out.len() < original_size {
                 compressed = out;
             }
@@ -282,8 +282,56 @@ fn compress_document_lossless_sync(
 
     if mime_type == "application/pdf" || ext == "pdf" {
         if let Ok(mut doc) = lopdf::Document::load_mem(&buffer) {
+            // Strip bloated XMP metadata & thumbnail streams while keeping /Info (/Title, /Subject)
+            let obj_ids: Vec<lopdf::ObjectId> = doc.objects.keys().copied().collect();
+            for id in obj_ids {
+                if let Some(obj) = doc.objects.get_mut(&id) {
+                    match obj {
+                        lopdf::Object::Dictionary(dict) => {
+                            dict.remove(b"Metadata");
+                            dict.remove(b"Thumb");
+                        }
+                        lopdf::Object::Stream(stream) => {
+                            stream.dict.remove(b"Metadata");
+                            stream.dict.remove(b"Thumb");
+                            let is_image = stream
+                                .dict
+                                .get(b"Subtype")
+                                .and_then(|o| o.as_name())
+                                .map(|n| n == b"Image")
+                                .unwrap_or(false);
+                            let is_dct = stream
+                                .dict
+                                .get(b"Filter")
+                                .and_then(|o| o.as_name())
+                                .map(|n| n == b"DCTDecode")
+                                .unwrap_or(false);
+                            if is_image && is_dct && stream.content.len() > 20_000 {
+                                if let Ok(img) = image::load_from_memory_with_format(
+                                    &stream.content,
+                                    ImageFormat::Jpeg,
+                                ) {
+                                    let mut re_encoded = Vec::new();
+                                    let enc = JpegEncoder::new_with_quality(&mut re_encoded, 78);
+                                    if img.write_with_encoder(enc).is_ok()
+                                        && !re_encoded.is_empty()
+                                        && re_encoded.len() < stream.content.len()
+                                    {
+                                        stream.set_content(re_encoded);
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+
             doc.prune_objects();
+            doc.delete_zero_length_streams();
+            doc.renumber_objects();
             doc.compress();
+
             let mut out = Cursor::new(Vec::new());
             if doc.save_to(&mut out).is_ok() {
                 let opt = out.into_inner();
