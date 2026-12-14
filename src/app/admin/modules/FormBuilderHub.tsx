@@ -599,17 +599,14 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             <button
               type="button"
               className="wp-btn"
-              disabled={isSaving}
-              onClick={async () => {
+              onClick={() => {
                 flushPendingConfig();
-                setIsSaving(true);
-                const res = await cms.flushPushNow();
-                setIsSaving(false);
-                if (!res.success) {
-                  notify(res.error || "Could not save form to server. Please retry.");
-                  return;
-                }
                 setEditingId(null);
+                void cms.flushPushNow().then((res) => {
+                  if (!res.success) {
+                    notify(res.error || "Could not save form to server. Please retry.");
+                  }
+                });
               }}
             >
               <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
