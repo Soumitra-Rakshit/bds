@@ -877,6 +877,45 @@ export function getActiveEventForm(
   };
 }
 
+export function getActiveEventForms(
+  tournament?: TournamentItem | null,
+  tournamentForms?: TournamentFormDocument[]
+): {
+  phase: EventFormPhase;
+  config: PreRegFormConfig;
+  ctaLabel: string;
+  formId?: string;
+}[] {
+  const primary = getActiveEventForm(tournament, tournamentForms);
+  const results = [primary];
+
+  if (
+    Array.isArray(tournament?.attachedFormIds) &&
+    tournament.attachedFormIds.length > 0 &&
+    Array.isArray(tournamentForms) &&
+    tournamentForms.length > 0
+  ) {
+    for (const fid of tournament.attachedFormIds) {
+      if (!fid || fid === primary.formId) continue;
+      const publishedMatch = tournamentForms.find(
+        (f) => f.id === fid && f.status === "published"
+      );
+      const anyMatch = publishedMatch || tournamentForms.find((f) => f.id === fid);
+      if (anyMatch) {
+        results.push({
+          phase: anyMatch.kind,
+          config: anyMatch.config,
+          ctaLabel: anyMatch.config.ctaLabel?.trim() || defaultCtaForKind(anyMatch.kind),
+          formId: anyMatch.id,
+        });
+        if (results.length >= 2) break;
+      }
+    }
+  }
+
+  return results;
+}
+
 export interface TournamentItem {
   id: string;
   title: string;

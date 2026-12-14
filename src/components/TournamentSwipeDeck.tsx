@@ -8,6 +8,7 @@ import {
   formatTournamentDescription,
   sanitizeFeeDisplay,
   getActiveEventForm,
+  getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
 import EventPhotoLightbox from "@/components/EventPhotoLightbox";
@@ -32,7 +33,7 @@ interface TournamentSwipeDeckProps {
   tournaments: CircuitTournamentItem[];
   todayStr: string;
   getTournamentEndDateKey: (t: CircuitTournamentItem) => string;
-  onOpenPreRegister: (title: string) => void;
+  onOpenPreRegister: (title: string, formId?: string) => void;
   showControls?: boolean;
 }
 
@@ -524,7 +525,7 @@ export default function TournamentSwipeDeck({
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2 w-full shrink-0">
+                <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full shrink-0">
                   {isBdsPreRegOpen && (
                     tournament.preRegUrl &&
                     !tournament.isPreRegTba &&
@@ -534,20 +535,25 @@ export default function TournamentSwipeDeck({
                         href={tournament.preRegUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
+                        className="w-full sm:w-auto sm:flex-1 sm:min-w-[140px] min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                       >
                         <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </a>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => onOpenPreRegister(tournament.title)}
-                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
-                      >
-                        <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
+                      getActiveEventForms(tournament as any, tournamentForms).map((formItem, fIdx) => (
+                        <button
+                          key={formItem.formId || `deck-form-${fIdx}`}
+                          type="button"
+                          onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
+                          className={`w-full sm:w-auto sm:flex-1 sm:min-w-[140px] min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl font-bold text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
+                            fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
+                          }`}
+                        >
+                          <span>{formItem.ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                        </button>
+                      ))
                     )
                   )}
                   {isCircuitPreReg && (

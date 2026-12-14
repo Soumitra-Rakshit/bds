@@ -7,6 +7,7 @@ import {
   formatTournamentDescription,
   sanitizeFeeDisplay,
   getActiveEventForm,
+  getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
@@ -221,7 +222,7 @@ interface TournamentCameraShowcaseProps {
   tournaments: ShowcaseTournamentItem[];
   todayStr: string;
   getTournamentEndDateKey: (t: ShowcaseTournamentItem) => string;
-  onOpenPreRegister: (title: string) => void;
+  onOpenPreRegister: (title: string, formId?: string) => void;
   mode: ShowcaseMode;
   filterKey?: string;
 }
@@ -765,7 +766,7 @@ export default function TournamentCameraShowcase({
     );
 
     return (
-      <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full">
+      <div className="relative z-10 pt-3 border-t border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 w-full">
         {isBdsPreRegOpen &&
           (tournament.preRegUrl &&
           !tournament.isPreRegTba &&
@@ -775,20 +776,25 @@ export default function TournamentCameraShowcase({
               href={tournament.preRegUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-[140px] min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
             >
               <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </a>
           ) : (
-            <button
-              type="button"
-              onClick={() => onOpenPreRegister(tournament.title)}
-              className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer"
-            >
-              <span>{getActiveEventForm(tournament as never, tournamentForms).ctaLabel}</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
+            getActiveEventForms(tournament as never, tournamentForms).map((formItem, fIdx) => (
+              <button
+                key={formItem.formId || `form-${fIdx}`}
+                type="button"
+                onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
+                className={`w-full sm:w-auto sm:flex-1 sm:min-w-[140px] min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs cursor-pointer ${
+                  fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
+                }`}
+              >
+                <span>{formItem.ctaLabel}</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            ))
           ))}
 
         {isCircuitPreReg && (

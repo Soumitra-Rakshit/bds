@@ -1269,7 +1269,7 @@ export function EventsManager({
     const hasExternalPreRegLink = Boolean(
       !f.isPreRegTba && f.preRegUrl.trim() && f.preRegUrl.trim().toUpperCase() !== "TBA"
     );
-    const hasConnectedBdsForm = Boolean(isBds && f.activeFormId);
+    const hasConnectedBdsForm = Boolean(isBds && (f.activeFormId || f.attachedFormIds.length > 0));
 
     const actions = (
       <>
@@ -1493,9 +1493,17 @@ export function EventsManager({
               const publishedForms = allForms.filter((tf) => tf.status === "published");
               const draftForms = allForms.filter((tf) => tf.status !== "published");
               const primaryForm = allForms.find((tf) => tf.id === f.activeFormId) || null;
+              const secondaryId = f.attachedFormIds[0] || "";
+              const secondaryForm =
+                secondaryId && secondaryId !== f.activeFormId
+                  ? allForms.find((tf) => tf.id === secondaryId) || null
+                  : null;
+              const connectedFormsList = [primaryForm, secondaryForm].filter(
+                (x): x is NonNullable<typeof x> => Boolean(x)
+              );
 
               return (
-                <Box title="Connected Form">
+                <Box title="Connected Forms">
                   {hasExternalPreRegLink && (
                     <div
                       style={{
@@ -1534,69 +1542,70 @@ export function EventsManager({
                       )}
                     </div>
 
-                    <Field label="Form">
-                      <AdminSelect
-                        ariaLabel="Connected registration form"
-                        disabled={hasExternalPreRegLink}
-                        value={f.activeFormId}
-                        onChange={(v) => {
-                          const picked = allForms.find((tf) => tf.id === v);
-                          set({
-                            activeFormId: v,
-                            attachedFormIds: [],
-                            activeFormType: picked?.kind || "pre_registration",
-                          });
-                        }}
-                        options={[
-                          { value: "", label: "— No form connected —" },
-                          ...publishedForms.map((tf) => ({
-                            value: tf.id,
-                            label: `${getFormLabel(tf)} (Published)`,
-                          })),
-                          ...draftForms.map((tf) => ({
-                            value: tf.id,
-                            label: `${getFormLabel(tf)} (Draft)`,
-                          })),
-                        ]}
-                        className="w-full !rounded-xl !h-10"
-                      />
-                    </Field>
-
-                    {primaryForm && primaryForm.status !== "published" && (
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "8px",
-                          padding: "8px 12px",
-                          borderRadius: "8px",
-                          border: "1px solid #F59E0B55",
-                          background: "#FEF3C733",
-                        }}
-                      >
-                        <span className="wp-hint" style={{ margin: 0, color: "#B45309", fontWeight: 600 }}>
-                          “{getFormLabel(primaryForm)}” is currently a Draft. Publish it so participants can submit.
-                        </span>
-                        <button
-                          type="button"
-                          className="wp-btn wp-btn-primary"
-                          onClick={() => {
-                            cms.updateTournamentForm(primaryForm.id, { status: "published" });
-                            notify(`"${getFormLabel(primaryForm)}" published!`);
+                    <div className="wp-grid">
+                      <Field label="Primary Form">
+                        <AdminSelect
+                          ariaLabel="Primary connected registration form"
+                          disabled={hasExternalPreRegLink}
+                          value={f.activeFormId}
+                          onChange={(v) => {
+                            const picked = allForms.find((tf) => tf.id === v);
+                            set({
+                              activeFormId: v,
+                              attachedFormIds: f.attachedFormIds.filter((id) => id && id !== v),
+                              activeFormType: picked?.kind || "pre_registration",
+                            });
                           }}
-                        >
-                          Publish Form Now
-                        </button>
-                      </div>
-                    )}
+                          options={[
+                            { value: "", label: "— No form connected —" },
+                            ...publishedForms.map((tf) => ({
+                              value: tf.id,
+                              label: `${getFormLabel(tf)} (Published)`,
+                            })),
+                            ...draftForms.map((tf) => ({
+                              value: tf.id,
+                              label: `${getFormLabel(tf)} (Draft)`,
+                            })),
+                          ]}
+                          className="w-full !rounded-xl !h-10"
+                        />
+                      </Field>
 
-                    {/* Shareable Direct Link (only when a form is connected to this event) */}
-                    {editor.id && primaryForm ? (() => {
-                      const url = buildShareableFormUrl(editor.id!, primaryForm.id);
-                      return (
+                      <Field label="Second Form (Optional)">
+                        <AdminSelect
+                          ariaLabel="Second connected registration form"
+                          disabled={hasExternalPreRegLink}
+                          value={secondaryId}
+                          onChange={(v) => {
+                            set({
+                              attachedFormIds: v && v !== f.activeFormId ? [v] : [],
+                            });
+                          }}
+                          options={[
+                            { value: "", label: "— None —" },
+                            ...publishedForms
+                              .filter((tf) => tf.id !== f.activeFormId)
+                              .map((tf) => ({
+                                value: tf.id,
+                                label: `${getFormLabel(tf)} (Published)`,
+                              })),
+                            ...draftForms
+                              .filter((tf) => tf.id !== f.activeFormId)
+                              .map((tf) => ({
+                                value: tf.id,
+                                label: `${getFormLabel(tf)} (Draft)`,
+                              })),
+                          ]}
+                          className="w-full !rounded-xl !h-10"
+                        />
+                      </Field>
+                    </div>
+
+                    {connectedFormsList
+                      .filter((cf) => cf.status !== "published")
+                      .map((cf) => (
                         <div
+                          key={`draft-${cf.id}`}
                           style={{
                             display: "flex",
                             flexWrap: "wrap",
@@ -1605,42 +1614,78 @@ export function EventsManager({
                             gap: "8px",
                             padding: "8px 12px",
                             borderRadius: "8px",
-                            border: "1px solid var(--wp-line, #E6E6EA)",
-                            background: "var(--wp-card, #FFFFFF)",
+                            border: "1px solid #F59E0B55",
+                            background: "#FEF3C733",
                           }}
                         >
-                          <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-                            <span className="wp-hint" style={{ margin: 0, display: "block", fontWeight: 600 }}>
-                              Connected: {getFormLabel(primaryForm)}
-                            </span>
-                            <code style={{ fontSize: "11px", color: "var(--wp-muted, #6E717A)", wordBreak: "break-all" }}>
-                              {url}
-                            </code>
-                          </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                            <button
-                              type="button"
-                              className="wp-btn"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(url).then(() => notify("Shareable form link copied!")).catch(() => {});
-                              }}
-                            >
-                              Copy Link
-                            </button>
-                            <a
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="wp-btn"
-                            >
-                              Open
-                            </a>
-                          </div>
+                          <span className="wp-hint" style={{ margin: 0, color: "#B45309", fontWeight: 600 }}>
+                            “{getFormLabel(cf)}” is currently a Draft. Publish it so participants can submit.
+                          </span>
+                          <button
+                            type="button"
+                            className="wp-btn wp-btn-primary"
+                            onClick={() => {
+                              cms.updateTournamentForm(cf.id, { status: "published" });
+                              notify(`"${getFormLabel(cf)}" published!`);
+                            }}
+                          >
+                            Publish Form Now
+                          </button>
                         </div>
-                      );
-                    })() : !editor.id && primaryForm ? (
+                      ))}
+
+                    {/* Shareable Direct Links */}
+                    {editor.id && connectedFormsList.length > 0 ? (
+                      connectedFormsList.map((cf) => {
+                        const url = buildShareableFormUrl(editor.id!, cf.id);
+                        return (
+                          <div
+                            key={`share-${cf.id}`}
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px",
+                              padding: "8px 12px",
+                              borderRadius: "8px",
+                              border: "1px solid var(--wp-line, #E6E6EA)",
+                              background: "var(--wp-card, #FFFFFF)",
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+                              <span className="wp-hint" style={{ margin: 0, display: "block", fontWeight: 600 }}>
+                                Connected: {getFormLabel(cf)}
+                              </span>
+                              <code style={{ fontSize: "11px", color: "var(--wp-muted, #6E717A)", wordBreak: "break-all" }}>
+                                {url}
+                              </code>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="wp-btn"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(url).then(() => notify("Shareable form link copied!")).catch(() => {});
+                                }}
+                              >
+                                Copy Link
+                              </button>
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="wp-btn"
+                              >
+                                Open
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : !editor.id && connectedFormsList.length > 0 ? (
                       <p className="wp-hint" style={{ margin: 0 }}>
-                        Publish this event to generate a shareable direct link for the connected form.
+                        Publish this event to generate shareable direct links for the connected forms.
                       </p>
                     ) : null}
                   </div>
