@@ -520,7 +520,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             isToolbarInteractingRef.current = false;
             wakeToolbarSpringRef.current?.();
           }}
-          className="duds-pill-nav origin-top will-change-transform flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3 p-3 sm:p-3.5 lg:px-3.5 lg:py-2 rounded-2xl lg:rounded-full"
+          className="origin-top will-change-transform flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3 p-3 sm:p-3.5 lg:px-3.5 lg:py-2 rounded-2xl lg:rounded-full bg-white/80 dark:bg-[#0D1628]/80 backdrop-blur-[24px] backdrop-saturate-[220%] border border-white/80 dark:border-white/15 shadow-[0_20px_45px_-15px_rgba(11,37,69,0.14),0_0_0_1px_rgba(255,255,255,0.6),inset_0_1.5px_2px_0_rgba(255,255,255,0.95)] dark:shadow-[0_20px_45px_-15px_rgba(0,0,0,0.45),inset_0_1px_1px_0_rgba(255,255,255,0.12)]"
         >
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <button
