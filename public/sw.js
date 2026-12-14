@@ -1,5 +1,5 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v5";
+const STATIC_CACHE = "bds-static-v6";
 const MEDIA_CACHE = "bds-media-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 
@@ -20,8 +20,10 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      // Navigations are never intercepted, so navigation preload must stay OFF
+      // (an unconsumed preload response can stall mobile Chrome navigations).
       if (self.registration.navigationPreload) {
-        await self.registration.navigationPreload.enable().catch(() => {});
+        await self.registration.navigationPreload.disable().catch(() => {});
       }
       const keys = await caches.keys();
       await Promise.all(

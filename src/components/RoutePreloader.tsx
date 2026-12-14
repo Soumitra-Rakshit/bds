@@ -68,18 +68,22 @@ export default function RoutePreloader() {
     const staggerTimers: ReturnType<typeof setTimeout>[] = [];
 
     if (!isAdminHost && typeof window !== "undefined") {
+      // Calendar & Notices first (mobile dock destinations), then secondary pages.
       const routesToWarm = isSlowOrSaveData
         ? ["/tournaments", "/notices"]
         : CORE_PUBLIC_ROUTES;
+      // Sequential, well-spaced warming so a modest server is never flooded with
+      // parallel full-page renders right when the user taps the dock.
       const warmCoreRoutes = () => {
         routesToWarm.forEach((route, idx) => {
           if (!prefetchedRef.current.has(route) && window.location.pathname !== route) {
             const t = setTimeout(() => {
+              if (prefetchedRef.current.has(route)) return;
               prefetchedRef.current.add(route);
               try {
                 router.prefetch(route);
               } catch {}
-            }, idx * 80);
+            }, idx * 450);
             staggerTimers.push(t);
           }
         });
@@ -98,10 +102,23 @@ export default function RoutePreloader() {
         cancelIdleCallback?: (id: number) => void;
       };
 
-      if (typeof winWithIdle.requestIdleCallback === "function") {
-        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 800 });
+      const scheduleIdle = () => {
+        if (typeof winWithIdle.requestIdleCallback === "function") {
+          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 1500 });
+        } else {
+          fallbackTimer = setTimeout(warmCoreRoutes, 600);
+        }
+      };
+
+      // Wait until the home page has fully loaded, then warm silently in background.
+      if (document.readyState === "complete") {
+        fallbackTimer = setTimeout(scheduleIdle, 700);
       } else {
-        fallbackTimer = setTimeout(warmCoreRoutes, 600);
+        const onLoad = () => {
+          fallbackTimer = setTimeout(scheduleIdle, 700);
+        };
+        window.addEventListener("load", onLoad, { once: true });
+        staggerTimers.push(setTimeout(() => window.removeEventListener("load", onLoad), 60_000));
       }
     }
 

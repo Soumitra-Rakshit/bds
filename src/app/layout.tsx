@@ -212,25 +212,6 @@ export default async function RootLayout({
             __html: serializeJsonLd(buildOrganizationJsonLd()),
           }}
         />
-        <script
-          type="speculationrules"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              prefetch: [
-                {
-                  where: {
-                    and: [
-                      { href_matches: "/*" },
-                      { not: { href_matches: "/api/*" } },
-                      { not: { href_matches: "/uploads/*" } },
-                    ],
-                  },
-                  eagerness: "moderate",
-                },
-              ],
-            }),
-          }}
-        />
       </body>
     </html>
   );

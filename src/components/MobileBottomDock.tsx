@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home as LHome, CalendarDays, Bell, LayoutGrid } from "lucide-react";
 import { haptics } from "@/lib/haptics";
+import { announceNavigation } from "./NavigationWatchdog";
 
 interface MobileBottomDockProps {
   isDrawerOpen: boolean;
@@ -212,7 +213,7 @@ export default function MobileBottomDock({
     const t = setTimeout(() => {
       pendingFromPathRef.current = null;
       setPendingIndex(null);
-    }, 5000);
+    }, 9000);
     return () => clearTimeout(t);
   }, [pendingIndex]);
 
@@ -371,6 +372,7 @@ export default function MobileBottomDock({
           pendingFromPathRef.current = pathname;
           setPendingIndex(finalIndex);
         }
+        announceNavigation(targetTab.href);
         router.push(targetTab.href);
       }
     }
