@@ -220,6 +220,7 @@ function HeroMemoriesDeck({
     if (flipState) return;
 
     if (!downRef.current) {
+      if (e.pointerType === "touch") return;
       // Magnetic 3D cursor tilt on hover
       const rect = e.currentTarget.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width;
@@ -312,7 +313,7 @@ function HeroMemoriesDeck({
 
   return (
     <div
-      className={`relative w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] mx-auto select-none flex flex-col items-center gap-4 group/crest focus:outline-none ${className}`}
+      className={`relative w-[clamp(220px,62vw,275px)] sm:w-[clamp(270px,38vw,320px)] lg:w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] mx-auto -translate-x-2 sm:-translate-x-2.5 lg:translate-x-0 select-none flex flex-col items-center lg:gap-4 group/crest focus:outline-none ${className}`}
       onMouseLeave={() => {
         if (!isDragging && !flipState) resetDomTransforms();
       }}
@@ -325,7 +326,7 @@ function HeroMemoriesDeck({
       {/* 1. Dual-Layer Dynamic Dominant-Color Ambient Halo */}
       <div
         aria-hidden="true"
-        className="absolute -inset-16 rounded-full blur-[80px] saturate-[210%] opacity-55 dark:opacity-70 pointer-events-none transition-all duration-700 -z-10"
+        className="absolute -inset-10 sm:-inset-14 lg:-inset-16 rounded-full blur-[80px] saturate-[210%] opacity-55 dark:opacity-70 pointer-events-none transition-all duration-700 -z-10"
         style={{
           background: `radial-gradient(circle at 50% 45%, rgba(${activeR}, ${activeG}, ${activeB}, 0.48) 0%, rgba(${activeR}, ${activeG}, ${activeB}, 0.16) 55%, transparent 78%)`,
         }}
@@ -343,14 +344,14 @@ function HeroMemoriesDeck({
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none flex items-center justify-center z-0 overflow-visible opacity-[0.055] group-hover/crest:opacity-[0.13] transition-opacity duration-700"
       >
-        <div className="absolute w-[260px] h-[260px] xl:w-[320px] xl:h-[320px] rounded-full border border-[#4374DA]/35 dark:border-[#96CCDE]/35 animate-water-ripple-1" />
-        <div className="absolute w-[330px] h-[330px] xl:w-[390px] xl:h-[390px] rounded-full border border-[#96CCDE]/35 dark:border-[#96CCDE]/30 animate-water-ripple-2" />
-        <div className="absolute w-[400px] h-[400px] xl:w-[460px] xl:h-[460px] rounded-full border border-[#006A4E]/25 dark:border-[#96CCDE]/25 animate-water-ripple-3" />
+        <div className="absolute w-[200px] h-[200px] sm:w-[240px] sm:h-[240px] lg:w-[260px] lg:h-[260px] xl:w-[320px] xl:h-[320px] rounded-full border border-[#4374DA]/35 dark:border-[#96CCDE]/35 animate-water-ripple-1" />
+        <div className="absolute w-[255px] h-[255px] sm:w-[300px] sm:h-[300px] lg:w-[330px] lg:h-[330px] xl:w-[390px] xl:h-[390px] rounded-full border border-[#96CCDE]/35 dark:border-[#96CCDE]/30 animate-water-ripple-2" />
+        <div className="absolute w-[310px] h-[310px] sm:w-[360px] sm:h-[360px] lg:w-[400px] lg:h-[400px] xl:w-[460px] xl:h-[460px] rounded-full border border-[#006A4E]/25 dark:border-[#96CCDE]/25 animate-water-ripple-3" />
 
         <svg
           viewBox="0 0 540 540"
           fill="none"
-          className="w-[430px] xl:w-[490px] h-[430px] xl:h-[490px] text-[#4374DA]/[0.35] dark:text-[#96CCDE]/[0.35]"
+          className="w-[320px] h-[320px] sm:w-[385px] sm:h-[385px] lg:w-[430px] lg:h-[430px] xl:w-[490px] xl:h-[490px] text-[#4374DA]/[0.35] dark:text-[#96CCDE]/[0.35]"
         >
           <circle cx="270" cy="270" r="235" stroke="currentColor" strokeWidth="0.65" strokeDasharray="4 8" opacity="0.55" />
           <circle cx="270" cy="270" r="195" stroke="currentColor" strokeWidth="0.8" opacity="0.7" />
@@ -437,7 +438,7 @@ function HeroMemoriesDeck({
                   transformOrigin: "center center",
                   willChange: "transform, opacity",
                 }}
-                className={`absolute inset-0 rounded-[38px] overflow-hidden border border-white/40 dark:border-white/15 ring-1 ring-inset ring-white/40 dark:ring-white/20 bg-slate-900 ${
+                className={`absolute inset-0 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-white/40 dark:border-white/15 ring-1 ring-inset ring-white/40 dark:ring-white/20 bg-slate-900 ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
@@ -459,7 +460,7 @@ function HeroMemoriesDeck({
                 {/* Soft Inner Edge Chromatic Bleed */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none z-10 rounded-[38px]"
+                  className="absolute inset-0 pointer-events-none z-10 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px]"
                   style={{
                     boxShadow: `inset 0 0 28px rgba(${ar}, ${ag}, ${ab}, 0.20)`,
                   }}
@@ -489,8 +490,8 @@ function HeroMemoriesDeck({
           })}
       </div>
 
-      {/* 4. Minimal Left & Right Liquid-Glass Controls Only */}
-      <div className="w-full flex items-center justify-center gap-4 z-20">
+      {/* 4. Minimal Left & Right Liquid-Glass Controls Only (Desktop) */}
+      <div className="w-full hidden lg:flex items-center justify-center gap-4 z-20">
         <button
           type="button"
           onClick={stepPrev}
