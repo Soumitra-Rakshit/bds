@@ -196,7 +196,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="light bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-screen min-h-[100dvh] transition-colors duration-200`}>
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
         <SecurityGuard />
         <CMSProvider>
           <PortalProvider>

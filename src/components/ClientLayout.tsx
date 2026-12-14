@@ -192,7 +192,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return (
       <div
         id="bds-admin-portal-wrapper"
-        className="min-h-screen min-h-[100dvh] w-full bg-[#F4F7FB] dark:bg-[#080E1E] text-[#0F172A] dark:text-[#F1F5F9] antialiased transition-colors duration-300"
+        className="min-h-[100svh] w-full bg-[#F4F7FB] dark:bg-[#080E1E] text-[#0F172A] dark:text-[#F1F5F9] antialiased transition-colors duration-300"
       >
         <PerformanceGuard />
         <HapticsListener />
@@ -202,7 +202,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300 bds-shell-clip">
+    <div className="relative min-h-[100svh] flex flex-col justify-between bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300 bds-shell-clip">
       <RoutePreloader />
       <CacheEngineBootstrap />
       <HapticsListener />
@@ -216,7 +216,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       {/* Elevated Gliding Page Sheet (BeeVrac curtain architecture: glides upward with rounded bottom lip & tactile cast shadow to unveil the recessed Footer underneath) */}
       <div
         id="bds-gliding-curtain"
-        className="bds-gliding-curtain relative z-10 flex-1 flex flex-col w-full min-h-[calc(100dvh-76px)]"
+        className="bds-gliding-curtain relative z-10 flex-1 flex flex-col w-full min-h-[calc(100svh-76px)]"
       >
         {/* Ambient Glass Canvas Background Mesh clipped cleanly to the gliding curtain's rounded bottom corners */}
         <div

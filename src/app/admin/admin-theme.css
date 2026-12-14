@@ -1765,10 +1765,10 @@ body:has(#bds-admin-portal) main.wpa-main {
   max-width: none !important;
   background: var(--wp-bg);
 }
-@media (max-width: 1023px) {
+@media (max-width: 1023px), (pointer: coarse) {
   .wpa {
     height: auto;
-    min-height: 100dvh;
+    min-height: 100svh;
     overflow: visible;
   }
   .wpa-ambient {
@@ -1787,6 +1787,21 @@ body:has(#bds-admin-portal) main.wpa-main {
   }
   .wpa.is-drawer-open main.wpa-main {
     filter: blur(6px);
+  }
+}
+@media (min-width: 1024px) and (pointer: coarse) {
+  .wpa-body {
+    display: flex;
+    flex: 1;
+  }
+  .wpa-side {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    align-self: flex-start;
+  }
+  body:has(#bds-admin-portal) main.wpa-main {
+    padding-top: var(--wpa-pad-y) !important;
   }
 }
 .wpa-main > .wpa-view-enter {
