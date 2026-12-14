@@ -8,6 +8,13 @@ export interface TapeRollItem {
   imageUrl?: string;
 }
 
+export interface OilyTrailNode {
+  x: number;
+  y: number;
+  strength: number;
+  radius: number;
+}
+
 interface TournamentTapeRollCanvasProps {
   items: TapeRollItem[];
   cardW: number;
@@ -22,13 +29,7 @@ interface TournamentTapeRollCanvasProps {
   filterBlur: number;
   sideCurveMode?: "flare" | "shrink";
   preserveAspect?: boolean;
-  smokyTouchRef?: React.MutableRefObject<{
-    x: number;
-    y: number;
-    active: number;
-    vx: number;
-    vy: number;
-  }>;
+  oilyTrailRef?: React.MutableRefObject<OilyTrailNode[]>;
   onFallbackNeeded?: () => void;
   onReady?: () => void;
 }
@@ -209,6 +210,9 @@ uniform float uCardH;
 uniform float uRadiusPx;
 uniform float uAbsRel;
 uniform float uNoCenterZoom;
+uniform float uSheenEnabled;
+uniform vec2 uSheenPos;
+uniform float uSheenYaw;
 
 void main() {
   vec2 coverUv = vUv;
@@ -246,6 +250,14 @@ void main() {
   float rim = smoothstep(-2.0, -0.6, dist) * (1.0 - smoothstep(-0.6, 0.7, dist)) * centerWeight;
   col = mix(col, vec3(0.90, 0.95, 1.0), rim * 0.24);
 
+  if (uSheenEnabled > 0.5) {
+    float diagBand = abs((vUv.x * 0.78 + vUv.y * 0.62) - (0.72 - uSheenYaw * 1.4));
+    float diagSheen = smoothstep(0.42, 0.0, diagBand) * 0.13 * centerWeight;
+    vec2 sp = (vUv - uSheenPos) * vec2(1.0, 1.25);
+    float domeSpec = exp(-dot(sp, sp) * 5.2) * 0.26 * centerWeight;
+    col += vec3(0.96, 0.98, 1.0) * (diagSheen + domeSpec);
+  }
+
   float slotFade = 1.0 - smoothstep(1.9, 3.1, uAbsRel);
   float thetaFade = 1.0 - smoothstep(1.02, 1.24, absT);
   float a = mask * tex.a * slotFade * thetaFade;
@@ -276,9 +288,13 @@ uniform float uFilterBlur;
 uniform float uCenterFlatNorm;
 uniform float uMaxFlare;
 uniform float uCurveDir;
-uniform vec2 uTouchUv;
-uniform vec2 uTouchVel;
-uniform float uTouchActive;
+uniform vec4 uTrail0;
+uniform vec4 uTrail1;
+uniform vec4 uTrail2;
+uniform vec4 uTrail3;
+uniform vec4 uTrail4;
+uniform vec4 uTrail5;
+uniform float uTrailAny;
 uniform float uStageAspect;
 
 float smokeHash(vec2 p) {
@@ -305,6 +321,14 @@ float smokeFbm(vec2 p) {
     a *= 0.5;
   }
   return v;
+}
+
+float evalOilNode(vec2 uv, vec4 node, float aspect, float w1, float w2) {
+  if (node.z <= 0.005) return 0.0;
+  vec2 tp = uv - node.xy;
+  tp.x *= max(0.5, aspect);
+  float dist = length(tp) + (w1 - 0.5) * 0.14 + (w2 - 0.5) * 0.06;
+  return smoothstep(node.w, node.w * 0.16, dist) * clamp(node.z, 0.0, 1.0);
 }
 
 vec4 sampleScene(vec2 uv) {
@@ -334,27 +358,31 @@ void main() {
   float waterX = (w1 * 0.65 + w2 * 0.35) * e * (0.0062 + motion * 0.005);
   float waterY = (cos(vUv.y * 22.0 + uTime * 1.9) * 0.6 + sin(vUv.y * 44.0 - uTime * 2.6) * 0.4) * e * (0.0085 + motion * 0.0055);
 
-  float smokeMask = 0.0;
-  float smokeWisp = 0.0;
+  float oilField = 0.0;
+  float oilRim = 0.0;
   vec2 swirlVec = vec2(0.0);
-  if (uTouchActive > 0.005) {
-    vec2 tp = vUv - uTouchUv;
-    tp.x *= max(0.5, uStageAspect);
-    vec2 velDir = length(uTouchVel) > 0.001 ? normalize(uTouchVel) : vec2(1.0, 0.0);
-    float along = dot(tp, velDir);
-    vec2 stretched = tp - velDir * along * 0.35;
-    float w1 = smokeFbm(tp * 4.2 + vec2(uTime * 0.45, -uTime * 0.35));
-    float w2 = smokeFbm(tp * 7.5 - vec2(uTime * 0.3, uTime * 0.52) + vec2(w1 * 1.4));
-    smokeWisp = clamp(w2, 0.0, 1.0);
-    float smokeDist = length(stretched) + (w1 - 0.5) * 0.16;
-    smokeMask = smoothstep(0.36, 0.04, smokeDist) * clamp(uTouchActive, 0.0, 1.0) * (0.55 + 0.45 * smokeWisp);
-    swirlVec = vec2(-tp.y, tp.x) * (w2 - 0.45);
+  if (uTrailAny > 0.5) {
+    vec2 sp = vUv * vec2(max(0.5, uStageAspect), 1.0);
+    float w1 = smokeFbm(sp * 4.4 + vec2(uTime * 0.35, -uTime * 0.28));
+    float w2 = smokeFbm(sp * 8.2 - vec2(uTime * 0.25, uTime * 0.44) + vec2(w1 * 1.3));
+    float f0 = evalOilNode(vUv, uTrail0, uStageAspect, w1, w2);
+    float f1 = evalOilNode(vUv, uTrail1, uStageAspect, w1, w2);
+    float f2 = evalOilNode(vUv, uTrail2, uStageAspect, w1, w2);
+    float f3 = evalOilNode(vUv, uTrail3, uStageAspect, w1, w2);
+    float f4 = evalOilNode(vUv, uTrail4, uStageAspect, w1, w2);
+    float f5 = evalOilNode(vUv, uTrail5, uStageAspect, w1, w2);
+    float maxF = max(max(f0, f1), max(max(f2, f3), max(f4, f5)));
+    float sumF = f0 + f1 + f2 + f3 + f4 + f5;
+    oilField = clamp(maxF + (sumF - maxF) * 0.25, 0.0, 1.0);
+    oilRim = oilField * (1.0 - oilField) * 4.0;
+    vec2 tp0 = (vUv - uTrail0.xy) * vec2(max(0.5, uStageAspect), 1.0);
+    swirlVec = vec2(-tp0.y, tp0.x) * (w2 - 0.45);
   }
 
-  vec2 wd = d + vec2(waterX, waterY) + swirlVec * smokeMask * 0.014;
+  vec2 wd = d + vec2(waterX, waterY) + swirlVec * oilRim * 0.012;
 
   // Vibrant RGB chromatic dispersion along curved tape edges
-  float ca = e * (0.032 + motion * 0.015) + smokeMask * 0.018;
+  float ca = e * (0.032 + motion * 0.015) + oilRim * 0.014;
   vec2 uvR = vec2(0.5 + wd.x * (1.0 - ca * 0.52), 0.5 + wd.y / (m * (1.0 + ca)));
   vec2 uvG = vec2(0.5 + wd.x,                     0.5 + wd.y / m);
   vec2 uvB = vec2(0.5 + wd.x * (1.0 + ca * 0.52), 0.5 + wd.y / (m * (1.0 - ca)));
@@ -362,14 +390,14 @@ void main() {
   // Immediate gentle depth-of-field blur on the left & right flanking slides, ramping smoothly outward
   float neighborBlur = smoothstep(0.0, 0.12, sideT) * 2.8;
   float rollBlur = pow(sideT, 1.35) * 9.5 + sideT * motion * 4.5;
-  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + smokeMask * 3.8;
+  float blurPx = neighborBlur + rollBlur + uFilterBlur * 6.5 + oilRim * 2.4;
 
   // Smooth multi-directional feather so blur dissolves seamlessly into page background with zero frame cut-off
   float vFeather = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
   float hFeather = mix(1.0, smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x), 0.92);
   float stageFeather = vFeather * hFeather;
 
-  if (blurPx < 0.22 && ca < 0.0008 && smokeMask <= 0.005) {
+  if (blurPx < 0.22 && ca < 0.0008 && oilField <= 0.005) {
     vec4 c = sampleScene(uvG);
     gl_FragColor = c * stageFeather;
     return;
@@ -422,11 +450,12 @@ void main() {
   float grain = (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.055 * e;
   straight = clamp(straight + grain, 0.0, 1.0);
 
-  // Localized smoky oily discoloration under active swipe / hover
-  if (smokeMask > 0.005) {
-    vec3 gray = vec3(dot(straight, vec3(0.299, 0.587, 0.114)));
-    vec3 smokeTint = mix(vec3(0.76, 0.86, 0.96), vec3(0.84, 0.80, 0.94), smokeWisp);
-    straight = mix(straight, mix(gray * 0.96, smokeTint, 0.34), clamp(smokeMask * 0.86, 0.0, 0.88));
+  // Continuous oily black & white discoloration trail under active swipe / hover
+  if (oilField > 0.005) {
+    float bwLuma = dot(straight, vec3(0.299, 0.587, 0.114));
+    float bw = clamp((bwLuma - 0.5) * 1.12 + 0.5, 0.0, 1.0);
+    vec3 bwCol = vec3(bw);
+    straight = mix(straight, bwCol + vec3(0.04, 0.06, 0.08) * oilRim, smoothstep(0.06, 0.68, oilField));
   }
 
   float featheredA = clamp(outA * stageFeather, 0.0, 1.0);
@@ -501,7 +530,7 @@ export default function TournamentTapeRollCanvas({
   filterBlur,
   sideCurveMode = "flare",
   preserveAspect = false,
-  smokyTouchRef,
+  oilyTrailRef,
   onFallbackNeeded,
   onReady,
 }: TournamentTapeRollCanvasProps) {
@@ -616,6 +645,9 @@ export default function TournamentTapeRollCanvas({
       uCardAspect: gl.getUniformLocation(prog1, "uCardAspect"),
       uRadiusPx: gl.getUniformLocation(prog1, "uRadiusPx"),
       uNoCenterZoom: gl.getUniformLocation(prog1, "uNoCenterZoom"),
+      uSheenEnabled: gl.getUniformLocation(prog1, "uSheenEnabled"),
+      uSheenPos: gl.getUniformLocation(prog1, "uSheenPos"),
+      uSheenYaw: gl.getUniformLocation(prog1, "uSheenYaw"),
     };
 
     const p2Loc = {
@@ -629,9 +661,13 @@ export default function TournamentTapeRollCanvas({
       uCenterFlatNorm: gl.getUniformLocation(prog2, "uCenterFlatNorm"),
       uMaxFlare: gl.getUniformLocation(prog2, "uMaxFlare"),
       uCurveDir: gl.getUniformLocation(prog2, "uCurveDir"),
-      uTouchUv: gl.getUniformLocation(prog2, "uTouchUv"),
-      uTouchVel: gl.getUniformLocation(prog2, "uTouchVel"),
-      uTouchActive: gl.getUniformLocation(prog2, "uTouchActive"),
+      uTrail0: gl.getUniformLocation(prog2, "uTrail0"),
+      uTrail1: gl.getUniformLocation(prog2, "uTrail1"),
+      uTrail2: gl.getUniformLocation(prog2, "uTrail2"),
+      uTrail3: gl.getUniformLocation(prog2, "uTrail3"),
+      uTrail4: gl.getUniformLocation(prog2, "uTrail4"),
+      uTrail5: gl.getUniformLocation(prog2, "uTrail5"),
+      uTrailAny: gl.getUniformLocation(prog2, "uTrailAny"),
       uStageAspect: gl.getUniformLocation(prog2, "uStageAspect"),
     };
 
@@ -736,8 +772,8 @@ export default function TournamentTapeRollCanvas({
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * 0.095;
-        const pitch = orbitYRef.current * -0.06;
+        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.145 : 0.095);
+        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.105 : -0.06);
 
         // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -767,6 +803,13 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p1Loc.uCardAspect, cW / Math.max(1, cH));
         gl.uniform1f(p1Loc.uRadiusPx, sW < 640 ? 12.0 : 15.0);
         gl.uniform1f(p1Loc.uNoCenterZoom, preserveAspect ? 1.0 : 0.0);
+        gl.uniform1f(p1Loc.uSheenEnabled, sideCurveMode === "shrink" ? 1.0 : 0.0);
+        gl.uniform2f(
+          p1Loc.uSheenPos,
+          0.5 + orbitXRef.current * 0.36,
+          0.5 - orbitYRef.current * 0.36
+        );
+        gl.uniform1f(p1Loc.uSheenYaw, yaw);
         gl.uniform1i(p1Loc.uTex, 0);
 
         const baseIdx = Math.round(offset);
@@ -839,10 +882,15 @@ export default function TournamentTapeRollCanvas({
         gl.uniform1f(p2Loc.uCenterFlatNorm, centerFlatNorm);
         gl.uniform1f(p2Loc.uMaxFlare, maxFlare);
         gl.uniform1f(p2Loc.uCurveDir, curveDir);
-        const st = smokyTouchRef?.current;
-        gl.uniform2f(p2Loc.uTouchUv, st ? st.x : 0.5, st ? st.y : 0.5);
-        gl.uniform2f(p2Loc.uTouchVel, st ? st.vx : 0.0, st ? st.vy : 0.0);
-        gl.uniform1f(p2Loc.uTouchActive, st ? st.active : 0.0);
+        const trail = oilyTrailRef?.current;
+        const tLocs = [p2Loc.uTrail0, p2Loc.uTrail1, p2Loc.uTrail2, p2Loc.uTrail3, p2Loc.uTrail4, p2Loc.uTrail5];
+        let anyTrail = 0.0;
+        for (let i = 0; i < 6; i++) {
+          const n = trail?.[i];
+          if (n && n.strength > 0.005) anyTrail = 1.0;
+          gl.uniform4f(tLocs[i], n ? n.x : 0.5, n ? n.y : 0.5, n ? n.strength : 0.0, n ? n.radius : 0.24);
+        }
+        gl.uniform1f(p2Loc.uTrailAny, anyTrail);
         gl.uniform1f(p2Loc.uStageAspect, sW / Math.max(1, sH));
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
