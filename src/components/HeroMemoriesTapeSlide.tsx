@@ -199,7 +199,7 @@ function HeroMemoriesTapeSlide({
     const currentBase = Math.round(offsetRef.current);
     const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
     const cameraScale = 1 / (1 + pullRef.current * 0.9);
-    const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
+    const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
 
     for (let i = 0; i < slots.length; i++) {
       const slotIdx = count >= 3 ? currentBase + slots[i] : slots[i];
@@ -349,7 +349,7 @@ function HeroMemoriesTapeSlide({
         pullRef.current += (targetPull - pullRef.current) * pullRate;
       }
 
-      const orbitRate = 1 - Math.pow(0.955, dt * 60);
+      const orbitRate = 1 - Math.pow(0.948, dt * 60);
       orbitXRef.current += (targetOrbitXRef.current - orbitXRef.current) * orbitRate;
       orbitYRef.current += (targetOrbitYRef.current - orbitYRef.current) * orbitRate;
 
@@ -492,8 +492,8 @@ function HeroMemoriesTapeSlide({
       if (baseBetaRef.current === null) baseBetaRef.current = e.beta;
       const deltaGamma = e.gamma - baseGammaRef.current;
       const deltaBeta = e.beta - baseBetaRef.current;
-      targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 20));
-      targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 20));
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 14));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 14));
     };
     gyroHandlerRef.current = onOrientation;
 
@@ -503,8 +503,8 @@ function HeroMemoriesTapeSlide({
       if (!acc || acc.x === null || acc.y === null) return;
       if (baseAx === null) baseAx = acc.x;
       if (baseAy === null) baseAy = acc.y;
-      targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 4.2));
-      targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 4.2));
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 2.8));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 2.8));
     };
 
     const doe = window.DeviceOrientationEvent as unknown as {
@@ -547,7 +547,7 @@ function HeroMemoriesTapeSlide({
       isWheelingRef.current = true;
       wheelAccum += delta;
 
-      const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
+      const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
       let nextGoal = goalRef.current + delta / stepX;
       if (count < 3) nextGoal = Math.max(0, Math.min(count - 1, nextGoal));
       goalRef.current = nextGoal;
@@ -668,7 +668,7 @@ function HeroMemoriesTapeSlide({
       } catch {}
     }
 
-    const stepX = Math.round(dims.cardW * 0.94) + (dims.vw >= 640 ? 10 : 6);
+    const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
     const now = performance.now();
     const dtMs = Math.max(1, now - lastDragTimeRef.current);
     dragVelRef.current = ((e.clientX - lastDragXRef.current) / dtMs) * (1000 / stepX);

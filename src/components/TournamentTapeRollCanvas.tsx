@@ -191,15 +191,16 @@ void main() {
   float rz = vy * sp + rz1 * cp;
 
   // Subtle coupled corner-to-corner roll when tilting diagonally
-  float roll = yaw * pitch * 0.85;
+  float roll = yaw * pitch * 1.15;
   float cr = cos(roll);
   float sr = sin(roll);
   float fx = rx * cr - ry * sr;
   float fy = rx * sr + ry * cr;
 
-  float depth = max(120.0, uCamDist - rz);
-  float ndcX = (fx * uCamDist / depth) / (uStageW * 0.5);
-  float ndcY = (fy * uCamDist / depth) / (uStageH * 0.5);
+  float perspDist = uCamDist * (uCurveDir < 0.0 ? 0.86 : 1.0);
+  float depth = max(120.0, perspDist - rz);
+  float ndcX = (fx * perspDist / depth) / (uStageW * 0.5);
+  float ndcY = (fy * perspDist / depth) / (uStageH * 0.5);
 
   gl_Position = vec4(ndcX, ndcY, 0.0, 1.0);
 }
@@ -793,22 +794,21 @@ export default function TournamentTapeRollCanvas({
         const gap =
           sideCurveMode === "shrink"
             ? sW >= 1024
-              ? 14
+              ? 26
               : sW >= 640
-              ? 10
-              : 6
+              ? 22
+              : 18
             : sW >= 1024
             ? 26
             : sW >= 640
             ? 18
             : 14;
-        const stepX =
-          (sideCurveMode === "shrink" && preserveAspect ? Math.round(cW * 0.94) : cW) + gap;
+        const stepX = cW + gap;
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.36 : 0.095);
-        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.30 : -0.06);
+        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.52 : 0.095);
+        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.44 : -0.06);
         const tiltMag = Math.min(1, Math.hypot(orbitXRef.current, orbitYRef.current));
 
         // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
