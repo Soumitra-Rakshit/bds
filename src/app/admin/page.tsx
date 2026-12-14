@@ -111,6 +111,34 @@ type CMSTab =
   | "audit"
   | "trash";
 
+const VALID_CMS_TABS: ReadonlySet<CMSTab> = new Set<CMSTab>([
+  "dashboard",
+  "tournaments",
+  "notices",
+  "registrations",
+  "inquiries",
+  "forms",
+  "users",
+  "circuit",
+  "leadership",
+  "resources",
+  "brand",
+  "agents",
+  "audit",
+  "trash",
+]);
+
+function readSavedTab(): CMSTab {
+  if (typeof window === "undefined") return "dashboard";
+  try {
+    const param = new URLSearchParams(window.location.search).get("tab") as CMSTab | null;
+    if (param && VALID_CMS_TABS.has(param)) return param;
+    const saved = sessionStorage.getItem("bds_admin_active_tab") as CMSTab | null;
+    if (saved && VALID_CMS_TABS.has(saved)) return saved;
+  } catch {}
+  return "dashboard";
+}
+
 export default function AdminPage() {
   const cms = useCMS();
   const { setIsAdminPortal } = usePortal();
@@ -121,6 +149,7 @@ export default function AdminPage() {
   }, [setIsAdminPortal]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [authView, setAuthView] = useState<AuthView>("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -156,6 +185,30 @@ export default function AdminPage() {
   const [formsView, setFormsView] = useState<"active" | "trash">("active");
 
   const [activeTab, setActiveTab] = useState<CMSTab>("dashboard");
+  const tabHydratedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const restored = readSavedTab();
+    tabHydratedRef.current = true;
+    setActiveTab(restored);
+  }, []);
+
+  React.useEffect(() => {
+    if (!tabHydratedRef.current || typeof window === "undefined") return;
+    try {
+      sessionStorage.setItem("bds_admin_active_tab", activeTab);
+      const url = new URL(window.location.href);
+      if (activeTab === "dashboard") {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", activeTab);
+      }
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      if (nextUrl !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    } catch {}
+  }, [activeTab]);
   const [createReq, setCreateReq] = useState<{ tab: string; n: number }>({ tab: "", n: 0 });
   const goTo = (tab: string, create?: boolean) => {
     setActiveTab(tab as CMSTab);
@@ -699,13 +752,15 @@ export default function AdminPage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           if (!active) return;
-          if (j && j.authenticated && (j.rememberMe || isRememberWithin30Days)) {
-            localStorage.setItem("bds_cms_authenticated", "true");
-            if (!rememberUntilRaw) {
-              localStorage.setItem(
-                "bds_cms_remember_until",
-                String(j.expiresAt || Date.now() + REMEMBER_MS)
-              );
+          if (j && j.authenticated) {
+            if (j.rememberMe || isRememberWithin30Days) {
+              localStorage.setItem("bds_cms_authenticated", "true");
+              if (!rememberUntilRaw) {
+                localStorage.setItem(
+                  "bds_cms_remember_until",
+                  String(j.expiresAt || Date.now() + REMEMBER_MS)
+                );
+              }
             }
             setIsAuthenticated(true);
             cms.syncNow();
@@ -721,6 +776,9 @@ export default function AdminPage() {
         })
         .catch(() => {
           // Keep cached local session usable on transient network errors
+        })
+        .finally(() => {
+          if (active) setIsCheckingSession(false);
         });
 
       const savedLockout = localStorage.getItem("bds_cms_ip_lockout_until");
@@ -1088,6 +1146,10 @@ export default function AdminPage() {
     setIsAuthenticated(false);
     localStorage.removeItem("bds_cms_authenticated");
     localStorage.removeItem("bds_cms_remember_until");
+    try {
+      sessionStorage.removeItem("bds_admin_active_tab");
+    } catch {}
+    setActiveTab("dashboard");
     setLoginPassword("");
     setAuthSuccess("You have been securely logged out from the BDS Executive CMS.");
   };
@@ -1712,6 +1774,19 @@ export default function AdminPage() {
 
   // LOGIN SCREEN
   // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
+  if (isCheckingSession) {
+    return (
+      <div
+        id="bds-admin-portal"
+        className="wpa min-h-[100dvh] w-full flex items-center justify-center"
+        aria-busy="true"
+        aria-label="Restoring session"
+      >
+        <div className="w-6 h-6 rounded-full border-2 border-[var(--wp-line-strong)] border-t-[var(--wp-accent)] animate-spin" />
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <AdminLoginVault
