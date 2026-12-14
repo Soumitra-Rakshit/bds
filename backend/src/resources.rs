@@ -420,9 +420,226 @@ fn is_blocked_ssrf_host(host: &str) -> bool {
     false
 }
 
-fn extract_from_pdf_bytes(bytes: &[u8], fallback_name: &str) -> (String, String) {
+fn decode_pdf_text_bytes(bytes: &[u8]) -> String {
+    if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF {
+        let u16s: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
+        return String::from_utf16_lossy(&u16s);
+    }
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return s.to_string();
+    }
+    bytes
+        .iter()
+        .map(|&b| if (0x20..=0x7E).contains(&b) { b as char } else { ' ' })
+        .collect()
+}
+
+fn extract_pdf_styled_lines(doc: &lopdf::Document, page_ids: &[lopdf::ObjectId]) -> Vec<(String, f32)> {
+    let mut lines: Vec<(String, f32)> = Vec::new();
+
+    for &page_id in page_ids {
+        let Ok(raw) = doc.get_page_content(page_id) else { continue };
+        let Ok(content) = lopdf::content::Content::decode(&raw) else { continue };
+
+        let mut font_size: f32 = 11.0;
+        let mut cur_line = String::new();
+        let mut cur_max_font: f32 = 0.0;
+
+        let flush = |line: &mut String, max_f: &mut f32, out: &mut Vec<(String, f32)>| {
+            let cleaned = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            if cleaned.len() >= 3 && cleaned.chars().any(|c| c.is_alphanumeric()) {
+                out.push((cleaned, if *max_f > 0.0 { *max_f } else { 11.0 }));
+            }
+            line.clear();
+            *max_f = 0.0;
+        };
+
+        for op in &content.operations {
+            match op.operator.as_str() {
+                "Tf" => {
+                    if let Some(sz) = op.operands.get(1) {
+                        if let Ok(f) = sz.as_f32() {
+                            if f > 0.0 {
+                                font_size = f;
+                            }
+                        } else if let Ok(i) = sz.as_i64() {
+                            if i > 0 {
+                                font_size = i as f32;
+                            }
+                        }
+                    }
+                }
+                "Tj" | "'" | "\"" => {
+                    for operand in &op.operands {
+                        if let Ok(b) = operand.as_str() {
+                            cur_line.push_str(&decode_pdf_text_bytes(b));
+                            if font_size > cur_max_font {
+                                cur_max_font = font_size;
+                            }
+                        }
+                    }
+                    if op.operator == "'" || op.operator == "\"" {
+                        flush(&mut cur_line, &mut cur_max_font, &mut lines);
+                    }
+                }
+                "TJ" => {
+                    if let Some(arr) = op.operands.first().and_then(|o| o.as_array().ok()) {
+                        for item in arr {
+                            if let Ok(b) = item.as_str() {
+                                cur_line.push_str(&decode_pdf_text_bytes(b));
+                                if font_size > cur_max_font {
+                                    cur_max_font = font_size;
+                                }
+                            } else if let Ok(num) = item.as_f32() {
+                                if num < -120.0 {
+                                    cur_line.push(' ');
+                                }
+                            }
+                        }
+                    }
+                }
+                "Td" | "TD" | "T*" | "Tm" | "ET" => {
+                    flush(&mut cur_line, &mut cur_max_font, &mut lines);
+                }
+                _ => {}
+            }
+        }
+        flush(&mut cur_line, &mut cur_max_font, &mut lines);
+    }
+
+    lines
+}
+
+fn is_boilerplate_line(line: &str) -> bool {
+    let low = line.trim().to_lowercase();
+    if low.len() < 4 {
+        return true;
+    }
+    if low.starts_with("page ") || low.starts_with("ref:") || low.starts_with("memo:") || low.starts_with("date:") {
+        return true;
+    }
+    if low == "bangladesh debaters society" || low == "bangladesh debaters society (bds)" {
+        return true;
+    }
+    if low.contains('@') && !low.contains(' ') {
+        return true;
+    }
+    if (low.starts_with("http://") || low.starts_with("https://")) && !low.contains(' ') {
+        return true;
+    }
+    let alpha_count = line.chars().filter(|c| c.is_alphabetic()).count();
+    alpha_count < 3
+}
+
+fn is_generic_or_filename_title(t: &str, fallback_name: &str) -> bool {
+    let low = t.trim().to_lowercase();
+    if low.is_empty()
+        || low == "untitled"
+        || low == "document"
+        || low.starts_with("microsoft word")
+        || low.starts_with("canva")
+        || low.ends_with(".pdf")
+        || low.ends_with(".doc")
+        || low.ends_with(".docx")
+    {
+        return true;
+    }
+    if low.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_') {
+        return true;
+    }
+    let humanized = humanize_filename(fallback_name).to_lowercase();
+    !humanized.is_empty() && low == humanized
+}
+
+fn generate_compact_heading(text: &str, max_chars: usize) -> String {
+    let mut s = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let lead_ins = [
+        "this is to inform all that ",
+        "this is to inform you that ",
+        "it is hereby notified that ",
+        "we are pleased to announce that ",
+        "notice is hereby given that ",
+    ];
+    let low = s.to_lowercase();
+    for lead in lead_ins {
+        if low.starts_with(lead) && s.len() > lead.len() + 8 {
+            s = s[lead.len()..].trim().to_string();
+            if let Some(first) = s.chars().next() {
+                s = format!("{}{}", first.to_uppercase(), &s[first.len_utf8()..]);
+            }
+            break;
+        }
+    }
+    if let Some(idx) = s.find(['.', '!', '?', ';']) {
+        if idx >= 10 && idx <= max_chars {
+            return s[..idx].trim().to_string();
+        }
+    }
+    if s.len() <= max_chars {
+        return s.trim_end_matches(['.', ',', ':', ';']).to_string();
+    }
+    let mut end = max_chars;
+    while !s.is_char_boundary(end) && end > 0 {
+        end -= 1;
+    }
+    let slice = &s[..end];
+    let cut = slice.rfind(' ').unwrap_or(end);
+    slice[..cut].trim().trim_end_matches(['.', ',', ':', ';']).to_string()
+}
+
+async fn analyze_pdf_with_gemini(
+    http_client: &reqwest::Client,
+    bytes: &[u8],
+) -> Option<(String, String)> {
+    let api_key = std::env::var("GEMINI_API_KEY").ok()?.trim().to_string();
+    if api_key.is_empty() || bytes.len() > 6 * 1024 * 1024 {
+        return None;
+    }
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let b64 = STANDARD.encode(bytes);
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    );
+    let body = serde_json::json!({
+        "contents": [{
+            "parts": [
+                { "inlineData": { "mimeType": "application/pdf", "data": b64 } },
+                { "text": "Read this PDF document and return ONLY valid JSON with two keys: \"title\" (a compact heading under 65 characters summarizing the document, never the filename) and \"description\" (1-2 concise sentences summarizing the key details, under 240 characters)." }
+            ]
+        }],
+        "generationConfig": { "responseMimeType": "application/json", "temperature": 0.2 }
+    });
+    let resp = http_client
+        .post(url)
+        .json(&body)
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+        .ok()?;
+    let json: Value = resp.json().await.ok()?;
+    let text = json["candidates"][0]["content"]["parts"][0]["text"].as_str()?;
+    let parsed: Value = serde_json::from_str(text).ok()?;
+    let title = parsed["title"].as_str()?.trim().to_string();
+    let desc = parsed["description"].as_str().unwrap_or("").trim().to_string();
+    if title.is_empty() {
+        return None;
+    }
+    Some((generate_compact_heading(&title, 68), summarize_text(&desc, 260)))
+}
+
+async fn analyze_pdf_bytes(
+    http_client: &reqwest::Client,
+    bytes: &[u8],
+    fallback_name: &str,
+) -> (String, String) {
     let Ok(doc) = lopdf::Document::load_mem(bytes) else {
-        return (humanize_filename(fallback_name), String::new());
+        if let Some(res) = analyze_pdf_with_gemini(http_client, bytes).await {
+            return res;
+        }
+        return (String::new(), String::new());
     };
 
     let mut info_title = String::new();
@@ -432,7 +649,7 @@ fn extract_from_pdf_bytes(bytes: &[u8], fallback_name: &str) -> (String, String)
         if let Ok(info_dict) = doc.get_dictionary(info_id) {
             if let Ok(t) = info_dict.get(b"Title").and_then(|o| o.as_string()) {
                 let cleaned = t.trim().to_string();
-                if !cleaned.is_empty() && cleaned.to_lowercase() != "untitled" {
+                if !is_generic_or_filename_title(&cleaned, fallback_name) {
                     info_title = cleaned;
                 }
             }
@@ -446,36 +663,94 @@ fn extract_from_pdf_bytes(bytes: &[u8], fallback_name: &str) -> (String, String)
     }
 
     let pages = doc.get_pages();
-    let first_pages: Vec<u32> = pages.keys().copied().take(2).collect();
-    let raw_text = if !first_pages.is_empty() {
-        doc.extract_text(&first_pages).unwrap_or_default()
+    let first_page_nums: Vec<u32> = pages.keys().copied().take(2).collect();
+    let first_page_ids: Vec<lopdf::ObjectId> = pages.values().copied().take(2).collect();
+
+    let styled_lines = extract_pdf_styled_lines(&doc, &first_page_ids);
+    let raw_text = if !first_page_nums.is_empty() {
+        doc.extract_text(&first_page_nums).unwrap_or_default()
     } else {
         String::new()
     };
 
-    let lines: Vec<String> = raw_text
+    let cmap_lines: Vec<String> = raw_text
         .lines()
         .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|l| l.len() >= 3)
+        .filter(|l| !is_boilerplate_line(l))
         .collect();
 
-    let title = if !info_title.is_empty() {
-        info_title
-    } else if let Some(first_line) = lines.iter().find(|l| l.len() >= 6 && l.len() <= 140) {
-        first_line.clone()
+    let styled_clean: Vec<(String, f32)> = styled_lines
+        .into_iter()
+        .filter(|(l, _)| !is_boilerplate_line(l))
+        .collect();
+
+    let cmap_chars: usize = cmap_lines.iter().map(|l| l.len()).sum();
+    let lines: Vec<String> = if cmap_chars >= 20 {
+        cmap_lines
     } else {
-        humanize_filename(fallback_name)
+        styled_clean.iter().map(|(l, _)| l.clone()).collect()
     };
+
+    if lines.is_empty() {
+        if let Some(res) = analyze_pdf_with_gemini(http_client, bytes).await {
+            return res;
+        }
+        return (
+            if !info_title.is_empty() {
+                generate_compact_heading(&info_title, 68)
+            } else {
+                String::new()
+            },
+            summarize_text(&info_subject, 260),
+        );
+    }
+
+    // 1. Check for explicit labeled heading inside the PDF body
+    let label_prefixes = ["subject:", "re:", "title:", "topic:", "notice:", "circular:", "বিষয়:"];
+    let labeled_heading = lines.iter().find_map(|l| {
+        let low = l.to_lowercase();
+        for p in label_prefixes {
+            if let Some(rest) = low.strip_prefix(p) {
+                let actual = l[l.len() - rest.len()..].trim();
+                if actual.len() >= 4 {
+                    return Some(generate_compact_heading(actual, 68));
+                }
+            }
+        }
+        None
+    });
+
+    // 2. Check for largest-font heading on Page 1
+    let mut font_sizes: Vec<f32> = styled_clean.iter().map(|(_, f)| *f).collect();
+    font_sizes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let median_font = font_sizes.get(font_sizes.len() / 2).copied().unwrap_or(11.0);
+    let largest_font_heading = styled_clean
+        .iter()
+        .filter(|(l, f)| *f > median_font + 1.5 && l.len() >= 6 && l.len() <= 100)
+        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|(l, _)| generate_compact_heading(l, 68));
+
+    let body_all = lines.join(" ");
+    let title = labeled_heading
+        .or(largest_font_heading)
+        .or_else(|| {
+            if !info_title.is_empty() {
+                Some(generate_compact_heading(&info_title, 68))
+            } else {
+                None
+            }
+        })
+        .unwrap_or_else(|| generate_compact_heading(&body_all, 68));
 
     let body_lines: Vec<String> = lines
         .into_iter()
-        .filter(|l| l != &title)
+        .filter(|l| !l.eq_ignore_ascii_case(&title))
         .collect();
     let body_text = body_lines.join(" ");
     let description = if !body_text.is_empty() {
-        summarize_text(&body_text, 280)
+        summarize_text(&body_text, 260)
     } else if !info_subject.is_empty() {
-        summarize_text(&info_subject, 280)
+        summarize_text(&info_subject, 260)
     } else {
         String::new()
     };
@@ -688,7 +963,7 @@ pub async fn extract_document_metadata(
     let is_text = content_type.starts_with("text/plain") || lower_name.ends_with(".txt") || lower_name.ends_with(".md");
 
     let (title, description, source, format) = if is_pdf {
-        let (t, d) = extract_from_pdf_bytes(&bytes, &fallback_name);
+        let (t, d) = analyze_pdf_bytes(&state.http_client, &bytes, &fallback_name).await;
         (t, d, "pdf", "PDF")
     } else if is_html {
         let (t, d) = extract_from_html_bytes(&bytes, &fallback_name);
