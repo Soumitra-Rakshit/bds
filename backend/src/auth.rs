@@ -570,11 +570,33 @@ fn resolve_request_ip_from_headers(headers: &HeaderMap) -> Option<String> {
     crate::security::extract_client_ip_from_headers(headers)
 }
 
+fn ip_matches_trusted(known: &str, current: &str) -> bool {
+    if known == current {
+        return true;
+    }
+    if let (Ok(a), Ok(b)) = (known.parse::<std::net::IpAddr>(), current.parse::<std::net::IpAddr>()) {
+        return match (a, b) {
+            (std::net::IpAddr::V4(va), std::net::IpAddr::V4(vb)) => {
+                va.octets()[0..3] == vb.octets()[0..3]
+            }
+            (std::net::IpAddr::V6(va), std::net::IpAddr::V6(vb)) => {
+                va.segments()[0..3] == vb.segments()[0..3]
+            }
+            _ => false,
+        };
+    }
+    false
+}
+
+fn ip_matches_trusted_list(trusted_ips: &[String], current: &str) -> bool {
+    trusted_ips.iter().any(|known| ip_matches_trusted(known, current))
+}
+
 fn is_ip_trusted_for_user(user: &ServerAdminUser, headers: &HeaderMap) -> bool {
     let Some(ip) = resolve_request_ip_from_headers(headers) else {
         return false;
     };
-    user.trusted_ips.iter().any(|known| known == &ip)
+    ip_matches_trusted_list(&user.trusted_ips, &ip)
 }
 
 pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bool {
@@ -828,7 +850,7 @@ pub async fn login(
             .into_response();
     }
 
-    let is_trusted_ip = matched_raw.trusted_ips.iter().any(|known| known == &ip);
+    let is_trusted_ip = ip_matches_trusted_list(&matched_raw.trusted_ips, &ip);
     if !is_trusted_ip {
         let target_email = if !matched_raw.recovery_email.trim().is_empty() {
             matched_raw.recovery_email.trim()
@@ -1279,7 +1301,7 @@ pub async fn session_status(
         return Json(serde_json::json!({ "authenticated": false })).into_response();
     };
 
-    if !user.trusted_ips.iter().any(|known| known == &ip) {
+    if !ip_matches_trusted_list(&user.trusted_ips, &ip) {
         let cookie_val = build_session_cookie_header("", 0, state.auth_state.cookie_secure);
         let mut resp = Json(serde_json::json!({
             "authenticated": false,
