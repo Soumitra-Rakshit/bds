@@ -37,9 +37,14 @@ export default function BDSBrandLogo({
       : "/bds-logo-dark-trimmed.png";
   const logoSizes = `${Math.max(size * 2, 96)}px`;
 
+  const curvedRingClass =
+    variant === "curved"
+      ? "rounded-[22%] ring-1 ring-[#0B2545]/10 dark:ring-white/15"
+      : "";
+
   if (forceTheme === "light") {
     return (
-      <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${curvedRingClass} ${className}`}>
         <Image
           src={lightSrc}
           alt="Bangladesh Debaters Society Logo"
@@ -55,7 +60,7 @@ export default function BDSBrandLogo({
 
   if (forceTheme === "dark") {
     return (
-      <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${curvedRingClass} ${className}`}>
         <Image
           src={darkSrc}
           alt="Bangladesh Debaters Society Logo"
@@ -70,7 +75,7 @@ export default function BDSBrandLogo({
   }
 
   return (
-    <div className={`relative shrink-0 flex items-center justify-center select-none ${className}`}>
+    <div className={`relative shrink-0 flex items-center justify-center select-none ${curvedRingClass} ${className}`}>
       {/* Light Mode Logo (Dark Navy BDS text on Light/White backgrounds) */}
       <Image
         src={lightSrc}

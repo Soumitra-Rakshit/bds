@@ -1923,7 +1923,6 @@ html.theme-switching .glass-surface-elevated {
   content-visibility: auto;
   contain-intrinsic-size: auto 240px;
 }
-html[data-perf-tier="lite"] .duds-pill-nav,
 html[data-perf-tier="lite"] .duds-mobile-pill-bg,
 html[data-perf-tier="lite"] .glass-tab-bar,
 html[data-perf-tier="lite"] .mobile-frosted-scrim,
@@ -2034,11 +2033,15 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
 }
 
 @media (max-width: 1023px) {
-  .duds-pill-nav {
+  html .duds-pill-nav,
+  :root:not(.dark) .duds-pill-nav,
+  .light .duds-pill-nav,
+  .dark .duds-pill-nav,
+  html[data-perf-tier="lite"] .duds-pill-nav {
     background: transparent !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    border-color: transparent !important;
+    border: none !important;
     box-shadow: none !important;
   }
   .duds-pill-nav::after {
