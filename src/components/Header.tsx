@@ -302,13 +302,30 @@ function Header() {
       }
     };
 
+    let cancelled = false;
     updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
     const timeoutId = setTimeout(updateGlider, 60);
+    const timeoutId2 = setTimeout(updateGlider, 220);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && desktopNavRef.current) {
+      ro = new ResizeObserver(updateGlider);
+      ro.observe(desktopNavRef.current);
+      const activeBtn = desktopNavRef.current.querySelector(`[data-nav-href="${targetNavHref}"]`) as HTMLElement | null;
+      if (activeBtn) ro.observe(activeBtn);
+    }
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateGlider();
+      }).catch(() => {});
+    }
     window.addEventListener("resize", updateGlider);
     return () => {
+      cancelled = true;
       cancelAnimationFrame(rafId);
       clearTimeout(timeoutId);
+      clearTimeout(timeoutId2);
+      ro?.disconnect();
       window.removeEventListener("resize", updateGlider);
     };
   }, [activeHref, isDraggingNav, previewHref]);

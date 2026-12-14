@@ -235,8 +235,8 @@ export default function AdminPage() {
   const headerRef = React.useRef<HTMLElement>(null);
   const sideNavRef = React.useRef<HTMLElement>(null);
   const drawerNavRef = React.useRef<HTMLElement>(null);
-  const sidebarGlider = useSidebarGlider(sideNavRef, activeTab, isSidebarCollapsed);
-  const drawerGlider = useSidebarGlider(drawerNavRef, activeTab, isMobileMenuOpen);
+  const sidebarGlider = useSidebarGlider(sideNavRef, activeTab, isSidebarCollapsed, isAuthenticated && !isCheckingSession);
+  const drawerGlider = useSidebarGlider(drawerNavRef, activeTab, isMobileMenuOpen, isAuthenticated && !isCheckingSession && isMobileMenuOpen);
 
   // Flexible draggable selector state for desktop sidebar & mobile/tablet drawer
   const [isSideDragging, setIsSideDragging] = useState(false);

@@ -229,8 +229,20 @@ export default function MobileBottomDock({
       }
     };
 
+    let cancelled = false;
     updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
+    const safetyTimer = setTimeout(updateGlider, 180);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+      ro = new ResizeObserver(updateGlider);
+      ro.observe(containerRef.current);
+    }
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) updateGlider();
+      }).catch(() => {});
+    }
     let orientTimer: ReturnType<typeof setTimeout> | null = null;
     const handleOrientation = () => {
       if (orientTimer) clearTimeout(orientTimer);
@@ -240,8 +252,11 @@ export default function MobileBottomDock({
     window.addEventListener("orientationchange", handleOrientation);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(rafId);
+      clearTimeout(safetyTimer);
       if (orientTimer) clearTimeout(orientTimer);
+      ro?.disconnect();
       window.removeEventListener("resize", updateGlider);
       window.removeEventListener("orientationchange", handleOrientation);
     };

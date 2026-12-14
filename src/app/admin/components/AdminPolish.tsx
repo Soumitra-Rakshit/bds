@@ -945,13 +945,16 @@ export function AdminToast({
 export function useSidebarGlider(
   navRef: React.RefObject<HTMLElement | null>,
   activeKey: string,
-  collapsed = false
+  collapsed = false,
+  ready = true
 ) {
   const prevTopRef = useRef<number | null>(null);
   const morphTimerRef = useRef<number | null>(null);
   const [style, setStyle] = useState({ top: 0, height: 0, opacity: 0, morphing: false });
 
   useIsomorphicLayoutEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
     let ro: ResizeObserver | null = null;
     const update = () => {
       const nav = navRef.current;
@@ -996,7 +999,13 @@ export function useSidebarGlider(
       if (active) ro.observe(active);
     }
     window.addEventListener("resize", update, { passive: true });
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) update();
+      }).catch(() => {});
+    }
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
       window.clearTimeout(t);
       window.clearTimeout(t2);
@@ -1004,7 +1013,7 @@ export function useSidebarGlider(
       ro?.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [navRef, activeKey, collapsed]);
+  }, [navRef, activeKey, collapsed, ready]);
 
   return style;
 }
