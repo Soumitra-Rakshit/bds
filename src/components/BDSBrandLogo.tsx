@@ -6,7 +6,7 @@ import Image from "next/image";
 interface BDSBrandLogoProps {
   className?: string;
   size?: number;
-  variant?: "trimmed" | "full";
+  variant?: "curved" | "trimmed" | "full";
   priority?: boolean;
   forceTheme?: "light" | "dark";
 }
@@ -19,12 +19,22 @@ interface BDSBrandLogoProps {
 export default function BDSBrandLogo({
   className = "w-10 h-10 sm:w-11 sm:h-11",
   size = 48,
-  variant = "trimmed",
+  variant = "curved",
   priority = false,
   forceTheme,
 }: BDSBrandLogoProps) {
-  const lightSrc = variant === "full" ? "/bds-logo-light.png" : "/bds-logo-light-trimmed.png";
-  const darkSrc = variant === "full" ? "/bds-logo-dark.png" : "/bds-logo-dark-trimmed.png";
+  const lightSrc =
+    variant === "curved"
+      ? "/bds-logo-curved-light.png"
+      : variant === "full"
+      ? "/bds-logo-light.png"
+      : "/bds-logo-light-trimmed.png";
+  const darkSrc =
+    variant === "curved"
+      ? "/bds-logo-curved-dark.png"
+      : variant === "full"
+      ? "/bds-logo-dark.png"
+      : "/bds-logo-dark-trimmed.png";
   const logoSizes = `${Math.max(size * 2, 96)}px`;
 
   if (forceTheme === "light") {

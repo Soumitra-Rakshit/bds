@@ -205,9 +205,11 @@ body {
   }
 }
 
-/* Light Mode Desktop Pill Nav */
+/* Light Mode Desktop Pill Nav & Mobile Pill Background */
 .light .duds-pill-nav,
-:root:not(.dark) .duds-pill-nav {
+:root:not(.dark) .duds-pill-nav,
+.light .duds-mobile-pill-bg,
+:root:not(.dark) .duds-mobile-pill-bg {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 247, 255, 0.72) 100%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
   backdrop-filter: blur(24px) saturate(220%) contrast(104%) !important;
@@ -238,7 +240,8 @@ body {
 }
 
 /* Dark Mode Desktop Header & Mobile Bottom Dock */
-.dark .duds-pill-nav {
+.dark .duds-pill-nav,
+.dark .duds-mobile-pill-bg {
   background: linear-gradient(135deg, rgba(16, 28, 54, 0.80) 0%, rgba(8, 15, 32, 0.74) 100%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
   backdrop-filter: blur(28px) saturate(230%) contrast(108%) !important;
@@ -336,7 +339,7 @@ body {
   );
 }
 
-.duds-pill-nav::after, .glass-tab-bar::after {
+.duds-pill-nav::after, .duds-mobile-pill-bg::after, .glass-tab-bar::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -346,7 +349,7 @@ body {
   opacity: 0.9;
 }
 
-.dark .duds-pill-nav::after, .dark .glass-tab-bar::after {
+.dark .duds-pill-nav::after, .dark .duds-mobile-pill-bg::after, .dark .glass-tab-bar::after {
   box-shadow: inset 0 1px 1px 0 rgba(186, 230, 253, 0.12);
   opacity: 0.7;
 }
@@ -1921,6 +1924,7 @@ html.theme-switching .glass-surface-elevated {
   contain-intrinsic-size: auto 240px;
 }
 html[data-perf-tier="lite"] .duds-pill-nav,
+html[data-perf-tier="lite"] .duds-mobile-pill-bg,
 html[data-perf-tier="lite"] .glass-tab-bar,
 html[data-perf-tier="lite"] .mobile-frosted-scrim,
 html[data-perf-tier="lite"] .mobile-bottom-frosted-scrim,
@@ -2030,7 +2034,17 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
 }
 
 @media (max-width: 1023px) {
-  .duds-pill-nav,
+  .duds-pill-nav {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .duds-pill-nav::after {
+    display: none !important;
+  }
+  .duds-mobile-pill-bg,
   .glass-tab-bar,
   .mobile-frosted-scrim,
   .mobile-bottom-frosted-scrim,

@@ -39,6 +39,7 @@ function Header() {
   const { brand } = useCMS();
   const [isDark, setIsDark] = useState(false);
   const pillRef = React.useRef<HTMLDivElement>(null);
+  const mobilePillBgRef = React.useRef<HTMLDivElement>(null);
   const isDraggingNavRef = React.useRef(false);
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({
@@ -82,27 +83,53 @@ function Header() {
     return () => obs.disconnect();
   }, []);
 
-  // Continuous spring-damped top-proximity header zoom (0px -> 88px), zero React state re-renders, 0% CPU once settled
+  // Continuous spring-damped top-proximity header zoom (desktop) & scroll-dissolving oval pill (mobile/tablet)
   useEffect(() => {
     const el = pillRef.current;
     if (!el) return;
 
     let rafId = 0;
     let lastTs = 0;
+    let isCompact = window.innerWidth < 1024;
     let smoothP = Math.max(0, Math.min(1, (window.scrollY || 0) / 88));
     let targetP = smoothP;
-    let isCompact = window.innerWidth < 1024;
+    let mobileGoal = (window.scrollY || 0) > 12 ? 1 : 0;
+    let mobileSmoothP = mobileGoal;
 
-    const applyTransform = (p: number) => {
+    const applyTransform = (p: number, mp: number) => {
       if (!pillRef.current) return;
+      const bgEl = mobilePillBgRef.current;
+
+      if (isCompact) {
+        const bgOp = Math.max(0, Math.min(1, 1 - mp));
+        const sx = 1 - 0.024 * mp;
+        const sy = 1 - 0.14 * mp;
+        const by = -3.5 * mp;
+        if (bgEl) {
+          bgEl.style.opacity = bgOp.toFixed(3);
+          bgEl.style.transform = `translate3d(0, ${by.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+          bgEl.style.visibility = bgOp <= 0.004 ? "hidden" : "visible";
+        }
+        const contentDy = -2.0 * mp;
+        pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
+        pillRef.current.style.opacity = "1";
+        return;
+      }
+
+      if (bgEl) {
+        bgEl.style.opacity = "1";
+        bgEl.style.transform = "none";
+        bgEl.style.visibility = "visible";
+      }
+
       if (p <= 0.0008) {
         pillRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
         pillRef.current.style.opacity = "1";
         return;
       }
-      const dy = (isCompact ? -3.8 : -3.0) * p;
+      const dy = -3.0 * p;
       const sc = 1 - 0.062 * p;
-      const op = 1 - (isCompact ? 0.05 : 0.025) * p;
+      const op = 1 - 0.025 * p;
       pillRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
       pillRef.current.style.opacity = op.toFixed(3);
     };
@@ -112,24 +139,48 @@ function Header() {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
+      if (isCompact) {
+        const alpha = 1 - Math.exp(-15.0 * dt);
+        mobileSmoothP += (mobileGoal - mobileSmoothP) * alpha;
+        if (Math.abs(mobileGoal - mobileSmoothP) < 0.0025) {
+          mobileSmoothP = mobileGoal;
+          applyTransform(smoothP, mobileSmoothP);
+          rafId = 0;
+          lastTs = 0;
+          return;
+        }
+        applyTransform(smoothP, mobileSmoothP);
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
       const goal = isDraggingNavRef.current ? 0 : targetP;
       const alpha = 1 - Math.exp(-22.0 * dt);
       smoothP += (goal - smoothP) * alpha;
 
       if (Math.abs(goal - smoothP) < 0.0025) {
         smoothP = goal;
-        applyTransform(smoothP);
+        applyTransform(smoothP, mobileSmoothP);
         rafId = 0;
         lastTs = 0;
         return;
       }
 
-      applyTransform(smoothP);
+      applyTransform(smoothP, mobileSmoothP);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const schedule = () => {
       const y = Math.max(0, window.scrollY || 0);
+      if (isCompact) {
+        if (y > 12) mobileGoal = 1;
+        else if (y <= 8) mobileGoal = 0;
+        if (Math.abs(mobileGoal - mobileSmoothP) > 0.0008 && !rafId) {
+          lastTs = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+        return;
+      }
       const raw = Math.min(1, y / 88);
       targetP = raw * raw * (3 - 2 * raw);
       const goal = isDraggingNavRef.current ? 0 : targetP;
@@ -141,10 +192,10 @@ function Header() {
 
     const onResize = () => {
       isCompact = window.innerWidth < 1024;
-      applyTransform(smoothP);
+      applyTransform(smoothP, mobileSmoothP);
     };
 
-    applyTransform(smoothP);
+    applyTransform(smoothP, mobileSmoothP);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     return () => {
@@ -481,8 +532,17 @@ function Header() {
       >
         <div
           ref={pillRef}
-          className="duds-pill-nav rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between shadow-md relative"
+          className="duds-pill-nav rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between lg:shadow-md relative"
         >
+          {/* Mobile & Tablet Decoupled Oval Pill Background (dissolves cleanly on scroll) */}
+          <div
+            ref={mobilePillBgRef}
+            aria-hidden="true"
+            className="duds-mobile-pill-bg lg:hidden absolute inset-0 rounded-full pointer-events-none will-change-[transform,opacity]"
+          >
+            <div className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none" />
+          </div>
+
           <div
             aria-hidden="true"
             className="hidden lg:block dock-shader-rim"
@@ -490,15 +550,15 @@ function Header() {
             <span className="dock-shader-rotor" />
           </div>
           <div
-            className="apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none"
+            className="hidden lg:block apple-glass-grain absolute inset-0 bg-grainy-noise rounded-full pointer-events-none"
             aria-hidden="true"
           />
 
-          <Link href="/" prefetch={true} className="flex items-center gap-2.5 lg:gap-3 group shrink-0 min-w-0">
+          <Link href="/" prefetch={true} className="relative z-10 flex items-center gap-2.5 lg:gap-3 group shrink-0 min-w-0">
             <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
-              <BDSBrandLogo className="h-9 lg:h-11 w-auto aspect-[565/728]" size={52} priority />
+              <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
             </div>
-            <div className="flex flex-col justify-center min-w-0">
+            <div className="flex flex-col justify-center min-w-0 max-lg:[text-shadow:0_1px_10px_rgba(246,250,252,0.85)] dark:max-lg:[text-shadow:0_1px_12px_rgba(8,14,30,0.9)]">
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
                 <span>{brand.name}</span>
               </div>
@@ -587,7 +647,7 @@ function Header() {
             </button>
           </div>
 
-          <div className="flex lg:hidden items-center shrink-0">
+          <div className="relative z-10 flex lg:hidden items-center shrink-0">
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"

@@ -346,7 +346,7 @@ export default function Footer() {
                 <div className="flex items-center gap-3.5">
                   <div ref={crestWrapRef} className="shrink-0 origin-center will-change-transform">
                     <BDSBrandLogo
-                      className="w-11 h-11 sm:w-13 sm:h-13 lg:w-14 lg:h-14 shrink-0 aspect-[565/728]"
+                      className="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 shrink-0 aspect-square"
                       size={56}
                       priority
                     />
