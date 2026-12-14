@@ -67,6 +67,7 @@ export default function MobileBottomDock({
 
   const routeActiveIndex = getActiveIndexFromPath(pathname);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
+  const pendingFromPathRef = useRef<string | null>(null);
   const [nearFooter, setNearFooter] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const holdFullRef = useRef(false);
@@ -198,12 +199,18 @@ export default function MobileBottomDock({
 
   // Clear optimistic pending index once route settles (or safety timeout)
   useEffect(() => {
-    setPendingIndex(null);
+    if (pendingFromPathRef.current !== null && pendingFromPathRef.current !== pathname) {
+      pendingFromPathRef.current = null;
+      setPendingIndex(null);
+    }
   }, [pathname]);
 
   useEffect(() => {
     if (pendingIndex === null) return;
-    const t = setTimeout(() => setPendingIndex(null), 900);
+    const t = setTimeout(() => {
+      pendingFromPathRef.current = null;
+      setPendingIndex(null);
+    }, 5000);
     return () => clearTimeout(t);
   }, [pendingIndex]);
 
@@ -349,7 +356,10 @@ export default function MobileBottomDock({
         onToggleDrawer();
       } else {
         if (isDrawerOpen) onCloseDrawer();
-        setPendingIndex(finalIndex);
+        if (finalIndex !== routeActiveIndex) {
+          pendingFromPathRef.current = pathname;
+          setPendingIndex(finalIndex);
+        }
         router.push(targetTab.href);
       }
     }
@@ -368,7 +378,10 @@ export default function MobileBottomDock({
       onToggleDrawer();
     } else {
       if (isDrawerOpen) onCloseDrawer();
-      setPendingIndex(index);
+      if (index !== routeActiveIndex) {
+        pendingFromPathRef.current = pathname;
+        setPendingIndex(index);
+      }
       haptics.light();
     }
   };

@@ -462,18 +462,18 @@ export default function TournamentSwipeDeck({
                   </div>
 
                   <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 space-y-1 p-2.5 bg-slate-50/90 dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 shrink-0">Category &amp; Format:</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
                         {getTournamentCategories(tournament).join(", ")} • {tournament.format || "AP"}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
                         <span>Location:</span>
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate text-right">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 break-words leading-snug text-right">
                         {tournament.isLocationTba || tournament.locationType === "TBA" ? (
                           <span className="text-amber-600 dark:text-amber-400 font-bold">TBA</span>
                         ) : tournament.locationType === "Online" ? (
@@ -487,12 +487,12 @@ export default function TournamentSwipeDeck({
                         )}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                         <span>Schedule:</span>
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
                         {tournament.startDate
                           ? formatDateRange(tournament.startDate, tournament.endDate)
                           : tournament.dates}

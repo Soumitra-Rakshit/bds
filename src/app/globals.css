@@ -2510,6 +2510,55 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   );
 }
 
+/* Scroll-only water-reflection corner rim for BDS curved logo */
+.bds-logo-scroll-rim {
+  position: relative;
+  overflow: hidden;
+}
+
+.bds-logo-scroll-rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: var(--logo-rim-op, 0);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 55deg,
+    rgba(255, 255, 255, 0.92) 95deg,
+    rgba(150, 204, 222, 0.78) 125deg,
+    transparent 175deg,
+    transparent 245deg,
+    rgba(226, 232, 240, 0.85) 280deg,
+    rgba(150, 204, 222, 0.62) 305deg,
+    transparent 345deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: bdsShaderRotor 9s linear infinite;
+}
+
+.dark .bds-logo-scroll-rim::before {
+  padding: 1px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(150, 204, 222, 0.08) 0deg,
+    rgba(186, 230, 253, 0.62) 88deg,
+    rgba(226, 242, 255, 0.76) 112deg,
+    rgba(96, 165, 250, 0.30) 150deg,
+    rgba(150, 204, 222, 0.08) 190deg,
+    rgba(186, 230, 253, 0.55) 272deg,
+    rgba(226, 242, 255, 0.68) 298deg,
+    rgba(150, 204, 222, 0.08) 360deg
+  );
+}
+
 /* ==========================================================================
    BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
    ========================================================================== */

@@ -934,21 +934,21 @@ export default function TournamentCameraShowcase({
                 </div>
 
                 <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2 p-3.5 bg-slate-50/90 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <Tag className="w-3.5 h-3.5 text-slate-400" />
                       <span>Category &amp; Format:</span>
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
                       {cats.join(", ")} • {tournament.format || "AP"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
                       <MapPin className="w-3.5 h-3.5 text-slate-400" />
                       <span>Location:</span>
                     </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right truncate">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
                       {tournament.isLocationTba || tournament.locationType === "TBA" ? (
                         <span className="text-amber-600 dark:text-amber-400 font-bold">TBA</span>
                       ) : tournament.locationType === "Online" ? (
@@ -1288,13 +1288,13 @@ export default function TournamentCameraShowcase({
             >
               <div>
                 <span className="text-slate-400 block mb-0.5">Category &amp; Format</span>
-                <strong className="text-slate-800 dark:text-slate-200 font-semibold truncate block">
+                <strong className="text-slate-800 dark:text-slate-200 font-semibold break-words leading-snug block">
                   {activeCats.join(", ")} • {activeTournament.format || "AP"}
                 </strong>
               </div>
               <div>
                 <span className="text-slate-400 block mb-0.5">Location</span>
-                <strong className="text-slate-800 dark:text-slate-200 font-semibold truncate block">
+                <strong className="text-slate-800 dark:text-slate-200 font-semibold break-words leading-snug block">
                   {activeTournament.isLocationTba || activeTournament.locationType === "TBA"
                     ? "TBA"
                     : activeTournament.locationType === "Online"

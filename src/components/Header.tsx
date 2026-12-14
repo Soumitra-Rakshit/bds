@@ -122,9 +122,10 @@ function Header() {
         }
         if (brandLogoRef.current) {
           brandLogoRef.current.style.transform = `translate3d(${(-10 * mp).toFixed(2)}px, 0, 0)`;
+          brandLogoRef.current.style.setProperty("--logo-rim-op", mp.toFixed(3));
         }
         if (mobileThemeWrapRef.current) {
-          mobileThemeWrapRef.current.style.transform = `translate3d(${(10 * mp).toFixed(2)}px, 0, 0)`;
+          mobileThemeWrapRef.current.style.transform = `translate3d(${(10 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.12 * mp).toFixed(4)})`;
         }
         const contentDy = -2.0 * mp;
         pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
@@ -145,6 +146,7 @@ function Header() {
       }
       if (brandLogoRef.current) {
         brandLogoRef.current.style.transform = "none";
+        brandLogoRef.current.style.setProperty("--logo-rim-op", "0");
       }
       if (mobileThemeWrapRef.current) {
         mobileThemeWrapRef.current.style.transform = "none";
@@ -583,7 +585,11 @@ function Header() {
           />
 
           <Link href="/" prefetch={true} className="relative z-10 flex items-center gap-2.5 lg:gap-3 group shrink-0 min-w-0">
-            <div ref={brandLogoRef} className="shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform">
+            <div
+              ref={brandLogoRef}
+              style={{ ["--logo-rim-op" as string]: 0 } as React.CSSProperties}
+              className="bds-logo-scroll-rim rounded-[22%] shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
+            >
               <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
             </div>
             <div ref={brandTextRef} className="flex flex-col justify-center min-w-0 will-change-[transform,opacity]">
