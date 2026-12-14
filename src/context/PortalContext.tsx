@@ -13,36 +13,24 @@ const PortalContext = createContext<PortalContextType>({
   setIsAdminPortal: () => {},
 });
 
-export function isAdminHostname(host: string): boolean {
-  const normalized = host.toLowerCase();
-  const configuredDomain = process.env.NEXT_PUBLIC_ADMIN_DOMAIN?.trim().toLowerCase();
-  return (
-    normalized.startsWith("desk.") ||
-    normalized.startsWith("admin.") ||
-    normalized.startsWith("executive.") ||
-    normalized.includes("-desk.") ||
-    normalized.includes("-admin.") ||
-    (Boolean(configuredDomain) && normalized === configuredDomain)
-  );
+export function isAdminHostname(_host: string): boolean {
+  return false;
 }
 
-export function PortalProvider({ children }: { children: React.ReactNode }) {
+export function PortalProvider({
+  children,
+  initialIsAdminPortal = false,
+}: {
+  children: React.ReactNode;
+  initialIsAdminPortal?: boolean;
+}) {
   const pathname = usePathname();
   const isAdminPath = Boolean(
     pathname && (pathname === "/admin" || pathname.startsWith("/admin/"))
   );
-  const [isHostAdmin, setIsHostAdmin] = useState<boolean>(() =>
-    typeof window !== "undefined" ? isAdminHostname(window.location.hostname) : false
-  );
   const [manualAdminPortal, setManualAdminPortal] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setIsHostAdmin(isAdminHostname(window.location.hostname));
-    }
-  }, [pathname]);
-
-  const isAdminPortal = isAdminPath || isHostAdmin || manualAdminPortal;
+  const isAdminPortal = initialIsAdminPortal || isAdminPath || manualAdminPortal;
 
   return (
     <PortalContext.Provider

@@ -167,7 +167,34 @@ export function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api")) {
+    const isHealth = pathLower === "/api/health";
+    if (process.env.NODE_ENV === "production" && !isHealth) {
+      const secFetchSite = (request.headers.get("sec-fetch-site") || "").toLowerCase();
+      if (secFetchSite && secFetchSite !== "same-origin") {
+        return new NextResponse("Not Found", { status: 404 });
+      }
+      if (!secFetchSite) {
+        const origin = request.headers.get("origin");
+        const referer = request.headers.get("referer");
+        let originMatch = false;
+        try {
+          if (origin && new URL(origin).host.toLowerCase() === host.toLowerCase()) {
+            originMatch = true;
+          } else if (referer && new URL(referer).host.toLowerCase() === host.toLowerCase()) {
+            originMatch = true;
+          }
+        } catch {
+          originMatch = false;
+        }
+        if (!originMatch) {
+          return new NextResponse("Not Found", { status: 404 });
+        }
+      }
+    }
+
     const reqHeaders = new Headers(request.headers);
+    reqHeaders.delete("x-bds-internal-proxy");
+    reqHeaders.delete("x-bds-is-admin-host");
     const internalKey = process.env.BDS_INTERNAL_PROXY_KEY;
     if (internalKey) {
       reqHeaders.set("x-bds-internal-proxy", internalKey);
@@ -177,6 +204,7 @@ export function proxy(request: NextRequest) {
       reqHeaders.set("x-bds-client-ip", edgeIp);
     }
     const res = NextResponse.next({ request: { headers: reqHeaders } });
+    res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     return scrubAndDecorate(res, requestId);
   }
 
@@ -223,6 +251,11 @@ export function proxy(request: NextRequest) {
   ].join("; ");
 
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-bds-internal-proxy");
+  requestHeaders.delete("x-bds-is-admin-host");
+  if (isAdminSubdomain) {
+    requestHeaders.set("x-bds-is-admin-host", "1");
+  }
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
 

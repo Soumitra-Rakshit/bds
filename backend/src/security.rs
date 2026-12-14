@@ -517,6 +517,22 @@ pub async fn security_middleware(
         req.headers_mut().insert("x-bds-verified-ip", hv);
     }
 
+    // 0. Mandatory Internal Proxy Gate (cloaks backend from direct external/AI access)
+    if let Some(expected_key) = &state.security_state.internal_proxy_key {
+        let is_health = req.uri().path() == "/api/health";
+        if !is_health {
+            let provided_ok = req
+                .headers()
+                .get("x-bds-internal-proxy")
+                .and_then(|v| v.to_str().ok())
+                .map(|provided| constant_time_eq(provided.trim(), expected_key))
+                .unwrap_or(false);
+            if !provided_ok {
+                return (StatusCode::NOT_FOUND, "Not Found").into_response();
+            }
+        }
+    }
+
     // 1. Offensive Scanner User-Agent Blocker
     if let Some(ua) = req.headers().get(USER_AGENT).and_then(|v| v.to_str().ok()) {
         let ua_low = ua.to_lowercase();

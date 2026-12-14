@@ -1,27 +1,85 @@
 import type { MetadataRoute } from "next";
+import { absoluteUrl, getPublishedCmsSnapshot } from "@/lib/seo";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").replace(/\/+$/, "");
+export const dynamic = "force-dynamic";
+
+function latestDateFrom(values: Array<string | undefined>, fallback: Date): Date {
+  let latest = 0;
+  for (const raw of values) {
+    if (!raw) continue;
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms) && ms > latest) {
+      latest = ms;
+    }
+  }
+  return latest > 0 ? new Date(latest) : fallback;
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const cms = await getPublishedCmsSnapshot();
 
-  const routes: Array<{
-    path: string;
-    changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"];
-    priority: number;
-  }> = [
-    { path: "", changeFrequency: "daily", priority: 1.0 },
-    { path: "/events", changeFrequency: "daily", priority: 0.9 },
-    { path: "/tournaments", changeFrequency: "daily", priority: 0.9 },
-    { path: "/notices", changeFrequency: "daily", priority: 0.85 },
-    { path: "/leadership", changeFrequency: "monthly", priority: 0.7 },
-    { path: "/resources", changeFrequency: "weekly", priority: 0.75 },
-    { path: "/contact", changeFrequency: "monthly", priority: 0.6 },
+  const eventsLastMod = latestDateFrom(
+    cms.tournaments.map((t) => t.startDate),
+    now
+  );
+  const circuitLastMod = latestDateFrom(
+    cms.circuitTournaments.map((c) => c.startDate),
+    now
+  );
+  const noticesLastMod = latestDateFrom(
+    cms.notices.map((n) => n.date),
+    now
+  );
+  const resourcesLastMod = latestDateFrom(
+    cms.resources.map((r) => r.updatedAt),
+    now
+  );
+
+  const entries: MetadataRoute.Sitemap = [
+    {
+      url: absoluteUrl("/"),
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 1.0,
+    },
+    {
+      url: absoluteUrl("/events"),
+      lastModified: eventsLastMod,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: absoluteUrl("/tournaments"),
+      lastModified: circuitLastMod,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: absoluteUrl("/notices"),
+      lastModified: noticesLastMod,
+      changeFrequency: "daily",
+      priority: 0.85,
+    },
+    {
+      url: absoluteUrl("/resources"),
+      lastModified: resourcesLastMod,
+      changeFrequency: "weekly",
+      priority: 0.75,
+    },
+    {
+      url: absoluteUrl("/leadership"),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
+      url: absoluteUrl("/contact"),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
   ];
 
-  return routes.map((r) => ({
-    url: `${siteUrl}${r.path || "/"}`,
-    lastModified: now,
-    changeFrequency: r.changeFrequency,
-    priority: r.priority,
-  }));
+  return entries;
 }

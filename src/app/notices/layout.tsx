@@ -1,24 +1,37 @@
 import type { Metadata } from "next";
+import {
+  buildNoticesListJsonLd,
+  buildPageMetadata,
+  getPublishedCmsSnapshot,
+  serializeJsonLd,
+} from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Official Notices & Circulars",
-  description:
-    "Read official circulars, tournament announcements, adjudication updates, and election notices from the Bangladesh Debaters Society.",
-  alternates: { canonical: "/notices" },
-  openGraph: {
-    title: "Official Notices & Circulars | Bangladesh Debaters Society",
-    description:
-      "Read official circulars, tournament announcements, and adjudication updates from the Bangladesh Debaters Society.",
-    url: "/notices",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Official Notices & Circulars | Bangladesh Debaters Society",
-    description:
-      "Read official circulars, tournament announcements, and adjudication updates from the Bangladesh Debaters Society.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cms = await getPublishedCmsSnapshot();
+  const latest = cms.notices[0];
+  const suffix = latest ? ` Latest: ${latest.title}.` : "";
+  return buildPageMetadata({
+    title: "Official Notices & Circulars",
+    description: `Read official circulars, tournament announcements, adjudication updates, and election notices from the Bangladesh Debaters Society.${suffix}`,
+    path: "/notices",
+    keywords: [
+      "BDS Notices",
+      "Bangladesh Debaters Society Circulars",
+      "Debate Announcements Bangladesh",
+    ],
+  });
+}
 
-export default function NoticesLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function NoticesLayout({ children }: { children: React.ReactNode }) {
+  const cms = await getPublishedCmsSnapshot();
+  const jsonLd = buildNoticesListJsonLd(cms.notices);
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      {children}
+    </>
+  );
 }

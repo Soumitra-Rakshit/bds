@@ -1,15 +1,21 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
+
+const DISALLOWED_PATHS = ["/admin", "/api/"];
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").replace(/\/+$/, "");
+  const siteUrl = getSiteUrl();
   return {
     rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/admin", "/api/"],
-      },
+      { userAgent: "Googlebot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "Bingbot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "OAI-SearchBot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "GPTBot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "PerplexityBot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "ClaudeBot", allow: "/", disallow: DISALLOWED_PATHS },
+      { userAgent: "*", allow: "/", disallow: DISALLOWED_PATHS },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

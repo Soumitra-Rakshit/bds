@@ -425,7 +425,7 @@ export const initialIntegrations: CloudIntegrations = {
   smtpSecure: true,
 
   publicDomain: "bds.org.bd",
-  adminSubdomain: "desk.bds.org.bd",
+  adminSubdomain: "",
   enforceSubdomainIsolation: true,
 };
 

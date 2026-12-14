@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+import { VERIFIED_ORG, absoluteUrl, getPublishedCmsSnapshot, getSiteUrl } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const siteUrl = getSiteUrl();
+  const cms = await getPublishedCmsSnapshot();
+
+  const sections: string[] = [
+    `# ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName}) — Full Public Catalog`,
+    "",
+    `> ${VERIFIED_ORG.sloganBn} (${VERIFIED_ORG.sloganEn})`,
+    "",
+    `Canonical URL: ${siteUrl}`,
+    `Contact Email: ${VERIFIED_ORG.email}`,
+    `Official Facebook: ${VERIFIED_ORG.facebook}`,
+    `Executive Leadership: Chairman ${VERIFIED_ORG.chairman}, Deputy Chairman ${VERIFIED_ORG.deputyChairman}`,
+    "",
+    `## BDS Tournaments (${cms.tournaments.length})`,
+    `URL: ${absoluteUrl("/events")}`,
+    "",
+    ...cms.tournaments.map(
+      (t) =>
+        `- **${t.title}** (${t.status}) — ${t.format || "Asian Parliamentary 3v3"}; Categories: ${(t.categories || []).join(", ")}; Dates: ${t.startDate}${t.endDate ? ` to ${t.endDate}` : ""}; Venue: ${t.isLocationTba ? "TBA" : t.venue || "Bangladesh"}`
+    ),
+    "",
+    `## Verified External Circuit Tournaments (${cms.circuitTournaments.length})`,
+    `URL: ${absoluteUrl("/tournaments")}`,
+    "",
+    ...cms.circuitTournaments.map(
+      (c) =>
+        `- **${c.title}** — Organizer: ${c.organizer}; Venue: ${c.venue || "Bangladesh"}; Category: ${c.category}; Dates: ${c.startDate}${c.endDate ? ` to ${c.endDate}` : ""}`
+    ),
+    "",
+    `## Official Notices & Circulars (${cms.notices.length})`,
+    `URL: ${absoluteUrl("/notices")}`,
+    "",
+    ...cms.notices.map(
+      (n) => `- **${n.title}** (${n.date}${n.category ? ` · ${n.category}` : ""}) — ${n.summary}`
+    ),
+    "",
+    `## Debate Resources & Motions (${cms.resources.length})`,
+    `URL: ${absoluteUrl("/resources")}`,
+    "",
+    ...cms.resources.map(
+      (r) => `- **${r.title}** (${r.category} · ${r.format}) — ${r.description}`
+    ),
+    "",
+    `## Executive Leadership & Tenures (${cms.leadership.length})`,
+    `URL: ${absoluteUrl("/leadership")}`,
+    "",
+    ...cms.leadership.map(
+      (m) => `- **${m.name}** — ${m.role} (${m.tenure})`
+    ),
+    "",
+  ];
+
+  return new NextResponse(sections.join("\n"), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+    },
+  });
+}

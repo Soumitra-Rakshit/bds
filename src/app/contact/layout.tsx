@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
+import { buildContactJsonLd, buildPageMetadata, serializeJsonLd } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact BDS",
   description:
     "Reach the Bangladesh Debaters Society Executive Panel for institutional collaborations, club affiliation, tournament inquiries, and adjudication queries.",
-  alternates: { canonical: "/contact" },
-  openGraph: {
-    title: "Contact BDS | Bangladesh Debaters Society",
-    description:
-      "Reach the Bangladesh Debaters Society Executive Panel for collaborations, club affiliation, and tournament inquiries.",
-    url: "/contact",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Contact BDS | Bangladesh Debaters Society",
-    description:
-      "Reach the Bangladesh Debaters Society Executive Panel for collaborations, club affiliation, and tournament inquiries.",
-  },
-};
+  path: "/contact",
+  keywords: [
+    "Contact BDS",
+    "Bangladesh Debaters Society Email",
+    "Debate Club Affiliation Bangladesh",
+  ],
+});
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  const jsonLd = buildContactJsonLd();
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      {children}
+    </>
+  );
 }

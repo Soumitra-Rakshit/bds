@@ -1,24 +1,41 @@
 import type { Metadata } from "next";
+import {
+  buildEventsListJsonLd,
+  buildPageMetadata,
+  getPublishedCmsSnapshot,
+  serializeJsonLd,
+} from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "External Tournaments & Circuit Directory",
-  description:
-    "Browse upcoming debate tournaments across Bangladesh, filter by Open, IC, IS, ISC, and ISC Open divisions, or submit your tournament to the national circuit calendar.",
-  alternates: { canonical: "/tournaments" },
-  openGraph: {
-    title: "External Tournaments & Circuit Directory | Bangladesh Debaters Society",
-    description:
-      "Browse upcoming debate tournaments across Bangladesh or submit your tournament to the national circuit calendar.",
-    url: "/tournaments",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "External Tournaments & Circuit Directory | Bangladesh Debaters Society",
-    description:
-      "Browse upcoming debate tournaments across Bangladesh or submit your tournament to the national circuit calendar.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cms = await getPublishedCmsSnapshot();
+  const count = cms.circuitTournaments.length;
+  return buildPageMetadata({
+    title: "External Tournaments & Circuit Directory",
+    description: `Browse ${count > 0 ? `${count} verified ` : ""}upcoming debate tournaments across Bangladesh, filter by Open, IC, IS, ISC, and ISC Open divisions, or submit your tournament to the national circuit calendar.`,
+    path: "/tournaments",
+    keywords: [
+      "Bangladesh Debate Calendar",
+      "External Debate Tournaments",
+      "Bangladesh Debaters Society",
+      "Debate Circuit Directory",
+    ],
+  });
+}
 
-export default function TournamentsLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function TournamentsLayout({ children }: { children: React.ReactNode }) {
+  const cms = await getPublishedCmsSnapshot();
+  const jsonLd = buildEventsListJsonLd(
+    "External Tournaments & Circuit Directory",
+    "/tournaments",
+    cms.circuitTournaments
+  );
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      {children}
+    </>
+  );
 }

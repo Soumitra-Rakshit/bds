@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
 import { PortalProvider } from "@/context/PortalContext";
 import { CMSProvider } from "@/context/CMSContext";
+import { buildOrganizationJsonLd, getSiteUrl, serializeJsonLd } from "@/lib/seo";
 
 // Self-hosted offline-first fonts (Zero external Google Fonts requests)
 const inter = localFont({
@@ -92,7 +94,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").replace(/\/+$/, "");
+const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -188,42 +190,27 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const hdrs = await headers();
+  const initialIsAdminPortal = hdrs.get("x-bds-is-admin-host") === "1";
   return (
     <html lang="en" className="light bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head />
       <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-slate-50 dark:bg-[#071324] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
         <SecurityGuard />
         <CMSProvider>
-          <PortalProvider>
+          <PortalProvider initialIsAdminPortal={initialIsAdminPortal}>
             <ClientLayout>{children}</ClientLayout>
           </PortalProvider>
         </CMSProvider>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@graph": [
-                {
-                  "@type": "Organization",
-                  name: "Bangladesh Debaters Society",
-                  alternateName: "BDS",
-                  url: siteUrl,
-                  logo: `${siteUrl}/bds-logo.png`,
-                  sameAs: ["https://www.facebook.com/BangladeshDebatersSociety"],
-                },
-                {
-                  "@type": "WebSite",
-                  name: "Bangladesh Debaters Society",
-                  url: siteUrl,
-                },
-              ],
-            }),
+            __html: serializeJsonLd(buildOrganizationJsonLd()),
           }}
         />
         <script

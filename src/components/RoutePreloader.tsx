@@ -52,11 +52,7 @@ export default function RoutePreloader() {
     // 2. Idle-time Layer 4 Router Cache warming for core public routes
     const isAdminHost =
       typeof window !== "undefined" &&
-      (window.location.pathname.startsWith("/admin") ||
-        window.location.pathname.startsWith("/desk") ||
-        window.location.hostname.toLowerCase().startsWith("desk.") ||
-        window.location.hostname.toLowerCase().startsWith("admin.") ||
-        window.location.hostname.toLowerCase().startsWith("executive."));
+      window.location.pathname.startsWith("/admin");
 
     const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }) : null;
     const isSlowOrSaveData = Boolean(
