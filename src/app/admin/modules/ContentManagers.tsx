@@ -128,11 +128,6 @@ function Upload({
       if (res.success && res.url) {
         setUploadedName(file.name);
         onChange(res.url, file);
-        setMsg(
-          res.bytesSaved > 0
-            ? `Uploaded ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)}`
-            : `Uploaded ${formatBytes(res.originalSize)}`
-        );
       } else {
         setMsg(res.error || "Upload failed.");
       }
@@ -321,12 +316,15 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                 <input type="date" value={editor.iso} onChange={(e) => setEditor({ ...editor, iso: e.target.value })} />
               </Field>
               <Field label="Category">
-                <input list="notice-cats" value={f.category || ""} onChange={(e) => set({ category: e.target.value })} />
-                <datalist id="notice-cats">
-                  {Array.from(new Set([...NOTICE_CATEGORIES, ...cms.notices.map((n) => n.category || "")])).filter(Boolean).map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+                <AdminSelect
+                  ariaLabel="Notice category"
+                  value={f.category || "General"}
+                  onChange={(v) => set({ category: v })}
+                  options={Array.from(new Set([...NOTICE_CATEGORIES, ...cms.notices.map((n) => n.category || "")]))
+                    .filter(Boolean)
+                    .map((c) => ({ value: c, label: c }))}
+                  className="w-full !rounded-xl !h-10"
+                />
               </Field>
             </Box>
             <Box title="Attachment (optional)">
@@ -363,13 +361,9 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                   }
                 }}
               />
-              {f.fileUrl && scanState !== "idle" && (
+              {f.fileUrl && scanState === "scanning" && (
                 <div className="mt-2 text-[11px] text-[var(--wp-muted)]" role="status">
-                  {scanState === "scanning"
-                    ? "Reading document…"
-                    : scanState === "done"
-                    ? "Auto-filled from document — edit freely"
-                    : "Could not read document — enter manually"}
+                  Reading document…
                 </div>
               )}
             </Box>
@@ -644,13 +638,9 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                   }
                 }}
               />
-              {f.fileUrl && scanState !== "idle" && (
+              {f.fileUrl && scanState === "scanning" && (
                 <div className="mt-2 text-[11px] text-[var(--wp-muted)]" role="status">
-                  {scanState === "scanning"
-                    ? "Reading document…"
-                    : scanState === "done"
-                    ? "Auto-filled from document — edit freely"
-                    : "Could not read document — enter manually"}
+                  Reading document…
                 </div>
               )}
             </Box>
@@ -666,8 +656,13 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
               }
             >
               <Field label="Category">
-                <input list="res-cats" value={f.category} onChange={(e) => set({ category: e.target.value })} />
-                <datalist id="res-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+                <AdminSelect
+                  ariaLabel="Resource category"
+                  value={f.category}
+                  onChange={(v) => set({ category: v })}
+                  options={cats.map((c) => ({ value: c, label: c }))}
+                  className="w-full !rounded-xl !h-10"
+                />
               </Field>
               <Field label="Format">
                 <AdminSelect
