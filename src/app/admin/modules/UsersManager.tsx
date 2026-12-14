@@ -107,7 +107,13 @@ export function UsersManager({ notify }: { notify: Notify }) {
       if (view === "super" && u.role !== "Super Admin") return false;
       if (view === "staff" && u.role === "Super Admin") return false;
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
-      if (statusFilter !== "all" && u.status !== statusFilter) return false;
+      if (statusFilter !== "all") {
+        const isSuspended = u.status === "Inactive";
+        const isOnline = !isSuspended && (u.id === cms.currentUser.id || Boolean(u.isOnline));
+        if (statusFilter === "online" && !isOnline) return false;
+        if (statusFilter === "offline" && (isSuspended || isOnline)) return false;
+        if (statusFilter === "suspended" && !isSuspended) return false;
+      }
       if (!query) return true;
       return (
         u.name.toLowerCase().includes(query) ||
@@ -840,8 +846,9 @@ export function UsersManager({ notify }: { notify: Notify }) {
                 onChange={setStatusFilter}
                 options={[
                   { value: "all", label: "All Status" },
-                  { value: "Active", label: "Active" },
-                  { value: "Inactive", label: "Inactive" },
+                  { value: "online", label: "Active" },
+                  { value: "offline", label: "Offline" },
+                  { value: "suspended", label: "Suspended" },
                 ]}
               />
               <AdminExpandableSearch
@@ -880,6 +887,8 @@ export function UsersManager({ notify }: { notify: Notify }) {
             <div className="space-y-2.5 lg:space-y-0 lg:rounded-2xl lg:border lg:border-[var(--wp-line)] lg:bg-[var(--wp-card)] lg:divide-y lg:divide-[var(--wp-line-soft)] overflow-hidden">
               {filteredUsers.map((u) => {
                 const isSelf = u.id === cms.currentUser.id;
+                const isSuspended = u.status === "Inactive";
+                const isOnline = !isSuspended && (isSelf || Boolean(u.isOnline));
                 const isBusy = busyUserId === u.id;
                 const access = formatShortAccess(u);
                 const username = u.username || u.email.split("@")[0];
@@ -928,7 +937,11 @@ export function UsersManager({ notify }: { notify: Notify }) {
                         <span
                           aria-hidden="true"
                           className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--wp-card-solid)] ${
-                            u.status === "Active" ? "bg-emerald-500" : "bg-amber-500"
+                            isOnline
+                              ? "bg-emerald-500"
+                              : isSuspended
+                              ? "bg-rose-500"
+                              : "bg-slate-400/70 dark:bg-slate-600"
                           }`}
                         />
                       </div>
@@ -964,9 +977,15 @@ export function UsersManager({ notify }: { notify: Notify }) {
                       <span className="text-xs text-[var(--wp-muted)] px-2 py-0.5 rounded-full bg-[var(--wp-line-soft)]">
                         {access.primary}
                       </span>
-                      <span className={`wp-status ${u.status === "Inactive" ? "is-pending" : ""}`}>
-                        {u.status === "Active" ? "Active" : "Suspended"}
-                      </span>
+                      {isSuspended ? (
+                        <span className="wp-status is-pending">Suspended</span>
+                      ) : isOnline ? (
+                        <span className="wp-status">Active</span>
+                      ) : (
+                        <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--wp-line-soft)] text-[var(--wp-muted)]">
+                          Offline
+                        </span>
+                      )}
                       {showLastLogin && (
                         <span className="text-[11px] text-[var(--wp-muted)] hidden xl:inline">
                           {lastLoginText}

@@ -34,6 +34,7 @@ const SESSION_TTL_MS: i64 = 12 * 60 * 60 * 1000;
 const SESSION_TTL_SECS: i64 = 12 * 60 * 60;
 const REMEMBER_ME_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 const REMEMBER_ME_TTL_MS: i64 = REMEMBER_ME_TTL_SECS * 1000;
+const ONLINE_PRESENCE_TTL_MS: i64 = 5 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS: u32 = 5;
 const LOGIN_LOCKOUT_MS: i64 = 15 * 60 * 1000;
 const RESET_TTL_MS: i64 = 10 * 60 * 1000;
@@ -88,12 +89,18 @@ pub struct SanitizedUser {
     pub avatar_url: String,
     pub last_login: String,
     pub created_at: String,
+    #[serde(default)]
+    pub is_online: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permissions: Option<Vec<String>>,
 }
 
 impl ServerAdminUser {
     pub fn to_sanitized(&self) -> SanitizedUser {
+        self.to_sanitized_with_presence(false)
+    }
+
+    pub fn to_sanitized_with_presence(&self, is_online: bool) -> SanitizedUser {
         SanitizedUser {
             id: self.id.clone(),
             name: self.name.clone(),
@@ -105,6 +112,7 @@ impl ServerAdminUser {
             avatar_url: self.avatar_url.clone(),
             last_login: self.last_login.clone(),
             created_at: self.created_at.clone(),
+            is_online,
             permissions: self.permissions.clone(),
         }
     }
@@ -158,6 +166,7 @@ pub struct AuthState {
     reset_challenges: RwLock<HashMap<String, ResetChallenge>>,
     login_otp_challenges: RwLock<HashMap<String, LoginOtpChallenge>>,
     revoked_jtis: RwLock<HashMap<String, i64>>,
+    active_presence: RwLock<HashMap<String, i64>>,
     auth_pepper: String,
     session_secret: String,
     cookie_secure: bool,
@@ -267,7 +276,7 @@ impl AuthState {
                 designation: "Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
                 avatar_url: String::new(),
-                last_login: "Active Now".to_string(),
+                last_login: "Never".to_string(),
                 created_at: "1991-10-15".to_string(),
                 password_hash: hash_password(&chairman_pass, &salt1, &auth_pepper),
                 salt: salt1,
@@ -284,7 +293,7 @@ impl AuthState {
                 designation: "Deputy Chairman, Bangladesh Debaters Society".to_string(),
                 status: "Active".to_string(),
                 avatar_url: String::new(),
-                last_login: "Active Now".to_string(),
+                last_login: "Never".to_string(),
                 created_at: "2024-01-10".to_string(),
                 password_hash: hash_password(&deputy_pass, &salt2, &auth_pepper),
                 salt: salt2,
@@ -301,7 +310,7 @@ impl AuthState {
                 designation: "Executive Operations Director".to_string(),
                 status: "Active".to_string(),
                 avatar_url: String::new(),
-                last_login: "Active Now".to_string(),
+                last_login: "Never".to_string(),
                 created_at: "2025-06-01".to_string(),
                 password_hash: hash_password(&admin_pass, &salt3, &auth_pepper),
                 salt: salt3,
@@ -360,6 +369,7 @@ impl AuthState {
             reset_challenges: RwLock::new(HashMap::new()),
             login_otp_challenges: RwLock::new(HashMap::new()),
             revoked_jtis: RwLock::new(HashMap::new()),
+            active_presence: RwLock::new(HashMap::new()),
             auth_pepper,
             session_secret,
             cookie_secure,
@@ -587,6 +597,31 @@ pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bo
     is_ip_trusted_for_user(user, headers)
 }
 
+impl AuthState {
+    pub async fn touch_presence(&self, user_id: &str) {
+        let now = now_millis();
+        let mut map = self.active_presence.write().await;
+        if map.len() > 1000 {
+            map.retain(|_, ts| now - *ts <= ONLINE_PRESENCE_TTL_MS);
+        }
+        map.insert(user_id.to_string(), now);
+    }
+
+    pub async fn clear_presence(&self, user_id: &str) {
+        let mut map = self.active_presence.write().await;
+        map.remove(user_id);
+    }
+
+    pub async fn snapshot_online_users(&self) -> std::collections::HashSet<String> {
+        let now = now_millis();
+        let map = self.active_presence.read().await;
+        map.iter()
+            .filter(|(_, ts)| now - **ts <= ONLINE_PRESENCE_TTL_MS)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+}
+
 pub async fn resolve_session_actor(
     headers: &HeaderMap,
     state: &AppState,
@@ -599,12 +634,16 @@ pub async fn resolve_session_actor(
             return None;
         }
     }
-    let users = state.auth_state.users.read().await;
-    let u = users.iter().find(|u| u.id == payload.user_id)?;
-    if !is_ip_trusted_for_user(u, headers) {
-        return None;
-    }
-    Some((u.id.clone(), u.name.clone(), u.email.clone(), u.role.clone()))
+    let actor = {
+        let users = state.auth_state.users.read().await;
+        let u = users.iter().find(|u| u.id == payload.user_id)?;
+        if !is_ip_trusted_for_user(u, headers) {
+            return None;
+        }
+        (u.id.clone(), u.name.clone(), u.email.clone(), u.role.clone())
+    };
+    state.auth_state.touch_presence(&actor.0).await;
+    Some(actor)
 }
 
 fn build_session_cookie_header(value: &str, max_age: i64, secure: bool) -> String {
@@ -778,6 +817,17 @@ pub async fn login(
             .into_response();
     };
 
+    if matched_raw.status.eq_ignore_ascii_case("inactive") {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "This account has been suspended."
+            })),
+        )
+            .into_response();
+    }
+
     let is_trusted_ip = matched_raw.trusted_ips.iter().any(|known| known == &ip);
     if !is_trusted_ip {
         let target_email = if !matched_raw.recovery_email.trim().is_empty() {
@@ -854,7 +904,8 @@ pub async fn login(
         .into_response();
     }
 
-    let user = matched_raw.to_sanitized();
+    let user = matched_raw.to_sanitized_with_presence(true);
+    state.auth_state.touch_presence(&user.id).await;
     clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
     clear_bucket(&state.auth_state.id_rate_limits, &clean_id).await;
 
@@ -1127,7 +1178,7 @@ pub async fn verify_login_otp(
                 u.trusted_ips.drain(0..drain_len);
             }
         }
-        let sanitized = u.to_sanitized();
+        let sanitized = u.to_sanitized_with_presence(true);
         if let Err(e) = save_users_synced(&state.auth_state.users_path, &users).await {
             tracing::warn!("[Auth] Failed to persist trusted_ips for {}: {e}", sanitized.id);
         }
@@ -1176,6 +1227,7 @@ pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R
     }
 
     if let Some((uid, uname, uemail, urole)) = actor {
+        state.auth_state.clear_presence(&uid).await;
         crate::audit::record_system_action(
             &state,
             None,
@@ -1242,7 +1294,10 @@ pub async fn session_status(
         return resp;
     }
 
-    let user_json = serde_json::to_value(user.to_sanitized()).unwrap_or(serde_json::Value::Null);
+    let user_id = user.id.clone();
+    let user_json = serde_json::to_value(user.to_sanitized_with_presence(true)).unwrap_or(serde_json::Value::Null);
+    drop(users);
+    state.auth_state.touch_presence(&user_id).await;
 
     Json(serde_json::json!({
         "authenticated": true,
@@ -1630,12 +1685,16 @@ pub async fn get_auth_users(
             .into_response();
     };
 
+    let online_ids = state.auth_state.snapshot_online_users().await;
     let users = state.auth_state.users.read().await;
-    let sanitized: Vec<SanitizedUser> = users.iter().map(|u| u.to_sanitized()).collect();
+    let sanitized: Vec<SanitizedUser> = users
+        .iter()
+        .map(|u| u.to_sanitized_with_presence(online_ids.contains(&u.id)))
+        .collect();
     let current_user = users
         .iter()
         .find(|u| u.id == uid)
-        .map(|u| u.to_sanitized());
+        .map(|u| u.to_sanitized_with_presence(online_ids.contains(&u.id)));
 
     Json(serde_json::json!({
         "success": true,

@@ -153,6 +153,7 @@ export interface AdminUser {
   status: "Active" | "Inactive";
   lastLogin: string;
   createdAt: string;
+  isOnline?: boolean;
   avatarUrl?: string;
   permissions?: CMSModulePermission[];
 }

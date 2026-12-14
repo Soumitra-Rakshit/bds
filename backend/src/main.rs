@@ -212,6 +212,7 @@ async fn main() {
         .route("/api/cms/submit", post(cms::submit_cms))
         .route("/api/cms/sync-status", get(cms::get_cms_sync_status))
         .route("/api/cms/fb-preview", post(fb_preview::preview_fb_event))
+        .route("/api/cms/extract-document", post(resources::extract_document_metadata))
         .route(
             "/api/cms/calendar-sync/status",
             get(fb_calendar_sync::get_calendar_sync_status),

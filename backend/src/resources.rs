@@ -334,3 +334,391 @@ pub async fn create_resource(
     )
         .into_response()
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExtractDocumentRequest {
+    file_url: Option<String>,
+    file_name: Option<String>,
+    kind: Option<String>,
+}
+
+fn humanize_filename(raw_name: &str) -> String {
+    let base = raw_name
+        .split(['/', '\\'])
+        .last()
+        .unwrap_or(raw_name)
+        .split('?')
+        .next()
+        .unwrap_or(raw_name);
+    let stem = match base.rsplit_once('.') {
+        Some((s, _)) if !s.is_empty() => s,
+        _ => base,
+    };
+    // Strip leading numeric timestamp prefixes like "1734182930123-" or "1734182930123_"
+    let re_prefix = regex::Regex::new(r"^\d{10,14}[-_]+").ok();
+    let cleaned = match re_prefix {
+        Some(re) => re.replace(stem, "").to_string(),
+        None => stem.to_string(),
+    };
+    let spaced = cleaned.replace(['_', '-'], " ");
+    spaced
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn decode_basic_html_entities(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&nbsp;", " ")
+}
+
+fn summarize_text(text: &str, max_chars: usize) -> String {
+    let normalized = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if normalized.len() <= max_chars {
+        return normalized;
+    }
+    let mut end = max_chars;
+    while !normalized.is_char_boundary(end) && end > 0 {
+        end -= 1;
+    }
+    let slice = &normalized[..end];
+    if let Some(dot) = slice.rfind(". ") {
+        if dot > max_chars / 2 {
+            return slice[..=dot].trim().to_string();
+        }
+    }
+    if let Some(space) = slice.rfind(' ') {
+        return format!("{}…", slice[..space].trim());
+    }
+    format!("{}…", slice.trim())
+}
+
+fn is_blocked_ssrf_host(host: &str) -> bool {
+    let low = host.trim().to_lowercase();
+    if low == "localhost" || low.ends_with(".local") || low.ends_with(".internal") {
+        return true;
+    }
+    if let Ok(ip) = low.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => {
+                v4.is_loopback() || v4.is_private() || v4.is_link_local() || v4.is_unspecified()
+            }
+            std::net::IpAddr::V6(v6) => {
+                v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local() || v6.is_unicast_link_local()
+            }
+        };
+    }
+    false
+}
+
+fn extract_from_pdf_bytes(bytes: &[u8], fallback_name: &str) -> (String, String) {
+    let Ok(doc) = lopdf::Document::load_mem(bytes) else {
+        return (humanize_filename(fallback_name), String::new());
+    };
+
+    let mut info_title = String::new();
+    let mut info_subject = String::new();
+
+    if let Ok(info_id) = doc.trailer.get(b"Info").and_then(|o| o.as_reference()) {
+        if let Ok(info_dict) = doc.get_dictionary(info_id) {
+            if let Ok(t) = info_dict.get(b"Title").and_then(|o| o.as_string()) {
+                let cleaned = t.trim().to_string();
+                if !cleaned.is_empty() && cleaned.to_lowercase() != "untitled" {
+                    info_title = cleaned;
+                }
+            }
+            if let Ok(s) = info_dict.get(b"Subject").and_then(|o| o.as_string()) {
+                let cleaned = s.trim().to_string();
+                if !cleaned.is_empty() {
+                    info_subject = cleaned;
+                }
+            }
+        }
+    }
+
+    let pages = doc.get_pages();
+    let first_pages: Vec<u32> = pages.keys().copied().take(2).collect();
+    let raw_text = if !first_pages.is_empty() {
+        doc.extract_text(&first_pages).unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    let lines: Vec<String> = raw_text
+        .lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|l| l.len() >= 3)
+        .collect();
+
+    let title = if !info_title.is_empty() {
+        info_title
+    } else if let Some(first_line) = lines.iter().find(|l| l.len() >= 6 && l.len() <= 140) {
+        first_line.clone()
+    } else {
+        humanize_filename(fallback_name)
+    };
+
+    let body_lines: Vec<String> = lines
+        .into_iter()
+        .filter(|l| l != &title)
+        .collect();
+    let body_text = body_lines.join(" ");
+    let description = if !body_text.is_empty() {
+        summarize_text(&body_text, 280)
+    } else if !info_subject.is_empty() {
+        summarize_text(&info_subject, 280)
+    } else {
+        String::new()
+    };
+
+    (title, description)
+}
+
+fn extract_from_html_bytes(bytes: &[u8], fallback_name: &str) -> (String, String) {
+    let html = String::from_utf8_lossy(bytes);
+    let og_title_re = regex::Regex::new(r#"(?is)<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']"#).ok();
+    let title_re = regex::Regex::new(r#"(?is)<title[^>]*>(.*?)</title>"#).ok();
+    let og_desc_re = regex::Regex::new(r#"(?is)<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']"#).ok();
+    let meta_desc_re = regex::Regex::new(r#"(?is)<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']"#).ok();
+    let p_re = regex::Regex::new(r#"(?is)<p[^>]*>(.*?)</p>"#).ok();
+    let tag_re = regex::Regex::new(r#"(?is)<[^>]+>"#).ok();
+
+    let strip_tags = |s: &str| -> String {
+        let no_tags = match &tag_re {
+            Some(re) => re.replace_all(s, " ").to_string(),
+            None => s.to_string(),
+        };
+        decode_basic_html_entities(&no_tags)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+
+    let title = og_title_re
+        .as_ref()
+        .and_then(|re| re.captures(&html))
+        .and_then(|c| c.get(1))
+        .map(|m| strip_tags(m.as_str()))
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            title_re
+                .as_ref()
+                .and_then(|re| re.captures(&html))
+                .and_then(|c| c.get(1))
+                .map(|m| strip_tags(m.as_str()))
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(|| humanize_filename(fallback_name));
+
+    let description = og_desc_re
+        .as_ref()
+        .and_then(|re| re.captures(&html))
+        .and_then(|c| c.get(1))
+        .map(|m| strip_tags(m.as_str()))
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            meta_desc_re
+                .as_ref()
+                .and_then(|re| re.captures(&html))
+                .and_then(|c| c.get(1))
+                .map(|m| strip_tags(m.as_str()))
+                .filter(|s| !s.is_empty())
+        })
+        .or_else(|| {
+            p_re.as_ref()
+                .and_then(|re| re.captures(&html))
+                .and_then(|c| c.get(1))
+                .map(|m| summarize_text(&strip_tags(m.as_str()), 280))
+                .filter(|s| s.len() >= 20)
+        })
+        .unwrap_or_default();
+
+    (title, description)
+}
+
+pub async fn extract_document_metadata(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_admin_request_async(&headers, &state).await {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    }
+    if !verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: ExtractDocumentRequest = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid request payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    let file_url = req.file_url.unwrap_or_default().trim().to_string();
+    let file_name = req.file_name.unwrap_or_default().trim().to_string();
+    let _kind = req.kind.unwrap_or_else(|| "resource".to_string());
+
+    if file_url.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "File URL or link is required." })),
+        )
+            .into_response();
+    }
+
+    let fallback_name = if !file_name.is_empty() {
+        file_name.clone()
+    } else {
+        file_url.clone()
+    };
+
+    let mut content_type = String::new();
+    let bytes: Vec<u8>;
+
+    if file_url.starts_with("/uploads/") {
+        let rel = file_url.trim_start_matches("/uploads/");
+        if rel.contains("..") || rel.starts_with('/') || rel.starts_with('\\') {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid upload path." })),
+            )
+                .into_response();
+        }
+        let target_path = state.uploads_dir.join(rel);
+        match tokio::fs::read(&target_path).await {
+            Ok(b) => bytes = b,
+            Err(_) => {
+                return Json(serde_json::json!({
+                    "success": true,
+                    "title": humanize_filename(&fallback_name),
+                    "description": "",
+                    "format": if fallback_name.to_lowercase().ends_with(".pdf") { "PDF" } else if fallback_name.to_lowercase().ends_with(".doc") || fallback_name.to_lowercase().ends_with(".docx") { "DOCX" } else { "Link" },
+                    "source": "filename",
+                }))
+                .into_response();
+            }
+        }
+    } else if file_url.starts_with("http://") || file_url.starts_with("https://") {
+        let Ok(parsed) = url::Url::parse(&file_url) else {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid URL." })),
+            )
+                .into_response();
+        };
+        if parsed.host_str().map(is_blocked_ssrf_host).unwrap_or(true) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "URL host is not allowed." })),
+            )
+                .into_response();
+        }
+        match state
+            .http_client
+            .get(parsed)
+            .timeout(std::time::Duration::from_secs(12))
+            .send()
+            .await
+        {
+            Ok(resp) => {
+                if let Some(ct) = resp.headers().get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()) {
+                    content_type = ct.to_lowercase();
+                }
+                match resp.bytes().await {
+                    Ok(b) => {
+                        if b.len() > 8 * 1024 * 1024 {
+                            bytes = b[..8 * 1024 * 1024].to_vec();
+                        } else {
+                            bytes = b.to_vec();
+                        }
+                    }
+                    Err(_) => bytes = Vec::new(),
+                }
+            }
+            Err(_) => {
+                return Json(serde_json::json!({
+                    "success": true,
+                    "title": humanize_filename(&fallback_name),
+                    "description": "",
+                    "format": "Link",
+                    "source": "filename",
+                }))
+                .into_response();
+            }
+        }
+    } else {
+        return Json(serde_json::json!({
+            "success": true,
+            "title": humanize_filename(&fallback_name),
+            "description": "",
+            "format": "Link",
+            "source": "filename",
+        }))
+        .into_response();
+    }
+
+    let lower_name = fallback_name.to_lowercase();
+    let is_pdf = bytes.starts_with(b"%PDF-")
+        || content_type.contains("application/pdf")
+        || lower_name.ends_with(".pdf");
+    let is_html = content_type.contains("text/html")
+        || bytes.windows(5).any(|w| w.eq_ignore_ascii_case(b"<html"));
+    let is_text = content_type.starts_with("text/plain") || lower_name.ends_with(".txt") || lower_name.ends_with(".md");
+
+    let (title, description, source, format) = if is_pdf {
+        let (t, d) = extract_from_pdf_bytes(&bytes, &fallback_name);
+        (t, d, "pdf", "PDF")
+    } else if is_html {
+        let (t, d) = extract_from_html_bytes(&bytes, &fallback_name);
+        (t, d, "html", "Link")
+    } else if is_text {
+        let txt = String::from_utf8_lossy(&bytes);
+        let mut lines = txt.lines().map(str::trim).filter(|l| !l.is_empty());
+        let t = lines
+            .next()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| humanize_filename(&fallback_name));
+        let rest = lines.collect::<Vec<_>>().join(" ");
+        (t, summarize_text(&rest, 280), "text", "Link")
+    } else {
+        let fmt = if lower_name.ends_with(".doc") || lower_name.ends_with(".docx") {
+            "DOCX"
+        } else if file_url.starts_with("http") {
+            "Link"
+        } else {
+            "PDF"
+        };
+        (humanize_filename(&fallback_name), String::new(), "filename", fmt)
+    };
+
+    Json(serde_json::json!({
+        "success": true,
+        "title": title,
+        "description": description,
+        "format": format,
+        "source": source,
+    }))
+    .into_response()
+}

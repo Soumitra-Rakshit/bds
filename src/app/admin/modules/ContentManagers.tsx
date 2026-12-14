@@ -30,6 +30,28 @@ import {
   parseFeeString,
 } from "@/content/siteContent";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
+import { secureFetch } from "@/lib/securityClient";
+
+async function scanDocumentMetadata(
+  fileUrl: string,
+  fileName: string,
+  kind: "notice" | "resource"
+): Promise<{ success: boolean; title?: string; description?: string; format?: string; source?: string }> {
+  try {
+    const res = await secureFetch("/api/cms/extract-document", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileUrl, fileName, kind }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.success) {
+      return data;
+    }
+    return { success: false };
+  } catch {
+    return { success: false };
+  }
+}
 
 type Notify = (msg: string) => void;
 
@@ -169,6 +191,7 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
   const [q, setQ] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
+  const [scanState, setScanState] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<NoticeItem, "id" | "date">; iso: string } | null>(null);
   const trashCount = cms.trash.filter((t) => t.entityType === "notice").length;
 
@@ -178,6 +201,7 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
 
   const open = (n?: NoticeItem) => {
     setErr("");
+    setScanState("idle");
     if (n) {
       const t = Date.parse(n.date);
       setEditor({
@@ -263,7 +287,81 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
               </Field>
             </Box>
             <Box title="Attachment (optional)">
-              <Upload folder="resources" accept=".pdf,.doc,.docx,image/*" label="file" value={f.fileUrl} onChange={(url) => set({ fileUrl: url })} />
+              <Upload
+                folder="resources"
+                accept=".pdf,.doc,.docx,image/*"
+                label="file"
+                value={f.fileUrl}
+                onChange={async (url, file) => {
+                  set({ fileUrl: url });
+                  if (!url) {
+                    setScanState("idle");
+                    return;
+                  }
+                  if (file || (!f.title.trim() && !f.summary.trim() && url.startsWith("http"))) {
+                    setScanState("scanning");
+                    const res = await scanDocumentMetadata(url, file?.name || "", "notice");
+                    if (res.success) {
+                      setEditor((prev) => {
+                        if (!prev) return prev;
+                        return {
+                          ...prev,
+                          form: {
+                            ...prev.form,
+                            title: prev.form.title.trim() ? prev.form.title : res.title || prev.form.title,
+                            summary: prev.form.summary.trim() ? prev.form.summary : res.description || prev.form.summary,
+                          },
+                        };
+                      });
+                      setScanState("done");
+                    } else {
+                      setScanState("error");
+                    }
+                  }
+                }}
+              />
+              {f.fileUrl && (
+                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] text-[var(--wp-muted)]">
+                    {scanState === "scanning"
+                      ? "Reading document…"
+                      : scanState === "done"
+                      ? "Auto-filled from document — edit freely"
+                      : scanState === "error"
+                      ? "Could not read document — enter manually"
+                      : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="wp-btn !min-h-[28px] !px-2.5 text-[11px]"
+                    disabled={scanState === "scanning"}
+                    onClick={async () => {
+                      setScanState("scanning");
+                      const res = await scanDocumentMetadata(f.fileUrl || "", "", "notice");
+                      if (res.success) {
+                        setEditor((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                form: {
+                                  ...prev.form,
+                                  title: res.title || prev.form.title,
+                                  summary: res.description || prev.form.summary,
+                                },
+                              }
+                            : prev
+                        );
+                        setScanState("done");
+                      } else {
+                        setScanState("error");
+                      }
+                    }}
+                  >
+                    <RefreshCw className={`w-3 h-3 ${scanState === "scanning" ? "animate-spin" : ""}`} strokeWidth={1.6} />
+                    <span>{scanState === "scanning" ? "Scanning…" : "Auto-Fill"}</span>
+                  </button>
+                </div>
+              )}
             </Box>
           </div>
         </div>
@@ -428,6 +526,7 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   const [cat, setCat] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
+  const [scanState, setScanState] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [editor, setEditor] = useState<{ id: string | null; form: Omit<ResourceItem, "id" | "updatedAt"> } | null>(null);
   const trashCount = cms.trash.filter((t) => t.entityType === "resource").length;
 
@@ -437,6 +536,7 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
 
   const open = (r?: ResourceItem) => {
     setErr("");
+    setScanState("idle");
     setEditor(
       r
         ? { id: r.id, form: { title: r.title, category: r.category, format: r.format, fileUrl: r.fileUrl || "", fileName: r.fileName || "", description: r.description } }
@@ -497,16 +597,86 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                 accept=".pdf,.doc,.docx"
                 label="document"
                 value={f.fileUrl}
-                onChange={(url, file) => {
+                onChange={async (url, file) => {
                   const name = file?.name || f.fileName || "";
                   const ext = name.toLowerCase().split(".").pop();
+                  const nextFormat: ResourceItem["format"] =
+                    ext === "pdf" ? "PDF" : ext === "doc" || ext === "docx" ? "DOCX" : url && !file ? "Link" : f.format;
                   set({
                     fileUrl: url,
                     fileName: file ? file.name : url ? f.fileName : "",
-                    format: ext === "pdf" ? "PDF" : ext === "doc" || ext === "docx" ? "DOCX" : url && !file ? "Link" : f.format,
+                    format: nextFormat,
                   });
+                  if (!url) {
+                    setScanState("idle");
+                    return;
+                  }
+                  if (file || (!f.title.trim() && !f.description.trim() && url.startsWith("http"))) {
+                    setScanState("scanning");
+                    const res = await scanDocumentMetadata(url, file?.name || "", "resource");
+                    if (res.success) {
+                      setEditor((prev) => {
+                        if (!prev) return prev;
+                        return {
+                          ...prev,
+                          form: {
+                            ...prev.form,
+                            title: prev.form.title.trim() ? prev.form.title : res.title || prev.form.title,
+                            description: prev.form.description.trim() ? prev.form.description : res.description || prev.form.description,
+                            format: (res.format as ResourceItem["format"]) || prev.form.format,
+                          },
+                        };
+                      });
+                      setScanState("done");
+                    } else {
+                      setScanState("error");
+                    }
+                  }
                 }}
               />
+              {f.fileUrl && (
+                <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] text-[var(--wp-muted)]">
+                    {scanState === "scanning"
+                      ? "Reading document…"
+                      : scanState === "done"
+                      ? "Auto-filled from document — edit freely"
+                      : scanState === "error"
+                      ? "Could not read document — enter manually"
+                      : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="wp-btn !min-h-[28px] !px-2.5 text-[11px]"
+                    disabled={scanState === "scanning"}
+                    onClick={async () => {
+                      setScanState("scanning");
+                      const res = await scanDocumentMetadata(f.fileUrl || "", f.fileName || "", "resource");
+                      if (res.success) {
+                        setEditor((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                form: {
+                                  ...prev.form,
+                                  title: res.title || prev.form.title,
+                                  description: res.description || prev.form.description,
+                                  format: (res.format as ResourceItem["format"]) || prev.form.format,
+                                },
+                              }
+                            : prev
+                        );
+                        setScanState("done");
+                      } else {
+                        setScanState("error");
+                      }
+                    }}
+                  >
+                    <RefreshCw className={`w-3 h-3 ${scanState === "scanning" ? "animate-spin" : ""}`} strokeWidth={1.6} />
+                    <span>{scanState === "scanning" ? "Scanning…" : "Auto-Fill"}</span>
+                  </button>
+                </div>
+              )}
             </Box>
           </div>
           <div className="wp-editor-side">
