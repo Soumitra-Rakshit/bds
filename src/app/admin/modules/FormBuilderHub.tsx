@@ -22,6 +22,7 @@ import PreRegisterModal from "@/components/PreRegisterModal";
 import { useCMS } from "@/context/CMSContext";
 import {
   EventFormPhase,
+  PreRegFormConfig,
   TournamentFormDocument,
   createBlankTournamentForm,
   createDefaultPreRegForm,
@@ -347,6 +348,78 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
     [cms.tournamentForms, editingId]
   );
 
+  // Instant local draft buffer for the active form so typing never lags or gets overwritten by background CMS syncs
+  const [localConfig, setLocalConfig] = useState<PreRegFormConfig | null>(null);
+  const pendingConfigRef = useRef<{ id: string; config: PreRegFormConfig } | null>(null);
+  const configDebounceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!editingId) {
+      setLocalConfig(null);
+      pendingConfigRef.current = null;
+      return;
+    }
+    const found = cms.tournamentForms.find((f) => f.id === editingId);
+    if (found) {
+      setLocalConfig(found.config);
+      pendingConfigRef.current = null;
+    }
+    // Only re-initialize when switching to a different form ID
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
+
+  const flushPendingConfig = () => {
+    if (configDebounceRef.current) {
+      window.clearTimeout(configDebounceRef.current);
+      configDebounceRef.current = null;
+    }
+    const pending = pendingConfigRef.current;
+    if (pending) {
+      pendingConfigRef.current = null;
+      cms.updateTournamentForm(pending.id, {
+        name: pending.config.title,
+        config: pending.config,
+      });
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (configDebounceRef.current) {
+        window.clearTimeout(configDebounceRef.current);
+        configDebounceRef.current = null;
+      }
+      const pending = pendingConfigRef.current;
+      if (pending) {
+        pendingConfigRef.current = null;
+        cms.updateTournamentForm(pending.id, {
+          name: pending.config.title,
+          config: pending.config,
+        });
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleLocalConfigChange = (formId: string, nextConfig: PreRegFormConfig) => {
+    setLocalConfig(nextConfig);
+    pendingConfigRef.current = { id: formId, config: nextConfig };
+    if (configDebounceRef.current) {
+      window.clearTimeout(configDebounceRef.current);
+    }
+    configDebounceRef.current = window.setTimeout(() => {
+      configDebounceRef.current = null;
+      const pending = pendingConfigRef.current;
+      if (pending && pending.id === formId) {
+        pendingConfigRef.current = null;
+        cms.updateTournamentForm(formId, {
+          name: pending.config.title,
+          config: pending.config,
+        });
+      }
+    }, 400);
+  };
+
   // Map formId -> connected BDS tournaments
   const connectionsByFormId = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -528,6 +601,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="wp-btn"
               disabled={isSaving}
               onClick={async () => {
+                flushPendingConfig();
                 setIsSaving(true);
                 const res = await cms.flushPushNow();
                 setIsSaving(false);
@@ -596,7 +670,10 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             <button
               type="button"
               className={`wp-btn justify-center ${editorPane === "sheet" ? "wp-btn-primary" : ""}`}
-              onClick={() => setEditorPane((p) => (p === "sheet" ? "questions" : "sheet"))}
+              onClick={() => {
+                flushPendingConfig();
+                setEditorPane((p) => (p === "sheet" ? "questions" : "sheet"));
+              }}
             >
               <Table className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>{editorPane === "sheet" ? "Questions" : "Google Sheet"}</span>
@@ -608,7 +685,14 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             <button
               type="button"
               className="wp-btn justify-center"
-              onClick={() => setPreviewDoc(editingForm)}
+              onClick={() => {
+                flushPendingConfig();
+                setPreviewDoc(
+                  localConfig
+                    ? { ...editingForm, name: localConfig.title, config: localConfig }
+                    : editingForm
+                );
+              }}
             >
               <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Preview</span>
@@ -619,6 +703,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="wp-btn justify-center"
               disabled={isSaving}
               onClick={async () => {
+                flushPendingConfig();
                 setIsSaving(true);
                 const res = await cms.flushPushNow();
                 setIsSaving(false);
@@ -645,6 +730,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className={`wp-btn justify-center ${isPublished ? "" : "wp-btn-primary"}`}
               disabled={isSaving}
               onClick={async () => {
+                flushPendingConfig();
                 const nextStatus = isPublished ? "draft" : "published";
                 cms.updateTournamentForm(editingForm.id, { status: nextStatus });
                 setIsSaving(true);
@@ -715,13 +801,9 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
           />
         ) : (
           <PreRegFormBuilder
-            value={editingForm.config}
-            onChange={(nextConfig) =>
-              cms.updateTournamentForm(editingForm.id, {
-                name: nextConfig.title,
-                config: nextConfig,
-              })
-            }
+            key={editingForm.id}
+            value={localConfig || editingForm.config}
+            onChange={(nextConfig) => handleLocalConfigChange(editingForm.id, nextConfig)}
             hidePresets
           />
         )}
@@ -735,7 +817,14 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
             <button
               type="button"
               className="wp-btn"
-              onClick={() => setPreviewDoc(editingForm)}
+              onClick={() => {
+                flushPendingConfig();
+                setPreviewDoc(
+                  localConfig
+                    ? { ...editingForm, name: localConfig.title, config: localConfig }
+                    : editingForm
+                );
+              }}
             >
               <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
               <span>Preview</span>
@@ -745,6 +834,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className="wp-btn"
               disabled={isSaving}
               onClick={async () => {
+                flushPendingConfig();
                 setIsSaving(true);
                 const res = await cms.flushPushNow();
                 setIsSaving(false);
@@ -770,6 +860,7 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
               className={`wp-btn ${isPublished ? "" : "wp-btn-primary"}`}
               disabled={isSaving}
               onClick={async () => {
+                flushPendingConfig();
                 const nextStatus = isPublished ? "draft" : "published";
                 cms.updateTournamentForm(editingForm.id, { status: nextStatus });
                 setIsSaving(true);
