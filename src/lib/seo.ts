@@ -43,7 +43,11 @@ export interface PublishedCmsSnapshot {
   leadership: LeadershipMember[];
 }
 
-export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
+let cachedSnapshot: { data: PublishedCmsSnapshot; fetchedAt: number } | null = null;
+let inflightSnapshot: Promise<PublishedCmsSnapshot> | null = null;
+const SNAPSHOT_TTL_MS = 60_000;
+
+async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const fallback: PublishedCmsSnapshot = {
     brand: siteContent.brand,
     contact: siteContent.contact,
@@ -59,11 +63,11 @@ export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
   const backendUrl = (process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1800);
+    const timer = setTimeout(() => controller.abort(), 900);
     const internalProxyKey = process.env.BDS_INTERNAL_PROXY_KEY?.trim();
     const res = await fetch(`${backendUrl}/api/cms`, {
       signal: controller.signal,
-      cache: "no-store",
+      next: { revalidate: 60 },
       headers: internalProxyKey ? { "x-bds-internal-proxy": internalProxyKey } : undefined,
     });
     clearTimeout(timer);
@@ -101,7 +105,7 @@ export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
   const resources = Array.isArray(rawData.resources) ? rawData.resources : fallback.resources;
   const leadership = Array.isArray(rawData.leadership) ? rawData.leadership : fallback.leadership;
 
-  return {
+  const snapshot: PublishedCmsSnapshot = {
     brand: rawData.brand ? { ...siteContent.brand, ...rawData.brand } : siteContent.brand,
     contact: rawData.contact ? { ...siteContent.contact, ...rawData.contact } : siteContent.contact,
     tournaments,
@@ -110,6 +114,26 @@ export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
     resources,
     leadership,
   };
+  cachedSnapshot = { data: snapshot, fetchedAt: Date.now() };
+  return snapshot;
+}
+
+export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
+  const now = Date.now();
+  if (cachedSnapshot) {
+    if (now - cachedSnapshot.fetchedAt >= SNAPSHOT_TTL_MS && !inflightSnapshot) {
+      inflightSnapshot = fetchPublishedCmsSnapshotFresh().finally(() => {
+        inflightSnapshot = null;
+      });
+    }
+    return cachedSnapshot.data;
+  }
+  if (!inflightSnapshot) {
+    inflightSnapshot = fetchPublishedCmsSnapshotFresh().finally(() => {
+      inflightSnapshot = null;
+    });
+  }
+  return inflightSnapshot;
 }
 
 export function buildPageMetadata(opts: {

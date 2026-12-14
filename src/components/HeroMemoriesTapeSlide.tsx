@@ -597,6 +597,10 @@ function HeroMemoriesTapeSlide({
     if (!dims.isMobileOrTablet || count === 0) return;
 
     const checkAndTrack = (clientX: number, clientY: number) => {
+      if (window.scrollY > 520) {
+        oilyActiveRef.current = false;
+        return;
+      }
       const rect = stageRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 1 || rect.height <= 1) return;
       if (

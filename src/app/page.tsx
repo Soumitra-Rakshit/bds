@@ -59,6 +59,14 @@ export default function HomePage() {
     return `${year}-${month}-${day}`;
   };
   const [todayStr, setTodayStr] = useState<string>("");
+  const [isDesktop, setIsDesktop] = useState<boolean>(false);
+
+  useEffect(() => {
+    const syncDesktop = () => setIsDesktop(window.innerWidth >= 1024);
+    syncDesktop();
+    window.addEventListener("resize", syncDesktop, { passive: true });
+    return () => window.removeEventListener("resize", syncDesktop);
+  }, []);
 
   useEffect(() => {
     const syncDate = () => setTodayStr(getLocalTodayIso());
@@ -618,15 +626,17 @@ export default function HomePage() {
         </div>
 
         {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
-        <div className="hidden lg:block pt-6 pb-2">
-          <TournamentCameraShowcase
-            tournaments={unifiedUpcomingTournaments}
-            todayStr={todayStr}
-            getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
-            onOpenPreRegister={openPreRegisterModal}
-            mode="slide"
-          />
-        </div>
+        {isDesktop && (
+          <div className="hidden lg:block pt-6 pb-2">
+            <TournamentCameraShowcase
+              tournaments={unifiedUpcomingTournaments}
+              todayStr={todayStr}
+              getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
+              onOpenPreRegister={openPreRegisterModal}
+              mode="slide"
+            />
+          </div>
+        )}
       </section>
       </SectionSlideReveal>
 

@@ -588,9 +588,12 @@ function Header() {
             <div
               ref={brandLogoRef}
               style={{ ["--logo-rim-op" as string]: 0 } as React.CSSProperties}
-              className="bds-logo-scroll-rim rounded-[22%] shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
+              className="bds-logo-scroll-rim shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
             >
               <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
+              <span aria-hidden="true" className="bds-logo-border-rim">
+                <span className="bds-logo-border-slide" />
+              </span>
             </div>
             <div ref={brandTextRef} className="flex flex-col justify-center min-w-0 will-change-[transform,opacity]">
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">

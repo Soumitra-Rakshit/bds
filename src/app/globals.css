@@ -2510,79 +2510,65 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   );
 }
 
-/* Scroll-only border-to-border water & oil reflection rim for BDS curved logo */
+/* Scroll-only outer-border slow water-reflection rim for BDS curved logo */
 .bds-logo-scroll-rim {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
-.bds-logo-scroll-rim::before {
-  content: "";
+.bds-logo-border-rim {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
+  inset: -2px;
+  border-radius: 25%;
+  padding: 1.75px;
   pointer-events: none;
   z-index: 10;
+  overflow: hidden;
   opacity: var(--logo-rim-op, 0);
-  background: conic-gradient(
-    from 0deg,
-    rgba(255, 255, 255, 0.92) 0deg,
-    rgba(150, 204, 222, 0.85) 52deg,
-    rgba(67, 116, 218, 0.72) 108deg,
-    rgba(196, 181, 253, 0.68) 164deg,
-    rgba(255, 255, 255, 0.94) 216deg,
-    rgba(150, 204, 222, 0.82) 272deg,
-    rgba(96, 165, 250, 0.70) 320deg,
-    rgba(255, 255, 255, 0.92) 360deg
-  );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  animation: bdsShaderRotor 7s linear infinite;
 }
 
-.bds-logo-scroll-rim::after {
-  content: "";
+.bds-logo-border-slide {
   position: absolute;
-  inset: -40%;
-  border-radius: inherit;
+  inset: -1px;
+  width: 200%;
+  height: calc(100% + 2px);
+  transform: translate3d(-50%, 0, 0);
   pointer-events: none;
-  z-index: 9;
-  opacity: calc(var(--logo-rim-op, 0) * 0.55);
   background: linear-gradient(
-    125deg,
-    transparent 24%,
-    rgba(255, 255, 255, 0.44) 44%,
-    rgba(150, 204, 222, 0.34) 51%,
-    rgba(196, 181, 253, 0.24) 58%,
-    transparent 74%
+    90deg,
+    rgba(67, 116, 218, 0.22) 0%,
+    rgba(255, 255, 255, 0.94) 14%,
+    rgba(150, 204, 222, 0.85) 22%,
+    rgba(196, 181, 253, 0.45) 30%,
+    rgba(67, 116, 218, 0.18) 42%,
+    rgba(67, 116, 218, 0.22) 50%,
+    rgba(255, 255, 255, 0.94) 64%,
+    rgba(150, 204, 222, 0.85) 72%,
+    rgba(196, 181, 253, 0.45) 80%,
+    rgba(67, 116, 218, 0.18) 92%,
+    rgba(67, 116, 218, 0.22) 100%
   );
-  animation: bdsLogoOilSheen 5.5s ease-in-out infinite;
+  animation: bdsDockShimmerSlide 11s linear infinite;
 }
 
-@keyframes bdsLogoOilSheen {
-  0%, 100% {
-    transform: translate3d(-18%, -18%, 0);
-  }
-  50% {
-    transform: translate3d(18%, 18%, 0);
-  }
-}
-
-.dark .bds-logo-scroll-rim::before {
-  padding: 2px;
-  background: conic-gradient(
-    from 0deg,
-    rgba(226, 242, 255, 0.88) 0deg,
-    rgba(150, 204, 222, 0.78) 54deg,
-    rgba(96, 165, 250, 0.62) 112deg,
-    rgba(196, 181, 253, 0.58) 168deg,
-    rgba(226, 242, 255, 0.90) 220deg,
-    rgba(150, 204, 222, 0.76) 276deg,
-    rgba(67, 116, 218, 0.62) 324deg,
-    rgba(226, 242, 255, 0.88) 360deg
+.dark .bds-logo-border-slide {
+  background: linear-gradient(
+    90deg,
+    rgba(150, 204, 222, 0.14) 0%,
+    rgba(186, 230, 253, 0.72) 14%,
+    rgba(226, 242, 255, 0.90) 20%,
+    rgba(196, 181, 253, 0.48) 28%,
+    rgba(150, 204, 222, 0.14) 42%,
+    rgba(150, 204, 222, 0.14) 50%,
+    rgba(186, 230, 253, 0.72) 64%,
+    rgba(226, 242, 255, 0.90) 70%,
+    rgba(196, 181, 253, 0.48) 78%,
+    rgba(150, 204, 222, 0.14) 92%,
+    rgba(150, 204, 222, 0.14) 100%
   );
 }
 
