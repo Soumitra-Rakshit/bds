@@ -16,6 +16,7 @@ const SYNCED_FILES: &[&str] = &[
     "auth-users.json",
     "registrations.json",
     "google-sheets-config.json",
+    "google-oauth.json",
     "inquiries.json",
     "audit_history.json",
     "agents-config.json",

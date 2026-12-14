@@ -168,7 +168,9 @@ export function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/api")) {
     const isHealth = pathLower === "/api/health";
-    if (process.env.NODE_ENV === "production" && !isHealth) {
+    const isGoogleOAuthRedirect =
+      pathLower === "/api/auth/google/start" || pathLower === "/api/auth/google/callback";
+    if (process.env.NODE_ENV === "production" && !isHealth && !isGoogleOAuthRedirect) {
       const secFetchSite = (request.headers.get("sec-fetch-site") || "").toLowerCase();
       if (secFetchSite && secFetchSite !== "same-origin") {
         return new NextResponse("Not Found", { status: 404 });
@@ -195,9 +197,18 @@ export function proxy(request: NextRequest) {
     const reqHeaders = new Headers(request.headers);
     reqHeaders.delete("x-bds-internal-proxy");
     reqHeaders.delete("x-bds-is-admin-host");
+    reqHeaders.delete("x-bds-public-origin");
     const internalKey = process.env.BDS_INTERNAL_PROXY_KEY;
     if (internalKey) {
       reqHeaders.set("x-bds-internal-proxy", internalKey);
+    }
+    if (pathLower.startsWith("/api/auth/google/")) {
+      const proto = request.headers.get("x-forwarded-proto") || (process.env.NODE_ENV === "production" ? "https" : "http");
+      if (host) {
+        reqHeaders.set("x-bds-public-origin", `${proto}://${host}`);
+      } else {
+        reqHeaders.set("x-bds-public-origin", request.nextUrl.origin);
+      }
     }
     const edgeIp = extractEdgeClientIp(request.headers);
     if (edgeIp) {

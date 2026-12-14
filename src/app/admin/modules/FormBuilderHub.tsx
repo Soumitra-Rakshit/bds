@@ -293,10 +293,61 @@ export function FormBuilderHub({ notify }: FormBuilderHubProps) {
     setEditingId(created.id);
     setIsSaving(true);
     const res = await cms.flushPushNow();
-    setIsSaving(false);
     if (res.success) {
+      try {
+        const gRes = await fetch("/api/auth/google/status", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const gData = await gRes.json().catch(() => null);
+        if (gRes.ok && gData?.connected) {
+          const cols = created.config.fields
+            .filter((f) => f.type !== "section" && f.type !== "image_block" && f.type !== "title_block")
+            .map((f) => ({ key: f.key, label: f.label || f.key }));
+          const reqHeaders: Record<string, string> = { "Content-Type": "application/json" };
+          if (typeof document !== "undefined") {
+            const m = document.cookie.match(/(?:^|;\s*)bds_csrf=([^;]+)/);
+            if (m) reqHeaders["x-bds-csrf"] = decodeURIComponent(m[1]);
+          }
+          const sheetRes = await fetch("/api/registrations/sheets-auto-create", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: reqHeaders,
+            body: JSON.stringify({
+              formId: created.id,
+              formName: created.name,
+              sheetTabName: created.name,
+              autoCreateSummary: true,
+              columns: cols,
+            }),
+          });
+          const sheetData = await sheetRes.json().catch(() => null);
+          if (sheetRes.ok && sheetData?.success) {
+            cms.updateTournamentForm(created.id, {
+              sheetSync: {
+                enabled: true,
+                mode: "oauth",
+                spreadsheetId: sheetData.spreadsheetId,
+                sheetUrl: sheetData.sheetUrl,
+                sheetTabName: sheetData.sheetTabName || created.name,
+                webhookUrl: "",
+                webhookSecret: "",
+                autoCreateSummary: true,
+              },
+            });
+            await cms.flushPushNow();
+            setIsSaving(false);
+            notify(`Created "${created.name}" and auto-created its Google Sheet.`);
+            return;
+          }
+        }
+      } catch {
+        // Non-blocking: keep the created form even if auto-sheet fails
+      }
+      setIsSaving(false);
       notify(`Created "${created.name}" as a draft.`);
     } else {
+      setIsSaving(false);
       notify(res.error || "Created locally, but could not save to server. Please retry.");
     }
   };

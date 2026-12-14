@@ -124,6 +124,8 @@ pub struct FormSheetRoute {
     #[serde(default = "default_true")]
     pub enabled: bool,
     #[serde(default)]
+    pub spreadsheet_id: String,
+    #[serde(default)]
     pub sheet_url: String,
     #[serde(default)]
     pub webhook_url: String,
@@ -191,6 +193,7 @@ impl Default for GoogleSheetsConfig {
 }
 
 struct ResolvedSheetTarget {
+    spreadsheet_id: String,
     webhook_url: String,
     webhook_secret: String,
     sheet_tab_name: String,
@@ -207,10 +210,11 @@ fn resolve_sheet_target(
     let fid = form_id.unwrap_or("").trim();
     if !fid.is_empty() {
         if let Some(route) = cfg.form_routes.iter().find(|r| r.form_id.trim() == fid) {
-            if !route.enabled || route.webhook_url.trim().is_empty() {
+            if !route.enabled || (route.spreadsheet_id.trim().is_empty() && route.webhook_url.trim().is_empty()) {
                 return None;
             }
             return Some(ResolvedSheetTarget {
+                spreadsheet_id: route.spreadsheet_id.trim().to_string(),
                 webhook_url: route.webhook_url.trim().to_string(),
                 webhook_secret: route.webhook_secret.clone(),
                 sheet_tab_name: route.sheet_tab_name.clone(),
@@ -232,6 +236,7 @@ fn resolve_sheet_target(
                 return None;
             }
             return Some(ResolvedSheetTarget {
+                spreadsheet_id: String::new(),
                 webhook_url: route.webhook_url.trim().to_string(),
                 webhook_secret: route.webhook_secret.clone(),
                 sheet_tab_name: route.sheet_tab_name.clone(),
@@ -246,6 +251,7 @@ fn resolve_sheet_target(
         return None;
     }
     Some(ResolvedSheetTarget {
+        spreadsheet_id: String::new(),
         webhook_url: cfg.webhook_url.trim().to_string(),
         webhook_secret: cfg.webhook_secret.clone(),
         sheet_tab_name: cfg.sheet_tab_name.clone(),
@@ -756,16 +762,30 @@ pub async fn post_registration(
         let state_clone = state.clone();
         let rec_clone = record.clone();
         tokio::spawn(async move {
-            let payload = serde_json::json!({
-                "action": "append",
-                "secret": target.webhook_secret,
-                "sheetTabName": target.sheet_tab_name,
-                "autoCreateSummary": target.auto_create_summary,
-                "columns": target.columns,
-                "record": rec_clone,
-            });
-            if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
-                tracing::warn!("[GoogleSheets] Auto-append failed: {e}");
+            if !target.spreadsheet_id.is_empty() {
+                if let Err(e) = crate::google_oauth::append_record_via_api(
+                    &state_clone,
+                    &target.spreadsheet_id,
+                    &target.sheet_tab_name,
+                    &target.columns,
+                    &rec_clone,
+                )
+                .await
+                {
+                    tracing::warn!("[GoogleSheetsAPI] Auto-append failed: {e}");
+                }
+            } else {
+                let payload = serde_json::json!({
+                    "action": "append",
+                    "secret": target.webhook_secret,
+                    "sheetTabName": target.sheet_tab_name,
+                    "autoCreateSummary": target.auto_create_summary,
+                    "columns": target.columns,
+                    "record": rec_clone,
+                });
+                if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
+                    tracing::warn!("[GoogleSheets] Auto-append failed: {e}");
+                }
             }
         });
     }
@@ -910,16 +930,31 @@ pub async fn patch_registration(
             let ref_code = updated.reference_code.clone();
             let status = updated.status.clone();
             tokio::spawn(async move {
-                let payload = serde_json::json!({
-                    "action": "updateStatus",
-                    "secret": target.webhook_secret,
-                    "sheetTabName": target.sheet_tab_name,
-                    "columns": target.columns,
-                    "referenceCode": ref_code,
-                    "status": status,
-                });
-                if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
-                    tracing::warn!("[GoogleSheets] Status sync failed: {e}");
+                if !target.spreadsheet_id.is_empty() {
+                    if let Err(e) = crate::google_oauth::update_status_via_api(
+                        &state_clone,
+                        &target.spreadsheet_id,
+                        &target.sheet_tab_name,
+                        &target.columns,
+                        &ref_code,
+                        &status,
+                    )
+                    .await
+                    {
+                        tracing::warn!("[GoogleSheetsAPI] Status update failed: {e}");
+                    }
+                } else {
+                    let payload = serde_json::json!({
+                        "action": "updateStatus",
+                        "secret": target.webhook_secret,
+                        "sheetTabName": target.sheet_tab_name,
+                        "columns": target.columns,
+                        "referenceCode": ref_code,
+                        "status": status,
+                    });
+                    if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
+                        tracing::warn!("[GoogleSheets] Status update failed: {e}");
+                    }
                 }
             });
         }
@@ -1340,6 +1375,122 @@ pub async fn test_sheets_connection(
     }
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AutoCreateSheetReq {
+    form_id: String,
+    #[serde(default)]
+    form_name: String,
+    #[serde(default)]
+    sheet_tab_name: String,
+    #[serde(default = "default_true")]
+    auto_create_summary: bool,
+    #[serde(default)]
+    columns: Vec<FormSheetColumn>,
+}
+
+pub async fn auto_create_form_sheet(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_admin_request_async(&headers, &state).await {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response();
+    }
+    if !verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
+
+    let req: AutoCreateSheetReq = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "Invalid request payload." })),
+            )
+                .into_response();
+        }
+    };
+
+    let fid = req.form_id.trim().to_string();
+    if fid.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "formId is required." })),
+        )
+            .into_response();
+    }
+
+    let tab_name = if req.sheet_tab_name.trim().is_empty() {
+        if req.form_name.trim().is_empty() {
+            "Form Responses".to_string()
+        } else {
+            req.form_name.trim().to_string()
+        }
+    } else {
+        req.sheet_tab_name.trim().to_string()
+    };
+
+    let (spreadsheet_id, sheet_url) = match crate::google_oauth::create_and_format_form_sheet(
+        &state,
+        &req.form_name,
+        &tab_name,
+        req.auto_create_summary,
+        &req.columns,
+    )
+    .await
+    {
+        Ok(res) => res,
+        Err(err) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(serde_json::json!({ "success": false, "error": err })),
+            )
+                .into_response();
+        }
+    };
+
+    let mut cfg = state.registrations_state.sheets_config.write().await;
+    cfg.form_routes.retain(|r| r.form_id.trim() != fid);
+    cfg.form_routes.push(FormSheetRoute {
+        form_id: fid,
+        form_name: req.form_name.clone(),
+        enabled: true,
+        spreadsheet_id: spreadsheet_id.clone(),
+        sheet_url: sheet_url.clone(),
+        webhook_url: String::new(),
+        sheet_tab_name: tab_name.clone(),
+        webhook_secret: generate_hex_secret(),
+        auto_create_summary: req.auto_create_summary,
+        sync_status_updates: true,
+        columns: req.columns,
+    });
+    if let Err(err) = state.registrations_state.persist_sheets_config(&cfg).await {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "success": false, "error": format!("Sheet created, but failed to save route: {err}") })),
+        )
+            .into_response();
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "spreadsheetId": spreadsheet_id,
+        "sheetUrl": sheet_url,
+        "sheetTabName": tab_name,
+        "config": cfg.clone(),
+    }))
+    .into_response()
+}
+
 pub async fn sync_all_to_sheets(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -1363,6 +1514,43 @@ pub async fn sync_all_to_sheets(
     let req: RouteActionReq = serde_json::from_slice(&body).unwrap_or_default();
     let cfg = state.registrations_state.sheets_config.read().await.clone();
     let all_records = state.registrations_state.records.read().await.clone();
+
+    if let Some(ref fid) = req.form_id {
+        if let Some(route) = cfg.form_routes.iter().find(|r| &r.form_id == fid) {
+            if !route.spreadsheet_id.trim().is_empty() {
+                let filtered: Vec<RegistrationRecord> = all_records
+                    .into_iter()
+                    .filter(|r| r.form_id.as_deref().unwrap_or("").trim() == fid.trim())
+                    .collect();
+                match crate::google_oauth::sync_all_records_via_api(
+                    &state,
+                    &route.spreadsheet_id,
+                    &route.sheet_tab_name,
+                    &route.columns,
+                    &filtered,
+                )
+                .await
+                {
+                    Ok(added) => {
+                        let updated_cfg = state.registrations_state.sheets_config.read().await.clone();
+                        return Json(serde_json::json!({
+                            "success": true,
+                            "syncedCount": added,
+                            "config": updated_cfg,
+                        }))
+                        .into_response();
+                    }
+                    Err(err) => {
+                        return (
+                            StatusCode::BAD_GATEWAY,
+                            Json(serde_json::json!({ "success": false, "error": err })),
+                        )
+                            .into_response();
+                    }
+                }
+            }
+        }
+    }
 
     let (webhook_url, secret, tab_name, auto_summary, columns, records) = if let Some(ref fid) = req.form_id {
         if let Some(route) = cfg.form_routes.iter().find(|r| &r.form_id == fid) {

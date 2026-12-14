@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, RefreshCw, Send, Table } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Check, Copy, ExternalLink, PlusCircle, RefreshCw, Send, Table } from "lucide-react";
 import { FormSheetSyncConfig, TournamentFormDocument } from "@/content/siteContent";
 import { secureFetch } from "@/lib/securityClient";
 
@@ -280,6 +280,27 @@ export default function FormSheetConnector({
   const [copiedScript, setCopiedScript] = useState(false);
   const [testing, setTesting] = useState(false);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [autoCreating, setAutoCreating] = useState(false);
+  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/google/status", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.success) {
+          setGoogleConnected(Boolean(d.connected));
+          setGoogleEmail(d.email || null);
+        }
+      })
+      .catch(() => {
+        if (active) setGoogleConnected(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const columns = useMemo(
     () =>
@@ -351,6 +372,42 @@ export default function FormSheetConnector({
     }
   };
 
+  const handleAutoCreateSheet = async () => {
+    setAutoCreating(true);
+    try {
+      const res = await secureFetch("/api/registrations/sheets-auto-create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          formId: form.id,
+          formName: form.name,
+          sheetTabName: draft.sheetTabName.trim() || form.name || "Form Responses",
+          autoCreateSummary: draft.autoCreateSummary,
+          columns,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        notify(data?.error || "Could not auto-create Google Sheet.");
+        return;
+      }
+      const next: FormSheetSyncConfig = {
+        ...draft,
+        enabled: true,
+        mode: "oauth",
+        spreadsheetId: data.spreadsheetId,
+        sheetUrl: data.sheetUrl,
+        sheetTabName: data.sheetTabName || draft.sheetTabName,
+      };
+      setDraft(next);
+      onUpdateSheetSync(next);
+      await onFlushCms();
+      notify("Google Sheet created, formatted, and connected!");
+    } finally {
+      setAutoCreating(false);
+    }
+  };
+
   const handleSyncAll = async () => {
     setSyncingAll(true);
     try {
@@ -376,9 +433,9 @@ export default function FormSheetConnector({
         <div className="wp-box-head flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Table className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.6} />
-            <span>Link Google Sheet</span>
+            <span>Google Sheet Sync</span>
           </div>
-          {draft.enabled && draft.webhookUrl && (
+          {draft.enabled && (draft.spreadsheetId || draft.webhookUrl) && (
             <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               Connected
             </span>
@@ -386,7 +443,68 @@ export default function FormSheetConnector({
         </div>
 
         <div className="wp-box-body space-y-4">
-          <div className="wp-grid">
+          {googleConnected && (
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--wp-text)]">
+                    Google Account Connected{googleEmail ? ` (${googleEmail})` : ""}
+                  </div>
+                  <p className="text-xs text-[var(--wp-muted)] m-0 mt-0.5">
+                    {draft.spreadsheetId
+                      ? "This form automatically creates and syncs rows to its Google Sheet."
+                      : "Create a formatted Google Sheet in your Drive with one click."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {draft.spreadsheetId && draft.sheetUrl && (
+                    <>
+                      <a
+                        href={draft.sheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="wp-btn !min-h-[34px] !px-3 text-xs"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span>Open Sheet</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="wp-btn !min-h-[34px] !px-3 text-xs"
+                        disabled={syncingAll || autoCreating}
+                        onClick={handleSyncAll}
+                      >
+                        <Send className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span>{syncingAll ? "Syncing…" : "Sync Existing"}</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="wp-btn wp-btn-primary !min-h-[34px] !px-3 text-xs"
+                    disabled={autoCreating || syncingAll}
+                    onClick={handleAutoCreateSheet}
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>
+                      {autoCreating
+                        ? "Creating…"
+                        : draft.spreadsheetId
+                        ? "Create Fresh Sheet"
+                        : "Auto-Create Google Sheet"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <details open={!googleConnected || Boolean(draft.webhookUrl)}>
+            <summary className="cursor-pointer text-xs font-semibold text-[var(--wp-muted)] hover:text-[var(--wp-text)] select-none">
+              {googleConnected ? "Or connect manually with Apps Script" : "Connect manually with Apps Script"}
+            </summary>
+            <div className="mt-3 space-y-4">
+              <div className="wp-grid">
             <label className="wp-field">
               <span className="wp-label">Google Sheet Link</span>
               <div className="flex items-center gap-2">
@@ -503,6 +621,8 @@ export default function FormSheetConnector({
               </button>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>

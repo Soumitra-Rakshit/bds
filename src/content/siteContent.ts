@@ -350,6 +350,8 @@ export interface PreRegFormConfig {
 
 export interface FormSheetSyncConfig {
   enabled: boolean;
+  mode?: "oauth" | "webhook";
+  spreadsheetId?: string;
   sheetUrl: string;
   webhookUrl: string;
   sheetTabName: string;

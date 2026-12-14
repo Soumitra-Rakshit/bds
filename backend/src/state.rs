@@ -11,6 +11,7 @@ use crate::cms::CmsState;
 use crate::contact::ContactState;
 use crate::fb_calendar_sync::FbCalendarSyncState;
 use crate::fb_preview::FbPreviewState;
+use crate::google_oauth::GoogleOAuthState;
 use crate::registrations::RegistrationsState;
 use crate::security::SecurityState;
 
@@ -27,6 +28,7 @@ pub struct AppState {
     pub contact_state: ContactState,
     pub fb_preview_state: FbPreviewState,
     pub fb_calendar_sync: FbCalendarSyncState,
+    pub google_oauth_state: GoogleOAuthState,
     pub agents_state: AgentsState,
     pub registrations_state: RegistrationsState,
     pub audit_state: AuditState,
@@ -63,6 +65,7 @@ impl AppState {
         let fb_preview_state = FbPreviewState::new();
         let agents_state = AgentsState::new(&data_dir);
         let fb_calendar_sync = FbCalendarSyncState::new(&data_dir);
+        let google_oauth_state = GoogleOAuthState::new(&data_dir);
         let registrations_state = RegistrationsState::new(&data_dir);
         let audit_state = AuditState::new(&data_dir);
 
@@ -78,6 +81,7 @@ impl AppState {
             contact_state,
             fb_preview_state,
             fb_calendar_sync,
+            google_oauth_state,
             agents_state,
             registrations_state,
             audit_state,
@@ -88,6 +92,7 @@ impl AppState {
         self.auth_state.reload_from_disk().await;
         self.agents_state.reload_from_disk().await;
         self.fb_calendar_sync.reload_from_disk().await;
+        self.google_oauth_state.reload_from_disk().await;
         self.registrations_state.reload_from_disk().await;
         self.audit_state.reload_from_disk().await;
         self.cms_state.migrate_forms_if_needed().await;

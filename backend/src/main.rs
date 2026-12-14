@@ -6,6 +6,7 @@ mod compression;
 mod contact;
 mod fb_calendar_sync;
 mod fb_preview;
+mod google_oauth;
 mod mailer;
 mod registrations;
 mod resources;
@@ -245,6 +246,26 @@ async fn main() {
         .route(
             "/api/registrations/sheets-sync-all",
             post(registrations::sync_all_to_sheets),
+        )
+        .route(
+            "/api/registrations/sheets-auto-create",
+            post(registrations::auto_create_form_sheet),
+        )
+        .route(
+            "/api/auth/google/status",
+            get(google_oauth::get_google_auth_status),
+        )
+        .route(
+            "/api/auth/google/start",
+            get(google_oauth::start_google_oauth),
+        )
+        .route(
+            "/api/auth/google/callback",
+            get(google_oauth::google_oauth_callback),
+        )
+        .route(
+            "/api/auth/google/disconnect",
+            post(google_oauth::disconnect_google_oauth),
         )
         .route(
             "/api/cms/deduplicate",

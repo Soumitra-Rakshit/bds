@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Play, CopyMinus, AlertCircle, Save } from "lucide-react";
+import { RefreshCw, Play, CopyMinus, AlertCircle, Save, LogOut, CheckCircle2 } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { secureFetch } from "@/lib/securityClient";
 
@@ -101,6 +101,74 @@ export function AgentsManager({ notify }: { notify: Notify }) {
   const [scanning, setScanning] = useState(false);
   const [deduping, setDeduping] = useState(false);
   const [error, setError] = useState("");
+  const [googleStatus, setGoogleStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    email?: string | null;
+    name?: string | null;
+    redirectUriHint?: string;
+  } | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(true);
+  const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
+
+  const loadGoogleStatus = useCallback(async () => {
+    try {
+      setGoogleLoading(true);
+      const res = await fetch("/api/auth/google/status", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setGoogleStatus({
+          configured: Boolean(data.configured),
+          connected: Boolean(data.connected),
+          email: data.email || null,
+          name: data.name || null,
+          redirectUriHint: data.redirectUriHint || "",
+        });
+      }
+    } catch {
+      // Ignore transient status fetch failure
+    } finally {
+      setGoogleLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadGoogleStatus();
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      const g = url.searchParams.get("google");
+      if (g) {
+        if (g === "connected") notify("Google account connected! New forms will auto-create Google Sheets.");
+        else if (g === "denied") notify("Google sign-in was cancelled.");
+        else if (g === "not_configured") notify("Google OAuth is not configured on the backend yet.");
+        else if (g === "invalid_state") notify("Google sign-in session expired. Please try again.");
+        else if (g === "error") notify("Could not complete Google sign-in.");
+        url.searchParams.delete("google");
+        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+      }
+    }
+  }, [loadGoogleStatus, notify]);
+
+  const handleDisconnectGoogle = async () => {
+    setDisconnectingGoogle(true);
+    try {
+      const res = await secureFetch("/api/auth/google/disconnect", {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        notify("Disconnected Google account.");
+        await loadGoogleStatus();
+      } else {
+        notify(data?.error || "Could not disconnect Google account.");
+      }
+    } finally {
+      setDisconnectingGoogle(false);
+    }
+  };
 
   const loadConfig = useCallback(async () => {
     try {
@@ -284,6 +352,81 @@ export function AgentsManager({ notify }: { notify: Notify }) {
           </div>
         </div>
       )}
+
+      {/* Google Workspace & Sheets */}
+      <section className="wp-box">
+        <div className="wp-box-head flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span>Google Workspace &amp; Sheets</span>
+            {googleStatus && (
+              <span className={`wp-status ${googleStatus.connected ? "" : "is-pending"}`}>
+                {googleStatus.connected ? "Connected" : "Not Connected"}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="wp-box-body space-y-3">
+          {googleLoading ? (
+            <div className="h-10 w-64 rounded-xl skeleton-shimmer" />
+          ) : googleStatus?.connected ? (
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.6} />
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-semibold text-[var(--wp-text)] truncate">
+                    {googleStatus.email || "Connected Google Account"}
+                  </div>
+                  <p className="text-[12.5px] text-[var(--wp-muted)] m-0">
+                    New forms automatically create and sync formatted Google Sheets in your Drive.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="wp-btn"
+                onClick={handleDisconnectGoogle}
+                disabled={disconnectingGoogle}
+              >
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} />
+                <span>{disconnectingGoogle ? "Disconnecting…" : "Disconnect"}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <p className="text-[13px] text-[var(--wp-muted)] m-0 max-w-xl">
+                  Connect your Google account so Form Builder can automatically create formatted Google Sheets and sync responses in real time.
+                </p>
+                <button
+                  type="button"
+                  className="wp-btn wp-btn-primary"
+                  onClick={() => {
+                    window.location.href = "/api/auth/google/start";
+                  }}
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                  </svg>
+                  <span>Sign in with Google</span>
+                </button>
+              </div>
+              {googleStatus && !googleStatus.configured && (
+                <div className="wp-notice">
+                  <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+                  <span className="text-xs">
+                    Backend OAuth credentials not set. Add <code>GOOGLE_CLIENT_ID</code> and{" "}
+                    <code>GOOGLE_CLIENT_SECRET</code> on Render, and set Authorized Redirect URI to{" "}
+                    <code>{googleStatus.redirectUriHint || "/api/auth/google/callback"}</code>.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Facebook External Tournament Scanner */}
       <form onSubmit={handleSaveScanner} className="wp-box">
