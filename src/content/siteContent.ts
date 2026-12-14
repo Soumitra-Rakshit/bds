@@ -869,10 +869,11 @@ export function getActiveEventForm(
   const config = tournament?.preRegForm?.fields
     ? tournament.preRegForm
     : createDefaultPreRegForm(cats);
+  const rawCta = config.ctaLabel?.trim();
   return {
     phase,
     config,
-    ctaLabel: config.ctaLabel?.trim() || "Confirm your slot",
+    ctaLabel: !rawCta || rawCta === "Pre-Register" ? "Confirm your slot" : rawCta,
   };
 }
 

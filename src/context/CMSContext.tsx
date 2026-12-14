@@ -848,13 +848,11 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       const fetchCms = async () => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 25000 : 10000);
-        const url = adminCtx ? `/api/cms?_t=${Date.now()}` : "/api/cms";
+        const url = `/api/cms?_t=${Date.now()}`;
         const res = await fetch(url, {
           credentials: "same-origin",
           cache: "no-store",
-          headers: adminCtx
-            ? { "Cache-Control": "no-cache", Pragma: "no-cache" }
-            : undefined,
+          headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
           signal: controller.signal,
         }).finally(() => clearTimeout(timeoutId));
         if (!res.ok) return null;
