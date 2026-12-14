@@ -83,6 +83,14 @@ export default function RoutePreloader() {
             staggerTimers.push(t);
           }
         });
+        if (!isSlowOrSaveData) {
+          const chunkTimer = setTimeout(() => {
+            void import("@/components/TournamentCameraShowcase").catch(() => {});
+            void import("@/components/TournamentSwipeDeck").catch(() => {});
+            void import("@/components/NoticeNotificationStack").catch(() => {});
+          }, 350);
+          staggerTimers.push(chunkTimer);
+        }
       };
 
       const winWithIdle = window as Window & {

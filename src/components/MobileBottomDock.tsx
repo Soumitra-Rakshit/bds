@@ -388,12 +388,14 @@ export default function MobileBottomDock({
       haptics.medium();
       onToggleDrawer();
     } else {
+      e.preventDefault();
       if (isDrawerOpen) onCloseDrawer();
       if (index !== routeActiveIndex) {
         pendingFromPathRef.current = pathname;
         setPendingIndex(index);
       }
       haptics.light();
+      router.push(tab.href);
     }
   };
 

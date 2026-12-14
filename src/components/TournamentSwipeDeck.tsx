@@ -128,17 +128,14 @@ export default function TournamentSwipeDeck({
     setFlippedId(null);
     setExiting({ dir, y: Math.max(-260, Math.min(160, exitY)) });
     setTimeout(() => {
-      setActiveIndex((prev) => (prev + 1) % total);
+      setActiveIndex((prev) => (dir === -1 ? (prev + 1) % total : (prev - 1 + total) % total));
       setExiting(null);
       setDrag({ x: 0, y: 0 });
-    }, 320);
+    }, 460);
   };
 
   const stepPrev = () => {
-    if (exiting || total <= 1) return;
-    haptics.light();
-    setFlippedId(null);
-    setActiveIndex((prev) => (prev - 1 + total) % total);
+    triggerAdvance(1, 0);
   };
 
   const toggleFlip = (id: string) => {
@@ -251,7 +248,7 @@ export default function TournamentSwipeDeck({
       setIsDragging(false);
       lockedRef.current = null;
 
-      if (Math.abs(dx) > 75 || (Math.abs(dx) > 24 && velocity > 0.38)) {
+      if (Math.abs(dx) > 58 || (Math.abs(dx) > 20 && velocity > 0.30)) {
         triggerAdvance(dx > 0 ? 1 : -1, dy * 1.7);
       } else {
         setDrag({ x: 0, y: 0 });
@@ -287,14 +284,14 @@ export default function TournamentSwipeDeck({
 
             if (isTop) {
               if (exiting) {
-                const yaw = exiting.dir * 14;
-                transform = `translate3d(${exiting.dir * 420}px, ${exiting.y}px, 0) rotateZ(${exiting.dir * 16}deg) rotateY(${yaw}deg) scale(0.94)`;
+                const yaw = exiting.dir * 16;
+                transform = `translate3d(${exiting.dir * 460}px, ${exiting.y}px, 0) rotateZ(${exiting.dir * 18}deg) rotateY(${yaw}deg) scale(0.92)`;
                 opacity = 0;
-                blurPx = 5;
+                blurPx = 7;
               } else if (isDragging) {
                 const yaw = Math.max(-14, Math.min(14, drag.x * 0.04));
                 transform = `translate3d(${drag.x}px, ${drag.y * 0.65}px, 0) rotateZ(${drag.x * 0.045}deg) rotateY(${yaw}deg)`;
-                blurPx = swipeRatio * 3.5;
+                blurPx = swipeRatio * 5.5;
                 opacity = Math.max(0.25, 1 - Math.max(0, dist - 55) / 220);
               } else {
                 transform = "none";
@@ -346,8 +343,8 @@ export default function TournamentSwipeDeck({
                     isTop && isDragging
                       ? "none"
                       : exiting
-                      ? "transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, filter 280ms ease"
-                      : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, filter 300ms ease",
+                      ? "transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, filter 420ms ease"
+                      : "transform 440ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease, filter 340ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !exiting ? "auto" : "none",
                   transformOrigin: "center top",

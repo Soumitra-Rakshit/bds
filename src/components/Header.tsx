@@ -98,8 +98,11 @@ function Header() {
     let targetP = smoothP;
     let mobileGoal = (window.scrollY || 0) > 12 ? 1 : 0;
     let mobileSmoothP = mobileGoal;
+    let themeHideGoal = 0;
+    let themeHideSmoothP = 0;
+    let scrollStopTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const applyTransform = (p: number, mp: number) => {
+    const applyTransform = (p: number, mp: number, thp: number) => {
       if (!pillRef.current) return;
       const bgEl = mobilePillBgRef.current;
 
@@ -121,11 +124,17 @@ function Header() {
           brandTextRef.current.style.pointerEvents = mp > 0.4 ? "none" : "auto";
         }
         if (brandLogoRef.current) {
-          brandLogoRef.current.style.transform = `translate3d(${(-10 * mp).toFixed(2)}px, 0, 0)`;
+          brandLogoRef.current.style.transform = `translate3d(${(-10 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.11 * mp).toFixed(4)})`;
           brandLogoRef.current.style.setProperty("--logo-rim-op", mp.toFixed(3));
         }
         if (mobileThemeWrapRef.current) {
-          mobileThemeWrapRef.current.style.transform = `translate3d(${(10 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.12 * mp).toFixed(4)})`;
+          const btnOp = Math.max(0, Math.min(1, 1 - thp));
+          const btnScale = (1 - 0.12 * mp) * (1 - 0.24 * thp);
+          const btnX = 10 * mp + 14 * thp;
+          mobileThemeWrapRef.current.style.opacity = btnOp.toFixed(3);
+          mobileThemeWrapRef.current.style.transform = `translate3d(${btnX.toFixed(2)}px, 0, 0) scale(${btnScale.toFixed(4)})`;
+          mobileThemeWrapRef.current.style.pointerEvents = btnOp <= 0.15 ? "none" : "auto";
+          mobileThemeWrapRef.current.style.visibility = btnOp <= 0.008 ? "hidden" : "visible";
         }
         const contentDy = -2.0 * mp;
         pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
@@ -149,7 +158,10 @@ function Header() {
         brandLogoRef.current.style.setProperty("--logo-rim-op", "0");
       }
       if (mobileThemeWrapRef.current) {
+        mobileThemeWrapRef.current.style.opacity = "1";
         mobileThemeWrapRef.current.style.transform = "none";
+        mobileThemeWrapRef.current.style.pointerEvents = "auto";
+        mobileThemeWrapRef.current.style.visibility = "visible";
       }
 
       if (p <= 0.0008) {
@@ -171,15 +183,21 @@ function Header() {
 
       if (isCompact) {
         const alpha = 1 - Math.exp(-15.0 * dt);
+        const thAlpha = 1 - Math.exp(-16.0 * dt);
         mobileSmoothP += (mobileGoal - mobileSmoothP) * alpha;
-        if (Math.abs(mobileGoal - mobileSmoothP) < 0.0025) {
+        themeHideSmoothP += (themeHideGoal - themeHideSmoothP) * thAlpha;
+        if (
+          Math.abs(mobileGoal - mobileSmoothP) < 0.0025 &&
+          Math.abs(themeHideGoal - themeHideSmoothP) < 0.0025
+        ) {
           mobileSmoothP = mobileGoal;
-          applyTransform(smoothP, mobileSmoothP);
+          themeHideSmoothP = themeHideGoal;
+          applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
           rafId = 0;
           lastTs = 0;
           return;
         }
-        applyTransform(smoothP, mobileSmoothP);
+        applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
         rafId = window.requestAnimationFrame(tick);
         return;
       }
@@ -190,22 +208,43 @@ function Header() {
 
       if (Math.abs(goal - smoothP) < 0.0025) {
         smoothP = goal;
-        applyTransform(smoothP, mobileSmoothP);
+        applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
         rafId = 0;
         lastTs = 0;
         return;
       }
 
-      applyTransform(smoothP, mobileSmoothP);
+      applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const schedule = () => {
       const y = Math.max(0, window.scrollY || 0);
       if (isCompact) {
-        if (y > 12) mobileGoal = 1;
-        else if (y <= 8) mobileGoal = 0;
-        if (Math.abs(mobileGoal - mobileSmoothP) > 0.0008 && !rafId) {
+        if (y > 12) {
+          mobileGoal = 1;
+          themeHideGoal = 1;
+          if (scrollStopTimer) clearTimeout(scrollStopTimer);
+          scrollStopTimer = setTimeout(() => {
+            themeHideGoal = 0;
+            if (Math.abs(themeHideGoal - themeHideSmoothP) > 0.0008 && !rafId) {
+              lastTs = 0;
+              rafId = window.requestAnimationFrame(tick);
+            }
+          }, 180);
+        } else if (y <= 8) {
+          if (scrollStopTimer) {
+            clearTimeout(scrollStopTimer);
+            scrollStopTimer = null;
+          }
+          mobileGoal = 0;
+          themeHideGoal = 0;
+        }
+        if (
+          (Math.abs(mobileGoal - mobileSmoothP) > 0.0008 ||
+            Math.abs(themeHideGoal - themeHideSmoothP) > 0.0008) &&
+          !rafId
+        ) {
           lastTs = 0;
           rafId = window.requestAnimationFrame(tick);
         }
@@ -222,15 +261,16 @@ function Header() {
 
     const onResize = () => {
       isCompact = window.innerWidth < 1024;
-      applyTransform(smoothP, mobileSmoothP);
+      applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
     };
 
-    applyTransform(smoothP, mobileSmoothP);
+    applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", onResize);
+      if (scrollStopTimer) clearTimeout(scrollStopTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [isDraggingNav]);
