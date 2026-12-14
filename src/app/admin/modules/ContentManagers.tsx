@@ -106,22 +106,29 @@ function Upload({
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   const pick = async (file?: File | null) => {
     if (!file) return;
     setBusy(true);
     setMsg("");
-    const res = await uploadWithLosslessCompression(file, folder);
-    setBusy(false);
-    if (res.success && res.url) {
-      onChange(res.url, file);
-      setMsg(
-        res.bytesSaved > 0
-          ? `Uploaded ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)}`
-          : `Uploaded ${formatBytes(res.originalSize)}`
-      );
-    } else {
-      setMsg(res.error || "Upload failed.");
+    try {
+      const res = await uploadWithLosslessCompression(file, folder);
+      if (res.success && res.url) {
+        onChange(res.url, file);
+        setMsg(
+          res.bytesSaved > 0
+            ? `Uploaded ${formatBytes(res.originalSize)} → ${formatBytes(res.compressedSize)}`
+            : `Uploaded ${formatBytes(res.originalSize)}`
+        );
+      } else {
+        setMsg(res.error || "Upload failed.");
+      }
+    } finally {
+      setBusy(false);
+      if (inputRef.current) {
+        inputRef.current.value = "";
+      }
     }
   };
 
@@ -136,19 +143,31 @@ function Upload({
           <a href={value} target="_blank" rel="noopener noreferrer">{value.split("/").pop()}</a>
         </div>
       )}
-      <label className={`wp-btn ${busy ? "is-busy" : ""}`}>
+      <button
+        type="button"
+        disabled={busy}
+        className={`wp-btn ${busy ? "is-busy" : ""}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          inputRef.current?.click();
+        }}
+      >
         {busy ? "Uploading…" : value ? `Replace ${label}` : `Upload ${label}`}
-        <input
-          type="file"
-          accept={accept}
-          disabled={busy}
-          hidden
-          onChange={(e) => {
-            pick(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </label>
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        disabled={busy}
+        className="sr-only"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void pick(file);
+        }}
+      />
       {value && (
         <button type="button" className="wp-link wp-danger" onClick={() => onChange("")}>
           Remove
@@ -289,7 +308,7 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
             <Box title="Attachment (optional)">
               <Upload
                 folder="resources"
-                accept=".pdf,.doc,.docx,image/*"
+                accept="application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,image/*"
                 label="file"
                 value={f.fileUrl}
                 onChange={async (url, file) => {
@@ -594,7 +613,7 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
             <Box title="File">
               <Upload
                 folder="resources"
-                accept=".pdf,.doc,.docx"
+                accept="application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx"
                 label="document"
                 value={f.fileUrl}
                 onChange={async (url, file) => {
