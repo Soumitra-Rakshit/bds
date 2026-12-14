@@ -83,7 +83,7 @@ export default function RoutePreloader() {
               try {
                 router.prefetch(route);
               } catch {}
-            }, idx * 450);
+            }, idx * 220);
             staggerTimers.push(t);
           }
         });
@@ -104,7 +104,7 @@ export default function RoutePreloader() {
 
       const scheduleIdle = () => {
         if (typeof winWithIdle.requestIdleCallback === "function") {
-          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 1500 });
+          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 500 });
         } else {
           fallbackTimer = setTimeout(warmCoreRoutes, 600);
         }
@@ -112,10 +112,10 @@ export default function RoutePreloader() {
 
       // Wait until the home page has fully loaded, then warm silently in background.
       if (document.readyState === "complete") {
-        fallbackTimer = setTimeout(scheduleIdle, 700);
+        fallbackTimer = setTimeout(scheduleIdle, 150);
       } else {
         const onLoad = () => {
-          fallbackTimer = setTimeout(scheduleIdle, 700);
+          fallbackTimer = setTimeout(scheduleIdle, 150);
         };
         window.addEventListener("load", onLoad, { once: true });
         staggerTimers.push(setTimeout(() => window.removeEventListener("load", onLoad), 60_000));

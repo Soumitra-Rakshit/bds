@@ -118,6 +118,11 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   return snapshot;
 }
 
+// Warm the snapshot at server boot so the very first navigation never waits on it.
+if (typeof window === "undefined") {
+  void getPublishedCmsSnapshot().catch(() => {});
+}
+
 export async function getPublishedCmsSnapshot(): Promise<PublishedCmsSnapshot> {
   const now = Date.now();
   if (cachedSnapshot) {

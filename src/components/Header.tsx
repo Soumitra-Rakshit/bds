@@ -224,14 +224,6 @@ function Header() {
         if (y > 12) {
           mobileGoal = 1;
           themeHideGoal = 1;
-          if (scrollStopTimer) clearTimeout(scrollStopTimer);
-          scrollStopTimer = setTimeout(() => {
-            themeHideGoal = 0;
-            if (Math.abs(themeHideGoal - themeHideSmoothP) > 0.0008 && !rafId) {
-              lastTs = 0;
-              rafId = window.requestAnimationFrame(tick);
-            }
-          }, 180);
         } else if (y <= 8) {
           if (scrollStopTimer) {
             clearTimeout(scrollStopTimer);

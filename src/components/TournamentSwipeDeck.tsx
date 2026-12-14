@@ -157,7 +157,8 @@ export default function TournamentSwipeDeck({
     const topEl = topCardRef.current;
     if (topEl) {
       const yaw = Math.max(-12, Math.min(12, dx * 0.035));
-      const blur = Math.min(4.5, Math.max(0, Math.abs(dx) - 30) / 40);
+      const blur = Math.min(7, Math.max(0, Math.abs(dx) - 20) / 22);
+      topEl.style.opacity = String(Math.max(0.4, 1 - progress * 0.6).toFixed(3));
       topEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${(dy * 0.38).toFixed(1)}px, 0) rotateZ(${(dx * 0.038).toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) scale(${(1 + progress * 0.03).toFixed(4)})`;
       topEl.style.filter = blur > 0.1 ? `blur(${blur.toFixed(2)}px)` : "none";
     }
@@ -384,15 +385,15 @@ export default function TournamentSwipeDeck({
               if (flipState?.phase === "out") {
                 // Phase 1: smooth arc out in the swipe direction with soft blur
                 transform = `translate3d(${flipState.dir * 300}px, ${flipState.y - 18}px, 40px) rotateY(${-flipState.dir * 26}deg) rotateZ(${flipState.dir * 11}deg) scale(1.02)`;
-                opacity = 0.92;
-                blurPx = 4;
+                opacity = 0.45;
+                blurPx = 7;
                 zIndex = visibleCount + 2;
               } else if (flipState?.phase === "tuck") {
                 // Phase 2: glide back & tuck behind the stack
                 const back = slotFor(visibleCount - 1);
                 transform = back.transform;
                 opacity = back.opacity;
-                blurPx = back.blur + 1;
+                blurPx = back.blur + 3;
                 zIndex = 0;
               } else {
                 transform = "none";
