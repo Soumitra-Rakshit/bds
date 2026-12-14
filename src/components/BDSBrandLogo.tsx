@@ -25,13 +25,13 @@ export default function BDSBrandLogo({
 }: BDSBrandLogoProps) {
   const lightSrc =
     variant === "curved"
-      ? "/bds-logo-curved-light.png"
+      ? "/bds-logo-curved-white.png"
       : variant === "full"
       ? "/bds-logo-light.png"
       : "/bds-logo-light-trimmed.png";
   const darkSrc =
     variant === "curved"
-      ? "/bds-logo-curved-dark.png"
+      ? "/bds-logo-curved-black.png"
       : variant === "full"
       ? "/bds-logo-dark.png"
       : "/bds-logo-dark-trimmed.png";

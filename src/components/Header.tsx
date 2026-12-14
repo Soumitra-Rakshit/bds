@@ -40,6 +40,9 @@ function Header() {
   const [isDark, setIsDark] = useState(false);
   const pillRef = React.useRef<HTMLDivElement>(null);
   const mobilePillBgRef = React.useRef<HTMLDivElement>(null);
+  const brandLogoRef = React.useRef<HTMLDivElement>(null);
+  const brandTextRef = React.useRef<HTMLDivElement>(null);
+  const mobileThemeWrapRef = React.useRef<HTMLDivElement>(null);
   const isDraggingNavRef = React.useRef(false);
   const [activeHref, setActiveHref] = useState<string>(pathname);
   const [gliderStyle, setGliderStyle] = useState({
@@ -110,6 +113,19 @@ function Header() {
           bgEl.style.transform = `translate3d(0, ${by.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
           bgEl.style.visibility = bgOp <= 0.004 ? "hidden" : "visible";
         }
+        if (brandTextRef.current) {
+          const textOp = Math.max(0, Math.min(1, 1 - mp * 1.25));
+          brandTextRef.current.style.opacity = textOp.toFixed(3);
+          brandTextRef.current.style.transform = `translate3d(${(-14 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.04 * mp).toFixed(4)})`;
+          brandTextRef.current.style.visibility = textOp <= 0.01 ? "hidden" : "visible";
+          brandTextRef.current.style.pointerEvents = mp > 0.4 ? "none" : "auto";
+        }
+        if (brandLogoRef.current) {
+          brandLogoRef.current.style.transform = `translate3d(${(-10 * mp).toFixed(2)}px, 0, 0)`;
+        }
+        if (mobileThemeWrapRef.current) {
+          mobileThemeWrapRef.current.style.transform = `translate3d(${(10 * mp).toFixed(2)}px, 0, 0)`;
+        }
         const contentDy = -2.0 * mp;
         pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
         pillRef.current.style.opacity = "1";
@@ -120,6 +136,18 @@ function Header() {
         bgEl.style.opacity = "1";
         bgEl.style.transform = "none";
         bgEl.style.visibility = "visible";
+      }
+      if (brandTextRef.current) {
+        brandTextRef.current.style.opacity = "1";
+        brandTextRef.current.style.transform = "none";
+        brandTextRef.current.style.visibility = "visible";
+        brandTextRef.current.style.pointerEvents = "auto";
+      }
+      if (brandLogoRef.current) {
+        brandLogoRef.current.style.transform = "none";
+      }
+      if (mobileThemeWrapRef.current) {
+        mobileThemeWrapRef.current.style.transform = "none";
       }
 
       if (p <= 0.0008) {
@@ -555,10 +583,10 @@ function Header() {
           />
 
           <Link href="/" prefetch={true} className="relative z-10 flex items-center gap-2.5 lg:gap-3 group shrink-0 min-w-0">
-            <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <div ref={brandLogoRef} className="shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform">
               <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
             </div>
-            <div className="flex flex-col justify-center min-w-0 max-lg:[text-shadow:0_1px_10px_rgba(246,250,252,0.85)] dark:max-lg:[text-shadow:0_1px_12px_rgba(8,14,30,0.9)]">
+            <div ref={brandTextRef} className="flex flex-col justify-center min-w-0 will-change-[transform,opacity]">
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
                 <span>{brand.name}</span>
               </div>
@@ -647,7 +675,7 @@ function Header() {
             </button>
           </div>
 
-          <div className="relative z-10 flex lg:hidden items-center shrink-0">
+          <div ref={mobileThemeWrapRef} className="relative z-10 flex lg:hidden items-center shrink-0 will-change-transform">
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
