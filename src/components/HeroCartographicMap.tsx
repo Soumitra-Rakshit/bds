@@ -32,7 +32,7 @@ function HeroCartographicMap() {
       {/* Centered gracefully behind hero copy with pure soft line art */}
       <div
         aria-hidden="true"
-        className="block lg:hidden absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[320px] sm:w-[440px] md:w-[540px] h-[400px] sm:h-[520px] md:h-[640px] pointer-events-none select-none overflow-hidden opacity-[0.038] dark:opacity-[0.052] z-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)] [-webkit-mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
+        className="block lg:hidden absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[320px] sm:w-[440px] md:w-[540px] h-[400px] sm:h-[520px] md:h-[640px] pointer-events-none select-none overflow-hidden opacity-[0.08] dark:opacity-[0.10] z-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)] [-webkit-mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
       >
         <svg
           viewBox="0 0 1550.242 2149.604"
@@ -98,7 +98,7 @@ function HeroCartographicMap() {
       {/* Pure aesthetic backdrop with zero distracting text clutter */}
       <div
         aria-hidden="true"
-        className="hidden lg:block absolute top-1/2 -translate-y-1/2 left-0 xl:left-4 w-[540px] xl:w-[640px] h-[600px] xl:h-[680px] pointer-events-none select-none overflow-hidden opacity-[0.046] dark:opacity-[0.06] transition-opacity duration-700 z-0 [mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)]"
+        className="hidden lg:block absolute top-1/2 -translate-y-1/2 left-0 xl:left-4 w-[540px] xl:w-[640px] h-[600px] xl:h-[680px] pointer-events-none select-none overflow-hidden opacity-[0.09] dark:opacity-[0.115] transition-opacity duration-700 z-0 [mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)]"
       >
         <svg
           viewBox="0 0 1550.242 2149.604"

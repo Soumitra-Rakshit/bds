@@ -46,7 +46,7 @@ function SutaMapBackdrop() {
       className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0 [mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_1.5%,black_98.5%,transparent_100%)]"
     >
       <svg
-        className="absolute top-0 left-0 w-full h-full text-[#293581]/[0.028] dark:text-[#96CCDE]/[0.038] transition-colors duration-700"
+        className="absolute top-0 left-0 w-full h-full text-[#293581]/[0.068] dark:text-[#96CCDE]/[0.085] transition-colors duration-700"
         viewBox="0 0 1440 3800"
         fill="none"
         preserveAspectRatio="none"
@@ -101,7 +101,7 @@ function SutaMapBackdrop() {
         <g
           id="bangladesh-national-divisions-watermark"
           transform="translate(190, 200) scale(0.68)"
-          className="text-[#293581]/[0.035] dark:text-[#96CCDE]/[0.045] transition-opacity duration-500"
+          className="text-[#293581]/[0.078] dark:text-[#96CCDE]/[0.095] transition-opacity duration-500"
         >
           {BANGLADESH_DIVISIONS.map((div) => (
             <path
