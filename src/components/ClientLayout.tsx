@@ -260,6 +260,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
           <div className="sticky top-0 left-0 w-full h-[100dvh] pointer-events-none overflow-hidden">
             <HeroOilyFluidCanvas layer="backdrop" />
+            <div aria-hidden="true" className="absolute inset-0 z-[3] bds-frozen-crisp-grain" />
           </div>
 
           {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}

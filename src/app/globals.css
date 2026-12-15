@@ -2654,6 +2654,22 @@ html.dark ::-moz-selection {
   color: #FFFFFF;
 }
 
+/* Crisp frozen film-grain overlay for blurred oil fluid background */
+.bds-frozen-crisp-grain {
+  background-image: url("/images/grain-tile.png");
+  background-repeat: repeat;
+  background-size: 140px 140px;
+  mix-blend-mode: overlay;
+  filter: contrast(1.38);
+  opacity: 0.34;
+  pointer-events: none;
+}
+.dark .bds-frozen-crisp-grain {
+  mix-blend-mode: soft-light;
+  filter: contrast(1.45);
+  opacity: 0.28;
+}
+
 /* ==========================================================================
    BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
    ========================================================================== */

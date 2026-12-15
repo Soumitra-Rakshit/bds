@@ -141,6 +141,14 @@ function HeroMemoriesDeck({
   }, [activeIndex, total]);
 
   useEffect(() => {
+    if (typeof window === "undefined" || total === 0) return;
+    const t = setTimeout(() => {
+      window.dispatchEvent(new Event("bds:slider-ready"));
+    }, 180);
+    return () => clearTimeout(t);
+  }, [total]);
+
+  useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);

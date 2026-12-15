@@ -311,6 +311,9 @@ export default function TournamentCameraShowcase({
         goalRef.current = 0;
         velocityRef.current = 0;
       }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("bds:slider-ready"));
+      }
     }
   }, [tournaments.length]);
 

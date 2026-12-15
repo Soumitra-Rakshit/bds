@@ -154,6 +154,9 @@ function HeroMemoriesTapeSlide({
       goalRef.current = 0;
       velocityRef.current = -1.6;
     }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("bds:slider-ready"));
+    }
   }, []);
 
   const handleCanvasReady = useCallback(() => {
@@ -161,6 +164,9 @@ function HeroMemoriesTapeSlide({
       introStartedRef.current = true;
       goalRef.current = 0;
       velocityRef.current = -1.6;
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("bds:slider-ready"));
     }
   }, []);
 

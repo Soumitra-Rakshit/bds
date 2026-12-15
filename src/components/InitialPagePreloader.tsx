@@ -20,6 +20,7 @@ export default function InitialPagePreloader() {
     } catch {}
 
     const isHome = pathname === "/";
+    const hasSlider = pathname === "/" || pathname === "/tournaments";
     const isCompact = window.innerWidth < 1024;
     const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
     const isSlowNet =
@@ -29,7 +30,7 @@ export default function InitialPagePreloader() {
 
     const reducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    const fadeMs = reducedMotion ? 120 : 520;
+    const fadeMs = reducedMotion ? 140 : 700;
 
     let active = true;
     let showTimer: ReturnType<typeof setTimeout> | null = null;
@@ -38,6 +39,7 @@ export default function InitialPagePreloader() {
     let fadeTimer: ReturnType<typeof setTimeout> | null = null;
     let minElapsed = false;
     let docReady = document.readyState === "complete";
+    let sliderReady = !hasSlider;
     let shown = false;
 
     const finish = () => {
@@ -57,7 +59,7 @@ export default function InitialPagePreloader() {
     };
 
     const tryFinish = () => {
-      if (minElapsed && docReady) finish();
+      if (minElapsed && docReady && sliderReady) finish();
     };
 
     const startPreloader = (minMs: number, maxMs: number) => {
@@ -75,18 +77,23 @@ export default function InitialPagePreloader() {
       docReady = true;
       tryFinish();
     };
+    const onSliderReady = () => {
+      sliderReady = true;
+      tryFinish();
+    };
     window.addEventListener("load", onLoad, { once: true });
+    window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
     if (isCompact) {
-      startPreloader(450, 2400);
+      startPreloader(450, 2800);
     } else if (isHome) {
-      startPreloader(420, 2000);
+      startPreloader(420, 2400);
     } else if (isSlowNet) {
-      startPreloader(400, 2200);
+      startPreloader(400, 2400);
     } else if (!docReady) {
       showTimer = setTimeout(() => {
         if (document.readyState !== "complete") {
-          startPreloader(400, 2200);
+          startPreloader(400, 2400);
         } else {
           try {
             sessionStorage.setItem(SESSION_KEY, "1");
@@ -102,6 +109,7 @@ export default function InitialPagePreloader() {
     return () => {
       active = false;
       window.removeEventListener("load", onLoad);
+      window.removeEventListener("bds:slider-ready", onSliderReady);
       if (showTimer) clearTimeout(showTimer);
       if (minTimer) clearTimeout(minTimer);
       if (maxTimer) clearTimeout(maxTimer);
@@ -113,12 +121,18 @@ export default function InitialPagePreloader() {
 
   return (
     <div
-      className={`fixed inset-0 z-[10000] bg-[#f6fafc] dark:bg-[#080E1E] flex items-center justify-center transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        fading ? "opacity-0 scale-[1.03] pointer-events-none" : "opacity-100 scale-100"
+      className={`fixed inset-0 z-[10000] bg-[#f6fafc]/92 dark:bg-[#080E1E]/94 flex items-center justify-center transition-[opacity,backdrop-filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        fading ? "opacity-0 backdrop-blur-none pointer-events-none" : "opacity-100 backdrop-blur-xl"
       }`}
       aria-hidden={fading}
     >
-      <BDSLoader fullScreen label="Loading Bangladesh Debaters Society..." />
+      <div
+        className={`transition-[opacity,transform,filter] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          fading ? "opacity-0 scale-110 blur-[6px]" : "opacity-100 scale-100 blur-0"
+        }`}
+      >
+        <BDSLoader fullScreen label="Loading Bangladesh Debaters Society..." />
+      </div>
     </div>
   );
 }
