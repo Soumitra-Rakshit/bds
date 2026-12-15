@@ -521,7 +521,7 @@ export default function HomePage() {
                         <span>{displayedNotices[0].date}</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         <span>Latest Circular</span>
                       </span>
                     </div>
@@ -557,7 +557,7 @@ export default function HomePage() {
 
               {/* Remaining 4 Notices: Lock-Screen Stack on Mobile/Tab, 4-Row List on PC */}
               <div className="lg:hidden">
-                <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} />
+                <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} fullContent={true} showViewLink={true} />
               </div>
 
               <div className="hidden lg:flex lg:col-span-7 flex-col justify-between gap-2.5 sm:gap-3">

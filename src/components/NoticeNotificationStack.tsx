@@ -10,12 +10,14 @@ interface NoticeNotificationStackProps {
   notices: NoticeItem[];
   showControls?: boolean;
   fullContent?: boolean;
+  showViewLink?: boolean;
 }
 
 export default function NoticeNotificationStack({
   notices,
   showControls = true,
   fullContent = false,
+  showViewLink = false,
 }: NoticeNotificationStackProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
@@ -239,14 +241,16 @@ export default function NoticeNotificationStack({
                   </p>
                 </div>
 
-                {!fullContent ? (
-                  <Link
-                    href="/notices"
-                    className="relative z-10 shrink-0 inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
-                  >
-                    <span>View</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                {!fullContent || showViewLink ? (
+                  <div className={fullContent ? "relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end" : "relative z-10 shrink-0"}>
+                    <Link
+                      href="/notices"
+                      className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
+                    >
+                      <span>View</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 ) : notice.fileUrl ? (
                   <div className="relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end">
                     <a

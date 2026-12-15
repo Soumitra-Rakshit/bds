@@ -104,21 +104,25 @@ export default function MobileBottomDock({
     let lastTs = 0;
     let smoothP = Math.max(0, Math.min(1, (window.scrollY || 0) / 88));
     let targetP = smoothP;
+    let footerHideP = 0;
+    let footerHideTarget = 0;
     let cachedDocHeight = document.documentElement.scrollHeight;
     let lastAtEnd = false;
 
-    const applyTransform = (p: number) => {
+    const applyTransform = (p: number, hideP: number) => {
       if (!navRef.current) return;
-      if (p <= 0.0008) {
+      if (p <= 0.0008 && hideP <= 0.0008) {
         navRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
         navRef.current.style.opacity = "1";
+        navRef.current.style.pointerEvents = "auto";
         return;
       }
-      const dy = 5.5 * p;
-      const sc = 1 - 0.085 * p;
-      const op = 1 - 0.10 * p;
+      const dy = 5.5 * p + 115 * hideP;
+      const sc = (1 - 0.085 * p) * (1 - 0.08 * hideP);
+      const op = Math.max(0, (1 - 0.10 * p) * (1 - hideP));
       navRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
       navRef.current.style.opacity = op.toFixed(3);
+      navRef.current.style.pointerEvents = hideP > 0.45 ? "none" : "auto";
     };
 
     const tick = (now: number) => {
@@ -127,18 +131,25 @@ export default function MobileBottomDock({
       lastTs = now;
 
       const goal = holdFullRef.current ? 0 : targetP;
+      const hideGoal = holdFullRef.current ? 0 : footerHideTarget;
       const alpha = 1 - Math.exp(-22.0 * dt);
+      const hideAlpha = 1 - Math.exp(-16.0 * dt);
       smoothP += (goal - smoothP) * alpha;
+      footerHideP += (hideGoal - footerHideP) * hideAlpha;
 
-      if (Math.abs(goal - smoothP) < 0.0025) {
-        smoothP = goal;
-        applyTransform(smoothP);
+      const settledP = Math.abs(goal - smoothP) < 0.0025;
+      const settledHide = Math.abs(hideGoal - footerHideP) < 0.0025;
+      if (settledP) smoothP = goal;
+      if (settledHide) footerHideP = hideGoal;
+
+      applyTransform(smoothP, footerHideP);
+
+      if (settledP && settledHide) {
         rafId = 0;
         lastTs = 0;
         return;
       }
 
-      applyTransform(smoothP);
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -148,6 +159,25 @@ export default function MobileBottomDock({
       if (atEnd !== lastAtEnd) {
         lastAtEnd = atEnd;
         setNearFooter(atEnd);
+      }
+
+      const curtain = document.getElementById("bds-gliding-curtain");
+      const footerEl = document.querySelector("footer.bds-reveal-footer") as HTMLElement | null;
+      const footerH = footerEl?.offsetHeight || 360;
+      const revealedPx = curtain ? window.innerHeight - curtain.getBoundingClientRect().bottom : 0;
+      const revealRatio = revealedPx / Math.max(1, footerH);
+      const distFromBottom = cachedDocHeight - ((window.scrollY || 0) + window.innerHeight);
+
+      if (revealRatio >= 0.8 || distFromBottom <= Math.max(40, footerH * 0.15)) {
+        footerHideTarget = 1;
+      } else if (revealRatio < 0.72 && distFromBottom > Math.max(72, footerH * 0.24)) {
+        footerHideTarget = 0;
+      }
+
+      const hideGoal = holdFullRef.current ? 0 : footerHideTarget;
+      if (Math.abs(hideGoal - footerHideP) > 0.001 && !rafId) {
+        lastTs = 0;
+        rafId = window.requestAnimationFrame(tick);
       }
     };
 
@@ -183,7 +213,7 @@ export default function MobileBottomDock({
         : null;
     ro?.observe(document.documentElement);
 
-    applyTransform(holdFullRef.current ? 0 : smoothP);
+    applyTransform(holdFullRef.current ? 0 : smoothP, holdFullRef.current ? 0 : footerHideP);
     checkFooter();
     if (Math.abs((holdFullRef.current ? 0 : targetP) - smoothP) > 0.0008 && !rafId) {
       rafId = window.requestAnimationFrame(tick);
@@ -192,12 +222,14 @@ export default function MobileBottomDock({
     resetScrollZoomRef.current = () => {
       targetP = 0;
       smoothP = 0;
+      footerHideTarget = 0;
+      footerHideP = 0;
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
       lastTs = 0;
-      applyTransform(0);
+      applyTransform(0, 0);
     };
 
     kickZoomRef.current = () => {

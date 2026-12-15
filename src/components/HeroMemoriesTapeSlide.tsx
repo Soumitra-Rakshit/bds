@@ -360,14 +360,14 @@ function HeroMemoriesTapeSlide({
         trail[0].x += (oilyPointerUvRef.current.x - trail[0].x) * moveRate;
         trail[0].y += (oilyPointerUvRef.current.y - trail[0].y) * moveRate;
         trail[0].strength += (1.0 - trail[0].strength) * attackRate;
-        trail[0].radius = 0.098;
-        const tailDecay = Math.pow(0.94, dt * 60);
+        trail[0].radius = 0.155;
+        const tailDecay = Math.pow(0.958, dt * 60);
         for (let i = 1; i < 6; i++) {
           trail[i].strength *= tailDecay;
-          trail[i].radius = Math.max(0.055, trail[i].radius - dt * 0.03);
+          trail[i].radius = Math.max(0.092, trail[i].radius - dt * 0.024);
         }
       } else {
-        const releaseDecay = Math.pow(0.935, dt * 60);
+        const releaseDecay = Math.pow(0.948, dt * 60);
         for (let i = 0; i < 6; i++) {
           trail[i].strength *= releaseDecay;
         }
@@ -585,9 +585,9 @@ function HeroMemoriesTapeSlide({
       for (let i = 5; i >= 1; i--) {
         trail[i] = { ...trail[i - 1] };
       }
-      trail[1].radius = 0.075 + Math.random() * 0.042;
-      trail[1].x = Math.max(0, Math.min(1, trail[1].x + (Math.random() - 0.5) * 0.012));
-      trail[1].y = Math.max(0, Math.min(1, trail[1].y + (Math.random() - 0.5) * 0.012));
+      trail[1].radius = 0.125 + Math.random() * 0.065;
+      trail[1].x = Math.max(0, Math.min(1, trail[1].x + (Math.random() - 0.5) * 0.022));
+      trail[1].y = Math.max(0, Math.min(1, trail[1].y + (Math.random() - 0.5) * 0.022));
       lastTrailDropRef.current = { x: u, y: v, t: now };
     }
   }, []);

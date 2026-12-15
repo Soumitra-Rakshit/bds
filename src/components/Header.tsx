@@ -77,6 +77,16 @@ function Header() {
   }, [isDraggingNav]);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("bds-theme");
+      if (saved === "dark") {
+        document.documentElement.classList.remove("light");
+        document.documentElement.classList.add("dark");
+      } else if (saved === "light") {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.classList.add("light");
+      }
+    } catch {}
     const syncDark = () => {
       const dark = document.documentElement.classList.contains("dark");
       setIsDark(dark);
@@ -281,6 +291,9 @@ function Header() {
         html.classList.remove("dark");
         html.classList.add("light");
       }
+      try {
+        localStorage.setItem("bds-theme", nextDark ? "dark" : "light");
+      } catch {}
       setIsDark(nextDark);
     };
 
