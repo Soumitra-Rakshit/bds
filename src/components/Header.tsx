@@ -161,8 +161,7 @@ function Header() {
           mobileThemeWrapRef.current.style.pointerEvents = "auto";
           mobileThemeWrapRef.current.style.visibility = "visible";
         }
-        const contentDy = -2.0 * mp;
-        pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
+        pillRef.current.style.transform = "";
         pillRef.current.style.opacity = "1";
         return;
       }
@@ -252,25 +251,6 @@ function Header() {
       }
 
       if (isCompact) {
-        if (y > 12) {
-          mobileGoal = 1;
-          themeHideGoal = 0;
-        } else if (y <= 8) {
-          if (scrollStopTimer) {
-            clearTimeout(scrollStopTimer);
-            scrollStopTimer = null;
-          }
-          mobileGoal = 0;
-          themeHideGoal = 0;
-        }
-        if (
-          (Math.abs(mobileGoal - mobileSmoothP) > 0.0008 ||
-            Math.abs(themeHideGoal - themeHideSmoothP) > 0.0008) &&
-          !rafId
-        ) {
-          lastTs = 0;
-          rafId = window.requestAnimationFrame(tick);
-        }
         return;
       }
       const raw = Math.min(1, y / 88);
@@ -645,7 +625,7 @@ function Header() {
           ref={pillRef}
           className={`duds-pill-nav rounded-full w-full mx-auto flex items-center justify-between lg:shadow-md relative ${
             !isScrolled
-              ? "max-w-[1216px] px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px]"
+              ? "max-w-[400px] sm:max-w-[720px] md:max-w-[820px] lg:max-w-[1216px] px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px]"
               : desktopNavCollapsed
               ? "max-w-[132px] sm:max-w-[144px] px-2.5 sm:px-3 py-1.5 min-h-[48px] sm:min-h-[52px] gap-2 lg:max-w-[320px] lg:px-3 lg:py-1.5 lg:min-h-[52px] lg:gap-2.5"
               : "max-w-[132px] sm:max-w-[144px] px-2.5 sm:px-3 py-1.5 min-h-[48px] sm:min-h-[52px] gap-2 lg:max-w-[540px] lg:px-4 lg:py-1.5 lg:min-h-[52px] lg:gap-3"
@@ -698,13 +678,13 @@ function Header() {
             </div>
             <div
               ref={brandTextRef}
-              className={`flex flex-col justify-center min-w-0 will-change-[transform,opacity] overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`flex flex-col justify-center min-w-0 will-change-[transform,opacity] overflow-hidden transition-all ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isScrolled
-                  ? "max-w-0 opacity-0 -translate-x-5 pointer-events-none"
-                  : "max-w-[240px] sm:max-w-[320px] lg:max-w-[360px] opacity-100 translate-x-0"
+                  ? "max-w-0 opacity-0 -translate-x-3 pointer-events-none duration-200"
+                  : "max-w-[230px] sm:max-w-[320px] lg:max-w-[360px] opacity-100 translate-x-0 duration-350 delay-75"
               }`}
             >
-              <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
+              <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight whitespace-nowrap truncate">
                 <span>{brand.name}</span>
               </div>
               <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-[#293581] dark:text-[#96CCDE] font-bold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap drop-shadow-[0_0_8px_rgba(67,116,218,0.28)] dark:drop-shadow-[0_0_10px_rgba(150,204,222,0.45)]">
