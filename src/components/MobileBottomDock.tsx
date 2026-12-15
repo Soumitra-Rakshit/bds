@@ -117,12 +117,13 @@ export default function MobileBottomDock({
         navRef.current.style.pointerEvents = "auto";
         return;
       }
-      const dy = 5.5 * p + 115 * hideP;
-      const sc = (1 - 0.085 * p) * (1 - 0.08 * hideP);
-      const op = Math.max(0, (1 - 0.10 * p) * (1 - hideP));
+      const easedHide = hideP * hideP * (3 - 2 * hideP);
+      const dy = 5.5 * p + 104 * easedHide;
+      const sc = (1 - 0.085 * p) * (1 - 0.06 * easedHide);
+      const op = Math.max(0, (1 - 0.10 * p) * (1 - easedHide));
       navRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
       navRef.current.style.opacity = op.toFixed(3);
-      navRef.current.style.pointerEvents = hideP > 0.45 ? "none" : "auto";
+      navRef.current.style.pointerEvents = easedHide > 0.5 ? "none" : "auto";
     };
 
     const tick = (now: number) => {
@@ -133,12 +134,12 @@ export default function MobileBottomDock({
       const goal = holdFullRef.current ? 0 : targetP;
       const hideGoal = holdFullRef.current ? 0 : footerHideTarget;
       const alpha = 1 - Math.exp(-22.0 * dt);
-      const hideAlpha = 1 - Math.exp(-16.0 * dt);
+      const hideAlpha = 1 - Math.exp(-5.8 * dt);
       smoothP += (goal - smoothP) * alpha;
       footerHideP += (hideGoal - footerHideP) * hideAlpha;
 
       const settledP = Math.abs(goal - smoothP) < 0.0025;
-      const settledHide = Math.abs(hideGoal - footerHideP) < 0.0025;
+      const settledHide = Math.abs(hideGoal - footerHideP) < 0.0015;
       if (settledP) smoothP = goal;
       if (settledHide) footerHideP = hideGoal;
 

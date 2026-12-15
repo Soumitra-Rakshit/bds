@@ -338,14 +338,14 @@ export default function Footer() {
             aria-hidden="true"
           >
             <FooterArtwork />
-            {/* Mobile & Tablet Protective Upper Sky Gradient */}
-            <div className="block lg:hidden absolute inset-x-0 top-0 h-[56%] sm:h-[52%] bg-gradient-to-b from-[#FCFBF8] via-[#FCFBF8]/94 to-transparent dark:from-[#070D1D] dark:via-[#070D1D]/94 dark:to-transparent" />
+            {/* Mobile & Tablet Whisper-Light Top Sky Blend */}
+            <div className="block lg:hidden absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#FCFBF8]/20 via-[#FCFBF8]/5 to-transparent dark:from-[#070D1D]/42 dark:via-[#070D1D]/14 to-transparent" />
             {/* PC Whisper-Light Top Veil (Preserves full pastel sunset sky & entire Open Door without any white cloud wash) */}
             <div className="hidden lg:block absolute inset-x-0 top-0 h-[24%] bg-gradient-to-b from-[#FCFBF8]/22 via-[#FCFBF8]/5 to-transparent dark:from-[#070D1D]/45 dark:via-[#070D1D]/15 dark:to-transparent" />
           </div>
 
           {/* Editorial Links & Copyright Over Clear Upper Sky (dvh-responsive bottom padding fits all PC, Tablet & Mobile screens) */}
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(var(--bds-curtain-radius,28px)+1.15rem)] sm:pt-[calc(var(--bds-curtain-radius,36px)+1.5rem)] lg:pt-[calc(var(--bds-curtain-radius,44px)+1.45rem)] pb-[clamp(118px,20dvh,172px)] sm:pb-[clamp(132px,22dvh,190px)] lg:pb-[clamp(165px,37dvh,395px)] lg:[text-shadow:0_1px_10px_rgba(255,255,255,0.55)] dark:lg:[text-shadow:0_1px_10px_rgba(7,13,29,0.78)]">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(var(--bds-curtain-radius,28px)+1.15rem)] sm:pt-[calc(var(--bds-curtain-radius,36px)+1.5rem)] lg:pt-[calc(var(--bds-curtain-radius,44px)+1.45rem)] pb-[clamp(172px,29dvh,236px)] sm:pb-[clamp(180px,30dvh,246px)] lg:pb-[clamp(165px,37dvh,395px)] lg:[text-shadow:0_1px_10px_rgba(255,255,255,0.55)] dark:lg:[text-shadow:0_1px_10px_rgba(7,13,29,0.78)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 lg:gap-8">
               {/* Col 1: Brand Identity (4 cols on desktop so contact email fits cleanly on one line) */}
               <div ref={brandColRef} className="lg:col-span-4 space-y-3 will-change-transform">

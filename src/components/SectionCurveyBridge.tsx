@@ -10,44 +10,8 @@ interface SectionCurveyBridgeProps {
   className?: string;
 }
 
-function getBridgeMeaning(title: string): {
-  shortMeaning: string;
-  tooltipDetail: string;
-} {
-  const key = title.toLowerCase();
-  if (key.includes("bulletin") || key.includes("notice")) {
-    return {
-      shortMeaning: "Circulars & Directives",
-      tooltipDetail: "Official society circulars, directives, and latest announcements.",
-    };
-  }
-  if (key.includes("calendar") || key.includes("tournament")) {
-    return {
-      shortMeaning: "National Circuit",
-      tooltipDetail: "Upcoming BDS and national circuit debate tournaments across Bangladesh.",
-    };
-  }
-  if (key.includes("about") || key.includes("society")) {
-    return {
-      shortMeaning: "Mission & Pillars",
-      tooltipDetail: "Our founding vision, Bangla identity, and four core debating pillars.",
-    };
-  }
-  if (key.includes("leadership") || key.includes("executive")) {
-    return {
-      shortMeaning: "Executive Panel",
-      tooltipDetail: "Executive Committee 2026–27 stewarding the national debating movement.",
-    };
-  }
-  return {
-    shortMeaning: "BDS Directory",
-    tooltipDetail: "Explore this section of the Bangladesh Debaters Society.",
-  };
-}
-
 export default function SectionCurveyBridge({
   title,
-  subtitle,
   theme = "blue",
   className = "",
 }: SectionCurveyBridgeProps) {
@@ -55,7 +19,6 @@ export default function SectionCurveyBridge({
   const gradId = rawId.replace(/[:]/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
-  const [tooltipOpen, setTooltipOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -84,9 +47,6 @@ export default function SectionCurveyBridge({
     return () => observer.disconnect();
   }, []);
 
-  const { shortMeaning, tooltipDetail } = getBridgeMeaning(title);
-  const meaningText = subtitle ?? shortMeaning;
-
   const colorClass =
     theme === "green"
       ? "text-[#006A4E]/[0.14] dark:text-[#96CCDE]/[0.16]"
@@ -99,7 +59,6 @@ export default function SectionCurveyBridge({
 
   const handleBridgeClick = () => {
     haptics.light();
-    setTooltipOpen((prev) => !prev);
     const nextSection = containerRef.current?.nextElementSibling as HTMLElement | null;
     if (nextSection) {
       nextSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -231,44 +190,18 @@ export default function SectionCurveyBridge({
           />
         </svg>
 
-        {/* Interactive Central Architectural Capsule + Visible Meaning & Floating Tooltip */}
-        <div
-          className="absolute z-20 flex flex-col items-center"
-          onMouseEnter={() => setTooltipOpen(true)}
-          onMouseLeave={() => setTooltipOpen(false)}
-        >
-          {/* Floating Glass Tooltip on Hover / Focus / Tap */}
-          <div
-            role="tooltip"
-            className={`pointer-events-none absolute bottom-full mb-2.5 w-max max-w-[260px] sm:max-w-xs px-3.5 py-2 rounded-2xl bg-[#0B2545]/95 dark:bg-[#081329]/95 text-white text-[11px] font-sans leading-snug text-center shadow-xl border border-white/15 backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              tooltipOpen
-                ? "opacity-100 translate-y-0 scale-100"
-                : "opacity-0 translate-y-1.5 scale-95"
-            }`}
-          >
-            {tooltipDetail}
-            <span
-              className="absolute left-1/2 -translate-x-1/2 top-full w-2.5 h-2.5 -mt-1.5 rotate-45 bg-[#0B2545]/95 dark:bg-[#081329]/95 border-r border-b border-white/15"
-              aria-hidden="true"
-            />
-          </div>
-
+        {/* Interactive Central Architectural Capsule (Main Title Only, No Tooltip) */}
+        <div className="absolute z-20 flex flex-col items-center">
           <button
             type="button"
             onClick={handleBridgeClick}
-            onFocus={() => setTooltipOpen(true)}
-            onBlur={() => setTooltipOpen(false)}
-            aria-label={`${title}: ${meaningText}. Jump to section.`}
-            className={`group inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/95 dark:bg-[#071326]/95 border backdrop-blur-md shadow-[0_6px_18px_-6px_rgba(11,37,69,0.14)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.6)] cursor-pointer focus:outline-none active:scale-95 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${ringBorderClass} ${
+            aria-label={`Jump to ${title} section`}
+            className={`group inline-flex items-center px-3.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/95 dark:bg-[#071326]/95 border backdrop-blur-md shadow-[0_6px_18px_-6px_rgba(11,37,69,0.14)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.6)] cursor-pointer focus:outline-none active:scale-95 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${ringBorderClass} ${
               revealed ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-1.5"
             }`}
           >
             <span className="text-[10px] sm:text-[11px] font-sans font-bold tracking-wider uppercase text-[#0B2545] dark:text-white whitespace-nowrap">
               {title}
-            </span>
-
-            <span className="inline-flex items-center text-[9.5px] sm:text-[10px] font-medium text-slate-500 dark:text-slate-300/90 whitespace-nowrap border-l border-slate-200 dark:border-white/15 pl-2">
-              {meaningText}
             </span>
           </button>
         </div>

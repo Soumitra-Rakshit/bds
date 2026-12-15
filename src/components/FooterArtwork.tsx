@@ -21,7 +21,7 @@ export default function FooterArtwork() {
           className="absolute inset-0 w-full h-full object-cover object-bottom dark:brightness-[0.68] dark:contrast-[1.06]"
           draggable={false}
         />
-        <div className="absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-[#FCFBF8]/92 via-[#FCFBF8]/55 to-transparent dark:from-[#070D1D]/94 dark:via-[#070D1D]/60 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#FCFBF8]/28 via-[#FCFBF8]/8 to-transparent dark:from-[#070D1D]/52 dark:via-[#070D1D]/20 to-transparent" />
       </div>
 
       {/* Desktop / PC Full-Bleed Panoramic Artwork (Full sky + open door + pier visible with zero white cloud cutout) */}
