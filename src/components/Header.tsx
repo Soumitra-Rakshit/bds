@@ -62,7 +62,6 @@ function Header() {
   const [desktopScrolled, setDesktopScrolled] = useState(false);
   const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
   const desktopNavHoveredRef = React.useRef(false);
-  const desktopScrollIdleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dragGlider, setDragGlider] = useState<{ left: number; width: number } | null>(null);
   const [previewHref, setPreviewHref] = useState<string | null>(null);
   const isPointerDownRef = React.useRef(false);
@@ -284,17 +283,9 @@ function Header() {
         if (!desktopNavHoveredRef.current && !isDraggingNavRef.current) {
           setDesktopNavCollapsed(true);
         }
-        if (desktopScrollIdleTimerRef.current) clearTimeout(desktopScrollIdleTimerRef.current);
-        desktopScrollIdleTimerRef.current = setTimeout(() => {
-          setDesktopNavCollapsed(false);
-        }, 650);
       } else if (y <= 12) {
         setDesktopScrolled(false);
         setDesktopNavCollapsed(false);
-        if (desktopScrollIdleTimerRef.current) {
-          clearTimeout(desktopScrollIdleTimerRef.current);
-          desktopScrollIdleTimerRef.current = null;
-        }
       }
 
       const goal = isDraggingNavRef.current ? 0 : targetP;
@@ -320,7 +311,6 @@ function Header() {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", onResize);
       if (scrollStopTimer) clearTimeout(scrollStopTimer);
-      if (desktopScrollIdleTimerRef.current) clearTimeout(desktopScrollIdleTimerRef.current);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [isDraggingNav]);
@@ -658,7 +648,13 @@ function Header() {
       >
         <div
           ref={pillRef}
-          className="duds-pill-nav rounded-full w-full px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between lg:shadow-md relative"
+          className={`duds-pill-nav rounded-full w-full mx-auto px-4 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between lg:shadow-md relative lg:transition-[max-width,padding] lg:duration-500 lg:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            !desktopScrolled
+              ? "lg:max-w-full lg:px-7"
+              : desktopNavCollapsed
+              ? "lg:max-w-[360px] lg:px-4"
+              : "lg:max-w-[660px] lg:px-5"
+          }`}
         >
           {/* Mobile & Tablet Decoupled Oval Pill Background (dissolves cleanly on scroll) */}
           <div
@@ -723,6 +719,9 @@ function Header() {
               }}
               onMouseLeave={() => {
                 desktopNavHoveredRef.current = false;
+                if (window.scrollY > 24 && !isDraggingNavRef.current) {
+                  setDesktopNavCollapsed(true);
+                }
               }}
               onPointerDown={handleNavPointerDown}
               onPointerMove={handleNavPointerMove}
