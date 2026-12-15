@@ -648,12 +648,12 @@ function Header() {
       >
         <div
           ref={pillRef}
-          className={`duds-pill-nav rounded-full w-full mx-auto px-4 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px] flex items-center justify-between lg:shadow-md relative lg:transition-[max-width,padding] lg:duration-500 lg:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`duds-pill-nav rounded-full w-full mx-auto px-4 py-2.5 min-h-[60px] flex items-center justify-between lg:shadow-md relative ${
             !desktopScrolled
-              ? "lg:max-w-full lg:px-7"
+              ? "lg:max-w-[1216px] lg:px-7 lg:py-3.5 lg:min-h-[72px]"
               : desktopNavCollapsed
-              ? "lg:max-w-[290px] lg:px-3"
-              : "lg:max-w-[540px] lg:px-4"
+              ? "lg:max-w-[320px] lg:px-3 lg:py-1.5 lg:min-h-[52px] lg:gap-2.5"
+              : "lg:max-w-[540px] lg:px-4 lg:py-1.5 lg:min-h-[52px] lg:gap-3"
           }`}
         >
           {/* Mobile & Tablet Decoupled Oval Pill Background (dissolves cleanly on scroll) */}
@@ -688,7 +688,13 @@ function Header() {
               style={{ ["--logo-rim-op" as string]: 0 } as React.CSSProperties}
               className="bds-logo-scroll-rim relative z-20 shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
             >
-              <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
+              <BDSBrandLogo
+                className={`w-9 h-9 sm:w-10 sm:h-10 aspect-square transition-[width,height] duration-300 ${
+                  desktopScrolled ? "lg:w-9 lg:h-9" : "lg:w-11 lg:h-11"
+                }`}
+                size={48}
+                priority
+              />
               <span aria-hidden="true" className="bds-logo-border-rim">
                 <span className="bds-logo-border-slide" />
               </span>
@@ -710,7 +716,7 @@ function Header() {
             </div>
           </Link>
 
-          <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
+          <div className={`hidden lg:flex items-center shrink-0 ${desktopScrolled ? "gap-2" : "gap-2 xl:gap-3"}`}>
             <nav
               ref={desktopNavRef}
               onMouseEnter={() => {
@@ -781,12 +787,18 @@ function Header() {
               })}
             </nav>
 
-            <div className="w-px h-6 bg-slate-300/80 dark:bg-white/15 mx-0.5 xl:mx-1 shrink-0" />
+            <div
+              className={`w-px bg-slate-300/80 dark:bg-white/15 shrink-0 transition-all duration-300 ${
+                desktopScrolled ? "h-5 mx-0" : "h-6 mx-0.5 xl:mx-1"
+              }`}
+            />
 
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="bds-icon-shader-rim w-10 h-10 rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
+              className={`bds-icon-shader-rim rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer ${
+                desktopScrolled ? "w-9 h-9" : "w-10 h-10"
+              }`}
             >
               <span className="relative w-4 h-4 flex items-center justify-center">
                 <Sun
