@@ -379,6 +379,24 @@ export default function TournamentSwipeDeck({
                   tournament.preRegUrl.trim() !== "TBA"
               );
             const hasPreReg = isBdsPreRegOpen || isCircuitPreReg;
+            const activeForms =
+              isBdsPreRegOpen &&
+              !(
+                tournament.preRegUrl &&
+                !tournament.isPreRegTba &&
+                tournament.preRegUrl.trim() !== "" &&
+                tournament.preRegUrl.trim().toUpperCase() !== "TBA"
+              )
+                ? getActiveEventForms(tournament as any, tournamentForms)
+                : [];
+            const primaryActionCount = isBdsPreRegOpen
+              ? activeForms.length > 0
+                ? activeForms.length
+                : 1
+              : isCircuitPreReg
+              ? 1
+              : 0;
+            const spanSecondaryFull = primaryActionCount !== 1;
             const [ar, ag, ab] = accents[tournament.id] || hashAccent(tournament.id);
             const isFlipped = isTop && flippedId === tournament.id;
 
@@ -504,7 +522,7 @@ export default function TournamentSwipeDeck({
                         isTop
                       )
                     }
-                    className="relative w-full h-32 sm:h-36 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0 cursor-pointer"
+                    className="relative w-full h-44 sm:h-52 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0 cursor-pointer"
                   >
                     <BlurUpImage
                       src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
@@ -591,7 +609,7 @@ export default function TournamentSwipeDeck({
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex flex-wrap items-center gap-2 w-full shrink-0">
+                <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 grid grid-cols-2 items-stretch gap-2 w-full shrink-0">
                   {isBdsPreRegOpen && (
                     tournament.preRegUrl &&
                     !tournament.isPreRegTba &&
@@ -601,18 +619,18 @@ export default function TournamentSwipeDeck({
                         href={tournament.preRegUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
+                        className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                       >
                         <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                       </a>
                     ) : (
-                      getActiveEventForms(tournament as any, tournamentForms).map((formItem, fIdx) => (
+                      activeForms.map((formItem, fIdx) => (
                         <button
                           key={formItem.formId || `deck-form-${fIdx}`}
                           type="button"
                           onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
-                          className={`flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
+                          className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
                             fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
                           }`}
                         >
@@ -627,7 +645,7 @@ export default function TournamentSwipeDeck({
                       href={tournament.preRegUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
+                      className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                     >
                       <span>Pre-Register</span>
                       <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -641,8 +659,10 @@ export default function TournamentSwipeDeck({
                       href={tournament.facebookEventUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
-                        hasPreReg ? "flex-1 min-w-[130px] btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
+                      className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
+                        spanSecondaryFull ? "col-span-2" : ""
+                      } ${
+                        hasPreReg ? "btn-bds-secondary" : "btn-bds-primary shadow-xs"
                       }`}
                     >
                       <span>See the Event</span>
@@ -650,8 +670,8 @@ export default function TournamentSwipeDeck({
                     </a>
                   ) : (
                     <div
-                      className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
-                        hasPreReg ? "flex-1 min-w-[130px]" : "w-full"
+                      className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                        spanSecondaryFull ? "col-span-2" : ""
                       }`}
                     >
                       <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
@@ -718,7 +738,7 @@ export default function TournamentSwipeDeck({
                         "No description provided for this tournament yet."}
                     </div>
 
-                    <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 flex flex-wrap items-center gap-2 w-full shrink-0">
+                    <div className="relative z-10 pt-2.5 border-t border-slate-200/60 dark:border-white/10 grid grid-cols-2 items-stretch gap-2 w-full shrink-0">
                       {isBdsPreRegOpen && (
                         tournament.preRegUrl &&
                         !tournament.isPreRegTba &&
@@ -728,18 +748,18 @@ export default function TournamentSwipeDeck({
                             href={tournament.preRegUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
+                            className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                           >
                             <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                           </a>
                         ) : (
-                          getActiveEventForms(tournament as any, tournamentForms).map((formItem, fIdx) => (
+                          activeForms.map((formItem, fIdx) => (
                             <button
                               key={formItem.formId || `back-deck-form-${fIdx}`}
                               type="button"
                               onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
-                              className={`flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
+                              className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
                                 fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
                               }`}
                             >
@@ -754,7 +774,7 @@ export default function TournamentSwipeDeck({
                           href={tournament.preRegUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 min-w-[130px] min-h-[44px] px-3 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
+                          className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                         >
                           <span>Pre-Register</span>
                           <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -768,8 +788,10 @@ export default function TournamentSwipeDeck({
                           href={tournament.facebookEventUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
-                            hasPreReg ? "flex-1 min-w-[130px] btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
+                          className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
+                            spanSecondaryFull ? "col-span-2" : ""
+                          } ${
+                            hasPreReg ? "btn-bds-secondary" : "btn-bds-primary shadow-xs"
                           }`}
                         >
                           <span>See the Event</span>
@@ -777,8 +799,8 @@ export default function TournamentSwipeDeck({
                         </a>
                       ) : (
                         <div
-                          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
-                            hasPreReg ? "flex-1 min-w-[130px]" : "w-full"
+                          className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                            spanSecondaryFull ? "col-span-2" : ""
                           }`}
                         >
                           <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />

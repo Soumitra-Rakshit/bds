@@ -402,7 +402,7 @@ export default function Footer() {
               {/* Right Link Columns (Mobile/Tablet: Get in Touch only; Desktop: Site Index + Organization + Get in Touch) */}
               <div className="lg:col-span-8 grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr_1.32fr] gap-6 sm:gap-8">
                 <div ref={exploreColRef} className="hidden lg:block space-y-2.5 sm:space-y-3 lg:-ml-5 will-change-transform">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-[#96CCDE] font-editorial-en">
                     Site Index
                   </h4>
                   <ul className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[#0B2545] dark:text-white font-semibold">
@@ -412,7 +412,7 @@ export default function Footer() {
                           href={item.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-amber-300 transition-colors"
+                          className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition-colors"
                         >
                           {item.label}
                         </a>
@@ -422,7 +422,7 @@ export default function Footer() {
                 </div>
 
                 <div ref={orgColRef} className="hidden lg:block space-y-2.5 sm:space-y-3 lg:pl-16 will-change-transform">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-[#96CCDE] font-editorial-en">
                     Organization
                   </h4>
                   <ul className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[#0B2545] dark:text-white font-semibold">
@@ -430,7 +430,7 @@ export default function Footer() {
                       <Link
                         href="/events"
                         prefetch={true}
-                        className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-amber-300 transition-colors"
+                        className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition-colors"
                       >
                         BDS Tournaments
                       </Link>
@@ -440,7 +440,7 @@ export default function Footer() {
                         <Link
                           href={item.href}
                           prefetch={true}
-                          className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-amber-300 transition-colors"
+                          className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition-colors"
                         >
                           {item.label}
                         </Link>
@@ -450,27 +450,27 @@ export default function Footer() {
                 </div>
 
                 <div ref={contactColRef} className="space-y-2.5 sm:space-y-3 will-change-transform">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-amber-400 font-editorial-en">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#293581] dark:text-[#96CCDE] font-editorial-en">
                     Get in Touch
                   </h4>
                   <div className="space-y-2 text-xs sm:text-sm text-[#0B2545] dark:text-white font-semibold">
                     <div className="flex items-start gap-2">
-                      <Phone className="w-4 h-4 text-[#4374DA] dark:text-amber-400 shrink-0 mt-0.5" />
+                      <Phone className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE] shrink-0 mt-0.5" />
                       <div className="flex flex-col gap-0.5 font-sans">
-                        <a href="tel:+8801407402144" className="hover:text-[#4374DA] dark:hover:text-amber-300 transition">
+                        <a href="tel:+8801407402144" className="hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition">
                           +8801407402144
                         </a>
-                        <a href="tel:+8801534685138" className="hover:text-[#4374DA] dark:hover:text-amber-300 transition">
+                        <a href="tel:+8801534685138" className="hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition">
                           +8801534685138
                         </a>
                       </div>
                     </div>
 
                     <div className="flex items-start gap-2">
-                      <Mail className="w-4 h-4 text-[#4374DA] dark:text-amber-400 shrink-0 mt-0.5" />
+                      <Mail className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE] shrink-0 mt-0.5" />
                       <a
                         href={`mailto:${contact.email}`}
-                        className="hover:text-[#4374DA] dark:hover:text-amber-300 hover:underline whitespace-nowrap transition font-sans"
+                        className="hover:text-[#4374DA] dark:hover:text-[#96CCDE] hover:underline whitespace-nowrap transition font-sans"
                       >
                         {contact.email}
                       </a>
