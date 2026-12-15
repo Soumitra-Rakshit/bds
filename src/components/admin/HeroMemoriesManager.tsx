@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CloudUpload,
   GripVertical,
   Image as ImageIcon,
   Pencil,
@@ -39,6 +40,21 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  const flushAndReport = async (successMsg: string) => {
+    setIsPublishing(true);
+    try {
+      const res = await cms.flushPushNow();
+      if (res.success) {
+        notify(successMsg);
+      } else {
+        notify(res.error || "Could not publish hero photos to live server.");
+      }
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
@@ -155,7 +171,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       );
 
       clearUploadForm();
-      notify("Hero photo uploaded and added to both PC & Mobile!");
+      await flushAndReport("Hero photo uploaded and published to both PC & Mobile!");
     } catch (err) {
       console.error(err);
       notify("Error uploading hero photo.");
@@ -171,7 +187,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
     cms.reorderHeroMemories(next);
-    notify("Hero photo order updated.");
+    void flushAndReport("Hero photo order published to live site.");
   };
 
   const handleDrop = (targetIdx: number) => {
@@ -186,7 +202,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
     cms.reorderHeroMemories(next);
     setDragIdx(null);
     setDragOverIdx(null);
-    notify("Hero photo order updated.");
+    void flushAndReport("Hero photo order published to live site.");
   };
 
   const startEdit = (item: HeroMemoryItem) => {
@@ -203,7 +219,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       alt: editAlt.trim() || editTitle.trim() || "Bangladesh Debaters Society",
     });
     setEditingId(null);
-    notify("Hero photo details updated.");
+    void flushAndReport("Hero photo details published.");
   };
 
   return (
@@ -223,16 +239,28 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
             Add, delete, or reorder hero photos. Changes update both the PC 3:4 Card Stack and the Mobile/Tablet 3D Tape-Roll Slider live.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#4374DA]/15 text-[#293581] dark:text-[#96CCDE] border border-[#4374DA]/30">
             {memories.length} Photos
           </span>
           <button
             type="button"
+            disabled={isPublishing}
+            onClick={() => {
+              cms.reorderHeroMemories([...memories]);
+              void flushAndReport("Hero photo order published to live site.");
+            }}
+            className="wp-btn wp-btn-primary inline-flex items-center gap-1.5 text-xs"
+          >
+            <CloudUpload className="w-3.5 h-3.5" />
+            <span>{isPublishing ? "Publishing..." : "Publish Order"}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               if (window.confirm("Restore default BDS hero photos? Custom order/uploads will be replaced.")) {
                 cms.resetHeroMemories();
-                notify("Restored default hero photos.");
+                void flushAndReport("Restored and published default hero photos.");
               }
             }}
             className="wp-btn inline-flex items-center gap-1.5 text-xs"
@@ -554,7 +582,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                         onClick={() => {
                           if (window.confirm(`Delete "${item.title}" from hero photos?`)) {
                             cms.deleteHeroMemory(item.id);
-                            notify("Hero photo deleted.");
+                            void flushAndReport("Hero photo deleted and synced.");
                           }
                         }}
                         aria-label="Delete photo"
