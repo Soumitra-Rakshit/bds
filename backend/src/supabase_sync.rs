@@ -218,15 +218,48 @@ struct StoreRow {
     value: Value,
 }
 
-fn should_write_hydrated_file(key: &str, local_path: &Path, remote_val: &Value, _is_prod: bool) -> bool {
+fn should_write_hydrated_file(key: &str, local_path: &Path, remote_val: &Value, is_prod: bool) -> bool {
     if !local_path.exists() {
         return true;
     }
-    if key == "cms-content.json" || key == "tournament-forms.json" {
+    if key == "cms-content.json" {
         let remote_ver = remote_val
             .get("version")
             .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
             .unwrap_or(0);
+        if is_prod {
+            let has_data = remote_val
+                .get("data")
+                .and_then(|d| d.as_object())
+                .map(|m| !m.is_empty())
+                .unwrap_or(false);
+            return has_data || remote_ver > 0;
+        }
+        if remote_ver <= 0 {
+            return false;
+        }
+        let local_ver = std::fs::read_to_string(local_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|v| {
+                v.get("version")
+                    .and_then(|vv| vv.as_i64().or_else(|| vv.as_f64().map(|f| f as i64)))
+            })
+            .unwrap_or(0);
+        return remote_ver >= local_ver;
+    }
+    if key == "tournament-forms.json" {
+        let remote_ver = remote_val
+            .get("version")
+            .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+            .unwrap_or(0);
+        if is_prod {
+            let has_forms = remote_val
+                .get("forms")
+                .and_then(|f| f.as_array())
+                .is_some();
+            return has_forms || remote_ver > 0;
+        }
         if remote_ver <= 0 {
             return false;
         }
@@ -267,7 +300,8 @@ async fn hydrate_once(
         .await
         .map_err(|e| format!("Invalid key listing from Supabase: {e}"))?;
 
-    let is_prod = std::env::var("NODE_ENV").as_deref() == Ok("production");
+    let is_prod = std::env::var("NODE_ENV").as_deref() == Ok("production")
+        || std::env::var("RENDER").is_ok();
     let mut remote_keys = HashSet::new();
     let mut hydrated = 0usize;
 
@@ -683,7 +717,7 @@ pub async fn upload_asset_to_storage(
         cfg.url, STORAGE_BUCKET, object_path
     );
 
-    for attempt in 0..2 {
+    for attempt in 0..3 {
         let res = apply_auth(client.post(&endpoint), &cfg)
             .header("x-upsert", "true")
             .header("Content-Type", mime_type)
@@ -700,17 +734,27 @@ pub async fn upload_asset_to_storage(
             }
             Ok(r) => {
                 let status = r.status().as_u16();
-                tracing::warn!("[Supabase] Storage upload failed ({status}) for {object_path}");
+                let body = r.text().await.unwrap_or_default();
+                tracing::warn!(
+                    "[Supabase] Storage upload failed ({status}) for {object_path} (attempt {}): {body}",
+                    attempt + 1
+                );
                 if attempt == 0 && (status == 400 || status == 404) {
                     ensure_storage_bucket(&client, &cfg).await;
+                }
+                if attempt < 2 {
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
                     continue;
                 }
                 return None;
             }
             Err(e) => {
-                tracing::warn!("[Supabase] Storage upload network error for {object_path}: {e}");
-                if attempt == 0 {
-                    tokio::time::sleep(Duration::from_millis(300)).await;
+                tracing::warn!(
+                    "[Supabase] Storage upload network error for {object_path} (attempt {}): {e}",
+                    attempt + 1
+                );
+                if attempt < 2 {
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
                     continue;
                 }
                 return None;

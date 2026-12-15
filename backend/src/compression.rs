@@ -760,6 +760,16 @@ pub async fn upload_handler(
         &compression.mime_type,
     )
     .await;
+    if cloud_url.is_none() && crate::supabase_sync::is_configured() {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Cloud image storage upload failed. Please retry."
+            })),
+        )
+            .into_response();
+    }
     let public_url = cloud_url.unwrap_or_else(|| format!("/uploads/{safe_folder}/{final_file_name}"));
 
     Json(serde_json::json!({

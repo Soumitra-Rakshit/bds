@@ -818,6 +818,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   const latestRef = useRef<Record<string, any>>({});
   const lastVersionRef = useRef(0);
+  const serverHydratedRef = useRef(false);
   const canEditRef = useRef(false);
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyKeysRef = useRef<Set<string>>(new Set());
@@ -860,7 +861,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       const adminCtx = isAdminPortalContext() || canEditRef.current;
       const fetchCms = async () => {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 25000 : 10000);
+        const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 45000 : 10000);
         const url = `/api/cms?_t=${Date.now()}`;
         const res = await fetch(url, {
           credentials: "same-origin",
@@ -875,6 +876,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         ? await fetchCms()
         : await frontendCache.dedupe("cms:fetch", fetchCms);
       if (!j) return;
+      serverHydratedRef.current = true;
       canEditRef.current = Boolean(j.canEdit);
 
       if (
@@ -1049,6 +1051,14 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     const sendTrash = dirtyTrashRef.current;
     if (keysToSend.length === 0 && !sendTrash) {
       return { success: true };
+    }
+
+    if (isAdminPortalContext() && !serverHydratedRef.current) {
+      void syncFromServer();
+      return {
+        success: false,
+        error: "Still loading latest data from server. Please wait a moment and try again.",
+      };
     }
 
     dirtyKeysRef.current.clear();
