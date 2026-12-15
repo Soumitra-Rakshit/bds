@@ -59,6 +59,10 @@ function Header() {
   // Desktop draggable glider state
   const desktopNavRef = React.useRef<HTMLElement>(null);
   const [isDraggingNav, setIsDraggingNav] = useState(false);
+  const [desktopScrolled, setDesktopScrolled] = useState(false);
+  const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
+  const desktopNavHoveredRef = React.useRef(false);
+  const desktopScrollIdleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dragGlider, setDragGlider] = useState<{ left: number; width: number } | null>(null);
   const [previewHref, setPreviewHref] = useState<string | null>(null);
   const isPointerDownRef = React.useRef(false);
@@ -178,10 +182,10 @@ function Header() {
         bgEl.style.visibility = "visible";
       }
       if (brandTextRef.current) {
-        brandTextRef.current.style.opacity = "1";
-        brandTextRef.current.style.transform = "none";
-        brandTextRef.current.style.visibility = "visible";
-        brandTextRef.current.style.pointerEvents = "auto";
+        brandTextRef.current.style.opacity = "";
+        brandTextRef.current.style.transform = "";
+        brandTextRef.current.style.visibility = "";
+        brandTextRef.current.style.pointerEvents = "";
       }
       if (brandLogoRef.current) {
         brandLogoRef.current.style.transform = "none";
@@ -274,6 +278,25 @@ function Header() {
       }
       const raw = Math.min(1, y / 88);
       targetP = raw * raw * (3 - 2 * raw);
+
+      if (y > 24) {
+        setDesktopScrolled(true);
+        if (!desktopNavHoveredRef.current && !isDraggingNavRef.current) {
+          setDesktopNavCollapsed(true);
+        }
+        if (desktopScrollIdleTimerRef.current) clearTimeout(desktopScrollIdleTimerRef.current);
+        desktopScrollIdleTimerRef.current = setTimeout(() => {
+          setDesktopNavCollapsed(false);
+        }, 650);
+      } else if (y <= 12) {
+        setDesktopScrolled(false);
+        setDesktopNavCollapsed(false);
+        if (desktopScrollIdleTimerRef.current) {
+          clearTimeout(desktopScrollIdleTimerRef.current);
+          desktopScrollIdleTimerRef.current = null;
+        }
+      }
+
       const goal = isDraggingNavRef.current ? 0 : targetP;
       if (Math.abs(goal - smoothP) > 0.0008 && !rafId) {
         lastTs = 0;
@@ -283,6 +306,10 @@ function Header() {
 
     const onResize = () => {
       isCompact = window.innerWidth < 1024;
+      if (isCompact) {
+        setDesktopScrolled(false);
+        setDesktopNavCollapsed(false);
+      }
       applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
     };
 
@@ -293,6 +320,7 @@ function Header() {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", onResize);
       if (scrollStopTimer) clearTimeout(scrollStopTimer);
+      if (desktopScrollIdleTimerRef.current) clearTimeout(desktopScrollIdleTimerRef.current);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [isDraggingNav]);
@@ -453,6 +481,7 @@ function Header() {
     const rafId = requestAnimationFrame(updateGlider);
     const timeoutId = setTimeout(updateGlider, 60);
     const timeoutId2 = setTimeout(updateGlider, 220);
+    const timeoutId3 = setTimeout(updateGlider, 370);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined" && desktopNavRef.current) {
       ro = new ResizeObserver(updateGlider);
@@ -471,10 +500,11 @@ function Header() {
       cancelAnimationFrame(rafId);
       clearTimeout(timeoutId);
       clearTimeout(timeoutId2);
+      clearTimeout(timeoutId3);
       ro?.disconnect();
       window.removeEventListener("resize", updateGlider);
     };
-  }, [activeHref, isDraggingNav, previewHref]);
+  }, [activeHref, isDraggingNav, previewHref, desktopNavCollapsed]);
 
   const handleNavClick = (href: string, e: React.MouseEvent) => {
     if (suppressClickRef.current) {
@@ -650,18 +680,31 @@ function Header() {
             aria-hidden="true"
           />
 
-          <Link href="/" prefetch={true} className="relative z-10 flex items-center gap-2.5 lg:gap-3 group shrink-0 min-w-0">
+          <Link
+            href="/"
+            prefetch={true}
+            className={`relative z-10 flex items-center gap-2.5 ${
+              desktopScrolled ? "lg:gap-0" : "lg:gap-3"
+            } group shrink-0 min-w-0 transition-[gap] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+          >
             <div
               ref={brandLogoRef}
               style={{ ["--logo-rim-op" as string]: 0 } as React.CSSProperties}
-              className="bds-logo-scroll-rim shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
+              className="bds-logo-scroll-rim relative z-20 shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
             >
               <BDSBrandLogo className="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 aspect-square" size={48} priority />
               <span aria-hidden="true" className="bds-logo-border-rim">
                 <span className="bds-logo-border-slide" />
               </span>
             </div>
-            <div ref={brandTextRef} className="flex flex-col justify-center min-w-0 will-change-[transform,opacity]">
+            <div
+              ref={brandTextRef}
+              className={`flex flex-col justify-center min-w-0 will-change-[transform,opacity] lg:overflow-hidden lg:transition-all lg:duration-400 lg:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                desktopScrolled
+                  ? "lg:max-w-0 lg:opacity-0 lg:-translate-x-5 lg:pointer-events-none"
+                  : "lg:max-w-[360px] lg:opacity-100 lg:translate-x-0"
+              }`}
+            >
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
                 <span>{brand.name}</span>
               </div>
@@ -674,12 +717,21 @@ function Header() {
           <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
             <nav
               ref={desktopNavRef}
+              onMouseEnter={() => {
+                desktopNavHoveredRef.current = true;
+                setDesktopNavCollapsed(false);
+              }}
+              onMouseLeave={() => {
+                desktopNavHoveredRef.current = false;
+              }}
               onPointerDown={handleNavPointerDown}
               onPointerMove={handleNavPointerMove}
               onPointerUp={handleNavPointerUpOrCancel}
               onPointerCancel={handleNavPointerUpOrCancel}
               onDragStart={(e) => e.preventDefault()}
-              className={`desktop-nav relative flex items-center gap-0.5 xl:gap-1 text-[14px] xl:text-[14.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-[#091224]/65 border border-slate-900/[0.06] dark:border-[#96CCDE]/12 select-none cursor-grab active:cursor-grabbing ${
+              className={`desktop-nav relative flex items-center ${
+                desktopNavCollapsed ? "gap-0" : "gap-0.5 xl:gap-1"
+              } text-[14px] xl:text-[14.5px] font-semibold text-slate-700 dark:text-slate-200 p-1 rounded-full bg-slate-900/[0.04] dark:bg-[#091224]/65 border border-slate-900/[0.06] dark:border-[#96CCDE]/12 select-none cursor-grab active:cursor-grabbing transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isDraggingNav ? "is-dragging" : ""
               }`}
             >
@@ -711,10 +763,12 @@ function Header() {
                     title={item.label}
                     aria-label={item.label}
                     onClick={(e) => handleNavClick(item.href, e)}
-                    className={`relative z-10 min-h-[36px] flex items-center justify-center rounded-full whitespace-nowrap transition-colors duration-200 ${
+                    className={`relative min-h-[36px] flex items-center justify-center rounded-full whitespace-nowrap transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
                       isActive
-                        ? "px-3.5 py-1.5 gap-1.5 text-[#293581] dark:text-white font-bold tracking-tight"
-                        : "w-9 h-9 text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
+                        ? "z-20 px-3.5 py-1.5 gap-1.5 text-[#293581] dark:text-white font-bold tracking-tight"
+                        : desktopNavCollapsed
+                        ? "z-10 w-0 min-w-0 h-9 p-0 opacity-0 scale-50 pointer-events-none"
+                        : "z-10 w-9 h-9 opacity-100 scale-100 text-slate-600 dark:text-slate-300 hover:text-[#4374DA] dark:hover:text-[#96CCDE] font-medium"
                     }`}
                   >
                     <IconComp className="w-4 h-4 shrink-0" strokeWidth={1.85} />
