@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 interface HeroOilyFluidCanvasProps {
-  layer?: "backdrop" | "veil";
+  layer?: "backdrop" | "veil" | "preloader";
 }
 
 // Shared primary WebGL canvas & frame listeners so the foreground "veil" layer
@@ -385,13 +385,15 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
   const [supported, setSupported] = useState(true);
   const [ready, setReady] = useState(false);
   const isVeil = layer === "veil";
+  const isPreloader = layer === "preloader";
+  const isBlitLayer = isVeil || isPreloader;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window === "undefined") return;
 
-    // Foreground veil layer: zero-WebGL lightweight 2D hardware blit from the primary backdrop canvas
-    if (isVeil) {
+    // Foreground veil / preloader layer: zero-WebGL lightweight 2D hardware blit from the primary backdrop canvas
+    if (isBlitLayer) {
       const ctx2d = canvas.getContext("2d", { alpha: true });
       if (!ctx2d) {
         setSupported(false);
@@ -428,6 +430,11 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         const w = canvas.width;
         const h = canvas.height;
         ctx2d.clearRect(0, 0, w, h);
+        if (isPreloader) {
+          ctx2d.globalAlpha = isLite ? (isDark ? 0.86 : 0.80) : isDark ? 0.94 : 0.88;
+          ctx2d.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
+          return;
+        }
         ctx2d.globalAlpha = isLite ? (isDark ? 0.34 : 0.30) : isDark ? 0.50 : 0.44;
         // Slight offset crop gives independent foreground veil depth over hero content
         const insetX = src.width * 0.035;
@@ -446,6 +453,12 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       };
 
       veilSubscribers.add(onBackdropFrame);
+      if (sharedBackdropCanvas) {
+        const initialDark = document.documentElement.classList.contains("dark");
+        const initialLite =
+          document.documentElement.dataset.perfTier === "lite" || window.innerWidth < 768;
+        onBackdropFrame(initialDark, initialLite);
+      }
       setReady(true);
 
       return () => {
@@ -701,8 +714,8 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     };
 
     const texel = 1 / gridSize;
-    const FORCE = 2400;
-    const SPLAT_RADIUS = 0.0038; // Plush brush for curling viscous oil folds
+    const FORCE = 2900;
+    const SPLAT_RADIUS = 0.0044; // Plush brush for curling viscous oil folds
 
     const splatQueue: { x: number; y: number; fx: number; fy: number; wake: number }[] = [];
     let fx = -1;
@@ -818,7 +831,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
 
     const handlePointer = (clientX: number, clientY: number, target: EventTarget | null) => {
       const el = target as HTMLElement | null;
-      if (el?.closest?.("header, .duds-pill-nav, .glass-tab-bar, #bds-admin-portal-wrapper")) {
+      if (el?.closest?.("header, .duds-pill-nav, .glass-tab-bar, .wpa-side, .wpa-drawer")) {
         fx = -1;
         fy = -1;
         hoverTarget = 0;
@@ -853,7 +866,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         fy = y;
         ptrSpringX.x = x;
         ptrSpringY.x = y;
-        splatQueue.push({ x, y, fx: 0, fy: 0, wake: 0.30 });
+        splatQueue.push({ x, y, fx: 0, fy: 0, wake: 0.38 });
         quietTime = 0;
         return;
       }
@@ -874,20 +887,57 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         splatQueue.push({
           x: x - dx * (1 - t),
           y: y - dy * (1 - t),
-          fx: Math.max(-280, Math.min(280, stepDx * FORCE)),
-          fy: Math.max(-280, Math.min(280, stepDy * FORCE)),
-          wake: Math.min(0.85, Math.hypot(stepDx, stepDy) * 24.0 + 0.05),
+          fx: Math.max(-320, Math.min(320, stepDx * FORCE)),
+          fy: Math.max(-320, Math.min(320, stepDy * FORCE)),
+          wake: Math.min(0.95, Math.hypot(stepDx, stepDy) * 28.0 + 0.08),
         });
       }
 
-      if (splatQueue.length > 24) {
-        splatQueue.splice(0, splatQueue.length - 24);
+      if (splatQueue.length > 32) {
+        splatQueue.splice(0, splatQueue.length - 32);
       }
       quietTime = 0;
     };
 
     const onPointerMove = (e: PointerEvent) => {
       handlePointer(e.clientX, e.clientY, e.target);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      handlePointer(e.clientX, e.clientY, e.target);
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.("header, .duds-pill-nav, .glass-tab-bar, .wpa-side, .wpa-drawer")) {
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (
+        rect.width <= 1 ||
+        rect.height <= 1 ||
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      ) {
+        return;
+      }
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = 1.0 - (e.clientY - rect.top) / rect.height;
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const rx = Math.cos(ang);
+        const ry = Math.sin(ang);
+        splatQueue.push({
+          x: Math.max(0.01, Math.min(0.99, x + rx * 0.012)),
+          y: Math.max(0.01, Math.min(0.99, y + ry * 0.012)),
+          fx: (rx - ry * 0.45) * 68,
+          fy: (ry + rx * 0.45) * 68,
+          wake: 0.42,
+        });
+      }
+      if (splatQueue.length > 32) {
+        splatQueue.splice(0, splatQueue.length - 32);
+      }
+      quietTime = 0;
     };
 
     const onPointerLeave = () => {
@@ -897,7 +947,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     document.addEventListener("pointerleave", onPointerLeave, { passive: true });
     window.addEventListener("blur", onPointerLeave);
 
@@ -1077,9 +1127,9 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         splatQueue.push({
           x: ptrSpringX.x,
           y: ptrSpringY.x,
-          fx: Math.cos(microAng) * 3.2,
-          fy: Math.sin(microAng) * 3.2,
-          wake: 0.032,
+          fx: Math.cos(microAng) * 4.8,
+          fy: Math.sin(microAng) * 4.8,
+          wake: 0.045,
         });
         quietTime = 0;
       }
@@ -1106,7 +1156,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       ro?.disconnect();
       window.removeEventListener("resize", syncSizeAndDraw);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("blur", onPointerLeave);
 
@@ -1129,27 +1179,14 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     };
     }; // end bootWebGL
 
-    const winIdle = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof winIdle.requestIdleCallback === "function") {
-      idleHandle = winIdle.requestIdleCallback(bootWebGL, { timeout: 140 });
-    } else {
-      fallbackTimer = setTimeout(bootWebGL, 48);
-    }
+    const bootFrameId = requestAnimationFrame(bootWebGL);
 
     return () => {
       disposed = true;
-      if (idleHandle !== null && typeof winIdle.cancelIdleCallback === "function") {
-        winIdle.cancelIdleCallback(idleHandle);
-      }
-      if (fallbackTimer !== null) {
-        clearTimeout(fallbackTimer);
-      }
+      cancelAnimationFrame(bootFrameId);
       teardownWebGL?.();
     };
-  }, [isVeil]);
+  }, [isBlitLayer, isPreloader]);
 
   if (!supported) return null;
 

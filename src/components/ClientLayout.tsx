@@ -253,7 +253,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         {/* Ambient Glass Canvas Background Mesh clipped cleanly to the gliding curtain's rounded bottom corners */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none -z-10 overflow-hidden rounded-b-[inherit]"
+          className="absolute inset-0 pointer-events-none -z-10 overflow-clip rounded-b-[inherit]"
         >
           <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
 
