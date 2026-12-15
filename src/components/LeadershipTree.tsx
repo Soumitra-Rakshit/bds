@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { LeadershipMember } from "@/content/siteContent";
 import { X, Building2, Calendar } from "lucide-react";
 import { haptics } from "@/lib/haptics";
+import { detectPortraitObjectPosition } from "@/lib/portraitFocus";
 
 interface LeadershipTreeProps {
   members: LeadershipMember[];
@@ -110,9 +111,11 @@ export function LeaderAvatar({
   className?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [objectPos, setObjectPos] = useState("50% 20%");
 
   useEffect(() => {
     setImgFailed(false);
+    setObjectPos("50% 20%");
   }, [imageUrl]);
 
   const cleanUrl = imageUrl?.trim();
@@ -136,9 +139,16 @@ export function LeaderAvatar({
         <img
           src={cleanUrl}
           alt={name}
-          className="w-full h-full object-cover object-top"
+          className="w-full h-full object-cover"
+          style={{ objectPosition: objectPos }}
           loading="lazy"
           decoding="async"
+          onLoad={(e) => {
+            const el = e.currentTarget;
+            void detectPortraitObjectPosition(el).then((pos) => {
+              setObjectPos(pos);
+            });
+          }}
           onError={() => setImgFailed(true)}
         />
       </div>

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { AlertTriangle, ArrowDownToLine, CheckCircle2, RefreshCw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
+import { autoCropPortraitFile } from "@/lib/portraitFocus";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
 import { AdminBulkBar, AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
@@ -108,6 +109,7 @@ function Upload({
   accept,
   label,
   preview,
+  preprocessFile,
 }: {
   value?: string;
   onChange: (url: string, file?: File) => void;
@@ -115,6 +117,7 @@ function Upload({
   accept: string;
   label: string;
   preview?: boolean;
+  preprocessFile?: (file: File) => Promise<File>;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -127,7 +130,8 @@ function Upload({
     setBusy(true);
     setMsg("");
     try {
-      const res = await uploadWithLosslessCompression(file, folder);
+      const processed = preprocessFile ? await preprocessFile(file) : file;
+      const res = await uploadWithLosslessCompression(processed, folder);
       if (res.success && res.url) {
         setUploadedName(file.name);
         onChange(res.url, file);
@@ -2382,6 +2386,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                 accept="image/*"
                 label="portrait"
                 preview
+                preprocessFile={autoCropPortraitFile}
                 value={f.imageUrl}
                 onChange={(url) => set({ imageUrl: url })}
               />
