@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCMS } from "@/context/CMSContext";
 
 const CORE_PUBLIC_ROUTES = [
@@ -23,6 +23,7 @@ function resolveEventElement(target: EventTarget | null): Element | null {
 
 export default function RoutePreloader() {
   const router = useRouter();
+  const pathname = usePathname();
   const { tournaments, circuitTournaments, leadership } = useCMS();
   const prefetchedRef = useRef(new Set<string>());
   const warmedPostersRef = useRef(false);
@@ -164,6 +165,29 @@ export default function RoutePreloader() {
     }, 350);
     return () => clearTimeout(t);
   }, [tournaments, circuitTournaments, leadership]);
+
+  // Re-warm sibling core routes after each navigation so repeat visits stay instant in Router Cache
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (pathname?.startsWith("/admin")) return;
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    if (nav?.connection?.saveData || nav?.connection?.effectiveType === "2g" || nav?.connection?.effectiveType === "slow-2g") {
+      return;
+    }
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    CORE_PUBLIC_ROUTES.forEach((route, idx) => {
+      if (route !== pathname) {
+        timers.push(
+          setTimeout(() => {
+            try {
+              router.prefetch(route);
+            } catch {}
+          }, 250 + idx * 120)
+        );
+      }
+    });
+    return () => timers.forEach((t) => clearTimeout(t));
+  }, [pathname, router]);
 
   return null;
 }

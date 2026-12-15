@@ -6,7 +6,7 @@ import {
   serializeJsonLd,
 } from "@/lib/seo";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const cms = await getPublishedCmsSnapshot();

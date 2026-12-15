@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { buildContactJsonLd, buildPageMetadata, serializeJsonLd } from "@/lib/seo";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Contact BDS",

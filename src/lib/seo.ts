@@ -45,7 +45,7 @@ export interface PublishedCmsSnapshot {
 
 let cachedSnapshot: { data: PublishedCmsSnapshot; fetchedAt: number } | null = null;
 let inflightSnapshot: Promise<PublishedCmsSnapshot> | null = null;
-const SNAPSHOT_TTL_MS = 60_000;
+const SNAPSHOT_TTL_MS = 600_000;
 
 async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const fallback: PublishedCmsSnapshot = {
@@ -63,11 +63,11 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const backendUrl = (process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 900);
+    const timer = setTimeout(() => controller.abort(), 450);
     const internalProxyKey = process.env.BDS_INTERNAL_PROXY_KEY?.trim();
     const res = await fetch(`${backendUrl}/api/cms`, {
       signal: controller.signal,
-      next: { revalidate: 60 },
+      next: { revalidate: 600 },
       headers: internalProxyKey ? { "x-bds-internal-proxy": internalProxyKey } : undefined,
     });
     clearTimeout(timer);
