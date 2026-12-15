@@ -1,5 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "fluid": true,
+  "regions": ["sin1"],
   "ignoreCommand": "git diff HEAD^ HEAD --quiet -- src public next.config.ts package.json package-lock.json tailwind.config.ts postcss.config.mjs tsconfig.json vercel.json"
 }
