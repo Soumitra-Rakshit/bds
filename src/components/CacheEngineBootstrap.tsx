@@ -20,7 +20,7 @@ export default function CacheEngineBootstrap() {
       /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
       host.endsWith(".local");
 
-    if (isAdmin || isDevOrLan) {
+    if (isDevOrLan) {
       navigator.serviceWorker
         .getRegistrations()
         .then((regs) => Promise.all(regs.map((r) => r.unregister())))
