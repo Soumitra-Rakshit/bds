@@ -1,5 +1,5 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v7";
+const STATIC_CACHE = "bds-static-v8";
 const MEDIA_CACHE = "bds-media-v2";
 const RSC_CACHE = "bds-rsc-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, RSC_CACHE]);
@@ -121,6 +121,14 @@ async function staleWhileRevalidate(request, cacheName, event) {
   return fresh || fetch(request);
 }
 
+function offlineFallbackResponse() {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Offline — BDS</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;background:#080E1E;color:#f6fafc;text-align:center;padding:24px}button{margin-top:16px;padding:10px 20px;border-radius:999px;border:0;background:#4374DA;color:#fff;font-weight:600;cursor:pointer}</style></head><body><div><h2>You are offline</h2><p>Please check your internet connection and try again.</p><button onclick="location.reload()">Reload</button></div></body></html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (!request || request.method !== "GET") return;
@@ -136,6 +144,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const { pathname, hostname } = url;
+
+  // Network-first navigation handler with offline fallback (required by Chromium/Brave for standalone WebAPK)
+  if (!isLocalDevHost(hostname) && request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => offlineFallbackResponse()));
+    return;
+  }
 
   // Strict security & dev HMR bypasses
   if (isAdminHost(hostname)) return;
