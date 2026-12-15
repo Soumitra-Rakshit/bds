@@ -111,14 +111,21 @@ export function LeaderAvatar({
   className?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [objectPos, setObjectPos] = useState("50% 20%");
 
   useEffect(() => {
     setImgFailed(false);
+    setRetryCount(0);
     setObjectPos("50% 20%");
   }, [imageUrl]);
 
   const cleanUrl = imageUrl?.trim();
+  const srcUrl =
+    cleanUrl && retryCount > 0
+      ? `${cleanUrl}${cleanUrl.includes("?") ? "&" : "?"}_r=${retryCount}`
+      : cleanUrl;
+
   const fallbackInitials =
     initials?.trim() ||
     name
@@ -131,15 +138,15 @@ export function LeaderAvatar({
       .slice(0, 3) ||
     "BD";
 
-  if (cleanUrl && !imgFailed) {
+  if (srcUrl && !imgFailed) {
     return (
       <div
-        className={`rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ${className}`}
+        className={`relative rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ${className}`}
       >
         <img
-          src={cleanUrl}
+          src={srcUrl}
           alt={name}
-          className="w-full h-full object-cover"
+          className="block w-full h-full object-cover"
           style={{ objectPosition: objectPos }}
           loading="eager"
           decoding="async"
@@ -149,7 +156,13 @@ export function LeaderAvatar({
               setObjectPos(pos);
             });
           }}
-          onError={() => setImgFailed(true)}
+          onError={() => {
+            if (retryCount < 1) {
+              setTimeout(() => setRetryCount((c) => c + 1), 1200);
+            } else {
+              setImgFailed(true);
+            }
+          }}
         />
       </div>
     );

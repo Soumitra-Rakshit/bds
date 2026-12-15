@@ -1,7 +1,7 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v8";
+const STATIC_CACHE = "bds-static-v9";
 const MEDIA_CACHE = "bds-media-v2";
-const RSC_CACHE = "bds-rsc-v1";
+const RSC_CACHE = "bds-rsc-v2";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, RSC_CACHE]);
 
 async function trimCache(cacheName, maxEntries) {
