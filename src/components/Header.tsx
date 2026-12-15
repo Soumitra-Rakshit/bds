@@ -59,7 +59,7 @@ function Header() {
   // Desktop draggable glider state
   const desktopNavRef = React.useRef<HTMLElement>(null);
   const [isDraggingNav, setIsDraggingNav] = useState(false);
-  const [desktopScrolled, setDesktopScrolled] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
   const desktopNavHoveredRef = React.useRef(false);
   const [dragGlider, setDragGlider] = useState<{ left: number; width: number } | null>(null);
@@ -140,34 +140,26 @@ function Header() {
       const bgEl = mobilePillBgRef.current;
 
       if (isCompact) {
-        const bgOp = Math.max(0, Math.min(1, 1 - mp));
-        const sx = 1 - 0.024 * mp;
-        const sy = 1 - 0.14 * mp;
-        const by = -3.5 * mp;
         if (bgEl) {
-          bgEl.style.opacity = bgOp.toFixed(3);
-          bgEl.style.transform = `translate3d(0, ${by.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
-          bgEl.style.visibility = bgOp <= 0.004 ? "hidden" : "visible";
+          bgEl.style.opacity = "1";
+          bgEl.style.transform = "none";
+          bgEl.style.visibility = "visible";
         }
         if (brandTextRef.current) {
-          const textOp = Math.max(0, Math.min(1, 1 - mp * 1.25));
-          brandTextRef.current.style.opacity = textOp.toFixed(3);
-          brandTextRef.current.style.transform = `translate3d(${(-14 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.04 * mp).toFixed(4)})`;
-          brandTextRef.current.style.visibility = textOp <= 0.01 ? "hidden" : "visible";
-          brandTextRef.current.style.pointerEvents = mp > 0.4 ? "none" : "auto";
+          brandTextRef.current.style.opacity = "";
+          brandTextRef.current.style.transform = "";
+          brandTextRef.current.style.visibility = "";
+          brandTextRef.current.style.pointerEvents = "";
         }
         if (brandLogoRef.current) {
-          brandLogoRef.current.style.transform = `translate3d(${(-10 * mp).toFixed(2)}px, 0, 0) scale(${(1 - 0.11 * mp).toFixed(4)})`;
-          brandLogoRef.current.style.setProperty("--logo-rim-op", mp.toFixed(3));
+          brandLogoRef.current.style.transform = "none";
+          brandLogoRef.current.style.setProperty("--logo-rim-op", "0");
         }
         if (mobileThemeWrapRef.current) {
-          const btnOp = Math.max(0, Math.min(1, 1 - thp));
-          const btnScale = (1 - 0.12 * mp) * (1 - 0.24 * thp);
-          const btnX = 10 * mp + 14 * thp;
-          mobileThemeWrapRef.current.style.opacity = btnOp.toFixed(3);
-          mobileThemeWrapRef.current.style.transform = `translate3d(${btnX.toFixed(2)}px, 0, 0) scale(${btnScale.toFixed(4)})`;
-          mobileThemeWrapRef.current.style.pointerEvents = btnOp <= 0.15 ? "none" : "auto";
-          mobileThemeWrapRef.current.style.visibility = btnOp <= 0.008 ? "hidden" : "visible";
+          mobileThemeWrapRef.current.style.opacity = "1";
+          mobileThemeWrapRef.current.style.transform = "none";
+          mobileThemeWrapRef.current.style.pointerEvents = "auto";
+          mobileThemeWrapRef.current.style.visibility = "visible";
         }
         const contentDy = -2.0 * mp;
         pillRef.current.style.transform = `translate3d(0, ${contentDy.toFixed(2)}px, 0)`;
@@ -253,10 +245,16 @@ function Header() {
 
     const schedule = () => {
       const y = Math.max(0, window.scrollY || 0);
+      if (y > 24) {
+        setIsScrolled(true);
+      } else if (y <= 12) {
+        setIsScrolled(false);
+      }
+
       if (isCompact) {
         if (y > 12) {
           mobileGoal = 1;
-          themeHideGoal = 1;
+          themeHideGoal = 0;
         } else if (y <= 8) {
           if (scrollStopTimer) {
             clearTimeout(scrollStopTimer);
@@ -279,12 +277,10 @@ function Header() {
       targetP = raw * raw * (3 - 2 * raw);
 
       if (y > 24) {
-        setDesktopScrolled(true);
         if (!desktopNavHoveredRef.current && !isDraggingNavRef.current) {
           setDesktopNavCollapsed(true);
         }
       } else if (y <= 12) {
-        setDesktopScrolled(false);
         setDesktopNavCollapsed(false);
       }
 
@@ -298,7 +294,6 @@ function Header() {
     const onResize = () => {
       isCompact = window.innerWidth < 1024;
       if (isCompact) {
-        setDesktopScrolled(false);
         setDesktopNavCollapsed(false);
       }
       applyTransform(smoothP, mobileSmoothP, themeHideSmoothP);
@@ -648,12 +643,12 @@ function Header() {
       >
         <div
           ref={pillRef}
-          className={`duds-pill-nav rounded-full w-full mx-auto px-4 py-2.5 min-h-[60px] flex items-center justify-between lg:shadow-md relative ${
-            !desktopScrolled
-              ? "lg:max-w-[1216px] lg:px-7 lg:py-3.5 lg:min-h-[72px]"
+          className={`duds-pill-nav rounded-full w-full mx-auto flex items-center justify-between lg:shadow-md relative ${
+            !isScrolled
+              ? "max-w-[1216px] px-4 lg:px-7 py-2.5 lg:py-3.5 min-h-[60px] lg:min-h-[72px]"
               : desktopNavCollapsed
-              ? "lg:max-w-[320px] lg:px-3 lg:py-1.5 lg:min-h-[52px] lg:gap-2.5"
-              : "lg:max-w-[540px] lg:px-4 lg:py-1.5 lg:min-h-[52px] lg:gap-3"
+              ? "max-w-[132px] sm:max-w-[144px] px-2.5 sm:px-3 py-1.5 min-h-[48px] sm:min-h-[52px] gap-2 lg:max-w-[320px] lg:px-3 lg:py-1.5 lg:min-h-[52px] lg:gap-2.5"
+              : "max-w-[132px] sm:max-w-[144px] px-2.5 sm:px-3 py-1.5 min-h-[48px] sm:min-h-[52px] gap-2 lg:max-w-[540px] lg:px-4 lg:py-1.5 lg:min-h-[52px] lg:gap-3"
           }`}
         >
           {/* Mobile & Tablet Decoupled Oval Pill Background (dissolves cleanly on scroll) */}
@@ -679,8 +674,8 @@ function Header() {
           <Link
             href="/"
             prefetch={true}
-            className={`relative z-10 flex items-center gap-2.5 ${
-              desktopScrolled ? "lg:gap-0" : "lg:gap-3"
+            className={`relative z-10 flex items-center ${
+              isScrolled ? "gap-0" : "gap-2.5 lg:gap-3"
             } group shrink-0 min-w-0 transition-[gap] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]`}
           >
             <div
@@ -689,8 +684,10 @@ function Header() {
               className="bds-logo-scroll-rim relative z-20 shrink-0 transition-transform duration-200 group-hover:scale-105 will-change-transform"
             >
               <BDSBrandLogo
-                className={`w-9 h-9 sm:w-10 sm:h-10 aspect-square transition-[width,height] duration-300 ${
-                  desktopScrolled ? "lg:w-9 lg:h-9" : "lg:w-11 lg:h-11"
+                className={`aspect-square transition-[width,height] duration-300 ${
+                  isScrolled
+                    ? "w-8 h-8 sm:w-9 sm:h-9 lg:w-9 lg:h-9"
+                    : "w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
                 }`}
                 size={48}
                 priority
@@ -701,10 +698,10 @@ function Header() {
             </div>
             <div
               ref={brandTextRef}
-              className={`flex flex-col justify-center min-w-0 will-change-[transform,opacity] lg:overflow-hidden lg:transition-all lg:duration-400 lg:ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                desktopScrolled
-                  ? "lg:max-w-0 lg:opacity-0 lg:-translate-x-5 lg:pointer-events-none"
-                  : "lg:max-w-[360px] lg:opacity-100 lg:translate-x-0"
+              className={`flex flex-col justify-center min-w-0 will-change-[transform,opacity] overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isScrolled
+                  ? "max-w-0 opacity-0 -translate-x-5 pointer-events-none"
+                  : "max-w-[240px] sm:max-w-[320px] lg:max-w-[360px] opacity-100 translate-x-0"
               }`}
             >
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
@@ -716,7 +713,7 @@ function Header() {
             </div>
           </Link>
 
-          <div className={`hidden lg:flex items-center shrink-0 ${desktopScrolled ? "gap-2" : "gap-2 xl:gap-3"}`}>
+          <div className={`hidden lg:flex items-center shrink-0 ${isScrolled ? "gap-2" : "gap-2 xl:gap-3"}`}>
             <nav
               ref={desktopNavRef}
               onMouseEnter={() => {
@@ -789,7 +786,7 @@ function Header() {
 
             <div
               className={`w-px bg-slate-300/80 dark:bg-white/15 shrink-0 transition-all duration-300 ${
-                desktopScrolled ? "h-5 mx-0" : "h-6 mx-0.5 xl:mx-1"
+                isScrolled ? "h-5 mx-0" : "h-6 mx-0.5 xl:mx-1"
               }`}
             />
 
@@ -797,7 +794,7 @@ function Header() {
               onClick={toggleTheme}
               aria-label="Toggle Theme"
               className={`bds-icon-shader-rim rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer ${
-                desktopScrolled ? "w-9 h-9" : "w-10 h-10"
+                isScrolled ? "w-9 h-9" : "w-10 h-10"
               }`}
             >
               <span className="relative w-4 h-4 flex items-center justify-center">
@@ -819,7 +816,9 @@ function Header() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Theme"
-              className="bds-icon-shader-rim w-10 h-10 rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer"
+              className={`bds-icon-shader-rim rounded-full flex items-center justify-center bg-white/85 hover:bg-white dark:bg-[#101d38]/85 dark:hover:bg-[#162749] text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200/80 dark:border-[#96CCDE]/15 hover:scale-105 active:scale-90 transition-all duration-300 shrink-0 cursor-pointer ${
+                isScrolled ? "w-8 h-8 sm:w-9 sm:h-9" : "w-10 h-10"
+              }`}
             >
               <span className="relative w-4 h-4 flex items-center justify-center">
                 <Sun
