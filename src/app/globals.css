@@ -2675,6 +2675,47 @@ html.dark ::-moz-selection {
   opacity: 0.28;
 }
 
+/* Preloader oily iridescent fluid blur clouds */
+@keyframes bdsPreloaderOilDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0) scale(1.12) rotate(12deg);
+  }
+}
+
+.bds-preloader-oil-blob-1 {
+  background: radial-gradient(circle at 35% 35%, rgba(67, 116, 218, 0.34), rgba(150, 204, 222, 0.22) 48%, transparent 74%);
+  animation: bdsPreloaderOilDrift 11s ease-in-out infinite;
+}
+.bds-preloader-oil-blob-2 {
+  background: radial-gradient(circle at 65% 45%, rgba(0, 106, 78, 0.24), rgba(56, 189, 248, 0.20) 50%, transparent 75%);
+  animation: bdsPreloaderOilDrift 14s ease-in-out infinite reverse;
+}
+.bds-preloader-oil-blob-3 {
+  background: radial-gradient(circle at 50% 60%, rgba(139, 92, 246, 0.20), rgba(41, 53, 129, 0.22) 52%, transparent 76%);
+  animation: bdsPreloaderOilDrift 17s ease-in-out infinite;
+}
+
+.dark .bds-preloader-oil-blob-1 {
+  background: radial-gradient(circle at 35% 35%, rgba(67, 116, 218, 0.42), rgba(56, 189, 248, 0.24) 48%, transparent 74%);
+}
+.dark .bds-preloader-oil-blob-2 {
+  background: radial-gradient(circle at 65% 45%, rgba(0, 106, 78, 0.30), rgba(150, 204, 222, 0.18) 50%, transparent 75%);
+}
+.dark .bds-preloader-oil-blob-3 {
+  background: radial-gradient(circle at 50% 60%, rgba(139, 92, 246, 0.26), rgba(41, 53, 129, 0.32) 52%, transparent 76%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bds-preloader-oil-blob-1,
+  .bds-preloader-oil-blob-2,
+  .bds-preloader-oil-blob-3 {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
    ========================================================================== */
