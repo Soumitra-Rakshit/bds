@@ -752,25 +752,40 @@ pub async fn upload_handler(
     }
 
     let _ = Local::now(); // keep chrono used consistently
-    let cloud_url = crate::supabase_sync::upload_asset_to_storage(
+    let is_prod = std::env::var("NODE_ENV").as_deref() == Ok("production")
+        || std::env::var("RENDER").is_ok();
+    let public_url = match crate::supabase_sync::upload_asset_to_storage(
         &state.http_client,
         &safe_folder,
         &final_file_name,
         &compression.buffer,
         &compression.mime_type,
     )
-    .await;
-    if cloud_url.is_none() && crate::supabase_sync::is_configured() {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({
-                "success": false,
-                "error": "Cloud image storage upload failed. Please retry."
-            })),
-        )
-            .into_response();
-    }
-    let public_url = cloud_url.unwrap_or_else(|| format!("/uploads/{safe_folder}/{final_file_name}"));
+    .await
+    {
+        Ok(url) => url,
+        Err(reason) if crate::supabase_sync::is_configured() => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": format!("Cloud storage upload failed: {reason}")
+                })),
+            )
+                .into_response();
+        }
+        Err(_) if is_prod => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Cloud storage is not configured on the server (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Render)."
+                })),
+            )
+                .into_response();
+        }
+        Err(_) => format!("/uploads/{safe_folder}/{final_file_name}"),
+    };
 
     Json(serde_json::json!({
         "success": true,

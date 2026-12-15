@@ -61,40 +61,18 @@ export async function uploadWithLosslessCompression(
       lossless: true,
     };
   } catch (err: any) {
-    console.error("Upload error, falling back to client-side read:", err);
-    // Fallback: read as data URL
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        resolve({
-          success: true,
-          dataUrl: reader.result as string,
-          url: reader.result as string,
-          originalSize: file.size,
-          compressedSize: file.size,
-          bytesSaved: 0,
-          savingsPercent: 0,
-          fileName: file.name,
-          mimeType: file.type,
-          lossless: true,
-          error: err.message,
-        });
-      };
-      reader.onerror = () => {
-        resolve({
-          success: false,
-          originalSize: file.size,
-          compressedSize: file.size,
-          bytesSaved: 0,
-          savingsPercent: 0,
-          fileName: file.name,
-          mimeType: file.type,
-          lossless: false,
-          error: "Failed to read file",
-        });
-      };
-      reader.readAsDataURL(file);
-    });
+    console.error("Upload error:", err);
+    return {
+      success: false,
+      originalSize: file.size,
+      compressedSize: file.size,
+      bytesSaved: 0,
+      savingsPercent: 0,
+      fileName: file.name,
+      mimeType: file.type,
+      lossless: false,
+      error: err?.message || "Upload failed. Please try again.",
+    };
   }
 }
 

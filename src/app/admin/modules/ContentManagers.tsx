@@ -2163,6 +2163,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const [isAddingTenure, setIsAddingTenure] = useState(false);
   const [newTenureInput, setNewTenureInput] = useState("");
   const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
   const [editor, setEditor] = useState<{ id: string | null; form: LeaderForm } | null>(null);
 
   // Compute all available tenures
@@ -2238,7 +2239,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   }, [cms.leadership, selectedTenure, q]);
 
   const save = async () => {
-    if (!editor) return;
+    if (!editor || saving) return;
     const f = editor.form;
     if (!f.name.trim()) return setErr("Please enter the leader's full name.");
     if (!f.role.trim()) return setErr("Please enter the executive role or designation.");
@@ -2267,17 +2268,23 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     };
 
     const isEdit = Boolean(editor.id);
-    if (editor.id) {
-      cms.updateLeadership(editor.id, payload);
-    } else {
-      cms.addLeadership(payload);
-    }
-    setEditor(null);
-    const res = await cms.flushPushNow();
-    if (res.success) {
-      notify(isEdit ? `Updated leadership profile for "${payload.name}". Live on the site.` : `Added "${payload.name}" to ${payload.tenure}. Live on the site.`);
-    } else {
-      notify(res.error || "Save failed — check connection or sign in again.");
+    setSaving(true);
+    setErr("");
+    try {
+      if (editor.id) {
+        cms.updateLeadership(editor.id, payload);
+      } else {
+        cms.addLeadership(payload);
+      }
+      const res = await cms.flushPushNow();
+      if (res.success) {
+        setEditor(null);
+        notify(isEdit ? `Updated leadership profile for "${payload.name}". Live on the site.` : `Added "${payload.name}" to ${payload.tenure}. Live on the site.`);
+      } else {
+        setErr(res.error || "Save failed — check connection or sign in again.");
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -2313,8 +2320,8 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     const actions = (
       <>
         <button type="button" className="wp-link" onClick={() => setEditor(null)}>Cancel</button>
-        <button type="button" className="wp-btn wp-btn-primary" onClick={save}>
-          {editor.id ? "Update Leadership Profile" : "Save Executive Leader"}
+        <button type="button" className="wp-btn wp-btn-primary" disabled={saving} onClick={save}>
+          {saving ? "Saving..." : editor.id ? "Update Leadership Profile" : "Save Executive Leader"}
         </button>
       </>
     );

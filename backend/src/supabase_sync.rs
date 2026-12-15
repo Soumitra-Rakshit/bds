@@ -173,8 +173,9 @@ fn load_config() -> Option<SupabaseConfig> {
         None => format!("{}://{host}", parsed.scheme()),
     };
 
-    let service_key =
-        non_empty_env("SUPABASE_SERVICE_ROLE_KEY").or_else(|| non_empty_env("SUPABASE_SECRET_KEY"))?;
+    let service_key = non_empty_env("SUPABASE_SERVICE_ROLE_KEY")
+        .or_else(|| non_empty_env("SUPABASE_SERVICE_KEY"))
+        .or_else(|| non_empty_env("SUPABASE_SECRET_KEY"))?;
     if service_key.ends_with("...") {
         return None;
     }
@@ -705,18 +706,19 @@ pub async fn upload_asset_to_storage(
     file_name: &str,
     bytes: &[u8],
     mime_type: &str,
-) -> Option<String> {
-    let cfg = load_config()?;
+) -> Result<String, String> {
+    let cfg = load_config().ok_or_else(|| "Supabase not configured".to_string())?;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
-        .ok()?;
+        .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
     let object_path = format!("{folder}/{file_name}");
     let endpoint = format!(
         "{}/storage/v1/object/{}/{}",
         cfg.url, STORAGE_BUCKET, object_path
     );
 
+    let mut last_err = String::from("Storage upload failed");
     for attempt in 0..3 {
         let res = apply_auth(client.post(&endpoint), &cfg)
             .header("x-upsert", "true")
@@ -727,7 +729,7 @@ pub async fn upload_asset_to_storage(
 
         match res {
             Ok(r) if r.status().is_success() => {
-                return Some(format!(
+                return Ok(format!(
                     "{}/storage/v1/object/public/{}/{}",
                     cfg.url, STORAGE_BUCKET, object_path
                 ));
@@ -735,6 +737,7 @@ pub async fn upload_asset_to_storage(
             Ok(r) => {
                 let status = r.status().as_u16();
                 let body = r.text().await.unwrap_or_default();
+                last_err = format!("HTTP {status}: {body}");
                 tracing::warn!(
                     "[Supabase] Storage upload failed ({status}) for {object_path} (attempt {}): {body}",
                     attempt + 1
@@ -746,9 +749,10 @@ pub async fn upload_asset_to_storage(
                     tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
                     continue;
                 }
-                return None;
+                return Err(last_err);
             }
             Err(e) => {
+                last_err = format!("Network error: {e}");
                 tracing::warn!(
                     "[Supabase] Storage upload network error for {object_path} (attempt {}): {e}",
                     attempt + 1
@@ -757,9 +761,9 @@ pub async fn upload_asset_to_storage(
                     tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
                     continue;
                 }
-                return None;
+                return Err(last_err);
             }
         }
     }
-    None
+    Err(last_err)
 }
