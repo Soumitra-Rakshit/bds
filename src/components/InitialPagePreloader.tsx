@@ -23,7 +23,8 @@ export default function InitialPagePreloader() {
         const url = new URL(rawHref, window.location.href);
         if (url.origin !== window.location.origin) return;
         const clean = url.pathname.replace(/\/$/, "") || "/";
-        if (clean !== "/tournaments") return;
+        const curClean = window.location.pathname.replace(/\/$/, "") || "/";
+        if (clean !== "/tournaments" || curClean === "/tournaments") return;
         if (sessionStorage.getItem(CALENDAR_SESSION_KEY) === "1") return;
         preArmedCalendarRef.current = true;
         setFading(false);
@@ -62,7 +63,10 @@ export default function InitialPagePreloader() {
     const key = isCalendar ? CALENDAR_SESSION_KEY : SESSION_KEY;
 
     try {
-      if (sessionStorage.getItem(key) === "1") return;
+      if (sessionStorage.getItem(key) === "1") {
+        document.documentElement.classList.remove("bds-boot-loading");
+        return;
+      }
     } catch {}
 
     const hasSlider = isHome || isCalendar;
@@ -113,6 +117,9 @@ export default function InitialPagePreloader() {
       shown = true;
       setFading(false);
       setVisible(true);
+      requestAnimationFrame(() => {
+        document.documentElement.classList.remove("bds-boot-loading");
+      });
       minTimer = setTimeout(() => {
         minElapsed = true;
         tryFinish();
@@ -132,20 +139,22 @@ export default function InitialPagePreloader() {
     window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
     if (isCompact || isHome || isCalendar || preArmedCalendarRef.current) {
-      startPreloader(420, 2600);
+      startPreloader(420, 3600);
     } else if (isSlowNet) {
-      startPreloader(400, 2400);
+      startPreloader(400, 2600);
     } else if (!docReady) {
       showTimer = setTimeout(() => {
         if (document.readyState !== "complete") {
-          startPreloader(400, 2400);
+          startPreloader(400, 2600);
         } else {
+          document.documentElement.classList.remove("bds-boot-loading");
           try {
             sessionStorage.setItem(key, "1");
           } catch {}
         }
       }, 260);
     } else {
+      document.documentElement.classList.remove("bds-boot-loading");
       try {
         sessionStorage.setItem(key, "1");
       } catch {}

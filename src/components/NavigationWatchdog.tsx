@@ -19,7 +19,7 @@ import BDSLoader from "./BDSLoader";
  * refresh the user had to do, but automatic).
  */
 const LOADER_DELAY_MS = 450;
-const GRACE_MS = 1800;
+const GRACE_MS = 4500;
 
 function normalize(path: string): string {
   const clean = path.split("#")[0].split("?")[0];

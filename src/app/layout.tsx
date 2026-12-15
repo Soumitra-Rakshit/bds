@@ -203,12 +203,12 @@ export default function RootLayout({
       <head>
         <style
           dangerouslySetInnerHTML={{
-            __html: `html{background-color:#f6fafc;color-scheme:light;}@media(prefers-color-scheme:dark){html:not(.light){background-color:#080E1E;color-scheme:dark;}}html.dark{background-color:#080E1E;color-scheme:dark;}html.light{background-color:#f6fafc;color-scheme:light;}`,
+            __html: `html{background-color:#f6fafc;color-scheme:light;}@media(prefers-color-scheme:dark){html:not(.light){background-color:#080E1E;color-scheme:dark;}}html.dark{background-color:#080E1E;color-scheme:dark;}html.light{background-color:#f6fafc;color-scheme:light;}html.bds-boot-loading::before{content:"";position:fixed;inset:0;z-index:9999;background:#f6fafc;pointer-events:none;}html.dark.bds-boot-loading::before{background:#080E1E;}`,
           }}
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");document.documentElement.style.colorScheme=isDark?"dark":"light";}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");document.documentElement.style.colorScheme=isDark?"dark":"light";var p=location.pathname.replace(/\\/$/,"")||"/";if(!p.startsWith("/admin")){var needInit=sessionStorage.getItem("bds_initial_preloader_shown")!=="1"&&(window.innerWidth<1024||p==="/"||p==="/tournaments");var needCal=p==="/tournaments"&&sessionStorage.getItem("bds_calendar_preloader_shown")!=="1";if(needInit||needCal){document.documentElement.classList.add("bds-boot-loading");setTimeout(function(){document.documentElement.classList.remove("bds-boot-loading");},3800);}}}catch(e){}})();`,
           }}
         />
       </head>
