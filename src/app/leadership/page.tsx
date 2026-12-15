@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Check, X, Calendar } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
 import { LeadershipMember } from "@/content/siteContent";
-import BlurUpImage from "@/components/BlurUpImage";
 import LeadershipTree from "@/components/LeadershipTree";
 import SegmentedToggle from "@/components/SegmentedToggle";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
+import { haptics } from "@/lib/haptics";
 
 export default function LeadershipPage() {
   const { leadership } = useCMS();
-  const [selectedTenure, setSelectedTenure] = useState("all");
   const [viewMode, setViewMode] = useState<"tree" | "grid">("tree");
+  const [tenureDialogOpen, setTenureDialogOpen] = useState(false);
 
   const allTenures = React.useMemo(() => {
     const set = new Set<string>();
@@ -20,6 +22,29 @@ export default function LeadershipPage() {
     });
     return Array.from(set).sort().reverse();
   }, [leadership]);
+
+  const [selectedTenure, setSelectedTenure] = useState<string>(() => allTenures[0] || "all");
+  const hasUserPickedTenureRef = React.useRef(false);
+
+  useEffect(() => {
+    if (!hasUserPickedTenureRef.current && allTenures.length > 0) {
+      setSelectedTenure(allTenures[0]);
+    }
+  }, [allTenures]);
+
+  useEffect(() => {
+    if (!tenureDialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTenureDialogOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tenureDialogOpen]);
+
+  const activeTenureLabel =
+    selectedTenure === "all"
+      ? `All Executive Records (${leadership.length})`
+      : `${selectedTenure} Executive Committee`;
 
   const displayMembers: LeadershipMember[] =
     selectedTenure === "all"
@@ -41,22 +66,122 @@ export default function LeadershipPage() {
           </p>
         </div>
 
-        {/* Tenure Switcher */}
+        {/* Tenure Switcher Trigger */}
         <div className="flex items-center gap-2.5 shrink-0">
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Tenure:</span>
-          <select
-            value={selectedTenure}
-            onChange={(e) => setSelectedTenure(e.target.value)}
-            className="glass-input min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-[#0B2545] dark:text-white focus:outline-none cursor-pointer"
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              setTenureDialogOpen(true);
+            }}
+            aria-haspopup="dialog"
+            aria-expanded={tenureDialogOpen}
+            className="glass-input min-h-[42px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-[#0B2545] dark:text-white inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition"
           >
-            <option value="all" className="bg-white dark:bg-slate-900">All Executive Records ({leadership.length})</option>
-            {allTenures.map((ten) => (
-              <option key={ten} value={ten} className="bg-white dark:bg-slate-900">
-                {ten} Executive Committee
-              </option>
-            ))}
-          </select>
+            <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE] shrink-0" />
+            <span>{activeTenureLabel}</span>
+            <ChevronDown className="w-4 h-4 opacity-70 shrink-0" />
+          </button>
         </div>
+
+        {/* Glassy Modern Tenure Selector Dialog */}
+        {tenureDialogOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select Leadership Tenure"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setTenureDialogOpen(false);
+              }}
+              className="fixed inset-0 z-[9998] bg-black/55 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
+            >
+              <div className="glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 relative">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en">
+                      Select Executive Tenure
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Filter the executive committee registry by term.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTenureDialogOpen(false)}
+                    aria-label="Close tenure dialog"
+                    className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-600 dark:text-slate-200 flex items-center justify-center transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-0.5">
+                  {allTenures.map((ten, idx) => {
+                    const active = selectedTenure === ten;
+                    return (
+                      <button
+                        key={ten}
+                        type="button"
+                        onClick={() => {
+                          haptics.selection();
+                          hasUserPickedTenureRef.current = true;
+                          setSelectedTenure(ten);
+                          setTenureDialogOpen(false);
+                        }}
+                        className={`w-full min-h-[46px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                          active
+                            ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40 shadow-md"
+                            : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-xs sm:text-sm font-bold truncate">
+                            {ten} Executive Committee
+                          </span>
+                          {idx === 0 && (
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
+                                active
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[#4374DA]/12 text-[#293581] dark:bg-[#96CCDE]/15 dark:text-[#96CCDE]"
+                              }`}
+                            >
+                              Latest
+                            </span>
+                          )}
+                        </div>
+                        {active && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.selection();
+                      hasUserPickedTenureRef.current = true;
+                      setSelectedTenure("all");
+                      setTenureDialogOpen(false);
+                    }}
+                    className={`w-full min-h-[46px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                      selectedTenure === "all"
+                        ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40 shadow-md"
+                        : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
+                    }`}
+                  >
+                    <span className="text-xs sm:text-sm font-bold">
+                      All Executive Records ({leadership.length})
+                    </span>
+                    {selectedTenure === "all" && <Check className="w-4 h-4 shrink-0" />}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
       </div>
 
       {/* Official Executive Committee 2026–27 Side-by-Side Showcase + External Vertical Switcher */}

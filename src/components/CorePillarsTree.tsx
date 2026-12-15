@@ -605,6 +605,9 @@ export default function CorePillarsTree() {
 
                   {/* Card Content */}
                   <div className="relative z-10 space-y-3">
+                    <span className="inline-block px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
+                      {pillar.number}
+                    </span>
                     <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-white leading-snug tracking-tight">
                       {pillar.title}
                     </h3>
@@ -616,33 +619,6 @@ export default function CorePillarsTree() {
                 </div>
               );
             })}
-        </div>
-
-        {/* Centered Interactive Progress Strip */}
-        <div className="flex items-center justify-center pt-3 sm:pt-4">
-          <div className="flex items-center gap-1.5">
-            {CORE_PILLARS.map((pillar, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={`pill-${pillar.badgeNum}`}
-                  type="button"
-                  onClick={() => {
-                    haptics.light();
-                    setActiveIndex(idx);
-                  }}
-                  aria-label={`Show ${pillar.number}`}
-                  className={`h-8 rounded-full text-xs font-bold transition-all duration-300 cursor-pointer flex items-center justify-center ${
-                    isActive
-                      ? "px-3.5 bg-[#0B2545] dark:bg-[#96CCDE] text-white dark:text-[#080E1E] shadow-sm"
-                      : "w-8 bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300/80 dark:hover:bg-white/20"
-                  }`}
-                >
-                  {pillar.badgeNum}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
 
@@ -741,6 +717,9 @@ export default function CorePillarsTree() {
 
                   {/* Card Content */}
                   <div className="relative z-10 space-y-3">
+                    <span className="inline-block px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
+                      {pillar.number}
+                    </span>
                     <h3 className="font-bold text-lg font-editorial-en text-white leading-snug tracking-tight">
                       {pillar.title}
                     </h3>

@@ -255,7 +255,17 @@ export default function HomePage() {
     };
   }, [tournaments, circuitTournaments, todayStr]);
 
-  const displayedNotices = notices.slice(0, 5);
+  const displayedNotices = useMemo(() => {
+    return [...(notices || [])]
+      .sort((a, b) => {
+        const ta = Date.parse(a.date || "");
+        const tb = Date.parse(b.date || "");
+        const va = Number.isFinite(ta) ? ta : 0;
+        const vb = Number.isFinite(tb) ? tb : 0;
+        return vb - va;
+      })
+      .slice(0, 5);
+  }, [notices]);
 
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
