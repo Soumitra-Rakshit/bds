@@ -246,22 +246,24 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       {/* Add New Hero Photo */}
       <form
         onSubmit={handleUploadAndAdd}
-        className="wp-card p-5 rounded-2xl space-y-4"
+        className="wp-card p-3.5 sm:p-5 rounded-2xl space-y-3 sm:space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Upload className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE]" />
             <span>Upload New Hero Photo (Auto-Expands for PC 3:4 Card)</span>
           </h2>
-          <SegmentedToggle
-            ariaLabel="PC Card Fit Mode"
-            value={fitMode === "cover" ? "cover" : "auto"}
-            onChange={(val) => void handleModeChange(val)}
-            options={[
-              { value: "auto", label: "Auto Smart Fit" },
-              { value: "cover", label: "Center Cover" },
-            ]}
-          />
+          <div className="shrink-0 self-start sm:self-auto">
+            <SegmentedToggle
+              ariaLabel="PC Card Fit Mode"
+              value={fitMode === "cover" ? "cover" : "auto"}
+              onChange={(val) => void handleModeChange(val)}
+              options={[
+                { value: "auto", label: "Auto Fit" },
+                { value: "cover", label: "Cover" },
+              ]}
+            />
+          </div>
         </div>
 
         <div
@@ -272,7 +274,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
             if (f) void handleFileChange(f);
           }}
           onClick={() => fileInputRef.current?.click()}
-          className="border-2 border-dashed border-white/15 hover:border-[#4374DA]/60 rounded-2xl p-6 text-center cursor-pointer bg-white/[0.02] hover:bg-white/[0.04] transition"
+          className="border-2 border-dashed border-white/15 hover:border-[#4374DA]/60 rounded-2xl p-4 sm:p-6 text-center cursor-pointer bg-white/[0.02] hover:bg-white/[0.04] transition"
         >
           <input
             ref={fileInputRef}
@@ -394,7 +396,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       </form>
 
       {/* Existing Photos Grid */}
-      <div className="wp-card p-5 rounded-2xl space-y-4">
+      <div className="wp-card p-3.5 sm:p-5 rounded-2xl space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -404,15 +406,17 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
               Drag cards or use the arrow buttons to rearrange display order.
             </p>
           </div>
-          <SegmentedToggle
-            ariaLabel="Hero Photos Preview Mode"
-            value={listPreviewMode}
-            onChange={setListPreviewMode}
-            options={[
-              { value: "pc", label: "PC 3:4 View" },
-              { value: "mobile", label: "Mobile Original" },
-            ]}
-          />
+          <div className="shrink-0 self-start sm:self-auto">
+            <SegmentedToggle
+              ariaLabel="Hero Photos Preview Mode"
+              value={listPreviewMode}
+              onChange={setListPreviewMode}
+              options={[
+                { value: "pc", label: "PC 3:4" },
+                { value: "mobile", label: "Mobile" },
+              ]}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

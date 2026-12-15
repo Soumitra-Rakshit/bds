@@ -135,7 +135,7 @@ export default function SegmentedToggle<T extends string>({
       onPointerUp={end}
       onPointerCancel={end}
       style={{ touchAction: isVertical ? "none" : "pan-y" }}
-      className={`relative inline-flex items-center p-1 glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs select-none cursor-grab active:cursor-grabbing ${
+      className={`relative inline-flex w-fit items-center p-1 glass-surface-subtle bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-xs select-none cursor-grab active:cursor-grabbing ${
         isVertical
           ? "flex-col rounded-2xl"
           : size === "compact"
