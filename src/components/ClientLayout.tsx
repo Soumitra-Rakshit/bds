@@ -254,11 +254,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none -z-10 overflow-clip rounded-b-[inherit]"
+          style={{ clipPath: "inset(0px round 0px 0px var(--bds-curtain-radius, 28px) var(--bds-curtain-radius, 28px))" }}
         >
           <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
 
           {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
-          <div className="sticky top-0 left-0 w-full h-[100dvh] pointer-events-none overflow-hidden">
+          <div className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden">
             <HeroOilyFluidCanvas layer="backdrop" />
             <div aria-hidden="true" className="absolute inset-0 z-[3] bds-frozen-crisp-grain" />
           </div>

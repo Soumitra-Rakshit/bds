@@ -305,9 +305,9 @@ void main() {
   float texturedWake = (wake * 0.64 + hoverPool * 0.58 + hoverWide * 0.22) *
                        mix(0.42, 1.18, smoothstep(0.24, 0.63, d2));
 
-  // Wide, seamless 4-edge feathering so zero top/bottom/left/right boundary ever shows
-  float vFeather = smoothstep(0.02, 0.20, vUv.y) * smoothstep(0.98, 0.80, vUv.y);
-  float hFeather = smoothstep(0.01, 0.11, vUv.x) * smoothstep(0.99, 0.89, vUv.x);
+  // Edge feathering only for the hero foreground veil; full-viewport backdrop fills edge-to-edge
+  float vFeather = mix(1.0, smoothstep(0.02, 0.20, vUv.y) * smoothstep(0.98, 0.80, vUv.y), uVeil);
+  float hFeather = mix(1.0, smoothstep(0.01, 0.11, vUv.x) * smoothstep(0.99, 0.89, vUv.x), uVeil);
 
   float rawAlpha = (billow * ambientStrength * partFactor + texturedWake * pointerStrength) * readabilityGuard;
   float maxAlpha = mix(mix(0.44, 0.54, uDark), mix(0.28, 0.36, uDark), uVeil);
