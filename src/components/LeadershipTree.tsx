@@ -233,7 +233,6 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
   });
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [openTooltipTier, setOpenTooltipTier] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<LeadershipMember | null>(null);
 
   useEffect(() => {
@@ -806,7 +805,6 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
   }, [hoveredId, applyVisuals]);
 
   const renderTierTooltipPill = (tier: TierGroup, tIdx: number, mode: BreakpointMode) => {
-    const isOpen = openTooltipTier === tIdx;
     return (
       <div
         ref={(el) => {
@@ -823,50 +821,16 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
           className={`relative flex flex-col ${
             mode === "mobile" ? "items-start" : "items-center"
           } will-change-transform`}
-          onMouseEnter={() => setOpenTooltipTier(tIdx)}
-          onMouseLeave={() => setOpenTooltipTier((prev) => (prev === tIdx ? null : prev))}
         >
-          {/* Floating Glass Tooltip */}
-          <div
-            role="tooltip"
-            className={`pointer-events-none absolute bottom-full mb-2 w-max max-w-[240px] sm:max-w-xs px-3.5 py-2 rounded-2xl bg-[#0B2545]/95 dark:bg-[#081329]/95 text-white text-[11px] font-sans leading-snug text-center shadow-xl border border-white/15 backdrop-blur-md transition-all duration-200 ${
-              mode === "mobile" ? "left-0" : "left-1/2 -translate-x-1/2"
-            } ${
-              isOpen
-                ? "opacity-100 translate-y-0 scale-100"
-                : "opacity-0 translate-y-1.5 scale-95"
-            }`}
-          >
-            {tier.tooltipDetail}
-            <span
-              className={`absolute top-full w-2.5 h-2.5 -mt-1.5 rotate-45 bg-[#0B2545]/95 dark:bg-[#081329]/95 border-r border-b border-white/15 ${
-                mode === "mobile" ? "left-6" : "left-1/2 -translate-x-1/2"
-              }`}
-              aria-hidden="true"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              haptics.light();
-              setOpenTooltipTier((prev) => (prev === tIdx ? null : tIdx));
-            }}
-            onFocus={() => setOpenTooltipTier(tIdx)}
-            onBlur={() => setOpenTooltipTier((prev) => (prev === tIdx ? null : prev))}
-            className="relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#293581] dark:text-[#96CCDE] bg-white/95 dark:bg-[#0B162C]/90 border border-[#4374DA]/30 dark:border-[#96CCDE]/25 backdrop-blur-md shadow-xs cursor-pointer focus:outline-none hover:border-[#4374DA]/60 dark:hover:border-[#96CCDE]/50 transition-colors"
-          >
+          <div className="relative inline-flex items-center px-3.5 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#293581] dark:text-[#96CCDE] bg-white/95 dark:bg-[#0B162C]/90 border border-[#4374DA]/30 dark:border-[#96CCDE]/25 backdrop-blur-md shadow-xs">
             <span>{tier.label}</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#4374DA]/12 dark:bg-white/10 text-[#293581] dark:text-[#96CCDE]">
-              {tier.members.length}
-            </span>
             {mode !== "mobile" && (
               <span
                 className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-white dark:bg-[#0B162C] border-r border-b border-[#4374DA]/30 dark:border-[#96CCDE]/25"
                 aria-hidden="true"
               />
             )}
-          </button>
+          </div>
         </div>
       </div>
     );
