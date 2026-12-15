@@ -2164,7 +2164,7 @@ export default function AdminPage() {
           onTouchEnd={handleDrawerTouchEnd}
         >
           <div className="wpa-drawer-head">
-            <BDSBrandLogo size={34} className="w-8 h-8" shineMode="hover" />
+            <BDSBrandLogo size={42} className="w-10 h-10" shineMode="hover" />
             <button
               type="button"
               onClick={() => {
@@ -2197,7 +2197,7 @@ export default function AdminPage() {
         <aside className={`wpa-side ${isSidebarCollapsed ? "is-collapsed" : ""}`} aria-label="Primary">
           <div className="wpa-side-top">
             {!isSidebarCollapsed && (
-              <BDSBrandLogo size={32} className="w-8 h-8" shineMode="hover" />
+              <BDSBrandLogo size={40} className="w-10 h-10" shineMode="hover" />
             )}
             <button
               type="button"

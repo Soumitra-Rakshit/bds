@@ -8,6 +8,7 @@ import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
 import RoutePreloader from "./RoutePreloader";
 import NavigationWatchdog from "./NavigationWatchdog";
+import InitialPagePreloader from "./InitialPagePreloader";
 import CacheEngineBootstrap from "./CacheEngineBootstrap";
 import HapticsListener from "./HapticsListener";
 import FluidInputListener from "./FluidInputListener";
@@ -233,6 +234,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     <div className="relative min-h-[100svh] flex flex-col justify-between bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300 bds-shell-clip">
       <RoutePreloader />
       <NavigationWatchdog />
+      <InitialPagePreloader />
       <CacheEngineBootstrap />
       <HapticsListener />
       <FluidInputListener />
