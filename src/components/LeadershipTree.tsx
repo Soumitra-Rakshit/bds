@@ -141,7 +141,7 @@ export function LeaderAvatar({
           alt={name}
           className="w-full h-full object-cover"
           style={{ objectPosition: objectPos }}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           onLoad={(e) => {
             const el = e.currentTarget;

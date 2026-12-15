@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   siteContent,
   TournamentItem,
@@ -817,6 +818,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   };
 
   const latestRef = useRef<Record<string, any>>({});
+  const pathname = usePathname();
   const lastVersionRef = useRef(0);
   const serverHydratedRef = useRef(false);
   const canEditRef = useRef(false);
@@ -861,7 +863,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       const adminCtx = isAdminPortalContext() || canEditRef.current;
       const fetchCms = async () => {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 45000 : 10000);
+        const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 45000 : 20000);
         const url = `/api/cms?_t=${Date.now()}`;
         const res = await fetch(url, {
           credentials: "same-origin",
@@ -963,7 +965,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
       // L2 IndexedDB fast hydration (in case localStorage was cleared or IDB holds a newer snapshot)
       void frontendCache.getFromIdb<Record<string, unknown>>("cms:snapshot").then((entry) => {
-        if (!entry?.value) return;
+        if (!entry?.value || serverHydratedRef.current) return;
         const entryVersion = typeof entry.version === "number" ? entry.version : 0;
         if (entryVersion > lastVersionRef.current) {
           lastVersionRef.current = entryVersion;
@@ -991,7 +993,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
     const scheduleNextPoll = () => {
       if (disposed) return;
-      const delay = canEditRef.current || isAdminRoute ? 6000 : 30000;
+      const delay = canEditRef.current || isAdminRoute ? 6000 : 8000;
       pollTimer = setTimeout(async () => {
         if (document.visibilityState === "visible") {
           await syncRef.current();
@@ -1038,6 +1040,12 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       channelRef.current?.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (serverHydratedRef.current) {
+      void syncRef.current();
+    }
+  }, [pathname]);
 
   const executePush = async (
     useKeepalive = false
