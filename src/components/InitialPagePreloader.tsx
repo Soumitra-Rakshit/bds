@@ -87,13 +87,20 @@ export default function InitialPagePreloader() {
     let minTimer: ReturnType<typeof setTimeout> | null = null;
     let maxTimer: ReturnType<typeof setTimeout> | null = null;
     let fadeTimer: ReturnType<typeof setTimeout> | null = null;
-    let minElapsed = false;
     let docReady = document.readyState === "complete";
     const cleanPath = (pathname || "/").replace(/\/$/, "") || "/";
     let sliderReady =
       !hasSlider ||
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath === cleanPath;
     let shown = false;
+
+    if (docReady && sliderReady && !preArmedCalendarRef.current) {
+      document.documentElement.classList.remove("bds-boot-loading");
+      try {
+        sessionStorage.setItem(key, "1");
+      } catch {}
+      return;
+    }
 
     const finish = () => {
       if (!active || !shown) return;
@@ -113,10 +120,10 @@ export default function InitialPagePreloader() {
     };
 
     const tryFinish = () => {
-      if (minElapsed && docReady && sliderReady) finish();
+      if (docReady && sliderReady) finish();
     };
 
-    const startPreloader = (minMs: number, maxMs: number) => {
+    const startPreloader = (maxMs: number) => {
       if (!active || shown) return;
       shown = true;
       setFading(false);
@@ -124,10 +131,6 @@ export default function InitialPagePreloader() {
       requestAnimationFrame(() => {
         document.documentElement.classList.remove("bds-boot-loading");
       });
-      minTimer = setTimeout(() => {
-        minElapsed = true;
-        tryFinish();
-      }, minMs);
       maxTimer = setTimeout(finish, maxMs);
     };
 
@@ -143,20 +146,20 @@ export default function InitialPagePreloader() {
     window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
     if (isCompact || isHome || isCalendar || preArmedCalendarRef.current) {
-      startPreloader(260, 1500);
+      startPreloader(1400);
     } else if (isSlowNet) {
-      startPreloader(260, 1500);
+      startPreloader(1400);
     } else if (!docReady) {
       showTimer = setTimeout(() => {
         if (document.readyState !== "complete") {
-          startPreloader(260, 1500);
+          startPreloader(1400);
         } else {
           document.documentElement.classList.remove("bds-boot-loading");
           try {
             sessionStorage.setItem(key, "1");
           } catch {}
         }
-      }, 260);
+      }, 220);
     } else {
       document.documentElement.classList.remove("bds-boot-loading");
       try {
@@ -179,13 +182,20 @@ export default function InitialPagePreloader() {
 
   return (
     <div
-      className={`fixed inset-0 z-[10000] bg-[#f6fafc]/92 dark:bg-[#080E1E]/94 flex items-center justify-center transition-[opacity,backdrop-filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        fading ? "opacity-0 backdrop-blur-none pointer-events-none" : "opacity-100 backdrop-blur-xl"
+      className={`fixed inset-0 z-[10000] bg-[#f6fafc]/68 dark:bg-[#080E1E]/72 backdrop-saturate-[185%] flex items-center justify-center transition-[opacity,backdrop-filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        fading
+          ? "opacity-0 backdrop-blur-none pointer-events-none"
+          : "opacity-100 backdrop-blur-2xl sm:backdrop-blur-[36px] lg:backdrop-blur-[42px]"
       }`}
       aria-hidden={fading}
     >
+      <div aria-hidden="true" className="absolute inset-0 bds-frozen-crisp-grain opacity-90" />
       <div
-        className={`transition-[opacity,transform,filter] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        aria-hidden="true"
+        className="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[#4374DA]/15 dark:bg-[#96CCDE]/14 blur-3xl pointer-events-none"
+      />
+      <div
+        className={`relative z-10 transition-[opacity,transform,filter] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           fading ? "opacity-0 scale-110 blur-[6px]" : "opacity-100 scale-100 blur-0"
         }`}
       >

@@ -145,8 +145,11 @@ export default function NavigationWatchdog() {
   if (!showStallLoader) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#f6fafc]/80 dark:bg-[#080E1E]/85 backdrop-blur-md flex items-center justify-center">
-      <BDSLoader fullScreen label="Loading page..." />
+    <div className="fixed inset-0 z-[9999] bg-[#f6fafc]/68 dark:bg-[#080E1E]/72 backdrop-blur-2xl sm:backdrop-blur-[36px] lg:backdrop-blur-[42px] backdrop-saturate-[185%] flex items-center justify-center">
+      <div aria-hidden="true" className="absolute inset-0 bds-frozen-crisp-grain opacity-90" />
+      <div className="relative z-10">
+        <BDSLoader fullScreen label="Loading page..." />
+      </div>
     </div>
   );
 }
