@@ -17,6 +17,7 @@ import {
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
 import { ResourceItem } from "@/content/siteContent";
+import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 import { frontendCache, notifyServiceWorkerInvalidateCms } from "@/lib/frontendCache";
 import { secureFetch } from "@/lib/securityClient";
 import { isAdminHostname } from "@/context/PortalContext";
@@ -253,7 +254,7 @@ export interface TrashEntry {
   deletedBy: string;
 }
 
-const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "leadershipTenures", "resources", "formFields", "tournamentForms"] as const;
+const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "leadershipTenures", "resources", "heroMemories", "formFields", "tournamentForms"] as const;
 
 interface CMSContextType {
   // Data
@@ -266,6 +267,7 @@ interface CMSContextType {
   leadership: LeadershipMember[];
   leadershipTenures: string[];
   resources: ResourceItem[];
+  heroMemories: HeroMemoryItem[];
   registrations: RegistrationRecord[];
   inquiries: InquiryRecord[];
   users: AdminUser[];
@@ -304,6 +306,13 @@ interface CMSContextType {
   addResource: (r: Omit<ResourceItem, "id">) => void;
   updateResource: (id: string, r: Partial<ResourceItem>) => void;
   deleteResource: (id: string) => void;
+
+  // Hero Memories
+  addHeroMemory: (item: Omit<HeroMemoryItem, "id">, prepend?: boolean) => void;
+  updateHeroMemory: (id: string, patch: Partial<HeroMemoryItem>) => void;
+  deleteHeroMemory: (id: string) => void;
+  reorderHeroMemories: (nextOrder: HeroMemoryItem[]) => void;
+  resetHeroMemories: () => void;
 
   // Registrations
   refreshRegistrations: () => Promise<void>;
@@ -665,6 +674,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     )
   );
   const [resources, setResources] = useState<ResourceItem[]>(initialResources);
+  const [heroMemories, setHeroMemories] = useState<HeroMemoryItem[]>(HERO_MEMORIES);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
@@ -781,6 +791,9 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       }
       if (Array.isArray(parsed.leadership)) setLeadership(parsed.leadership);
       if (Array.isArray(parsed.leadershipTenures)) setLeadershipTenures(parsed.leadershipTenures);
+      if (Array.isArray(parsed.heroMemories) && parsed.heroMemories.length > 0) {
+        setHeroMemories(parsed.heroMemories);
+      }
       if (Array.isArray(parsed.resources)) {
         setResources(
           parsed.resources.map((r: ResourceItem) => ({
@@ -826,7 +839,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
 
   if (!isPushPending()) {
     latestRef.current = {
-      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, leadershipTenures, resources,
+      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, leadershipTenures, resources, heroMemories,
       users, currentUser, formFields, tournamentForms, securityLogs, integrations, trash, trashRetentionDays,
     };
   }
@@ -1203,6 +1216,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     leadership?: LeadershipMember[];
     leadershipTenures?: string[];
     resources?: ResourceItem[];
+    heroMemories?: HeroMemoryItem[];
     users?: AdminUser[];
     currentUser?: AdminUser;
     formFields?: FormFieldConfig[];
@@ -1224,6 +1238,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
         leadership: data.leadership !== undefined ? data.leadership : base.leadership,
         leadershipTenures: data.leadershipTenures !== undefined ? data.leadershipTenures : base.leadershipTenures,
         resources: data.resources !== undefined ? data.resources : base.resources,
+        heroMemories: data.heroMemories !== undefined ? data.heroMemories : base.heroMemories,
         users: data.users !== undefined ? data.users : base.users,
         currentUser: data.currentUser !== undefined ? data.currentUser : base.currentUser,
         formFields: data.formFields !== undefined ? data.formFields : base.formFields,
@@ -1572,6 +1587,42 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     const updated = [clean, ...prevTenures];
     setLeadershipTenures(updated);
     saveAll({ leadershipTenures: updated });
+  };
+
+  // Hero Memories
+  const addHeroMemory = (item: Omit<HeroMemoryItem, "id">, prepend = true) => {
+    const prev = (latestRef.current.heroMemories as HeroMemoryItem[]) || heroMemories;
+    const nextItem: HeroMemoryItem = {
+      ...item,
+      id: `hero-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    const updated = prepend ? [nextItem, ...prev] : [...prev, nextItem];
+    setHeroMemories(updated);
+    saveAll({ heroMemories: updated });
+  };
+
+  const updateHeroMemory = (id: string, patch: Partial<HeroMemoryItem>) => {
+    const prev = (latestRef.current.heroMemories as HeroMemoryItem[]) || heroMemories;
+    const updated = prev.map((m) => (m.id === id ? { ...m, ...patch } : m));
+    setHeroMemories(updated);
+    saveAll({ heroMemories: updated });
+  };
+
+  const deleteHeroMemory = (id: string) => {
+    const prev = (latestRef.current.heroMemories as HeroMemoryItem[]) || heroMemories;
+    const updated = prev.filter((m) => m.id !== id);
+    setHeroMemories(updated);
+    saveAll({ heroMemories: updated });
+  };
+
+  const reorderHeroMemories = (nextOrder: HeroMemoryItem[]) => {
+    setHeroMemories(nextOrder);
+    saveAll({ heroMemories: nextOrder });
+  };
+
+  const resetHeroMemories = () => {
+    setHeroMemories(HERO_MEMORIES);
+    saveAll({ heroMemories: HERO_MEMORIES });
   };
 
   // Resources
@@ -2538,6 +2589,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       setCircuitTournaments(siteContent.circuitTournaments);
       setNotices(siteContent.notices);
       setLeadership(siteContent.leadership);
+      setHeroMemories(HERO_MEMORIES);
       setResources(initialResources);
       setUsers(initialUsers);
       setCurrentUser(initialUsers[0]);
@@ -2579,6 +2631,10 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       setLeadership(snap.leadership);
       patch.leadership = snap.leadership;
     }
+    if (Array.isArray(snap.heroMemories)) {
+      setHeroMemories(snap.heroMemories);
+      patch.heroMemories = snap.heroMemories;
+    }
     if (Array.isArray(snap.leadershipTenures)) {
       setLeadershipTenures(snap.leadershipTenures);
       patch.leadershipTenures = snap.leadershipTenures;
@@ -2613,6 +2669,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     leadership,
     leadershipTenures,
     resources,
+    heroMemories,
     registrations,
     inquiries,
     users,
@@ -2646,6 +2703,12 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     addResource,
     updateResource,
     deleteResource,
+
+    addHeroMemory,
+    updateHeroMemory,
+    deleteHeroMemory,
+    reorderHeroMemories,
+    resetHeroMemories,
 
     refreshRegistrations,
     changeRegistrationStatus,
@@ -2714,6 +2777,7 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     leadership,
     leadershipTenures,
     resources,
+    heroMemories,
     registrations,
     inquiries,
     users,

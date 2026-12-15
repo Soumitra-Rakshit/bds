@@ -32,6 +32,7 @@ const GoogleSheetsSyncPanel = dynamic(() => import("./modules/GoogleSheetsSyncPa
 const AuditHistoryManager = dynamic(() => import("./modules/AuditHistoryManager").then((m) => m.AuditHistoryManager), { ssr: false });
 const FormBuilderHub = dynamic(() => import("./modules/FormBuilderHub").then((m) => m.FormBuilderHub), { ssr: false });
 const UsersManager = dynamic(() => import("./modules/UsersManager").then((m) => m.UsersManager), { ssr: false });
+const HeroMemoriesManager = dynamic(() => import("@/components/admin/HeroMemoriesManager"), { ssr: false });
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -91,6 +92,7 @@ import {
   RefreshCw,
   PanelLeftClose,
   PanelLeftOpen,
+  Image as ImageIcon,
 } from "lucide-react";
 import { performAdminAISearch, SearchResultItem, SearchCategory } from "@/lib/adminSearchEngine";
 import { secureFetch } from "@/lib/securityClient";
@@ -106,6 +108,7 @@ type CMSTab =
   | "circuit"
   | "leadership"
   | "resources"
+  | "hero"
   | "brand"
   | "agents"
   | "audit"
@@ -122,6 +125,7 @@ const VALID_CMS_TABS: ReadonlySet<CMSTab> = new Set<CMSTab>([
   "circuit",
   "leadership",
   "resources",
+  "hero",
   "brand",
   "agents",
   "audit",
@@ -568,7 +572,7 @@ export default function AdminPage() {
       setActiveTab("dashboard");
       return;
     }
-    const effectivePerm = activeTab === "agents" ? "settings" : activeTab;
+    const effectivePerm = activeTab === "agents" ? "settings" : activeTab === "hero" ? "brand" : activeTab;
     if (activeTab !== "trash" && activeTab !== "audit" && !canAccess(effectivePerm as CMSModulePermission)) {
       setActiveTab("dashboard");
     }
@@ -1892,6 +1896,7 @@ export default function AdminPage() {
         { id: "circuit", label: "External Tournaments", icon: Globe, show: canAccess("circuit"), badge: pendingCircuitCount, alert: true },
         { id: "notices", label: "Notices & Circulars", icon: Megaphone, show: canAccess("notices"), badge: cms.notices.length },
         { id: "resources", label: "Resources", icon: BookOpen, show: canAccess("resources") },
+        { id: "hero", label: "Hero Photos", icon: ImageIcon, show: canAccess("brand") || canAccess("tournaments"), badge: cms.heroMemories.length },
         { id: "leadership", label: "Leadership Tenures", icon: Users, show: canAccess("leadership") },
       ],
     },
@@ -2223,6 +2228,9 @@ export default function AdminPage() {
 
           {/* MODULE: USER MANAGEMENT & ACCESS CONTROL (RBAC) */}
           {activeTab === "users" && isSuperAdmin && <UsersManager notify={notify} />}
+
+          {/* MODULE: HERO SECTION PHOTOS */}
+          {activeTab === "hero" && <HeroMemoriesManager notify={notify} />}
 
           {/* MODULE: LOGO & BRAND ASSETS CUSTOMIZER */}
           {activeTab === "brand" && (

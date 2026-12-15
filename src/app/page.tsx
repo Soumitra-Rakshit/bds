@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const { tournaments, notices, circuitTournaments, openPreRegisterModal } = useCMS();
+  const { tournaments, notices, circuitTournaments, heroMemories, openPreRegisterModal } = useCMS();
   const heroSectionRef = useRef<HTMLElement | null>(null);
 
   // Live user local date in YYYY-MM-DD (never frozen at build time)
@@ -429,7 +429,7 @@ export default function HomePage() {
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
           <div className="block lg:hidden order-1 w-full overflow-visible">
-            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide />}
+            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
           </div>
 
           {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}
@@ -461,7 +461,7 @@ export default function HomePage() {
 
           {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
           <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
-            {isDesktop && <HeroMemoriesDeck />}
+            {isDesktop && <HeroMemoriesDeck memories={heroMemories} />}
           </div>
         </div>
 
