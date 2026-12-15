@@ -2699,13 +2699,13 @@ html.dark ::-moz-selection {
 }
 
 .dark .bds-preloader-oil-blob-1 {
-  background: radial-gradient(circle at 35% 35%, rgba(41, 72, 138, 0.18), rgba(38, 92, 136, 0.10) 48%, transparent 74%);
+  background: radial-gradient(circle at 35% 35%, rgba(52, 92, 174, 0.28), rgba(46, 128, 184, 0.16) 48%, transparent 74%);
 }
 .dark .bds-preloader-oil-blob-2 {
-  background: radial-gradient(circle at 65% 45%, rgba(16, 78, 72, 0.14), rgba(52, 96, 132, 0.08) 50%, transparent 75%);
+  background: radial-gradient(circle at 65% 45%, rgba(12, 92, 78, 0.22), rgba(92, 148, 178, 0.13) 50%, transparent 75%);
 }
 .dark .bds-preloader-oil-blob-3 {
-  background: radial-gradient(circle at 50% 60%, rgba(56, 62, 128, 0.12), rgba(26, 40, 88, 0.14) 52%, transparent 76%);
+  background: radial-gradient(circle at 50% 60%, rgba(86, 76, 176, 0.19), rgba(34, 48, 112, 0.22) 52%, transparent 76%);
 }
 
 @media (prefers-reduced-motion: reduce) {

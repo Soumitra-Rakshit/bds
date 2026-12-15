@@ -262,15 +262,15 @@ void main() {
   );
   vec3 lightFold   = vec3(0.76, 0.90, 0.99);   // Soft pearlescent oil fold sheen
 
-  // Dark Mode Palette: understated abyssal midnight & muted slate-blue oil sheen (zero neon glow)
-  vec3 darkShadow  = vec3(0.03, 0.06, 0.14);   // Deep abyssal slate-navy
-  vec3 darkLit     = vec3(0.08, 0.17, 0.32);   // Muted midnight slate-blue
+  // Dark Mode Palette: balanced deep sapphire & slate-cyan oil sheen (visible without neon glow)
+  vec3 darkShadow  = vec3(0.05, 0.10, 0.23);   // Deep abyssal slate-navy
+  vec3 darkLit     = vec3(0.14, 0.31, 0.55);   // Balanced midnight royal-blue
   vec3 darkOily    = mix(
-    vec3(0.11, 0.23, 0.38),                    // Subtle moody steel-cyan
-    vec3(0.10, 0.14, 0.30),                    // Deep muted indigo
+    vec3(0.20, 0.41, 0.62),                    // Balanced steel-cyan sheen
+    vec3(0.17, 0.24, 0.56),                    // Deep royal-indigo
     oilTint
   );
-  vec3 darkFold    = vec3(0.18, 0.31, 0.46);   // Soft understated dark-oil sheen
+  vec3 darkFold    = vec3(0.29, 0.50, 0.68);   // Soft dark-oil fold crest
 
   vec3 baseShadow = mix(lightShadow, darkShadow, uDark);
   vec3 baseLit    = mix(lightLit, darkLit, uDark);
@@ -279,7 +279,7 @@ void main() {
 
   vec3 col = mix(baseShadow, baseLit, glowGrad);
   col = mix(col, oilyCol, clamp(sheenBlend * 0.88 + hoverPool * 0.52, 0.0, 0.88));
-  col = mix(col, foldCol, clamp(pow(foldCrest, 2.2) * activity * mix(0.48, 0.26, uDark), 0.0, mix(0.55, 0.32, uDark)));
+  col = mix(col, foldCol, clamp(pow(foldCrest, 2.2) * activity * mix(0.48, 0.38, uDark), 0.0, mix(0.55, 0.44, uDark)));
 
   // Sponge's parting wake: pointer strokes part existing fog while curling oily folds around the wake
   float partFactor = 1.0 - min(0.28, moved * 2.4);
@@ -291,14 +291,14 @@ void main() {
   float readabilityGuard = 1.0 - textZone * mix(0.20, 0.30, uDark);
 
   float ambientStrength = mix(
-    mix(0.31, 0.26, uDark),   // Backdrop layer: sculpted atmospheric oil billows
-    mix(0.14, 0.11, uDark),   // Veil layer: translucent oil wisps gliding over hero content
+    mix(0.31, 0.37, uDark),   // Backdrop layer: sculpted atmospheric oil billows
+    mix(0.14, 0.16, uDark),   // Veil layer: translucent oil wisps gliding over hero content
     uVeil
   );
 
   float pointerStrength = mix(
-    mix(0.28, 0.20, uDark),   // Backdrop pointer wake + hover pool
-    mix(0.23, 0.16, uDark),   // Veil pointer wake + hover pool right over hero & cursor
+    mix(0.28, 0.29, uDark),   // Backdrop pointer wake + hover pool
+    mix(0.23, 0.23, uDark),   // Veil pointer wake + hover pool right over hero & cursor
     uVeil
   );
 
@@ -310,7 +310,7 @@ void main() {
   float hFeather = mix(1.0, smoothstep(0.01, 0.11, vUv.x) * smoothstep(0.99, 0.89, vUv.x), uVeil);
 
   float rawAlpha = (billow * ambientStrength * partFactor + texturedWake * pointerStrength) * readabilityGuard;
-  float maxAlpha = mix(mix(0.44, 0.34, uDark), mix(0.28, 0.20, uDark), uVeil);
+  float maxAlpha = mix(mix(0.44, 0.45, uDark), mix(0.28, 0.28, uDark), uVeil);
   float alpha = clamp(rawAlpha * vFeather * hFeather, 0.0, maxAlpha);
 
   gl_FragColor = vec4(col * alpha, alpha);
