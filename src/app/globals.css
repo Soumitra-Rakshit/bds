@@ -2634,6 +2634,26 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   }
 }
 
+/* Theme-matched text selection highlight */
+::selection {
+  background-color: rgba(67, 116, 218, 0.22);
+  color: #0B2545;
+}
+::-moz-selection {
+  background-color: rgba(67, 116, 218, 0.22);
+  color: #0B2545;
+}
+.dark ::selection,
+html.dark ::selection {
+  background-color: rgba(150, 204, 222, 0.28);
+  color: #FFFFFF;
+}
+.dark ::-moz-selection,
+html.dark ::-moz-selection {
+  background-color: rgba(150, 204, 222, 0.28);
+  color: #FFFFFF;
+}
+
 /* ==========================================================================
    BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
    ========================================================================== */

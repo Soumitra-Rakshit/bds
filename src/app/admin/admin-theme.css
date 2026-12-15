@@ -3009,6 +3009,24 @@ html.dark .wpa .wp-stickybar {
 }
 .wpa .wp-dash.is-compact-dash { gap: 12px; }
 .wpa .wp-dash.is-compact-dash .wp-box-body { padding: 12px 14px; }
+
+/* Theme-matched text selection in Admin CMS */
+.wpa ::selection {
+  background-color: rgba(67, 116, 218, 0.22);
+  color: #0B2545;
+}
+.wpa ::-moz-selection {
+  background-color: rgba(67, 116, 218, 0.22);
+  color: #0B2545;
+}
+html.dark .wpa ::selection {
+  background-color: rgba(150, 204, 222, 0.30);
+  color: #FFFFFF;
+}
+html.dark .wpa ::-moz-selection {
+  background-color: rgba(150, 204, 222, 0.30);
+  color: #FFFFFF;
+}
 .wpa .wp-list,
 .wpa .wp-glance { list-style: none; margin: 0; padding: 0; }
 .wpa .wp-list li { padding: 9px 0; border-bottom: 1px solid var(--wp-line-soft); }
