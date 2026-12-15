@@ -72,8 +72,8 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "@supabase/supabase-js", "clsx", "tailwind-merge"],
     staleTimes: {
-      dynamic: 300,
-      static: 600,
+      dynamic: 600,
+      static: 1800,
     },
   },
   images: {

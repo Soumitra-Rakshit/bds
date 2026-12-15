@@ -1,6 +1,6 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v6";
-const MEDIA_CACHE = "bds-media-v1";
+const STATIC_CACHE = "bds-static-v7";
+const MEDIA_CACHE = "bds-media-v2";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 
 async function trimCache(cacheName, maxEntries) {
@@ -104,7 +104,7 @@ async function staleWhileRevalidate(request, cacheName, event) {
     .then((response) => {
       if (response && response.ok && response.type === "basic") {
         cache.put(request, response.clone()).catch(() => {});
-        if (cacheName === MEDIA_CACHE) trimCache(MEDIA_CACHE, 60);
+        if (cacheName === MEDIA_CACHE) trimCache(MEDIA_CACHE, 140);
       }
       return response;
     })
@@ -167,7 +167,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (pathname.startsWith("/images/") || pathname.startsWith("/uploads/")) {
+  if (
+    pathname.startsWith("/images/") ||
+    pathname.startsWith("/uploads/") ||
+    pathname.startsWith("/_next/image")
+  ) {
     event.respondWith(staleWhileRevalidate(request, MEDIA_CACHE, event));
     return;
   }

@@ -23,7 +23,7 @@ function resolveEventElement(target: EventTarget | null): Element | null {
 
 export default function RoutePreloader() {
   const router = useRouter();
-  const { tournaments, circuitTournaments } = useCMS();
+  const { tournaments, circuitTournaments, leadership } = useCMS();
   const prefetchedRef = useRef(new Set<string>());
   const warmedPostersRef = useRef(false);
 
@@ -61,10 +61,9 @@ export default function RoutePreloader() {
     const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }) : null;
     const isSlowOrSaveData = Boolean(
       nav?.connection?.saveData ||
-        nav?.connection?.effectiveType === "3g" ||
         nav?.connection?.effectiveType === "2g" ||
         nav?.connection?.effectiveType === "slow-2g" ||
-        (typeof nav?.deviceMemory === "number" && nav.deviceMemory <= 2)
+        (typeof nav?.deviceMemory === "number" && nav.deviceMemory <= 1)
     );
 
     let idleHandle: number | null = null;
@@ -93,12 +92,16 @@ export default function RoutePreloader() {
         });
         if (!isSlowOrSaveData) {
           const chunkTimer = setTimeout(() => {
-            void import("@/components/TournamentCameraShowcase").catch(() => {});
-            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
             if (window.innerWidth < 1024) {
+              void import("@/components/MobileDrawer").catch(() => {});
               void import("@/components/TournamentSwipeDeck").catch(() => {});
             }
+            void import("@/components/TournamentCameraShowcase").catch(() => {});
+            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
             void import("@/components/NoticeNotificationStack").catch(() => {});
+            void import("@/components/NoticeAISearch").catch(() => {});
+            void import("@/components/ResourceAISearch").catch(() => {});
+            void import("@/components/LeadershipTree").catch(() => {});
           }, 160);
           staggerTimers.push(chunkTimer);
         }
@@ -133,7 +136,7 @@ export default function RoutePreloader() {
     };
   }, [router]);
 
-  // Idle-warm top 5 Debate Calendar poster images so the tape-roll opens instantly
+  // Idle-warm top 8 Debate Calendar poster images & top 6 Leadership photos
   useEffect(() => {
     if (typeof window === "undefined" || warmedPostersRef.current) return;
     if (window.location.pathname.startsWith("/admin")) return;
@@ -141,8 +144,9 @@ export default function RoutePreloader() {
     if (nav?.connection?.saveData || nav?.connection?.effectiveType === "2g" || nav?.connection?.effectiveType === "slow-2g") {
       return;
     }
-    const items = [...(tournaments || []), ...(circuitTournaments || [])].slice(0, 5);
-    if (items.length === 0) return;
+    const items = [...(tournaments || []), ...(circuitTournaments || [])].slice(0, 8);
+    const leaders = (leadership || []).slice(0, 6);
+    if (items.length === 0 && leaders.length === 0) return;
     warmedPostersRef.current = true;
     const t = setTimeout(() => {
       items.forEach((item) => {
@@ -151,9 +155,15 @@ export default function RoutePreloader() {
           img.src = item.imageUrl;
         }
       });
+      leaders.forEach((m) => {
+        if (m.imageUrl) {
+          const img = new window.Image();
+          img.src = m.imageUrl;
+        }
+      });
     }, 350);
     return () => clearTimeout(t);
-  }, [tournaments, circuitTournaments]);
+  }, [tournaments, circuitTournaments, leadership]);
 
   return null;
 }
