@@ -35,11 +35,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     cms.resources.map((r) => r.updatedAt),
     now
   );
+  const latestOverall = new Date(
+    Math.max(
+      eventsLastMod.getTime(),
+      circuitLastMod.getTime(),
+      noticesLastMod.getTime(),
+      resourcesLastMod.getTime()
+    )
+  );
 
   const entries: MetadataRoute.Sitemap = [
     {
       url: absoluteUrl("/"),
-      lastModified: now,
+      lastModified: latestOverall,
       changeFrequency: "daily",
       priority: 1.0,
     },

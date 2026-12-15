@@ -10,10 +10,11 @@ export async function GET() {
   const sections: string[] = [
     `# ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName}) — Full Public Catalog`,
     "",
-    `> ${VERIFIED_ORG.sloganBn} (${VERIFIED_ORG.sloganEn})`,
+    `> ${cms.brand?.sloganBn || VERIFIED_ORG.sloganBn} (${cms.brand?.sloganEn || VERIFIED_ORG.sloganEn})`,
+    `Last-Updated: ${new Date().toISOString()}`,
     "",
     `Canonical URL: ${siteUrl}`,
-    `Contact Email: ${VERIFIED_ORG.email}`,
+    `Contact Email: ${cms.contact?.email || VERIFIED_ORG.email}`,
     `Official Facebook: ${VERIFIED_ORG.facebook}`,
     `Executive Leadership: Chairman ${VERIFIED_ORG.chairman}, Deputy Chairman ${VERIFIED_ORG.deputyChairman}`,
     "",
@@ -60,7 +61,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      "Cache-Control": "public, max-age=60, s-maxage=180, stale-while-revalidate=300",
     },
   });
 }

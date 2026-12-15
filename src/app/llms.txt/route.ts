@@ -10,14 +10,15 @@ export async function GET() {
   const lines: string[] = [
     `# ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName})`,
     "",
-    `> ${VERIFIED_ORG.sloganBn} (${VERIFIED_ORG.sloganEn}) — Official bilingual digital platform of the Bangladesh Debaters Society.`,
+    `> ${cms.brand?.sloganBn || VERIFIED_ORG.sloganBn} (${cms.brand?.sloganEn || VERIFIED_ORG.sloganEn}) — Official bilingual digital platform of the Bangladesh Debaters Society.`,
+    `Last-Updated: ${new Date().toISOString()}`,
     "",
     "## Organization",
     `- Name: ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName})`,
-    `- Slogan: ${VERIFIED_ORG.sloganBn} / ${VERIFIED_ORG.sloganEn}`,
+    `- Slogan: ${cms.brand?.sloganBn || VERIFIED_ORG.sloganBn} / ${cms.brand?.sloganEn || VERIFIED_ORG.sloganEn}`,
     `- Chairman: ${VERIFIED_ORG.chairman}`,
     `- Deputy Chairman: ${VERIFIED_ORG.deputyChairman}`,
-    `- Email: ${VERIFIED_ORG.email}`,
+    `- Email: ${cms.contact?.email || VERIFIED_ORG.email}`,
     `- Official Facebook: ${VERIFIED_ORG.facebook}`,
     `- Website: ${siteUrl}`,
     "",
@@ -41,7 +42,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      "Cache-Control": "public, max-age=60, s-maxage=180, stale-while-revalidate=300",
     },
   });
 }
