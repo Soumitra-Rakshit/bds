@@ -646,7 +646,7 @@ function Header() {
               <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight truncate">
                 <span>{brand.name}</span>
               </div>
-              <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-rose-600 dark:text-rose-400 font-semibold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap">
+              <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-[#293581] dark:text-[#96CCDE] font-bold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap drop-shadow-[0_0_8px_rgba(67,116,218,0.28)] dark:drop-shadow-[0_0_10px_rgba(150,204,222,0.45)]">
                 {brand.sloganBn}
               </div>
             </div>

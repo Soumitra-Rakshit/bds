@@ -36,6 +36,7 @@ import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/
 import BlurUpImage from "@/components/BlurUpImage";
 import {
   ArrowRight,
+  Bell,
   Users,
   Calendar,
   MapPin,
@@ -509,10 +510,11 @@ export default function HomePage() {
               </div>
               <Link
                 href="/notices"
-                className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
+                aria-label="View all notices"
+                className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
               >
-                <span><span className="hidden xs:inline">View All </span>Notices</span>
-                <span className="px-2 py-0.5 rounded-full bg-[#4374DA]/15 dark:bg-white/10 text-[#293581] dark:text-[#96CCDE] text-xs font-extrabold">
+                <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#4374DA] dark:text-[#96CCDE]" />
+                <span className="px-2 py-0.5 rounded-full bg-[#4374DA]/15 dark:bg-white/10 text-[#293581] dark:text-[#96CCDE] text-xs font-extrabold tabular-nums">
                   {notices.length}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -546,10 +548,7 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  <div className="pt-3.5 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Official BDS Directive
-                    </span>
+                  <div className="pt-3.5 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-3">
                     <Link
                       href="/notices"
                       className="min-h-[38px] px-4 rounded-xl btn-bds-primary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition shadow-xs whitespace-nowrap"
@@ -626,11 +625,11 @@ export default function HomePage() {
             </div>
             <Link
               href="/tournaments"
-              className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
+              aria-label="View full debate calendar"
+              className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
             >
               <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#4374DA] dark:text-[#96CCDE]" />
-              <span><span className="hidden xs:inline">View Full </span>Calendar</span>
-              <span className="px-2 py-0.5 rounded-full bg-[#4374DA]/15 dark:bg-white/10 text-[#293581] dark:text-[#96CCDE] text-xs font-extrabold">
+              <span className="px-2 py-0.5 rounded-full bg-[#4374DA]/15 dark:bg-white/10 text-[#293581] dark:text-[#96CCDE] text-xs font-extrabold tabular-nums">
                 {totalTournamentsCount}
               </span>
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
