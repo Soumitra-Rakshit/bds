@@ -476,7 +476,7 @@ export default function MobileBottomDock({
       {/* High-Performance Bottom Frosted Scrim Beneath Mobile Navbar */}
       <div
         aria-hidden="true"
-        className="bds-mobile-bottom-scrim pointer-events-none fixed bottom-0 left-0 right-0 h-[88px] z-40 overflow-hidden lg:hidden transition-opacity duration-300 ease-out"
+        className="bds-mobile-bottom-scrim pointer-events-none fixed bottom-0 left-0 right-0 h-[100px] z-40 overflow-hidden lg:hidden transition-opacity duration-300 ease-out"
         style={{ opacity: nearFooter ? 0 : 1 }}
       >
         <div className="absolute inset-0 mobile-bottom-frosted-scrim backdrop-blur-md" />
