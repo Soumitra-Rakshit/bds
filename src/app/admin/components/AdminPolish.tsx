@@ -26,7 +26,24 @@ export function AdminThemeToggle({
     sync();
     const obs = new MutationObserver(sync);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
+
+    const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onSystemThemeChange = (e: MediaQueryListEvent) => {
+      try {
+        const saved = localStorage.getItem("bds-theme");
+        if (saved !== "dark" && saved !== "light") {
+          document.documentElement.classList.remove(e.matches ? "light" : "dark");
+          document.documentElement.classList.add(e.matches ? "dark" : "light");
+          setIsDark(e.matches);
+        }
+      } catch {}
+    };
+    mql?.addEventListener?.("change", onSystemThemeChange);
+
+    return () => {
+      obs.disconnect();
+      mql?.removeEventListener?.("change", onSystemThemeChange);
+    };
   }, []);
 
   const toggle = () => {
@@ -42,6 +59,9 @@ export function AdminThemeToggle({
         html.classList.remove("dark");
         html.classList.add("light");
       }
+      try {
+        localStorage.setItem("bds-theme", nextDark ? "dark" : "light");
+      } catch {}
       setIsDark(nextDark);
     };
 

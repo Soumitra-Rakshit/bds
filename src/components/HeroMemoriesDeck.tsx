@@ -135,6 +135,12 @@ function HeroMemoriesDeck({
   }, [activeIndex, memories, total]);
 
   useEffect(() => {
+    if (total > 0 && activeIndex >= total) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, total]);
+
+  useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);
@@ -308,7 +314,7 @@ function HeroMemoriesDeck({
   };
 
   const visibleCount = Math.min(4, total);
-  const activeItem = memories[activeIndex];
+  const activeItem = memories[activeIndex] || memories[0];
   const [activeR, activeG, activeB] = accents[activeItem.id] || hashAccent(activeItem.id);
 
   return (

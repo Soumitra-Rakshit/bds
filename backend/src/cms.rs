@@ -28,6 +28,7 @@ pub const PUBLIC_KEYS: &[&str] = &[
     "leadership",
     "leadershipTenures",
     "resources",
+    "heroMemories",
     "formFields",
     "tournamentForms",
 ];
@@ -576,6 +577,7 @@ fn summarize_cms_changes(
         ("leadership", "Leadership"),
         ("leadershipTenures", "Leadership"),
         ("resources", "Resources"),
+        ("heroMemories", "Hero Photos"),
         ("users", "Users"),
         ("formFields", "Form Builder"),
         ("tournamentForms", "Form Builder"),
@@ -677,6 +679,7 @@ fn compute_cms_field_diffs(
         ("leadership", "Leadership"),
         ("leadershipTenures", "Leadership Tenure"),
         ("resources", "Resources"),
+        ("heroMemories", "Hero Photos"),
         ("users", "Users"),
         ("formFields", "Form Fields"),
         ("tournamentForms", "Form Builder"),

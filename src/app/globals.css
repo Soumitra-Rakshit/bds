@@ -2572,6 +2572,52 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   );
 }
 
+/* Corner-to-corner diagonal specular shine sweep on BDSBrandLogo */
+.bds-logo-corner-shine {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    125deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.08) 44%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0.08) 56%,
+    transparent 64%
+  );
+  transform: translate3d(-135%, -135%, 0);
+  animation: bdsLogoCornerShine 4.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+  will-change: transform;
+}
+
+.dark .bds-logo-corner-shine {
+  background: linear-gradient(
+    125deg,
+    transparent 36%,
+    rgba(226, 242, 255, 0.06) 44%,
+    rgba(226, 242, 255, 0.58) 50%,
+    rgba(226, 242, 255, 0.06) 56%,
+    transparent 64%
+  );
+}
+
+@keyframes bdsLogoCornerShine {
+  0%, 58% {
+    transform: translate3d(-135%, -135%, 0);
+  }
+  100% {
+    transform: translate3d(135%, 135%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bds-logo-corner-shine {
+    display: none;
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    BEEVRAC-INSPIRED ELEVATED GLIDING CURTAIN & RECESSED FOOTER REVEAL
    ========================================================================== */

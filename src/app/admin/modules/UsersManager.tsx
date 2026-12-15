@@ -103,7 +103,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
 
   const filteredUsers = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return cms.users.filter((u) => {
+    const list = cms.users.filter((u) => {
       if (view === "super" && u.role !== "Super Admin") return false;
       if (view === "staff" && u.role === "Super Admin") return false;
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
@@ -122,7 +122,21 @@ export function UsersManager({ notify }: { notify: Notify }) {
         (u.designation || "").toLowerCase().includes(query)
       );
     });
-  }, [cms.users, view, roleFilter, statusFilter, q]);
+
+    const getRank = (u: AdminUser) => {
+      if (u.status === "Inactive") return 2;
+      if (u.id === cms.currentUser.id) return 0;
+      if (u.isOnline) return 1;
+      return 2 - 0.5; // Active offline users (rank 1.5) above suspended (rank 2)
+    };
+
+    return [...list].sort((a, b) => {
+      const ra = getRank(a);
+      const rb = getRank(b);
+      if (ra !== rb) return ra - rb;
+      return a.name.localeCompare(b.name);
+    });
+  }, [cms.users, cms.currentUser.id, view, roleFilter, statusFilter, q]);
 
   const filteredLogs = useMemo(() => {
     const query = secQ.trim().toLowerCase();

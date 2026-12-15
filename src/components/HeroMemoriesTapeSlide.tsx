@@ -89,6 +89,13 @@ function HeroMemoriesTapeSlide({
   const count = tapeItems.length;
 
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (count > 0 && activeIndex >= count) {
+      setActiveIndex(0);
+      activeIndexRef.current = 0;
+    }
+  }, [activeIndex, count]);
   const [baseOffsetIdx, setBaseOffsetIdx] = useState(0);
   const [dims, setDims] = useState({
     vw: 390,

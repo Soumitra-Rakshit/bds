@@ -222,6 +222,7 @@ export default function AdminPage() {
 
   // Mobile Navigation Drawer & Simple Live Search State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isAtTop, setIsAtTop] = useState(true);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
@@ -408,6 +409,25 @@ export default function AdminPage() {
       }
     }
   };
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !isAuthenticated) return;
+    const container = mainRef.current;
+    const checkTop = () => {
+      const y = Math.max(
+        container?.scrollTop || 0,
+        window.scrollY || document.documentElement.scrollTop || 0
+      );
+      setIsAtTop(y <= 8);
+    };
+    checkTop();
+    container?.addEventListener("scroll", checkTop, { passive: true });
+    window.addEventListener("scroll", checkTop, { passive: true });
+    return () => {
+      container?.removeEventListener("scroll", checkTop);
+      window.removeEventListener("scroll", checkTop);
+    };
+  }, [activeTab, isAuthenticated]);
 
   // Mobile & tablet foldable sidebar state, auto-close on desktop, and edge-swipe gestures
   React.useEffect(() => {
@@ -2040,7 +2060,7 @@ export default function AdminPage() {
         <div className="wpa-top-blend-veil" />
       </div>
 
-      {/* Minimal Floating Top Controls (No Header Bar — Sidebar Toggle on Mobile/Tablet, Logout on Right) */}
+      {/* Minimal Floating Top Controls (No Header Bar — Sidebar Toggle on Mobile/Tablet, Logout + Scroll-Top Theme Toggle on Right) */}
       <div className="wpa-top-actions">
         <button
           type="button"
@@ -2054,23 +2074,30 @@ export default function AdminPage() {
           aria-expanded={isMobileMenuOpen}
         >
           {isMobileMenuOpen ? (
-            <PanelLeftClose className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
+            <PanelLeftClose className="w-5 h-5 sm:w-[22px] sm:h-[22px] relative z-[2]" strokeWidth={1.6} />
           ) : (
-            <PanelLeftOpen className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
+            <PanelLeftOpen className="w-5 h-5 sm:w-[22px] sm:h-[22px] relative z-[2]" strokeWidth={1.6} />
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setIsLogoutDialogOpen(true)}
-          className={`wpa-float-logout wpa-icon-shader ${isMobileMenuOpen ? "is-hidden" : ""} ${
-            isLogoutDialogOpen ? "!border-rose-500/40" : ""
-          }`}
-          aria-label="Log Out"
-          title="Log Out"
-        >
-          <LogOut className="w-4 h-4 relative z-[2]" strokeWidth={1.6} />
-        </button>
+        <div className="wpa-top-right-stack">
+          <button
+            type="button"
+            onClick={() => setIsLogoutDialogOpen(true)}
+            className={`wpa-float-logout wpa-icon-shader ${isMobileMenuOpen ? "is-hidden" : ""} ${
+              isLogoutDialogOpen ? "!border-rose-500/40" : ""
+            }`}
+            aria-label="Log Out"
+            title="Log Out"
+          >
+            <LogOut className="w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-4 lg:h-4 relative z-[2]" strokeWidth={1.6} />
+          </button>
+
+          <AdminThemeToggle
+            compact
+            className={`wpa-float-theme ${isAtTop && !isMobileMenuOpen ? "is-visible" : "is-gone"}`}
+          />
+        </div>
       </div>
 
       <AdminToast items={notifications} onDismiss={dismissNotification} />
@@ -2136,6 +2163,10 @@ export default function AdminPage() {
           onTouchEnd={handleDrawerTouchEnd}
         >
           <div className="wpa-drawer-head">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BDSBrandLogo size={34} className="w-8 h-8" />
+              <span className="wpa-drawer-title truncate">BDS Executive CMS</span>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -2167,6 +2198,12 @@ export default function AdminPage() {
         {/* Desktop menu */}
         <aside className={`wpa-side ${isSidebarCollapsed ? "is-collapsed" : ""}`} aria-label="Primary">
           <div className="wpa-side-top">
+            {!isSidebarCollapsed && (
+              <div className="flex items-center gap-2.5 min-w-0">
+                <BDSBrandLogo size={32} className="w-8 h-8" />
+                <span className="wpa-side-top-label truncate">BDS CMS</span>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -3096,9 +3133,13 @@ export default function AdminPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                         <div>
                           <div className="font-bold text-sm text-white font-editorial-en">{inq.fullName}</div>
-                          <div className="text-slate-400 font-medium">
-                            {inq.specifyYourQuery || inq.inquiryType}
-                          </div>
+                          {inq.specifyYourQuery &&
+                            inq.specifyYourQuery.trim() &&
+                            inq.specifyYourQuery.trim().toLowerCase() !== (inq.inquiryType || "").trim().toLowerCase() && (
+                              <div className="text-slate-400 font-medium">
+                                {inq.specifyYourQuery}
+                              </div>
+                            )}
                           <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                             
                             <a href={`tel:${inq.phone}`} className="hover:underline">{inq.phone}</a>
@@ -3751,7 +3792,11 @@ export default function AdminPage() {
               <div className="space-y-1">
                 <span className="text-xs uppercase font-bold text-slate-500 block">Sender Name</span>
                 <strong className="text-white text-sm block">{viewingInquiry.fullName}</strong>
-                <span className="text-slate-400">{viewingInquiry.specifyYourQuery || viewingInquiry.inquiryType}</span>
+                {viewingInquiry.specifyYourQuery &&
+                  viewingInquiry.specifyYourQuery.trim() &&
+                  viewingInquiry.specifyYourQuery.trim().toLowerCase() !== (viewingInquiry.inquiryType || "").trim().toLowerCase() && (
+                    <span className="text-slate-400">{viewingInquiry.specifyYourQuery}</span>
+                  )}
               </div>
 
               <div className="space-y-1.5">

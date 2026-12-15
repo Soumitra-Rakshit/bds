@@ -77,16 +77,32 @@ function Header() {
   }, [isDraggingNav]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("bds-theme");
-      if (saved === "dark") {
-        document.documentElement.classList.remove("light");
-        document.documentElement.classList.add("dark");
-      } else if (saved === "light") {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.classList.add("light");
-      }
-    } catch {}
+    const applyResolvedTheme = () => {
+      try {
+        const saved = localStorage.getItem("bds-theme");
+        const isDarkTheme =
+          saved === "dark"
+            ? true
+            : saved === "light"
+            ? false
+            : window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+        document.documentElement.classList.remove(isDarkTheme ? "light" : "dark");
+        document.documentElement.classList.add(isDarkTheme ? "dark" : "light");
+      } catch {}
+    };
+    applyResolvedTheme();
+
+    const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onSystemThemeChange = () => {
+      try {
+        const saved = localStorage.getItem("bds-theme");
+        if (saved !== "dark" && saved !== "light") {
+          applyResolvedTheme();
+        }
+      } catch {}
+    };
+    mql?.addEventListener?.("change", onSystemThemeChange);
+
     const syncDark = () => {
       const dark = document.documentElement.classList.contains("dark");
       setIsDark(dark);
@@ -94,7 +110,10 @@ function Header() {
     syncDark();
     const obs = new MutationObserver(syncDark);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
+    return () => {
+      obs.disconnect();
+      mql?.removeEventListener?.("change", onSystemThemeChange);
+    };
   }, []);
 
   // Continuous spring-damped top-proximity header zoom (desktop) & scroll-dissolving oval pill (mobile/tablet)
