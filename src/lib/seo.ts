@@ -3,6 +3,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
   siteContent,
+  getEventSlug,
+  getTournamentCategories,
   type TournamentItem,
   type CircuitTournamentItem,
   type NoticeItem,
@@ -22,8 +24,30 @@ export const VERIFIED_ORG = {
 } as const;
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd";
-  return raw.trim().replace(/\/+$/, "");
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").trim();
+  const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProto.replace(/\/+$/, "");
+}
+
+export function getExecutivePair(leadership: LeadershipMember[]): {
+  chairman: string;
+  deputyChairman: string;
+} {
+  const chair = leadership.find((m) => /^chairman$/i.test((m.role || "").trim()));
+  const deputy = leadership.find((m) => /^deputy\s+chairman$/i.test((m.role || "").trim()));
+  return {
+    chairman: chair?.name?.trim() || VERIFIED_ORG.chairman,
+    deputyChairman: deputy?.name?.trim() || VERIFIED_ORG.deputyChairman,
+  };
+}
+
+function unwrapCmsEnvelope(raw: unknown): Partial<PublishedCmsSnapshot> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) {
+    return obj.data as Partial<PublishedCmsSnapshot>;
+  }
+  return obj as Partial<PublishedCmsSnapshot>;
 }
 
 export function absoluteUrl(routePath: string): string {
@@ -45,7 +69,7 @@ export interface PublishedCmsSnapshot {
 
 let cachedSnapshot: { data: PublishedCmsSnapshot; fetchedAt: number } | null = null;
 let inflightSnapshot: Promise<PublishedCmsSnapshot> | null = null;
-const SNAPSHOT_TTL_MS = 600_000;
+const SNAPSHOT_TTL_MS = 60_000;
 
 async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const fallback: PublishedCmsSnapshot = {
@@ -63,19 +87,17 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const backendUrl = (process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 450);
+    const timer = setTimeout(() => controller.abort(), 2500);
     const internalProxyKey = process.env.BDS_INTERNAL_PROXY_KEY?.trim();
     const res = await fetch(`${backendUrl}/api/cms`, {
       signal: controller.signal,
-      next: { revalidate: 600 },
+      next: { revalidate: 60 },
       headers: internalProxyKey ? { "x-bds-internal-proxy": internalProxyKey } : undefined,
     });
     clearTimeout(timer);
     if (res.ok) {
       const json = await res.json();
-      if (json && typeof json === "object") {
-        rawData = json as Partial<PublishedCmsSnapshot>;
-      }
+      rawData = unwrapCmsEnvelope(json);
     }
   } catch {
     // Fallback to local disk snapshot
@@ -86,9 +108,7 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
       const filePath = path.join(process.cwd(), "data", "cms-content.json");
       const text = await fs.readFile(filePath, "utf8");
       const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object") {
-        rawData = parsed as Partial<PublishedCmsSnapshot>;
-      }
+      rawData = unwrapCmsEnvelope(parsed);
     } catch {
       // Fallback to static siteContent defaults
     }
@@ -96,11 +116,29 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
 
   if (!rawData) return fallback;
 
-  const tournaments = Array.isArray(rawData.tournaments) ? rawData.tournaments : fallback.tournaments;
-  const circuitAll = Array.isArray(rawData.circuitTournaments)
+  const tournaments = (Array.isArray(rawData.tournaments) ? rawData.tournaments : fallback.tournaments).map(
+    (t: TournamentItem) => ({
+      ...t,
+      categories: getTournamentCategories(t),
+      format: t.format || "AP",
+    })
+  );
+  const circuitRaw = Array.isArray(rawData.circuitTournaments)
     ? rawData.circuitTournaments
     : siteContent.circuitTournaments;
-  const circuitTournaments = circuitAll.filter((c: CircuitTournamentItem) => c.status === "Verified");
+  const seenCircuitIds = new Set<string>();
+  const circuitTournaments = circuitRaw.filter((c: CircuitTournamentItem) => {
+    if (!c?.id || seenCircuitIds.has(c.id)) return false;
+    seenCircuitIds.add(c.id);
+    if (c.status === "Pending Review") return false;
+    const hasEventLink = Boolean(
+      c.facebookEventUrl &&
+        !c.isFacebookUrlTba &&
+        c.facebookEventUrl.trim() !== "" &&
+        c.facebookEventUrl.trim().toUpperCase() !== "TBA"
+    );
+    return hasEventLink;
+  });
   const notices = Array.isArray(rawData.notices) ? rawData.notices : fallback.notices;
   const resources = Array.isArray(rawData.resources) ? rawData.resources : fallback.resources;
   const leadership = Array.isArray(rawData.leadership) ? rawData.leadership : fallback.leadership;
@@ -146,28 +184,36 @@ export function buildPageMetadata(opts: {
   description: string;
   path: string;
   keywords?: string[];
+  noIndex?: boolean;
 }): Metadata {
   const canonicalPath = opts.path.startsWith("/") ? opts.path : `/${opts.path}`;
+  const canonicalUrl = absoluteUrl(canonicalPath);
   const fullTitle = `${opts.title} | ${VERIFIED_ORG.name}`;
   return {
     title: opts.title,
     description: opts.description,
     ...(opts.keywords ? { keywords: opts.keywords } : {}),
-    alternates: { canonical: canonicalPath },
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-      },
-    },
+    alternates: { canonical: canonicalUrl },
+    robots: opts.noIndex
+      ? {
+          index: false,
+          follow: false,
+          googleBot: { index: false, follow: false },
+        }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+          },
+        },
     openGraph: {
       title: fullTitle,
       description: opts.description,
-      url: canonicalPath,
+      url: canonicalUrl,
       siteName: VERIFIED_ORG.name,
       locale: "en_US",
       alternateLocale: ["bn_BD"],
@@ -195,8 +241,12 @@ export function serializeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-export function buildOrganizationJsonLd() {
+export function buildOrganizationJsonLd(cms?: PublishedCmsSnapshot) {
   const siteUrl = getSiteUrl();
+  const sloganBn = cms?.brand?.sloganBn || VERIFIED_ORG.sloganBn;
+  const sloganEn = cms?.brand?.sloganEn || VERIFIED_ORG.sloganEn;
+  const email = cms?.contact?.email || VERIFIED_ORG.email;
+  const exec = getExecutivePair(cms?.leadership || []);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -207,12 +257,12 @@ export function buildOrganizationJsonLd() {
         alternateName: VERIFIED_ORG.alternateName,
         url: siteUrl,
         logo: `${siteUrl}/bds-logo.png`,
-        slogan: `${VERIFIED_ORG.sloganBn} (${VERIFIED_ORG.sloganEn})`,
-        email: VERIFIED_ORG.email,
+        slogan: `${sloganBn} (${sloganEn})`,
+        email,
         sameAs: [VERIFIED_ORG.facebook],
         member: [
-          { "@type": "Person", name: VERIFIED_ORG.chairman, jobTitle: "Chairman" },
-          { "@type": "Person", name: VERIFIED_ORG.deputyChairman, jobTitle: "Deputy Chairman" },
+          { "@type": "Person", name: exec.chairman, jobTitle: "Chairman" },
+          { "@type": "Person", name: exec.deputyChairman, jobTitle: "Deputy Chairman" },
         ],
       },
       {
@@ -222,6 +272,41 @@ export function buildOrganizationJsonLd() {
         url: siteUrl,
         inLanguage: ["en", "bn"],
         publisher: { "@id": `${siteUrl}/#organization` },
+      },
+    ],
+  };
+}
+
+export function buildSingleEventJsonLd(tournament: TournamentItem) {
+  const siteUrl = getSiteUrl();
+  const slug = getEventSlug(tournament);
+  const eventUrl = absoluteUrl(`/events/${slug}`);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        name: tournament.title,
+        url: eventUrl,
+        isPartOf: { "@id": `${siteUrl}/#website` },
+      },
+      buildBreadcrumbJsonLd([
+        { name: "Home", path: "/" },
+        { name: "BDS Tournaments", path: "/events" },
+        { name: tournament.title, path: `/events/${slug}` },
+      ]),
+      {
+        "@type": "Event",
+        name: tournament.title,
+        url: eventUrl,
+        ...(tournament.startDate ? { startDate: tournament.startDate } : {}),
+        ...(tournament.endDate ? { endDate: tournament.endDate } : {}),
+        ...(tournament.description ? { description: tournament.description } : {}),
+        location: {
+          "@type": "Place",
+          name: tournament.isLocationTba ? "TBA" : tournament.venue || "Bangladesh",
+        },
+        organizer: { "@id": `${siteUrl}/#organization` },
       },
     ],
   };
@@ -376,8 +461,9 @@ export function buildLeadershipJsonLd(members: LeadershipMember[]) {
   };
 }
 
-export function buildContactJsonLd() {
+export function buildContactJsonLd(cms?: PublishedCmsSnapshot) {
   const siteUrl = getSiteUrl();
+  const email = cms?.contact?.email || VERIFIED_ORG.email;
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -398,7 +484,7 @@ export function buildContactJsonLd() {
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "Executive Panel",
-          email: VERIFIED_ORG.email,
+          email,
           availableLanguage: ["English", "Bengali"],
         },
       },

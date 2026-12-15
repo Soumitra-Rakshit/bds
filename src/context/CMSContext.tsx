@@ -651,30 +651,58 @@ const initialResources: ResourceItem[] = siteContent.resources || [
   },
 ];
 
+export interface InitialCmsData {
+  brand?: Partial<SiteBrand>;
+  contact?: Partial<SiteContact>;
+  tournaments?: TournamentItem[];
+  notices?: NoticeItem[];
+  resources?: ResourceItem[];
+  leadership?: LeadershipMember[];
+}
+
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
-export function CMSProvider({ children }: { children: React.ReactNode }) {
+export function CMSProvider({
+  children,
+  initialData,
+}: {
+  children: React.ReactNode;
+  initialData?: InitialCmsData;
+}) {
   const [brand, setBrand] = useState<SiteBrand>({
     ...siteContent.brand,
     crestMotto: "জ্ঞানই আলো • যুক্তিই শক্তি",
     logoType: "svg",
+    ...(initialData?.brand || {}),
   });
-  const [contact, setContact] = useState<SiteContact>(siteContent.contact);
+  const [contact, setContact] = useState<SiteContact>({
+    ...siteContent.contact,
+    ...(initialData?.contact || {}),
+  });
   const [socials, setSocials] = useState<SiteSocials>(siteContent.socials);
-  const [tournaments, setTournaments] = useState<TournamentItem[]>(siteContent.tournaments);
+  const [tournaments, setTournaments] = useState<TournamentItem[]>(
+    Array.isArray(initialData?.tournaments) ? initialData.tournaments : siteContent.tournaments
+  );
   const [circuitTournaments, setCircuitTournaments] = useState<CircuitTournamentItem[]>(siteContent.circuitTournaments);
-  const [notices, setNotices] = useState<NoticeItem[]>(siteContent.notices);
-  const [leadership, setLeadership] = useState<LeadershipMember[]>(siteContent.leadership);
-  const [leadershipTenures, setLeadershipTenures] = useState<string[]>(() =>
-    Array.from(
+  const [notices, setNotices] = useState<NoticeItem[]>(
+    Array.isArray(initialData?.notices) ? initialData.notices : siteContent.notices
+  );
+  const [leadership, setLeadership] = useState<LeadershipMember[]>(
+    Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership
+  );
+  const [leadershipTenures, setLeadershipTenures] = useState<string[]>(() => {
+    const src = Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership;
+    return Array.from(
       new Set(
-        siteContent.leadership
+        src
           .map((l) => l.tenure?.trim())
           .filter((t): t is string => Boolean(t))
       )
-    )
+    );
+  });
+  const [resources, setResources] = useState<ResourceItem[]>(
+    Array.isArray(initialData?.resources) ? initialData.resources : initialResources
   );
-  const [resources, setResources] = useState<ResourceItem[]>(initialResources);
   const [heroMemories, setHeroMemories] = useState<HeroMemoryItem[]>(HERO_MEMORIES);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);

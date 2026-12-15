@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
-import { VERIFIED_ORG, absoluteUrl, getPublishedCmsSnapshot, getSiteUrl } from "@/lib/seo";
+import { getEventSlug } from "@/content/siteContent";
+import {
+  VERIFIED_ORG,
+  absoluteUrl,
+  getExecutivePair,
+  getPublishedCmsSnapshot,
+  getSiteUrl,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const siteUrl = getSiteUrl();
   const cms = await getPublishedCmsSnapshot();
+  const exec = getExecutivePair(cms.leadership);
 
   const lines: string[] = [
     `# ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName})`,
@@ -16,8 +24,8 @@ export async function GET() {
     "## Organization",
     `- Name: ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName})`,
     `- Slogan: ${cms.brand?.sloganBn || VERIFIED_ORG.sloganBn} / ${cms.brand?.sloganEn || VERIFIED_ORG.sloganEn}`,
-    `- Chairman: ${VERIFIED_ORG.chairman}`,
-    `- Deputy Chairman: ${VERIFIED_ORG.deputyChairman}`,
+    `- Chairman: ${exec.chairman}`,
+    `- Deputy Chairman: ${exec.deputyChairman}`,
     `- Email: ${cms.contact?.email || VERIFIED_ORG.email}`,
     `- Official Facebook: ${VERIFIED_ORG.facebook}`,
     `- Website: ${siteUrl}`,
@@ -30,6 +38,11 @@ export async function GET() {
     `- [Resources & Motions](${absoluteUrl("/resources")}) — Debate guidelines, rulebooks, and motion archives (${cms.resources.length} published).`,
     `- [Leadership & Tenures](${absoluteUrl("/leadership")}) — Executive panel and historical tenures (${cms.leadership.length} records).`,
     `- [Contact](${absoluteUrl("/contact")}) — Institutional inquiries and affiliations.`,
+    "",
+    "## Active BDS Tournaments",
+    ...cms.tournaments.map(
+      (t) => `- [${t.title}](${absoluteUrl(`/events/${getEventSlug(t)}`)}) (${t.status})`
+    ),
     "",
     "## Machine-Readable Discovery",
     `- [Full AI Context](${absoluteUrl("/llms-full.txt")})`,

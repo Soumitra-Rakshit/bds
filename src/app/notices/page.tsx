@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
@@ -29,6 +29,16 @@ export default function NoticesPage() {
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [mobileViewMode, setMobileViewMode] = useState<"deck" | "grid">("deck");
+  const [isDesktop, setIsDesktop] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   // Semantic AI Brain Search Scoring & Sorting
   const searchResults = searchNoticesWithAI(notices, searchQuery);
@@ -175,7 +185,8 @@ export default function NoticesPage() {
         ) : (
           <>
             {/* Mobile & Tablet: Swipeable Cards Deck or Editorial Grid */}
-            <div className="lg:hidden">
+            {!isDesktop && (
+              <div className="lg:hidden">
               {mobileViewMode === "deck" ? (
                 <NoticeNotificationStack notices={filteredNotices} showControls={true} fullContent={true} />
               ) : (
@@ -241,10 +252,12 @@ export default function NoticesPage() {
                   })}
                 </div>
               )}
-            </div>
+              </div>
+            )}
 
             {/* Desktop: List Ledger or Editorial Grid */}
-            <div className="hidden lg:block">
+            {isDesktop && (
+              <div className="hidden lg:block">
               {viewMode === "list" ? (
           /* High-Density Executive Ledger Rows */
           <div className="space-y-3.5">
@@ -393,7 +406,8 @@ export default function NoticesPage() {
             })}
           </div>
         )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>

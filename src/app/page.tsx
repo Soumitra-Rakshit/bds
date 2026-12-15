@@ -558,11 +558,14 @@ export default function HomePage() {
               )}
 
               {/* Remaining 4 Notices: Lock-Screen Stack on Mobile/Tab, 4-Row List on PC */}
-              <div className="lg:hidden">
-                <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} fullContent={true} showViewLink={true} />
-              </div>
+              {(!viewportReady || !isDesktop) && (
+                <div className="lg:hidden">
+                  <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} fullContent={true} showViewLink={true} />
+                </div>
+              )}
 
-              <div className="hidden lg:flex lg:col-span-7 flex-col justify-between gap-2.5 sm:gap-3">
+              {isDesktop && (
+                <div className="hidden lg:flex lg:col-span-7 flex-col justify-between gap-2.5 sm:gap-3">
                 {displayedNotices.slice(1, 5).map((notice) => (
                   <Link
                     key={notice.id}
@@ -593,7 +596,8 @@ export default function HomePage() {
                     </div>
                   </Link>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
           </div>
           </section>

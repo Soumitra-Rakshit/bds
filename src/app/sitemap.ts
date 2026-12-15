@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getEventSlug } from "@/content/siteContent";
 import { absoluteUrl, getPublishedCmsSnapshot } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.6,
     },
+    ...cms.tournaments.map((t) => ({
+      url: absoluteUrl(`/events/${getEventSlug(t)}`),
+      lastModified: latestDateFrom([t.startDate, t.endDate], now),
+      changeFrequency: "weekly" as const,
+      priority: 0.85,
+    })),
   ];
 
   return entries;

@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/seo";
 
-const DISALLOWED_PATHS = ["/admin", "/api/"];
+const DISALLOWED_PATHS = ["/admin", "/api/", "/form/"];
+
+export const dynamic = "force-dynamic";
 
 export default function robots(): MetadataRoute.Robots {
   const siteUrl = getSiteUrl();

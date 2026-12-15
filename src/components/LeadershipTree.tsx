@@ -247,6 +247,23 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedMember, setSelectedMember] = useState<LeadershipMember | null>(null);
+  const [activeBreakpoint, setActiveBreakpoint] = useState<BreakpointMode>("pc");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mqLg = window.matchMedia("(min-width: 1024px)");
+    const mqSm = window.matchMedia("(min-width: 640px)");
+    const sync = () => {
+      setActiveBreakpoint(mqLg.matches ? "pc" : mqSm.matches ? "tablet" : "mobile");
+    };
+    sync();
+    mqLg.addEventListener("change", sync);
+    mqSm.addEventListener("change", sync);
+    return () => {
+      mqLg.removeEventListener("change", sync);
+      mqSm.removeEventListener("change", sync);
+    };
+  }, []);
 
   useEffect(() => {
     hoveredIdRef.current = hoveredId;
@@ -810,7 +827,7 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("load", onResize);
     };
-  }, [tiers, measureGeometry, applyVisuals]);
+  }, [tiers, activeBreakpoint, measureGeometry, applyVisuals]);
 
   // Re-apply visuals immediately on hover changes without resetting scroll progress
   useLayoutEffect(() => {
@@ -852,7 +869,8 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
   return (
     <>
       {/* 1. Mobile Left-Spine Org-Tree (< sm) */}
-      <div ref={mobileRootRef} className="sm:hidden relative px-2 pt-4 pb-12 select-none">
+      {activeBreakpoint === "mobile" && (
+        <div ref={mobileRootRef} className="sm:hidden relative px-2 pt-4 pb-12 select-none">
         {tiers.map((tier, tIdx) => {
           const isLastTier = tIdx === tiers.length - 1;
 
@@ -971,14 +989,16 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {/* 2. Tablet Sticky Scroll-Scrubbed Bilateral Tree (sm to < lg) */}
-      <div
-        ref={tabletRunwayRef}
-        className="hidden sm:block lg:hidden relative select-none"
-        onMouseLeave={() => setHoveredId(null)}
-      >
+      {activeBreakpoint === "tablet" && (
+        <div
+          ref={tabletRunwayRef}
+          className="hidden sm:block lg:hidden relative select-none"
+          onMouseLeave={() => setHoveredId(null)}
+        >
         <div ref={tabletStageRef} className="sticky top-[96px] overflow-visible">
           <div
             ref={tabletInnerRef}
@@ -1203,14 +1223,16 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
             })}
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* 3. PC Sticky Scroll-Scrubbed Canopy Tree (>= lg) */}
-      <div
-        ref={pcRunwayRef}
-        className="hidden lg:block relative select-none"
-        onMouseLeave={() => setHoveredId(null)}
-      >
+      {activeBreakpoint === "pc" && (
+        <div
+          ref={pcRunwayRef}
+          className="hidden lg:block relative select-none"
+          onMouseLeave={() => setHoveredId(null)}
+        >
         <div ref={pcStageRef} className="sticky top-[104px] overflow-visible">
           <div
             ref={pcInnerRef}
@@ -1366,7 +1388,8 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Leader Profile Spotlight Modal */}
       {selectedMember &&

@@ -91,6 +91,16 @@ export default function CorePillarsTree() {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [hasEntered, setHasEntered] = useState<boolean>(false);
   const [revealedCount, setRevealedCount] = useState<number>(1);
+  const [isDesktop, setIsDesktop] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const revealedRef = useRef<number>(1);
   const hasEnteredRef = useRef<boolean>(false);
   const pcDeckRef = useRef<HTMLDivElement>(null);
@@ -498,7 +508,7 @@ export default function CorePillarsTree() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+  }, [isDesktop]);
 
   const dragProgress = Math.min(1, Math.abs(drag.x) / 140);
 
@@ -509,7 +519,8 @@ export default function CorePillarsTree() {
     >
 
       {/* Mobile & Tablet (< lg): Full-Width 3D Curvy Gradient Swipe Stack */}
-      <div className="lg:hidden w-full space-y-6 select-none">
+      {!isDesktop && (
+        <div className="lg:hidden w-full space-y-6 select-none">
         <div
           className="relative h-[305px] sm:h-[268px] mb-9 sm:mb-8"
           style={{ perspective: "1100px" }}
@@ -620,13 +631,15 @@ export default function CorePillarsTree() {
               );
             })}
         </div>
-      </div>
+        </div>
+      )}
 
       {/* PC (>= lg): Reversible Left-Stack Scroll-Gated Core Pillars Deck */}
-      <div
-        ref={pcDeckRef}
-        className="hidden lg:block pt-5 pb-20 select-none"
-      >
+      {isDesktop && (
+        <div
+          ref={pcDeckRef}
+          className="hidden lg:block pt-5 pb-20 select-none"
+        >
         <div className="relative z-10 grid grid-cols-4 gap-5 items-stretch">
           {CORE_PILLARS.map((pillar, idx) => {
             const isHovered = hoveredIdx === idx;
@@ -732,7 +745,8 @@ export default function CorePillarsTree() {
             );
           })}
         </div>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

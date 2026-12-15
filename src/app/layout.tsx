@@ -5,7 +5,14 @@ import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
 import { PortalProvider } from "@/context/PortalContext";
 import { CMSProvider } from "@/context/CMSContext";
-import { buildOrganizationJsonLd, getSiteUrl, serializeJsonLd } from "@/lib/seo";
+import {
+  VERIFIED_ORG,
+  absoluteUrl,
+  buildOrganizationJsonLd,
+  getPublishedCmsSnapshot,
+  getSiteUrl,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 // Self-hosted offline-first fonts (Zero external Google Fonts requests)
 const inter = localFont({
@@ -95,112 +102,119 @@ export const viewport: Viewport = {
   ],
 };
 
-const siteUrl = getSiteUrl();
+export const revalidate = 300;
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
-    template: "%s | Bangladesh Debaters Society",
-  },
-  description:
-    "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.",
-  alternates: {
-    canonical: "/",
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata(): Promise<Metadata> {
+  const siteUrl = getSiteUrl();
+  const canonicalUrl = absoluteUrl("/");
+  const cms = await getPublishedCmsSnapshot();
+  const sloganBn = cms.brand?.sloganBn || VERIFIED_ORG.sloganBn;
+  const titleDefault = `${VERIFIED_ORG.name} | ${sloganBn}`;
+  const description =
+    "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.";
+
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: titleDefault,
+      template: `%s | ${VERIFIED_ORG.name}`,
+    },
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    robots: {
       index: true,
       follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
     },
-  },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "BDS",
-  },
-  other: {
-    "mobile-web-app-capable": "yes",
-  },
-  formatDetection: {
-    telephone: false,
-  },
-  icons: {
-    icon: [
-      {
-        url: "/favicon-light-32x32.png?v=4",
-        sizes: "32x32",
-        type: "image/png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/favicon-light.png?v=4",
-        sizes: "192x192",
-        type: "image/png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/favicon-dark-32x32.png?v=4",
-        sizes: "32x32",
-        type: "image/png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/favicon-dark.png?v=4",
-        sizes: "192x192",
-        type: "image/png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/favicon.ico?v=4",
-        sizes: "any",
-      },
-    ],
-    shortcut: "/favicon-light-32x32.png?v=4",
-    apple: [
-      { url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
-    ],
-  },
-  openGraph: {
-    title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
-    description:
-      "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.",
-    url: siteUrl,
-    siteName: "Bangladesh Debaters Society",
-    locale: "en_US",
-    alternateLocale: ["bn_BD"],
-    type: "website",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        type: "image/jpeg",
-        alt: "Bangladesh Debaters Society — Debate Open For All",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Bangladesh Debaters Society | বিতর্ক হোক সবার জন্য উন্মুক্ত",
-    description:
-      "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources.",
-    images: ["/og-image.jpg"],
-  },
-};
+    manifest: "/manifest.json",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: "BDS",
+    },
+    other: {
+      "mobile-web-app-capable": "yes",
+    },
+    formatDetection: {
+      telephone: false,
+    },
+    icons: {
+      icon: [
+        {
+          url: "/favicon-light-32x32.png?v=4",
+          sizes: "32x32",
+          type: "image/png",
+          media: "(prefers-color-scheme: light)",
+        },
+        {
+          url: "/favicon-light.png?v=4",
+          sizes: "192x192",
+          type: "image/png",
+          media: "(prefers-color-scheme: light)",
+        },
+        {
+          url: "/favicon-dark-32x32.png?v=4",
+          sizes: "32x32",
+          type: "image/png",
+          media: "(prefers-color-scheme: dark)",
+        },
+        {
+          url: "/favicon-dark.png?v=4",
+          sizes: "192x192",
+          type: "image/png",
+          media: "(prefers-color-scheme: dark)",
+        },
+        {
+          url: "/favicon.ico?v=4",
+          sizes: "any",
+        },
+      ],
+      shortcut: "/favicon-light-32x32.png?v=4",
+      apple: [
+        { url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
+      ],
+    },
+    openGraph: {
+      title: titleDefault,
+      description,
+      url: canonicalUrl,
+      siteName: VERIFIED_ORG.name,
+      locale: "en_US",
+      alternateLocale: ["bn_BD"],
+      type: "website",
+      images: [
+        {
+          url: "/og-image.jpg",
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: `${VERIFIED_ORG.name} — ${VERIFIED_ORG.sloganEn}`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: titleDefault,
+      description:
+        "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources.",
+      images: ["/og-image.jpg"],
+    },
+  };
+}
 
-export const revalidate = 3600;
-
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cms = await getPublishedCmsSnapshot();
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
@@ -217,7 +231,16 @@ export default function RootLayout({
       </head>
       <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
         <SecurityGuard />
-        <CMSProvider>
+        <CMSProvider
+          initialData={{
+            brand: cms.brand,
+            contact: cms.contact,
+            tournaments: cms.tournaments,
+            notices: cms.notices,
+            resources: cms.resources,
+            leadership: cms.leadership,
+          }}
+        >
           <PortalProvider>
             <ClientLayout>{children}</ClientLayout>
           </PortalProvider>
@@ -225,7 +248,7 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: serializeJsonLd(buildOrganizationJsonLd()),
+            __html: serializeJsonLd(buildOrganizationJsonLd(cms)),
           }}
         />
       </body>

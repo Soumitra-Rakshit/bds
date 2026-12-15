@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
-import { VERIFIED_ORG, absoluteUrl, getPublishedCmsSnapshot, getSiteUrl } from "@/lib/seo";
+import { getEventSlug, getTournamentCategories } from "@/content/siteContent";
+import {
+  VERIFIED_ORG,
+  absoluteUrl,
+  getExecutivePair,
+  getPublishedCmsSnapshot,
+  getSiteUrl,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const siteUrl = getSiteUrl();
   const cms = await getPublishedCmsSnapshot();
+  const exec = getExecutivePair(cms.leadership);
 
   const sections: string[] = [
     `# ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName}) — Full Public Catalog`,
@@ -16,14 +24,14 @@ export async function GET() {
     `Canonical URL: ${siteUrl}`,
     `Contact Email: ${cms.contact?.email || VERIFIED_ORG.email}`,
     `Official Facebook: ${VERIFIED_ORG.facebook}`,
-    `Executive Leadership: Chairman ${VERIFIED_ORG.chairman}, Deputy Chairman ${VERIFIED_ORG.deputyChairman}`,
+    `Executive Leadership: Chairman ${exec.chairman}, Deputy Chairman ${exec.deputyChairman}`,
     "",
     `## BDS Tournaments (${cms.tournaments.length})`,
     `URL: ${absoluteUrl("/events")}`,
     "",
     ...cms.tournaments.map(
       (t) =>
-        `- **${t.title}** (${t.status}) — ${t.format || "Asian Parliamentary 3v3"}; Categories: ${(t.categories || []).join(", ")}; Dates: ${t.startDate}${t.endDate ? ` to ${t.endDate}` : ""}; Venue: ${t.isLocationTba ? "TBA" : t.venue || "Bangladesh"}`
+        `- **${t.title}** (${t.status}) — URL: ${absoluteUrl(`/events/${getEventSlug(t)}`)}; Format: ${t.format || "AP"}; Categories: ${getTournamentCategories(t).join(", ")}; Dates: ${t.startDate}${t.endDate ? ` to ${t.endDate}` : ""}; Venue: ${t.isLocationTba ? "TBA" : t.venue || "Bangladesh"}`
     ),
     "",
     `## Verified External Circuit Tournaments (${cms.circuitTournaments.length})`,
@@ -52,7 +60,7 @@ export async function GET() {
     `URL: ${absoluteUrl("/leadership")}`,
     "",
     ...cms.leadership.map(
-      (m) => `- **${m.name}** — ${m.role} (${m.tenure})`
+      (m) => `- **${m.name}** — ${m.role}${m.institution ? ` · ${m.institution}` : ""} (${m.tenure})`
     ),
     "",
   ];

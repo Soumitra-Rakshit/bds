@@ -309,6 +309,9 @@ export function proxy(request: NextRequest) {
 
     const res = NextResponse.next({ request: { headers: requestHeaders } });
     res.headers.set("Content-Security-Policy", cspHeader);
+    if (process.env.VERCEL_ENV === "preview") {
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
     if (!isDev) {
       res.headers.set(
         "Cache-Control",

@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
+import { VERIFIED_ORG, getPublishedCmsSnapshot, getSiteUrl } from "@/lib/seo";
 
-const CREDITS_BODY = `/* ORGANIZATION */
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const siteUrl = getSiteUrl();
+  const cms = await getPublishedCmsSnapshot();
+  const contactEmail = cms.contact?.email || VERIFIED_ORG.email;
+  const body = `/* ORGANIZATION */
 
 Organization: Bangladesh Debaters Society (BDS)
 Slogan: বিতর্ক হোক সবার জন্য উন্মুক্ত (Debate Open For All)
-Contact: bddebaterssociety@gmail.com
+Website: ${siteUrl}
+Contact: ${contactEmail}
 
 
 /* DESIGN & DEVELOPMENT */
@@ -34,17 +42,16 @@ Standards: HTML5, CSS3, Schema.org JSON-LD, Open Graph, llms.txt
 
 /* SECURITY & PRIVACY */
 
-Security Contact: bddebaterssociety@gmail.com
+Security Contact: ${contactEmail}
 
 No private credentials, authentication secrets, confidential information, or internal infrastructure details are published in this file.
 `;
 
-export async function GET() {
-  return new NextResponse(CREDITS_BODY, {
+  return new NextResponse(body, {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "public, max-age=3600",
     },
   });
 }
