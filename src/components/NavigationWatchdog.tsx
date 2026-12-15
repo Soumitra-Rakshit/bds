@@ -21,7 +21,8 @@ const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr
  * we perform a clean hard navigation to the target URL (same result as the manual
  * refresh the user had to do, but automatic).
  */
-const LOADER_DELAY_MS = 850;
+const LOADER_DELAY_MS = 1400;
+const VISITED_LOADER_DELAY_MS = 2200;
 const GRACE_MS = 4500;
 
 function normalize(path: string): string {
@@ -38,6 +39,7 @@ export function announceNavigation(href: string) {
 export default function NavigationWatchdog() {
   const pathname = usePathname();
   const committedRef = useRef(normalize(pathname || "/"));
+  const visitedRoutesRef = useRef<Set<string>>(new Set([normalize(pathname || "/")]));
   const pendingRef = useRef<{
     target: string;
     href: string;
@@ -47,7 +49,9 @@ export default function NavigationWatchdog() {
   const [showStallLoader, setShowStallLoader] = useState(false);
 
   useEffect(() => {
-    committedRef.current = normalize(pathname || "/");
+    const current = normalize(pathname || "/");
+    committedRef.current = current;
+    visitedRoutesRef.current.add(current);
     const pending = pendingRef.current;
     if (pending && pending.target === committedRef.current) {
       clearTimeout(pending.loaderTimer);
@@ -77,19 +81,14 @@ export default function NavigationWatchdog() {
         clearTimeout(pendingRef.current.timer);
       }
       const href = url.pathname + url.search + url.hash;
+      const loaderDelay = visitedRoutesRef.current.has(target)
+        ? VISITED_LOADER_DELAY_MS
+        : LOADER_DELAY_MS;
       const loaderTimer = setTimeout(() => {
         if (pendingRef.current && committedRef.current !== target) {
-          let calendarHandled = false;
-          try {
-            calendarHandled =
-              target === "/tournaments" &&
-              sessionStorage.getItem("bds_calendar_preloader_shown") !== "1";
-          } catch {}
-          if (!calendarHandled) {
-            setShowStallLoader(true);
-          }
+          setShowStallLoader(true);
         }
-      }, LOADER_DELAY_MS);
+      }, loaderDelay);
       const timer = setTimeout(() => {
         const p = pendingRef.current;
         pendingRef.current = null;

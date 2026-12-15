@@ -7,123 +7,53 @@ import BDSLoader from "./BDSLoader";
 
 const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 
-const SESSION_KEY = "bds_initial_preloader_shown";
-const CALENDAR_SESSION_KEY = "bds_calendar_preloader_shown";
+const SITE_CACHED_KEY = "bds_site_cached_v1";
 
 export default function InitialPagePreloader() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
-  const preArmedCalendarRef = useRef(false);
-
-  // Pre-arm the single unified preloader the instant the user clicks / navigates to /tournaments
-  // so there is zero gap or double-loader between route transition and tape-roll readiness.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const armIfCalendar = (rawHref: string) => {
-      try {
-        const url = new URL(rawHref, window.location.href);
-        if (url.origin !== window.location.origin) return;
-        const clean = url.pathname.replace(/\/$/, "") || "/";
-        const curClean = window.location.pathname.replace(/\/$/, "") || "/";
-        if (clean !== "/tournaments" || curClean === "/tournaments") return;
-        if (sessionStorage.getItem(CALENDAR_SESSION_KEY) === "1") return;
-        (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath = "";
-        preArmedCalendarRef.current = true;
-        setFading(false);
-        setVisible(true);
-      } catch {}
-    };
-
-    const onClick = (e: MouseEvent) => {
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const el = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
-      const anchor = el?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
-      const href = anchor.getAttribute("href") || "";
-      if (href.startsWith("/")) armIfCalendar(href);
-    };
-
-    const onAnnounce = (e: Event) => {
-      const href = (e as CustomEvent<string>).detail;
-      if (typeof href === "string") armIfCalendar(href);
-    };
-
-    document.addEventListener("click", onClick, true);
-    window.addEventListener("bds:navigate", onAnnounce);
-    return () => {
-      document.removeEventListener("click", onClick, true);
-      window.removeEventListener("bds:navigate", onAnnounce);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (pathname?.startsWith("/admin")) return;
 
-    const isHome = pathname === "/";
-    const isCalendar = pathname === "/tournaments";
-    const key = isCalendar ? CALENDAR_SESSION_KEY : SESSION_KEY;
-
     try {
-      if (sessionStorage.getItem(key) === "1") {
-        document.documentElement.classList.remove("bds-boot-loading");
+      if (localStorage.getItem(SITE_CACHED_KEY) === "1") {
         return;
       }
     } catch {}
 
-    const hasSlider = isHome || isCalendar;
-    const isCompact = window.innerWidth < 1024;
-    const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
-    const isSlowNet =
-      conn?.effectiveType === "slow-2g" ||
-      conn?.effectiveType === "2g" ||
-      conn?.effectiveType === "3g";
-
-    const reducedMotion =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    const fadeMs = reducedMotion ? 140 : 700;
-
-    let active = true;
-    let showTimer: ReturnType<typeof setTimeout> | null = null;
-    let minTimer: ReturnType<typeof setTimeout> | null = null;
-    let maxTimer: ReturnType<typeof setTimeout> | null = null;
-    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
-    let docReady = document.readyState === "complete";
-    const cleanPath = (pathname || "/").replace(/\/$/, "") || "/";
-    let sliderReady =
-      !hasSlider ||
-      (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath === cleanPath;
-    let shown = false;
-
-    if (docReady && sliderReady && !preArmedCalendarRef.current) {
-      document.documentElement.classList.remove("bds-boot-loading");
+    if (document.readyState === "complete") {
       try {
-        sessionStorage.setItem(key, "1");
+        localStorage.setItem(SITE_CACHED_KEY, "1");
       } catch {}
       return;
     }
 
-    const finish = () => {
-      if (!active || !shown) return;
-      preArmedCalendarRef.current = false;
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (!active) return;
-          setFading(true);
-          try {
-            sessionStorage.setItem(key, "1");
-          } catch {}
-          fadeTimer = setTimeout(() => {
-            if (active) setVisible(false);
-          }, fadeMs);
-        });
-      });
-    };
+    const reducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    const fadeMs = reducedMotion ? 140 : 500;
 
-    const tryFinish = () => {
-      if (docReady && sliderReady) finish();
+    let active = true;
+    let showTimer: ReturnType<typeof setTimeout> | null = null;
+    let maxTimer: ReturnType<typeof setTimeout> | null = null;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    let shown = false;
+
+    const finish = () => {
+      if (!active) return;
+      try {
+        localStorage.setItem(SITE_CACHED_KEY, "1");
+      } catch {}
+      if (!shown) return;
+      requestAnimationFrame(() => {
+        if (!active) return;
+        setFading(true);
+        fadeTimer = setTimeout(() => {
+          if (active) setVisible(false);
+        }, fadeMs);
+      });
     };
 
     const startPreloader = (maxMs: number) => {
@@ -131,51 +61,24 @@ export default function InitialPagePreloader() {
       shown = true;
       setFading(false);
       setVisible(true);
-      requestAnimationFrame(() => {
-        document.documentElement.classList.remove("bds-boot-loading");
-      });
       maxTimer = setTimeout(finish, maxMs);
     };
 
-    const onLoad = () => {
-      docReady = true;
-      tryFinish();
-    };
-    const onSliderReady = () => {
-      sliderReady = true;
-      tryFinish();
-    };
-    window.addEventListener("load", onLoad, { once: true });
-    window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
+    window.addEventListener("load", finish, { once: true });
 
-    if (isCompact || isHome || isCalendar || preArmedCalendarRef.current) {
-      startPreloader(1400);
-    } else if (isSlowNet) {
-      startPreloader(1400);
-    } else if (!docReady) {
-      showTimer = setTimeout(() => {
-        if (document.readyState !== "complete") {
-          startPreloader(1400);
-        } else {
-          document.documentElement.classList.remove("bds-boot-loading");
-          try {
-            sessionStorage.setItem(key, "1");
-          } catch {}
-        }
-      }, 220);
-    } else {
-      document.documentElement.classList.remove("bds-boot-loading");
-      try {
-        sessionStorage.setItem(key, "1");
-      } catch {}
-    }
+    // Only show if initial uncached load actually takes longer than 350ms
+    showTimer = setTimeout(() => {
+      if (document.readyState !== "complete") {
+        startPreloader(1200);
+      } else {
+        finish();
+      }
+    }, 350);
 
     return () => {
       active = false;
-      window.removeEventListener("load", onLoad);
-      window.removeEventListener("bds:slider-ready", onSliderReady);
+      window.removeEventListener("load", finish);
       if (showTimer) clearTimeout(showTimer);
-      if (minTimer) clearTimeout(minTimer);
       if (maxTimer) clearTimeout(maxTimer);
       if (fadeTimer) clearTimeout(fadeTimer);
     };

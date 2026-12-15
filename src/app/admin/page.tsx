@@ -156,6 +156,7 @@ export default function AdminPage() {
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [showSessionLoader, setShowSessionLoader] = useState(false);
   const [authView, setAuthView] = useState<AuthView>("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -1833,9 +1834,28 @@ export default function AdminPage() {
     e.target.value = "";
   };
 
+  React.useEffect(() => {
+    if (!isCheckingSession) {
+      setShowSessionLoader(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowSessionLoader(true), 450);
+    return () => clearTimeout(timer);
+  }, [isCheckingSession]);
+
   // LOGIN SCREEN
   // WORDPRESS-STYLE EXECUTIVE CMS LOGIN & SECURITY AUTH WORKFLOW
   if (isCheckingSession) {
+    if (!showSessionLoader) {
+      return (
+        <div
+          id="bds-admin-portal"
+          className="wpa min-h-[100dvh] w-full bg-[#f6fafc] dark:bg-[#040711]"
+          aria-busy="true"
+          aria-label="Restoring session"
+        />
+      );
+    }
     return (
       <div
         id="bds-admin-portal"
