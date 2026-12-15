@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import BDSLoader from "./BDSLoader";
 
 /**
  * Navigation Watchdog — guarantees a user is NEVER stranded on a frozen page.
@@ -17,7 +18,8 @@ import { usePathname } from "next/navigation";
  * we perform a clean hard navigation to the target URL (same result as the manual
  * refresh the user had to do, but automatic).
  */
-const GRACE_MS = 1500;
+const LOADER_DELAY_MS = 450;
+const GRACE_MS = 1800;
 
 function normalize(path: string): string {
   const clean = path.split("#")[0].split("?")[0];
@@ -33,15 +35,23 @@ export function announceNavigation(href: string) {
 export default function NavigationWatchdog() {
   const pathname = usePathname();
   const committedRef = useRef(normalize(pathname || "/"));
-  const pendingRef = useRef<{ target: string; href: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pendingRef = useRef<{
+    target: string;
+    href: string;
+    loaderTimer: ReturnType<typeof setTimeout>;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const [showStallLoader, setShowStallLoader] = useState(false);
 
   useEffect(() => {
     committedRef.current = normalize(pathname || "/");
     const pending = pendingRef.current;
     if (pending && pending.target === committedRef.current) {
+      clearTimeout(pending.loaderTimer);
       clearTimeout(pending.timer);
       pendingRef.current = null;
     }
+    setShowStallLoader(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -59,17 +69,28 @@ export default function NavigationWatchdog() {
       if (target === committedRef.current) return;
       if (target.startsWith("/api") || target.startsWith("/admin")) return;
 
-      if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+      if (pendingRef.current) {
+        clearTimeout(pendingRef.current.loaderTimer);
+        clearTimeout(pendingRef.current.timer);
+      }
       const href = url.pathname + url.search + url.hash;
+      const loaderTimer = setTimeout(() => {
+        if (pendingRef.current && committedRef.current !== target) {
+          setShowStallLoader(true);
+        }
+      }, LOADER_DELAY_MS);
       const timer = setTimeout(() => {
         const p = pendingRef.current;
         pendingRef.current = null;
         if (!p) return;
-        if (committedRef.current === p.target) return;
+        if (committedRef.current === p.target) {
+          setShowStallLoader(false);
+          return;
+        }
         // React never committed the new route — finish the navigation for the user.
         window.location.assign(p.href);
       }, GRACE_MS);
-      pendingRef.current = { target, href, timer };
+      pendingRef.current = { target, href, loaderTimer, timer };
     };
 
     const onClick = (e: MouseEvent) => {
@@ -92,9 +113,11 @@ export default function NavigationWatchdog() {
     // If the user goes back/forward, a stale pending target must not hijack it.
     const onPop = () => {
       if (pendingRef.current) {
+        clearTimeout(pendingRef.current.loaderTimer);
         clearTimeout(pendingRef.current.timer);
         pendingRef.current = null;
       }
+      setShowStallLoader(false);
     };
 
     document.addEventListener("click", onClick, true);
@@ -104,9 +127,18 @@ export default function NavigationWatchdog() {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("bds:navigate", onAnnounce);
       window.removeEventListener("popstate", onPop);
-      if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+      if (pendingRef.current) {
+        clearTimeout(pendingRef.current.loaderTimer);
+        clearTimeout(pendingRef.current.timer);
+      }
     };
   }, []);
 
-  return null;
+  if (!showStallLoader) return null;
+
+  return (
+    <div className="fixed inset-0 z-[9999] bg-[#f6fafc]/80 dark:bg-[#080E1E]/85 backdrop-blur-md flex items-center justify-center">
+      <BDSLoader fullScreen label="Loading page..." />
+    </div>
+  );
 }

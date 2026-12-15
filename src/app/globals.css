@@ -2581,37 +2581,48 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   background: linear-gradient(
     125deg,
     transparent 36%,
-    rgba(255, 255, 255, 0.08) 44%,
-    rgba(255, 255, 255, 0.72) 50%,
-    rgba(255, 255, 255, 0.08) 56%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.14) 56%,
     transparent 64%
   );
   transform: translate3d(-135%, -135%, 0);
-  animation: bdsLogoCornerShine 14s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 
-.group:hover .bds-logo-corner-shine,
-.bds-logo-scroll-rim:hover .bds-logo-corner-shine {
-  animation-duration: 24s;
+.bds-logo-corner-shine.is-loader {
+  opacity: 1;
+  animation: bdsLogoLoaderShine 1.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
+.bds-logo-corner-shine.is-hover {
+  opacity: 0;
+  transition: transform 950ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 180ms ease;
+}
+
+.bds-logo-shine-host:hover .bds-logo-corner-shine.is-hover,
+.group:hover .bds-logo-corner-shine.is-hover,
+.bds-logo-scroll-rim:hover .bds-logo-corner-shine.is-hover {
+  opacity: 1;
+  transform: translate3d(135%, 135%, 0);
 }
 
 .dark .bds-logo-corner-shine {
   background: linear-gradient(
     125deg,
     transparent 36%,
-    rgba(226, 242, 255, 0.06) 44%,
-    rgba(226, 242, 255, 0.58) 50%,
-    rgba(226, 242, 255, 0.06) 56%,
+    rgba(226, 242, 255, 0.10) 44%,
+    rgba(226, 242, 255, 0.78) 50%,
+    rgba(226, 242, 255, 0.10) 56%,
     transparent 64%
   );
 }
 
-@keyframes bdsLogoCornerShine {
-  0%, 82% {
+@keyframes bdsLogoLoaderShine {
+  0% {
     transform: translate3d(-135%, -135%, 0);
   }
-  100% {
+  78%, 100% {
     transform: translate3d(135%, 135%, 0);
   }
 }

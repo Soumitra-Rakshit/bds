@@ -10,6 +10,7 @@ interface BDSBrandLogoProps {
   priority?: boolean;
   forceTheme?: "light" | "dark";
   shine?: boolean;
+  shineMode?: "hover" | "loader" | "none";
 }
 
 /**
@@ -24,7 +25,10 @@ export default function BDSBrandLogo({
   priority = false,
   forceTheme,
   shine = true,
+  shineMode,
 }: BDSBrandLogoProps) {
+  const effectiveShineMode: "hover" | "loader" | "none" =
+    shine === false ? "none" : shineMode || "hover";
   const lightSrc =
     variant === "curved"
       ? "/bds-logo-curved-white.png"
@@ -42,14 +46,21 @@ export default function BDSBrandLogo({
   const curvedRingClass =
     variant === "curved"
       ? "rounded-[22%] ring-1 ring-[#0B2545]/10 dark:ring-white/15"
-      : shine
+      : effectiveShineMode !== "none"
       ? "rounded-xl"
       : "";
-  const clipClass = shine ? "overflow-hidden" : "";
+  const clipClass = effectiveShineMode !== "none" ? "overflow-hidden" : "";
+  const hostClass = effectiveShineMode === "hover" ? "bds-logo-shine-host" : "";
+  const shineEl =
+    effectiveShineMode === "loader" ? (
+      <span aria-hidden="true" className="bds-logo-corner-shine is-loader" />
+    ) : effectiveShineMode === "hover" ? (
+      <span aria-hidden="true" className="bds-logo-corner-shine is-hover" />
+    ) : null;
 
   if (forceTheme === "light") {
     return (
-      <div className={`relative shrink-0 flex items-center justify-center select-none ${clipClass} ${curvedRingClass} ${className}`}>
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${hostClass} ${clipClass} ${curvedRingClass} ${className}`}>
         <Image
           src={lightSrc}
           alt="Bangladesh Debaters Society Logo"
@@ -59,14 +70,14 @@ export default function BDSBrandLogo({
           className="w-full h-full object-contain filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
           priority={priority}
         />
-        {shine && <span aria-hidden="true" className="bds-logo-corner-shine" />}
+        {shineEl}
       </div>
     );
   }
 
   if (forceTheme === "dark") {
     return (
-      <div className={`relative shrink-0 flex items-center justify-center select-none ${clipClass} ${curvedRingClass} ${className}`}>
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${hostClass} ${clipClass} ${curvedRingClass} ${className}`}>
         <Image
           src={darkSrc}
           alt="Bangladesh Debaters Society Logo"
@@ -76,13 +87,13 @@ export default function BDSBrandLogo({
           className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
           priority={priority}
         />
-        {shine && <span aria-hidden="true" className="bds-logo-corner-shine" />}
+        {shineEl}
       </div>
     );
   }
 
   return (
-    <div className={`relative shrink-0 flex items-center justify-center select-none ${clipClass} ${curvedRingClass} ${className}`}>
+    <div className={`relative shrink-0 flex items-center justify-center select-none ${hostClass} ${clipClass} ${curvedRingClass} ${className}`}>
       {/* Light Mode Logo (Dark Navy BDS text on Light/White backgrounds) */}
       <Image
         src={lightSrc}
@@ -103,7 +114,7 @@ export default function BDSBrandLogo({
         className="w-full h-full object-contain hidden dark:block filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
         priority={priority}
       />
-      {shine && <span aria-hidden="true" className="bds-logo-corner-shine" />}
+      {shineEl}
     </div>
   );
 }

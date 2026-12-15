@@ -24,7 +24,7 @@ export default function BDSLoader({
           aria-hidden="true"
           className="absolute -inset-4 rounded-full bg-[#4374DA]/15 dark:bg-[#96CCDE]/15 blur-xl animate-pulse"
         />
-        <BDSBrandLogo size={64} className="w-16 h-16 sm:w-[72px] sm:h-[72px]" priority shine />
+        <BDSBrandLogo size={64} className="w-16 h-16 sm:w-[72px] sm:h-[72px]" priority shineMode="loader" />
       </div>
     </div>
   );

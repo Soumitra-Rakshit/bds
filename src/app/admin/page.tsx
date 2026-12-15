@@ -2082,6 +2082,11 @@ export default function AdminPage() {
         </button>
 
         <div className="wpa-top-right-stack">
+          <AdminThemeToggle
+            compact
+            className={`wpa-float-theme ${isAtTop && !isMobileMenuOpen ? "is-visible" : "is-gone"}`}
+          />
+
           <button
             type="button"
             onClick={() => setIsLogoutDialogOpen(true)}
@@ -2093,11 +2098,6 @@ export default function AdminPage() {
           >
             <LogOut className="w-5 h-5 sm:w-[22px] sm:h-[22px] lg:w-4 lg:h-4 relative z-[2]" strokeWidth={1.6} />
           </button>
-
-          <AdminThemeToggle
-            compact
-            className={`wpa-float-theme ${isAtTop && !isMobileMenuOpen ? "is-visible" : "is-gone"}`}
-          />
         </div>
       </div>
 
@@ -2164,10 +2164,7 @@ export default function AdminPage() {
           onTouchEnd={handleDrawerTouchEnd}
         >
           <div className="wpa-drawer-head">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BDSBrandLogo size={34} className="w-8 h-8" />
-              <span className="wpa-drawer-title truncate">BDS Executive CMS</span>
-            </div>
+            <BDSBrandLogo size={34} className="w-8 h-8" shineMode="hover" />
             <button
               type="button"
               onClick={() => {
@@ -2200,10 +2197,7 @@ export default function AdminPage() {
         <aside className={`wpa-side ${isSidebarCollapsed ? "is-collapsed" : ""}`} aria-label="Primary">
           <div className="wpa-side-top">
             {!isSidebarCollapsed && (
-              <div className="flex items-center gap-2.5 min-w-0">
-                <BDSBrandLogo size={32} className="w-8 h-8" />
-                <span className="wpa-side-top-label truncate">BDS CMS</span>
-              </div>
+              <BDSBrandLogo size={32} className="w-8 h-8" shineMode="hover" />
             )}
             <button
               type="button"
