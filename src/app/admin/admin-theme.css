@@ -301,7 +301,7 @@ html.dark .wpa-top-blend-veil {
   pointer-events: none;
 }
 .wpa-float-logout,
-.wpa-float-theme {
+.wpa-top-actions .wpa-float-theme.wpa-theme-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -319,26 +319,26 @@ html.dark .wpa-top-blend-veil {
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, background-color 140ms ease;
 }
 .wpa-float-logout:hover,
-.wpa-float-theme:hover { background: var(--wp-surface-hover); }
+.wpa-top-actions .wpa-float-theme.wpa-theme-btn:hover { background: var(--wp-surface-hover); }
 .wpa-float-logout:active,
-.wpa-float-theme:active { transform: scale(0.94); }
+.wpa-top-actions .wpa-float-theme.wpa-theme-btn:active { transform: scale(0.94); }
 html.dark .wpa-float-logout,
-html.dark .wpa-float-theme {
+html.dark .wpa-top-actions .wpa-float-theme.wpa-theme-btn {
   background: rgba(24, 24, 28, 0.90);
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.65);
 }
-.wpa-float-theme .wpa-theme-icon-wrap svg {
+.wpa-top-actions .wpa-float-theme .wpa-theme-icon-wrap svg {
   width: 20px;
   height: 20px;
 }
-.wpa-float-theme.is-visible {
+.wpa-top-actions .wpa-float-theme.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
   pointer-events: auto;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, background-color 140ms ease;
 }
-.wpa-float-theme.is-gone {
+.wpa-top-actions .wpa-float-theme.is-gone {
   opacity: 0;
   transform: translate3d(0, -14px, 0) scale(0.72);
   pointer-events: none;
@@ -347,11 +347,11 @@ html.dark .wpa-float-theme {
 @media (min-width: 640px) and (max-width: 1023px) {
   .wpa-burger,
   .wpa-float-logout,
-  .wpa-float-theme {
+  .wpa-top-actions .wpa-float-theme.wpa-theme-btn {
     width: 52px;
     height: 52px;
   }
-  .wpa-float-theme .wpa-theme-icon-wrap svg {
+  .wpa-top-actions .wpa-float-theme .wpa-theme-icon-wrap svg {
     width: 22px;
     height: 22px;
   }
@@ -373,11 +373,11 @@ html.dark .wpa-float-theme {
     justify-content: flex-end;
   }
   .wpa-float-logout,
-  .wpa-float-theme {
+  .wpa-top-actions .wpa-float-theme.wpa-theme-btn {
     width: 40px;
     height: 40px;
   }
-  .wpa-float-theme .wpa-theme-icon-wrap svg {
+  .wpa-top-actions .wpa-float-theme .wpa-theme-icon-wrap svg {
     width: 16px;
     height: 16px;
   }

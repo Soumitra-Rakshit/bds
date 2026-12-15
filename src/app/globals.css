@@ -2587,8 +2587,13 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
     transparent 64%
   );
   transform: translate3d(-135%, -135%, 0);
-  animation: bdsLogoCornerShine 4.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+  animation: bdsLogoCornerShine 14s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
   will-change: transform;
+}
+
+.group:hover .bds-logo-corner-shine,
+.bds-logo-scroll-rim:hover .bds-logo-corner-shine {
+  animation-duration: 24s;
 }
 
 .dark .bds-logo-corner-shine {
@@ -2603,7 +2608,7 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
 }
 
 @keyframes bdsLogoCornerShine {
-  0%, 58% {
+  0%, 82% {
     transform: translate3d(-135%, -135%, 0);
   }
   100% {

@@ -7,6 +7,7 @@ import Image from "next/image";
 import "./admin-theme.css";
 import { AdminLoginVault, AuthView } from "./modules/AdminLoginVault";
 import BDSBrandLogo from "@/components/BDSBrandLogo";
+import BDSLoader from "@/components/BDSLoader";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import {
   AdminBulkBar,
@@ -1841,7 +1842,7 @@ export default function AdminPage() {
         aria-busy="true"
         aria-label="Restoring session"
       >
-        <div className="w-6 h-6 rounded-full border-2 border-[var(--wp-line-strong)] border-t-[var(--wp-accent)] animate-spin" />
+        <BDSLoader fullScreen label="Restoring session" />
       </div>
     );
   }
