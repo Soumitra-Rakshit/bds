@@ -145,10 +145,31 @@ export default function NavigationWatchdog() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof document === "undefined" || !showStallLoader) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [showStallLoader]);
+
   if (!showStallLoader) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#f6fafc]/74 dark:bg-[#040711]/88 backdrop-blur-2xl sm:backdrop-blur-[36px] lg:backdrop-blur-[42px] backdrop-saturate-[185%] flex items-center justify-center overflow-hidden">
+    <div
+      onWheel={(e) => e.preventDefault()}
+      onTouchMove={(e) => e.preventDefault()}
+      className="fixed inset-0 z-[9999] touch-none overscroll-none select-none bg-[#f6fafc]/74 dark:bg-[#040711]/88 backdrop-blur-2xl sm:backdrop-blur-[36px] lg:backdrop-blur-[42px] backdrop-saturate-[185%] flex items-center justify-center overflow-hidden"
+    >
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
         <HeroOilyFluidCanvas layer="veil" />
         <div className="bds-preloader-oil-blob-1 absolute -top-24 -left-20 w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full blur-[64px] sm:blur-[84px] saturate-[190%]" />

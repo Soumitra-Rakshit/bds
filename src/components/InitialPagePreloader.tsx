@@ -181,11 +181,30 @@ export default function InitialPagePreloader() {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof document === "undefined" || !visible || fading) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [visible, fading]);
+
   if (!visible) return null;
 
   return (
     <div
-      className={`fixed inset-0 z-[10000] bg-[#f6fafc]/74 dark:bg-[#040711]/88 backdrop-saturate-[185%] flex items-center justify-center overflow-hidden transition-[opacity,backdrop-filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      onWheel={(e) => e.preventDefault()}
+      onTouchMove={(e) => e.preventDefault()}
+      className={`fixed inset-0 z-[10000] touch-none overscroll-none select-none bg-[#f6fafc]/74 dark:bg-[#040711]/88 backdrop-saturate-[185%] flex items-center justify-center overflow-hidden transition-[opacity,backdrop-filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         fading
           ? "opacity-0 backdrop-blur-none pointer-events-none"
           : "opacity-100 backdrop-blur-2xl sm:backdrop-blur-[36px] lg:backdrop-blur-[42px]"
