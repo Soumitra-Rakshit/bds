@@ -11,6 +11,7 @@ import {
   getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
+import BDSLoader from "@/components/BDSLoader";
 const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
   ssr: false,
 });
@@ -299,6 +300,8 @@ export default function TournamentCameraShowcase({
   const [isDesktop, setIsDesktop] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
+  const [slidePreloaderVisible, setSlidePreloaderVisible] = useState(true);
+  const [slidePreloaderFading, setSlidePreloaderFading] = useState(false);
   const triggerIntroRoll = useCallback(() => {
     if (!introStartedRef.current) {
       introStartedRef.current = true;
@@ -316,6 +319,40 @@ export default function TournamentCameraShowcase({
       }
     }
   }, [tournaments.length]);
+
+  useEffect(() => {
+    if (!slidePreloaderVisible) return;
+    if (renderedMode !== "slide" || tournaments.length === 0) {
+      setSlidePreloaderVisible(false);
+      return;
+    }
+
+    let active = true;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    const dismiss = () => {
+      if (!active) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (!active) return;
+          setSlidePreloaderFading(true);
+          fadeTimer = setTimeout(() => {
+            if (active) setSlidePreloaderVisible(false);
+          }, 560);
+        });
+      });
+    };
+
+    const safetyTimer = setTimeout(dismiss, 2600);
+    if (canvasReady || useDomFallback) {
+      dismiss();
+    }
+
+    return () => {
+      active = false;
+      clearTimeout(safetyTimer);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
+  }, [slidePreloaderVisible, renderedMode, tournaments.length, canvasReady, useDomFallback]);
 
   const handleWebglFallback = useCallback(() => {
     setUseDomFallback(true);
@@ -1069,6 +1106,22 @@ export default function TournamentCameraShowcase({
 
   return (
     <div style={phaseStyle} className="space-y-2 sm:space-y-3 select-none">
+      {slidePreloaderVisible && (
+        <div
+          className={`fixed inset-0 z-[9995] bg-[#f6fafc]/94 dark:bg-[#080E1E]/95 flex items-center justify-center transition-[opacity,backdrop-filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            slidePreloaderFading ? "opacity-0 backdrop-blur-none pointer-events-none" : "opacity-100 backdrop-blur-xl"
+          }`}
+          aria-hidden={slidePreloaderFading}
+        >
+          <div
+            className={`transition-[opacity,transform,filter] duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              slidePreloaderFading ? "opacity-0 scale-110 blur-[6px]" : "opacity-100 scale-100 blur-0"
+            }`}
+          >
+            <BDSLoader fullScreen label="Loading Debate Calendar..." />
+          </div>
+        </div>
+      )}
       {/* Full-Bleed Concave Wide-Angle Camera Tape Roll */}
       <div
         ref={stageRef}
@@ -1119,22 +1172,6 @@ export default function TournamentCameraShowcase({
 
         {!useDomFallback ? (
           <>
-            {!canvasReady && (
-              <div
-                aria-hidden="true"
-                style={{
-                  width: `${dims.cardW}px`,
-                  height: `${dims.cardH}px`,
-                }}
-                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[15px] overflow-hidden border border-slate-200/80 dark:border-white/15 bg-slate-900 shadow-lg z-[5]"
-              >
-                <img
-                  src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
             {dimsReady && (
               <TournamentTapeRollCanvas
                 items={tournaments}

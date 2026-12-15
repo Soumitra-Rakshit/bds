@@ -652,8 +652,8 @@ function Header() {
             !desktopScrolled
               ? "lg:max-w-full lg:px-7"
               : desktopNavCollapsed
-              ? "lg:max-w-[360px] lg:px-4"
-              : "lg:max-w-[660px] lg:px-5"
+              ? "lg:max-w-[290px] lg:px-3"
+              : "lg:max-w-[540px] lg:px-4"
           }`}
         >
           {/* Mobile & Tablet Decoupled Oval Pill Background (dissolves cleanly on scroll) */}
