@@ -619,7 +619,7 @@ function Header() {
   return (
     <>
       <header
-        className="sticky top-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8"
+        className="sticky top-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:top-4 z-40 w-full max-w-7xl mx-auto px-4 lg:px-8 h-[60px] lg:h-[72px] flex items-start"
       >
         <div
           ref={pillRef}
@@ -684,11 +684,13 @@ function Header() {
                   : "max-w-[230px] sm:max-w-[320px] lg:max-w-[360px] opacity-100 translate-x-0 duration-350 delay-75"
               }`}
             >
-              <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight whitespace-nowrap truncate">
-                <span>{brand.name}</span>
-              </div>
-              <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-[#293581] dark:text-[#96CCDE] font-bold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap drop-shadow-[0_0_8px_rgba(67,116,218,0.28)] dark:drop-shadow-[0_0_10px_rgba(150,204,222,0.45)]">
-                {brand.sloganBn}
+              <div className="w-max">
+                <div className="font-bold text-[13px] lg:text-[15.5px] xl:text-[16px] tracking-tight text-[#0B2545] dark:text-white uppercase font-sans leading-tight whitespace-nowrap truncate">
+                  <span>{brand.name}</span>
+                </div>
+                <div className="text-[11px] lg:text-[12px] xl:text-[12.5px] text-[#293581] dark:text-[#96CCDE] font-bold tracking-normal font-editorial-bn leading-tight mt-0.5 whitespace-nowrap drop-shadow-[0_0_8px_rgba(67,116,218,0.28)] dark:drop-shadow-[0_0_10px_rgba(150,204,222,0.45)]">
+                  {brand.sloganBn}
+                </div>
               </div>
             </div>
           </Link>

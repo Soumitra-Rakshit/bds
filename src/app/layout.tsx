@@ -89,7 +89,10 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#f6fafc",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#080E1E" },
+  ],
 };
 
 const siteUrl = getSiteUrl();
@@ -198,13 +201,18 @@ export default function RootLayout({
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `html{background-color:#f6fafc;color-scheme:light;}@media(prefers-color-scheme:dark){html:not(.light){background-color:#080E1E;color-scheme:dark;}}html.dark{background-color:#080E1E;color-scheme:dark;}html.light{background-color:#f6fafc;color-scheme:light;}`,
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");document.documentElement.style.colorScheme=isDark?"dark":"light";}catch(e){}})();`,
           }}
         />
       </head>
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh] transition-colors duration-200`}>
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
         <SecurityGuard />
         <CMSProvider>
           <PortalProvider>
