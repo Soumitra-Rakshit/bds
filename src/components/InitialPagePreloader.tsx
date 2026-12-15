@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import BDSLoader from "./BDSLoader";
+
+const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 
 const SESSION_KEY = "bds_initial_preloader_shown";
 const CALENDAR_SESSION_KEY = "bds_calendar_preloader_shown";
@@ -189,8 +192,9 @@ export default function InitialPagePreloader() {
       }`}
       aria-hidden={fading}
     >
-      {/* Oily iridescent fluid blur clouds */}
+      {/* Oily iridescent fluid blur clouds + live WebGL oil blit */}
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
+        <HeroOilyFluidCanvas layer="veil" />
         <div className="bds-preloader-oil-blob-1 absolute -top-24 -left-20 w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full blur-[64px] sm:blur-[84px] saturate-[190%]" />
         <div className="bds-preloader-oil-blob-2 absolute -bottom-28 -right-20 w-[360px] h-[360px] sm:w-[500px] sm:h-[500px] rounded-full blur-[64px] sm:blur-[84px] saturate-[190%]" />
         <div className="bds-preloader-oil-blob-3 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] sm:w-[420px] sm:h-[420px] rounded-full blur-[72px] saturate-[180%]" />

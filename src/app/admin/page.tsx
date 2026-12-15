@@ -34,6 +34,7 @@ const AuditHistoryManager = dynamic(() => import("./modules/AuditHistoryManager"
 const FormBuilderHub = dynamic(() => import("./modules/FormBuilderHub").then((m) => m.FormBuilderHub), { ssr: false });
 const UsersManager = dynamic(() => import("./modules/UsersManager").then((m) => m.UsersManager), { ssr: false });
 const HeroMemoriesManager = dynamic(() => import("@/components/admin/HeroMemoriesManager"), { ssr: false });
+const HeroOilyFluidCanvas = dynamic(() => import("@/components/HeroOilyFluidCanvas"), { ssr: false });
 import { usePortal } from "@/context/PortalContext";
 import {
   useCMS,
@@ -1838,11 +1839,17 @@ export default function AdminPage() {
     return (
       <div
         id="bds-admin-portal"
-        className="wpa min-h-[100dvh] w-full flex items-center justify-center"
+        className="wpa relative min-h-[100dvh] w-full flex items-center justify-center overflow-hidden bg-[#f6fafc] dark:bg-[#040711]"
         aria-busy="true"
         aria-label="Restoring session"
       >
-        <BDSLoader fullScreen label="Restoring session" />
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
+          <HeroOilyFluidCanvas layer="backdrop" />
+          <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-90" />
+        </div>
+        <div className="relative z-10">
+          <BDSLoader fullScreen label="Restoring session" />
+        </div>
       </div>
     );
   }
@@ -2044,11 +2051,12 @@ export default function AdminPage() {
       onTouchMove={handlePortalTouchMove}
       onTouchEnd={handlePortalTouchEnd}
     >
-      {/* Ambient Liquid-Glass Canvas Glows & Film Grain */}
+      {/* Ambient Liquid-Glass Canvas Glows, Live Oil Fluid & Crisp Frozen Grain */}
       <div aria-hidden="true" className="wpa-ambient">
+        <HeroOilyFluidCanvas layer="backdrop" />
         <div className="wpa-ambient-glow-1" />
         <div className="wpa-ambient-glow-2" />
-        <div className="absolute inset-0 bg-grainy-noise opacity-25 dark:opacity-15" />
+        <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-85" />
       </div>
 
       {/* Smooth Wide Top-Edge Scroll Blend (Mobile & Tablet) */}
