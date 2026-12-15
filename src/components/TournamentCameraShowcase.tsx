@@ -11,13 +11,10 @@ import {
   getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
+import TournamentTapeRollCanvas from "@/components/TournamentTapeRollCanvas";
 const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
   ssr: false,
 });
-const TournamentTapeRollCanvas = dynamic(
-  () => import("@/components/TournamentTapeRollCanvas"),
-  { ssr: false }
-);
 import { haptics } from "@/lib/haptics";
 import { useCMS } from "@/context/CMSContext";
 import {
@@ -312,6 +309,8 @@ export default function TournamentCameraShowcase({
         velocityRef.current = 0;
       }
       if (typeof window !== "undefined") {
+        (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
+          window.location.pathname.replace(/\/$/, "") || "/";
         window.dispatchEvent(new Event("bds:slider-ready"));
       }
     }

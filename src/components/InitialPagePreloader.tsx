@@ -26,6 +26,7 @@ export default function InitialPagePreloader() {
         const curClean = window.location.pathname.replace(/\/$/, "") || "/";
         if (clean !== "/tournaments" || curClean === "/tournaments") return;
         if (sessionStorage.getItem(CALENDAR_SESSION_KEY) === "1") return;
+        (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath = "";
         preArmedCalendarRef.current = true;
         setFading(false);
         setVisible(true);
@@ -88,7 +89,10 @@ export default function InitialPagePreloader() {
     let fadeTimer: ReturnType<typeof setTimeout> | null = null;
     let minElapsed = false;
     let docReady = document.readyState === "complete";
-    let sliderReady = !hasSlider;
+    const cleanPath = (pathname || "/").replace(/\/$/, "") || "/";
+    let sliderReady =
+      !hasSlider ||
+      (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath === cleanPath;
     let shown = false;
 
     const finish = () => {
@@ -139,13 +143,13 @@ export default function InitialPagePreloader() {
     window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
     if (isCompact || isHome || isCalendar || preArmedCalendarRef.current) {
-      startPreloader(420, 3600);
+      startPreloader(260, 1500);
     } else if (isSlowNet) {
-      startPreloader(400, 2600);
+      startPreloader(260, 1500);
     } else if (!docReady) {
       showTimer = setTimeout(() => {
         if (document.readyState !== "complete") {
-          startPreloader(400, 2600);
+          startPreloader(260, 1500);
         } else {
           document.documentElement.classList.remove("bds-boot-loading");
           try {

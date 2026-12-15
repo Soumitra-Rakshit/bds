@@ -155,6 +155,8 @@ function HeroMemoriesTapeSlide({
       velocityRef.current = -1.6;
     }
     if (typeof window !== "undefined") {
+      (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
+        window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
   }, []);
@@ -166,6 +168,8 @@ function HeroMemoriesTapeSlide({
       velocityRef.current = -1.6;
     }
     if (typeof window !== "undefined") {
+      (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
+        window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
   }, []);

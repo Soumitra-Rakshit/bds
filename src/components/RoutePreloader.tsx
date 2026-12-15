@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useCMS } from "@/context/CMSContext";
 
 const CORE_PUBLIC_ROUTES = [
   "/tournaments",
@@ -22,7 +23,9 @@ function resolveEventElement(target: EventTarget | null): Element | null {
 
 export default function RoutePreloader() {
   const router = useRouter();
+  const { tournaments, circuitTournaments } = useCMS();
   const prefetchedRef = useRef(new Set<string>());
+  const warmedPostersRef = useRef(false);
 
   useEffect(() => {
     // 1. Anticipatory preloader: when pointer hovers or touches any internal link,
@@ -90,15 +93,13 @@ export default function RoutePreloader() {
         });
         if (!isSlowOrSaveData) {
           const chunkTimer = setTimeout(() => {
-            const isDesktop = window.innerWidth >= 1024;
-            if (isDesktop) {
-              void import("@/components/TournamentCameraShowcase").catch(() => {});
-            } else {
+            void import("@/components/TournamentCameraShowcase").catch(() => {});
+            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
+            if (window.innerWidth < 1024) {
               void import("@/components/TournamentSwipeDeck").catch(() => {});
-              void import("@/components/TournamentTapeRollCanvas").catch(() => {});
             }
             void import("@/components/NoticeNotificationStack").catch(() => {});
-          }, 200);
+          }, 160);
           staggerTimers.push(chunkTimer);
         }
       };
@@ -131,6 +132,28 @@ export default function RoutePreloader() {
       staggerTimers.forEach((t) => clearTimeout(t));
     };
   }, [router]);
+
+  // Idle-warm top 5 Debate Calendar poster images so the tape-roll opens instantly
+  useEffect(() => {
+    if (typeof window === "undefined" || warmedPostersRef.current) return;
+    if (window.location.pathname.startsWith("/admin")) return;
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    if (nav?.connection?.saveData || nav?.connection?.effectiveType === "2g" || nav?.connection?.effectiveType === "slow-2g") {
+      return;
+    }
+    const items = [...(tournaments || []), ...(circuitTournaments || [])].slice(0, 5);
+    if (items.length === 0) return;
+    warmedPostersRef.current = true;
+    const t = setTimeout(() => {
+      items.forEach((item) => {
+        if (item.imageUrl) {
+          const img = new window.Image();
+          img.src = item.imageUrl;
+        }
+      });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [tournaments, circuitTournaments]);
 
   return null;
 }

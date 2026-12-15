@@ -143,6 +143,8 @@ function HeroMemoriesDeck({
   useEffect(() => {
     if (typeof window === "undefined" || total === 0) return;
     const t = setTimeout(() => {
+      (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
+        window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }, 180);
     return () => clearTimeout(t);
