@@ -1,7 +1,8 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
 const STATIC_CACHE = "bds-static-v7";
 const MEDIA_CACHE = "bds-media-v2";
-const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
+const RSC_CACHE = "bds-rsc-v1";
+const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, RSC_CACHE]);
 
 async function trimCache(cacheName, maxEntries) {
   try {
@@ -105,6 +106,7 @@ async function staleWhileRevalidate(request, cacheName, event) {
       if (response && response.ok && response.type === "basic") {
         cache.put(request, response.clone()).catch(() => {});
         if (cacheName === MEDIA_CACHE) trimCache(MEDIA_CACHE, 140);
+        if (cacheName === RSC_CACHE) trimCache(RSC_CACHE, 40);
       }
       return response;
     })
@@ -178,6 +180,12 @@ self.addEventListener("fetch", (event) => {
 
   // Never intercept or cache /api/* requests
   if (pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Cache Next.js App Router RSC payloads for instant repeat visits (never full-document navigations)
+  if (!isLocalDevHost(hostname) && request.mode !== "navigate" && request.headers.get("RSC") === "1") {
+    event.respondWith(staleWhileRevalidate(request, RSC_CACHE, event));
     return;
   }
 });

@@ -1,5 +1,3 @@
-﻿import BDSLoader from "@/components/BDSLoader";
-
-export default function Loading() {
-  return <BDSLoader label="Loading Events..." />;
+﻿export default function Loading() {
+  return null;
 }

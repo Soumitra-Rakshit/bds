@@ -18,7 +18,7 @@ import BDSLoader from "./BDSLoader";
  * we perform a clean hard navigation to the target URL (same result as the manual
  * refresh the user had to do, but automatic).
  */
-const LOADER_DELAY_MS = 450;
+const LOADER_DELAY_MS = 850;
 const GRACE_MS = 4500;
 
 function normalize(path: string): string {
