@@ -15,12 +15,15 @@ export default function InitialPagePreloader() {
     if (typeof window === "undefined") return;
     if (pathname?.startsWith("/admin")) return;
 
+    const isHome = pathname === "/";
+    const isCalendar = pathname === "/tournaments";
+    const key = isCalendar ? "bds_calendar_preloader_shown" : SESSION_KEY;
+
     try {
-      if (sessionStorage.getItem(SESSION_KEY) === "1") return;
+      if (sessionStorage.getItem(key) === "1") return;
     } catch {}
 
-    const isHome = pathname === "/";
-    const hasSlider = pathname === "/" || pathname === "/tournaments";
+    const hasSlider = isHome || isCalendar;
     const isCompact = window.innerWidth < 1024;
     const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
     const isSlowNet =
@@ -49,7 +52,7 @@ export default function InitialPagePreloader() {
           if (!active) return;
           setFading(true);
           try {
-            sessionStorage.setItem(SESSION_KEY, "1");
+            sessionStorage.setItem(key, "1");
           } catch {}
           fadeTimer = setTimeout(() => {
             if (active) setVisible(false);
@@ -65,6 +68,7 @@ export default function InitialPagePreloader() {
     const startPreloader = (minMs: number, maxMs: number) => {
       if (!active || shown) return;
       shown = true;
+      setFading(false);
       setVisible(true);
       minTimer = setTimeout(() => {
         minElapsed = true;
@@ -84,10 +88,8 @@ export default function InitialPagePreloader() {
     window.addEventListener("load", onLoad, { once: true });
     window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
-    if (isCompact) {
-      startPreloader(450, 2800);
-    } else if (isHome) {
-      startPreloader(420, 2400);
+    if (isCompact || isHome || isCalendar) {
+      startPreloader(420, 2600);
     } else if (isSlowNet) {
       startPreloader(400, 2400);
     } else if (!docReady) {
@@ -96,7 +98,7 @@ export default function InitialPagePreloader() {
           startPreloader(400, 2400);
         } else {
           try {
-            sessionStorage.setItem(SESSION_KEY, "1");
+            sessionStorage.setItem(key, "1");
           } catch {}
         }
       }, 260);
