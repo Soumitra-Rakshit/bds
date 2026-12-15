@@ -64,6 +64,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       "/resources": "Resources & Motions | Bangladesh Debaters Society",
       "/leadership": "Executive Leadership | Bangladesh Debaters Society",
       "/contact": "Contact Us | Bangladesh Debaters Society",
+      "/404": "404 — Page Not Found | Bangladesh Debaters Society",
     };
 
     const cleanPath = pathname.split("?")[0].replace(/\/$/, "") || "/";

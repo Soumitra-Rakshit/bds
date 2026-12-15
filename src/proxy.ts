@@ -73,6 +73,19 @@ function scrubAndDecorate(res: NextResponse, requestId: string, isPublic = true)
   return res;
 }
 
+function redirectTo404(request: NextRequest, requestId: string, cspHeader?: string): NextResponse {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = "/404";
+  redirectUrl.search = "";
+  const res = NextResponse.redirect(redirectUrl, 307);
+  if (cspHeader) {
+    res.headers.set("Content-Security-Policy", cspHeader);
+  }
+  res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  return scrubAndDecorate(res, requestId);
+}
+
 function applyDevCacheBust(request: NextRequest, res: NextResponse, isDev: boolean): NextResponse {
   if (isDev && request.cookies.get("bds_dev_cb")?.value !== "v2") {
     res.headers.set("Clear-Site-Data", '"cache"');
@@ -153,7 +166,7 @@ export function proxy(request: NextRequest) {
   }
 
   if (RECON_PATHS.some((p) => pathLower === p || pathLower.startsWith(`${p}/`))) {
-    return new NextResponse("Not Found", { status: 404 });
+    return redirectTo404(request, requestId);
   }
 
   if (
@@ -171,9 +184,12 @@ export function proxy(request: NextRequest) {
     const isGoogleOAuthRedirect =
       pathLower === "/api/auth/google/start" || pathLower === "/api/auth/google/callback";
     if (process.env.NODE_ENV === "production" && !isHealth && !isGoogleOAuthRedirect) {
+      const isHtmlNav =
+        (request.headers.get("sec-fetch-mode") || "").toLowerCase() === "navigate" ||
+        (request.headers.get("accept") || "").includes("text/html");
       const secFetchSite = (request.headers.get("sec-fetch-site") || "").toLowerCase();
       if (secFetchSite && secFetchSite !== "same-origin") {
-        return new NextResponse("Not Found", { status: 404 });
+        return isHtmlNav ? redirectTo404(request, requestId) : new NextResponse("Not Found", { status: 404 });
       }
       if (!secFetchSite) {
         const origin = request.headers.get("origin");
@@ -189,7 +205,7 @@ export function proxy(request: NextRequest) {
           originMatch = false;
         }
         if (!originMatch) {
-          return new NextResponse("Not Found", { status: 404 });
+          return isHtmlNav ? redirectTo404(request, requestId) : new NextResponse("Not Found", { status: 404 });
         }
       }
     }
@@ -288,11 +304,7 @@ export function proxy(request: NextRequest) {
     );
 
     if (isNonPublic) {
-      url.pathname = "/not-found";
-      const res = NextResponse.rewrite(url, { status: 404, request: { headers: requestHeaders } });
-      res.headers.set("Content-Security-Policy", cspHeader);
-      res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-      return scrubAndDecorate(res, requestId);
+      return redirectTo404(request, requestId, cspHeader);
     }
 
     const res = NextResponse.next({ request: { headers: requestHeaders } });

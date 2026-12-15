@@ -2142,27 +2142,10 @@ export function EventsManager({
 interface LeaderForm {
   name: string;
   role: string;
-  initials: string;
-  institution: string;
   tenure: string;
   customTenure: string;
-  bio: string;
   imageUrl: string;
 }
-
-const COMMON_ROLES = [
-  "Chairman",
-  "Deputy Chairman",
-  "Co Chairman",
-  "General Secretary",
-  "Joint Secretary",
-  "Treasurer",
-  "Organizing Secretary",
-  "Director of Adjudication",
-  "Director of Communications",
-  "Director of Operations",
-  "Executive Committee Member",
-];
 
 export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
   const cms = useCMS();
@@ -2201,11 +2184,8 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         form: {
           name: leader.name || "",
           role: leader.role || "",
-          initials: leader.initials || "",
-          institution: leader.institution || "",
           tenure: leader.tenure || defaultTenure,
           customTenure: "",
-          bio: leader.bio || "",
           imageUrl: leader.imageUrl || "",
         },
       });
@@ -2216,11 +2196,8 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         form: {
           name: "",
           role: "",
-          initials: "",
-          institution: "Executive Committee, Bangladesh Debaters Society",
           tenure: activeTenure,
           customTenure: "",
-          bio: "",
           imageUrl: "",
         },
       });
@@ -2251,9 +2228,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       const matchesSearch =
         !s ||
         l.name.toLowerCase().includes(s) ||
-        l.role.toLowerCase().includes(s) ||
-        (l.institution && l.institution.toLowerCase().includes(s)) ||
-        (l.bio && l.bio.toLowerCase().includes(s));
+        l.role.toLowerCase().includes(s);
       return matchesTenure && matchesSearch;
     });
   }, [cms.leadership, selectedTenure, q]);
@@ -2268,23 +2243,22 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     if (!finalTenure) return setErr("Please select or specify a tenure session.");
 
     const derivedInitials =
-      f.initials.trim() ||
       f.name
         .trim()
         .split(/\s+/)
+        .filter(Boolean)
         .map((part) => part[0])
         .join("")
         .toUpperCase()
-        .slice(0, 3) ||
-      "BD";
+        .slice(0, 3) || "BD";
 
     const payload: Omit<LeadershipMember, "id"> = {
       name: f.name.trim(),
       role: f.role.trim(),
       initials: derivedInitials,
-      institution: f.institution.trim() || "Bangladesh Debaters Society",
+      institution: "Executive Committee, Bangladesh Debaters Society",
       tenure: finalTenure,
-      bio: f.bio.trim(),
+      bio: undefined,
       imageUrl: f.imageUrl.trim() || undefined,
     };
 
@@ -2355,62 +2329,19 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
               className="wp-title-input"
               placeholder="Leader's Full Name (e.g. Soumitra Rakshit)"
               value={f.name}
-              onChange={(e) => {
-                const name = e.target.value;
-                const autoInitials = name
-                  .trim()
-                  .split(/\s+/)
-                  .map((p) => p[0])
-                  .join("")
-                  .toUpperCase()
-                  .slice(0, 3);
-                set({ name, initials: f.initials ? f.initials : autoInitials });
-              }}
+              onChange={(e) => set({ name: e.target.value })}
               autoFocus
             />
 
             <Box title="Executive Portfolio & Role">
-              <div className="wp-grid">
-                <Field label="Executive Role / Title">
-                  <input
-                    list="leader-roles"
-                    placeholder="e.g. Deputy Chairman"
-                    value={f.role}
-                    onChange={(e) => set({ role: e.target.value })}
-                  />
-                  <datalist id="leader-roles">
-                    {COMMON_ROLES.map((r) => (
-                      <option key={r} value={r} />
-                    ))}
-                  </datalist>
-                </Field>
-
-                <Field label="Initials (for crest avatar badge)">
-                  <input
-                    placeholder="e.g. SR"
-                    maxLength={4}
-                    value={f.initials}
-                    onChange={(e) => set({ initials: e.target.value.toUpperCase() })}
-                  />
-                </Field>
-              </div>
-
-              <Field label="Institution / Circuit Background">
+              <Field label="Executive Role / Title">
                 <input
-                  placeholder="e.g. University of Dhaka / Executive Committee, BDS"
-                  value={f.institution}
-                  onChange={(e) => set({ institution: e.target.value })}
+                  type="text"
+                  placeholder="e.g. Deputy Chairman"
+                  value={f.role}
+                  onChange={(e) => set({ role: e.target.value })}
                 />
               </Field>
-            </Box>
-
-            <Box title="Biography & Institutional Contributions">
-              <textarea
-                rows={5}
-                placeholder="Brief profile, competitive debating achievements, and responsibilities within the Bangladesh Debaters Society..."
-                value={f.bio}
-                onChange={(e) => set({ bio: e.target.value })}
-              />
             </Box>
           </div>
 
@@ -2590,7 +2521,6 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                   <th>Name</th>
                   <th>Role / Designation</th>
                   <th>Tenure</th>
-                  <th>Institution / Circuit</th>
                 </tr>
               </thead>
               <tbody>
@@ -2626,9 +2556,18 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                             alignItems: "center",
                             justifyContent: "center",
                             flexShrink: 0,
+                            overflow: "hidden",
                           }}
                         >
-                          {l.initials || l.name.slice(0, 2).toUpperCase()}
+                          {l.imageUrl?.trim() ? (
+                            <img
+                              src={l.imageUrl.trim()}
+                              alt={l.name}
+                              style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }}
+                            />
+                          ) : (
+                            l.initials || l.name.slice(0, 2).toUpperCase()
+                          )}
                         </div>
                         <div>
                           <button type="button" className="wp-rowtitle" onClick={() => open(l)}>
@@ -2656,14 +2595,11 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                     <td data-label="Tenure">
                       <span className="wp-tag">{l.tenure}</span>
                     </td>
-                    <td data-label="Institution / Circuit">
-                      {l.institution || "—"}
-                    </td>
                   </tr>
                 ))}
                 {list.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="wp-empty">
+                    <td colSpan={4} className="wp-empty">
                       {q || selectedTenure !== "all"
                         ? "No executive leaders found for this filter."
                         : "No leadership records found. Click 'Add Executive Member' to add one."}

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Check, X, Calendar } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
 import { LeadershipMember } from "@/content/siteContent";
-import LeadershipTree from "@/components/LeadershipTree";
+import LeadershipTree, { LeaderAvatar } from "@/components/LeadershipTree";
 import SegmentedToggle from "@/components/SegmentedToggle";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { haptics } from "@/lib/haptics";
@@ -264,9 +264,12 @@ export default function LeadershipPage() {
             className="bds-cv-auto editorial-card rounded-3xl p-6 sm:p-7 text-center flex flex-col justify-between space-y-4 text-[#0B2545] dark:text-white"
           >
             <div className="space-y-4">
-              <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold text-base shadow-md border-2 border-white dark:border-white/20">
-                {member.initials}
-              </div>
+              <LeaderAvatar
+                name={member.name}
+                initials={member.initials}
+                imageUrl={member.imageUrl}
+                className="w-16 h-16 mx-auto text-base shadow-md border-2 border-white dark:border-white/20"
+              />
 
               <div>
                 <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border border-[#4374DA]/25 uppercase tracking-wider">
@@ -279,12 +282,6 @@ export default function LeadershipPage() {
                 </div>
               </div>
             </div>
-
-            {member.bio && (
-              <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-3 border-t border-slate-200/60 dark:border-white/10">
-                {member.bio}
-              </p>
-            )}
           </div>
         ))}
           </div>

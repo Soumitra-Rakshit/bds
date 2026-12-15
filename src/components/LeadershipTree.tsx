@@ -98,6 +98,62 @@ function groupLeadershipTiers(members: LeadershipMember[]): TierGroup[] {
   ].filter((t) => t.members.length > 0);
 }
 
+export function LeaderAvatar({
+  name,
+  initials,
+  imageUrl,
+  className = "w-10 h-10 text-xs",
+}: {
+  name: string;
+  initials?: string;
+  imageUrl?: string;
+  className?: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  const cleanUrl = imageUrl?.trim();
+  const fallbackInitials =
+    initials?.trim() ||
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 3) ||
+    "BD";
+
+  if (cleanUrl && !imgFailed) {
+    return (
+      <div
+        className={`rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ${className}`}
+      >
+        <img
+          src={cleanUrl}
+          alt={name}
+          className="w-full h-full object-cover object-top"
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-full bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold ${className}`}
+    >
+      {fallbackInitials}
+    </div>
+  );
+}
+
 export default function LeadershipTree({ members }: LeadershipTreeProps) {
   const tiers = useMemo(() => groupLeadershipTiers(members), [members]);
 
@@ -901,9 +957,12 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
                           className="bds-leadership-card editorial-card rounded-2xl p-3 text-left w-full cursor-pointer focus:outline-none active:scale-[0.985] transition-shadow"
                         >
                           <div className="flex items-start gap-2.5">
-                            <div className="shrink-0 w-9 h-9 rounded-full bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold text-xs shadow-sm border border-white/80 dark:border-white/20 mt-0.5">
-                              {member.initials}
-                            </div>
+                            <LeaderAvatar
+                              name={member.name}
+                              initials={member.initials}
+                              imageUrl={member.imageUrl}
+                              className="shrink-0 w-9 h-9 text-xs shadow-sm border border-white/80 dark:border-white/20 mt-0.5"
+                            />
                             <div className="min-w-0 flex-1">
                               <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE] leading-snug">
                                 {member.role}
@@ -978,9 +1037,12 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
                         }`}
                       >
                         <div className="flex items-start gap-2.5">
-                          <div className="shrink-0 w-10 h-10 rounded-full bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold text-xs shadow-sm border border-white/80 dark:border-white/20 mt-0.5">
-                            {member.initials}
-                          </div>
+                          <LeaderAvatar
+                            name={member.name}
+                            initials={member.initials}
+                            imageUrl={member.imageUrl}
+                            className="shrink-0 w-10 h-10 text-xs shadow-sm border border-white/80 dark:border-white/20 mt-0.5"
+                          />
                           <div className="min-w-0 flex-1">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE] leading-snug">
                               {member.role}
@@ -1283,15 +1345,16 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
                                 }`}
                               >
                                 <div className="flex items-start gap-2.5 sm:gap-3">
-                                  <div
-                                    className={`shrink-0 rounded-full bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold shadow-sm border border-white/80 dark:border-white/20 mt-0.5 ${
+                                  <LeaderAvatar
+                                    name={member.name}
+                                    initials={member.initials}
+                                    imageUrl={member.imageUrl}
+                                    className={`shrink-0 shadow-sm border border-white/80 dark:border-white/20 mt-0.5 ${
                                       isPresidential
                                         ? "w-11 h-11 text-xs sm:text-sm"
                                         : "w-9 h-9 sm:w-10 sm:h-10 text-xs"
                                     }`}
-                                  >
-                                    {member.initials}
-                                  </div>
+                                  />
                                   <div className="min-w-0 flex-1">
                                     <div className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE] leading-snug">
                                       {member.role}
@@ -1342,9 +1405,12 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
               </button>
 
               <div className="flex flex-col items-center text-center space-y-3 pt-1">
-                <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#293581] to-[#4374DA] text-white flex items-center justify-center font-extrabold text-lg shadow-md border-2 border-white dark:border-white/20">
-                  {selectedMember.initials}
-                </div>
+                <LeaderAvatar
+                  name={selectedMember.name}
+                  initials={selectedMember.initials}
+                  imageUrl={selectedMember.imageUrl}
+                  className="w-20 h-20 text-lg shadow-md border-2 border-white dark:border-white/20"
+                />
                 <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border border-[#4374DA]/25 uppercase tracking-wider">
                   {selectedMember.role}
                 </span>
@@ -1363,12 +1429,6 @@ export default function LeadershipTree({ members }: LeadershipTreeProps) {
                   <span>Tenure: {selectedMember.tenure}</span>
                 </div>
               </div>
-
-              {selectedMember.bio && (
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {selectedMember.bio}
-                </p>
-              )}
             </div>
           </div>,
           document.body
