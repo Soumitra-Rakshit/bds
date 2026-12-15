@@ -1,0 +1,14 @@
+backend/
+docs/
+deploy/
+supabase/
+scratch/
+scripts/
+data/
+Dockerfile
+.dockerignore
+render.yaml
+cluster.js
+ecosystem.config.cjs
+AGENTS.md
+README.md
