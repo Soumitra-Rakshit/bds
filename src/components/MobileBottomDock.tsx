@@ -118,8 +118,8 @@ export default function MobileBottomDock({
         return;
       }
       const easedHide = hideP * hideP * (3 - 2 * hideP);
-      const dy = 5.5 * p + 104 * easedHide;
-      const sc = (1 - 0.085 * p) * (1 - 0.06 * easedHide);
+      const dy = 7.5 * p + 104 * easedHide;
+      const sc = (1 - 0.145 * p) * (1 - 0.06 * easedHide);
       const op = Math.max(0, (1 - 0.10 * p) * (1 - easedHide));
       navRef.current.style.transform = `translate3d(0, ${dy.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
       navRef.current.style.opacity = op.toFixed(3);
@@ -545,15 +545,24 @@ export default function MobileBottomDock({
                   <span className="absolute top-0 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse ring-2 ring-white dark:ring-slate-900" />
                 )}
                 <div
-                  className={`relative transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    isActive ? "scale-[1.06] -translate-y-[1px]" : "scale-100 opacity-80"
+                  className={`relative flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive ? "scale-[1.04]" : "scale-100 opacity-85"
                   }`}
                 >
-                  <Icon active={isActive} className="w-[18px] h-[18px] mb-0.5" />
+                  <Icon
+                    active={isActive}
+                    className={
+                      isActive
+                        ? "w-[19px] h-[19px] sm:w-[20px] sm:h-[20px]"
+                        : "w-[22px] h-[22px] sm:w-[23px] sm:h-[23px]"
+                    }
+                  />
                 </div>
                 <span
-                  className={`text-[11px] tracking-tight leading-none whitespace-nowrap transition-opacity duration-200 ${
-                    isActive ? "font-semibold opacity-100" : "font-medium opacity-80"
+                  className={`text-[11px] tracking-tight leading-none whitespace-nowrap overflow-hidden transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive
+                      ? "max-h-[14px] opacity-100 mt-0.5 scale-100 font-semibold"
+                      : "max-h-0 opacity-0 mt-0 scale-75 pointer-events-none"
                   }`}
                 >
                   {tab.label}
