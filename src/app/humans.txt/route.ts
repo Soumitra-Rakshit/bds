@@ -1,25 +1,46 @@
 import { NextResponse } from "next/server";
-import { VERIFIED_ORG, getSiteUrl } from "@/lib/seo";
+
+const CREDITS_BODY = `/* ORGANIZATION */
+
+Organization: Bangladesh Debaters Society (BDS)
+Slogan: বিতর্ক হোক সবার জন্য উন্মুক্ত (Debate Open For All)
+Contact: bddebaterssociety@gmail.com
+
+
+/* DESIGN & DEVELOPMENT */
+
+Designed & Developed By: Soumitra Rakshit
+Role: Website Designer & Full-Stack Developer
+
+Development Credit:
+Entire website independently designed and developed by Soumitra Rakshit, covering planning, UI/UX design, frontend and backend development, technical implementation, and deployment.
+
+About the Developer:
+Soumitra Rakshit is a web developer, blogger, and content creator based in Dhaka, Bangladesh. He works on building modern, responsive, and functional digital experiences, with interests in website development, optimization, maintenance, and digital creativity.
+
+Portfolio: https://soumitrarakshit.com
+
+
+/* DOMAIN FUNDING */
+
+Domain registration and associated domain costs provided by Bangladesh Debaters Society (BDS).
+
+
+/* TECHNICAL INFORMATION */
+
+Languages: English / Bengali (en, bn)
+Standards: HTML5, CSS3, Schema.org JSON-LD, Open Graph, llms.txt
+
+
+/* SECURITY & PRIVACY */
+
+Security Contact: bddebaterssociety@gmail.com
+
+No private credentials, authentication secrets, confidential information, or internal infrastructure details are published in this file.
+`;
 
 export async function GET() {
-  const siteUrl = getSiteUrl();
-  const body = [
-    "/* TEAM */",
-    `Organization: ${VERIFIED_ORG.name} (${VERIFIED_ORG.alternateName})`,
-    `Slogan: ${VERIFIED_ORG.sloganBn} (${VERIFIED_ORG.sloganEn})`,
-    `Chairman: ${VERIFIED_ORG.chairman}`,
-    `Deputy Chairman: ${VERIFIED_ORG.deputyChairman}`,
-    `Contact: ${VERIFIED_ORG.email}`,
-    `Site: ${siteUrl}`,
-    "",
-    "/* SITE */",
-    "Language: English / Bengali (en, bn)",
-    "Standards: HTML5, CSS3, Schema.org JSON-LD, OpenGraph, llms.txt",
-    "Platform: BDS Digital Platform",
-    "",
-  ].join("\n");
-
-  return new NextResponse(body, {
+  return new NextResponse(CREDITS_BODY, {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
