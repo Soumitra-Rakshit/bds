@@ -1843,6 +1843,11 @@ body:has(#bds-admin-portal) main.wpa-main {
     filter: blur(6px);
   }
 }
+@media (max-width: 1023px) and (display-mode: browser), (pointer: coarse) and (display-mode: browser) {
+  .wpa {
+    min-height: calc(100lvh + 1px);
+  }
+}
 @media (min-width: 1024px) and (pointer: coarse) {
   .wpa-body {
     display: flex;

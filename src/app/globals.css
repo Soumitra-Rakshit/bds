@@ -121,6 +121,14 @@ body {
   overflow-y: visible;
 }
 
+@media (max-width: 1023px) and (display-mode: browser), (pointer: coarse) and (display-mode: browser) {
+  html,
+  body {
+    min-height: calc(100lvh + 1px);
+    overflow-y: visible;
+  }
+}
+
 .bds-shell-clip {
   overflow-x: hidden;
 }
