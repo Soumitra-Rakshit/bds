@@ -520,10 +520,6 @@ export default function HomePage() {
                         <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
                         <span>{displayedNotices[0].date}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        <span>Latest Circular</span>
-                      </span>
                     </div>
 
                     <Link
@@ -786,21 +782,11 @@ export default function HomePage() {
 
             <div className="space-y-4 relative z-10">
               {/* Expressive Bangla Slogan */}
-              <div className="space-y-2.5 flex flex-col items-center text-center">
+              <div className="flex flex-col items-center text-center">
                 <h3 className="text-2xl sm:text-3xl md:text-[34px] font-bold font-editorial-bn text-white leading-tight tracking-normal text-center">
                   “বিতর্ক হোক সবার জন্য{" "}
                   <span className="text-[#96CCDE]">উন্মুক্ত</span>”
                 </h3>
-
-                {/* Acoustic Soundwave Divider (Matching Official BDS Artwork) */}
-                <div className="flex items-center justify-center gap-1.5 opacity-80" aria-hidden="true">
-                  <span className="w-8 sm:w-10 h-[1.5px] bg-[#96CCDE]/45 rounded-full" />
-                  <span className="w-1 h-2 bg-[#96CCDE] rounded-full animate-[soundwavePulse_1.1s_ease-in-out_infinite]" />
-                  <span className="w-1 h-3.5 bg-[#D1E8E7] rounded-full animate-[soundwavePulse_0.9s_ease-in-out_0.2s_infinite]" />
-                  <span className="w-1 h-2.5 bg-[#96CCDE] rounded-full animate-[soundwavePulse_1.3s_ease-in-out_0.4s_infinite]" />
-                  <span className="w-1 h-3 bg-[#D1E8E7] rounded-full animate-[soundwavePulse_1s_ease-in-out_0.1s_infinite]" />
-                  <span className="w-8 sm:w-10 h-[1.5px] bg-[#96CCDE]/45 rounded-full" />
-                </div>
               </div>
 
               {/* Glass Callout Box for English Slogan & Identity */}

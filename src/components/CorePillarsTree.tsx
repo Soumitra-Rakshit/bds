@@ -605,15 +605,6 @@ export default function CorePillarsTree() {
 
                   {/* Card Content */}
                   <div className="relative z-10 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
-                        {pillar.number}
-                      </span>
-                      <span className="text-[11px] font-semibold text-white/75 tabular-nums">
-                        {itemIndex + 1} / {total}
-                      </span>
-                    </div>
-
                     <h3 className="font-bold text-lg sm:text-xl font-editorial-en text-white leading-snug tracking-tight">
                       {pillar.title}
                     </h3>
@@ -750,9 +741,6 @@ export default function CorePillarsTree() {
 
                   {/* Card Content */}
                   <div className="relative z-10 space-y-3">
-                    <span className="inline-block px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider bg-white/15 border border-white/20 backdrop-blur-md text-white">
-                      {pillar.number}
-                    </span>
                     <h3 className="font-bold text-lg font-editorial-en text-white leading-snug tracking-tight">
                       {pillar.title}
                     </h3>
