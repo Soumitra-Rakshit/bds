@@ -270,16 +270,6 @@ export default function HomePage() {
 
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
-      {/* Mobile & Tablet Only: Full-Page Oily Fluid Background across entire homepage */}
-      {viewportReady && !isDesktop && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 w-screen h-[100dvh] pointer-events-none overflow-hidden z-0 lg:hidden"
-        >
-          <HeroOilyFluidCanvas layer="backdrop" />
-        </div>
-      )}
-
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
       <SutaMapBackdrop />
 
@@ -306,9 +296,6 @@ export default function HomePage() {
 
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />
-
-          {/* 5.5. Interactive Blurry Oily Fluid Backdrop Bank (Desktop Hero; Mobile uses full-page fixed layer) */}
-          {isDesktop && <HeroOilyFluidCanvas layer="backdrop" />}
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
           <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">

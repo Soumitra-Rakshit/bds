@@ -271,10 +271,12 @@ export default function TournamentCameraShowcase({
   const chromaRefMap = useRef<Map<number, HTMLDivElement>>(new Map());
   const parallaxRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const offsetRef = useRef(0);
-  const goalRef = useRef(0);
+  const offsetRef = useRef(2.4);
+  const goalRef = useRef(2.4);
   const velocityRef = useRef(0);
   const pullRef = useRef(0);
+  const introRollingRef = useRef(true);
+  const introStartedRef = useRef(false);
   const orbitXRef = useRef(0);
   const orbitYRef = useRef(0);
   const targetOrbitXRef = useRef(0);
@@ -297,7 +299,25 @@ export default function TournamentCameraShowcase({
   const [isDesktop, setIsDesktop] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
-  const handleWebglFallback = useCallback(() => setUseDomFallback(true), []);
+  const triggerIntroRoll = useCallback(() => {
+    if (!introStartedRef.current) {
+      introStartedRef.current = true;
+      if (tournaments.length >= 3) {
+        goalRef.current = 0;
+        velocityRef.current = -1.6;
+      } else {
+        introRollingRef.current = false;
+        offsetRef.current = 0;
+        goalRef.current = 0;
+        velocityRef.current = 0;
+      }
+    }
+  }, [tournaments.length]);
+
+  const handleWebglFallback = useCallback(() => {
+    setUseDomFallback(true);
+    triggerIntroRoll();
+  }, [triggerIntroRoll]);
 
   useIsomorphicLayoutEffect(() => {
     const updateDims = () => {
@@ -343,9 +363,15 @@ export default function TournamentCameraShowcase({
 
   // Reset strip position on filter change with smooth optical focus-rack
   useEffect(() => {
-    offsetRef.current = 0;
-    goalRef.current = 0;
-    velocityRef.current = 0;
+    if (!introStartedRef.current && count >= 3) {
+      offsetRef.current = 2.4;
+      goalRef.current = 2.4;
+      velocityRef.current = 0;
+    } else {
+      offsetRef.current = 0;
+      goalRef.current = 0;
+      velocityRef.current = 0;
+    }
     pullRef.current = 0;
     activeIndexRef.current = 0;
     baseIdxRef.current = 0;
@@ -461,6 +487,7 @@ export default function TournamentCameraShowcase({
   const stepBy = useCallback(
     (delta: number) => {
       if (count <= 1) return;
+      introRollingRef.current = false;
       if (count < 3) {
         goalRef.current = Math.max(0, Math.min(count - 1, Math.round(goalRef.current + delta)));
       } else {
@@ -503,12 +530,21 @@ export default function TournamentCameraShowcase({
         const targetPull = 0.22 * (1 - Math.exp(-Math.abs(dragVelRef.current) / 3.4));
         pullRef.current += (targetPull - pullRef.current) * (1 - Math.pow(1 - 0.22, dt * 60));
       } else {
-        const k = isWheelingRef.current ? 7.2 : 5.8;
+        const k = introRollingRef.current ? 3.8 : isWheelingRef.current ? 7.2 : 5.8;
         const n = offsetRef.current - goalRef.current;
         const r = (velocityRef.current + k * n) * dt;
         const e = Math.exp(-k * dt);
         offsetRef.current = goalRef.current + (n + r) * e;
         velocityRef.current = (velocityRef.current - r * k) * e;
+
+        if (
+          introRollingRef.current &&
+          introStartedRef.current &&
+          Math.abs(offsetRef.current - goalRef.current) < 0.08 &&
+          Math.abs(velocityRef.current) < 0.12
+        ) {
+          introRollingRef.current = false;
+        }
 
         const targetPull = 0.26 * (1 - Math.exp(-Math.abs(velocityRef.current) / 3.4));
         const pullRate =
@@ -544,7 +580,9 @@ export default function TournamentCameraShowcase({
       if (wrappedActive !== activeIndexRef.current) {
         activeIndexRef.current = wrappedActive;
         setActiveIndex(wrappedActive);
-        haptics.squeeze();
+        if (!introRollingRef.current) {
+          haptics.squeeze();
+        }
       }
 
       if (useDomFallback) {
@@ -649,6 +687,7 @@ export default function TournamentCameraShowcase({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || count <= 1) return;
+    introRollingRef.current = false;
     isDraggingRef.current = true;
     dragStartXRef.current = e.clientX;
     dragStartOffsetRef.current = offsetRef.current;
@@ -722,6 +761,7 @@ export default function TournamentCameraShowcase({
       e.preventDefault();
       e.stopPropagation();
 
+      introRollingRef.current = false;
       isWheelingRef.current = true;
       wheelAccum += delta;
 
@@ -1106,7 +1146,10 @@ export default function TournamentCameraShowcase({
                 orbitYRef={orbitYRef}
                 filterBlur={filterPulse ? 1 : 0}
                 onFallbackNeeded={handleWebglFallback}
-                onReady={() => setCanvasReady(true)}
+                onReady={() => {
+                  setCanvasReady(true);
+                  triggerIntroRoll();
+                }}
               />
             )}
           </>

@@ -22,6 +22,7 @@ import { usePortal, isAdminHostname } from "@/context/PortalContext";
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
 const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
 const SmoothWheelScroll = dynamic(() => import("./SmoothWheelScroll"), { ssr: false });
+const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -255,6 +256,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           className="absolute inset-0 pointer-events-none -z-10 overflow-hidden rounded-b-[inherit]"
         >
           <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
+
+          {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
+          <div className="sticky top-0 left-0 w-full h-[100dvh] pointer-events-none overflow-hidden">
+            <HeroOilyFluidCanvas layer="backdrop" />
+          </div>
 
           {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
           <div
