@@ -2609,8 +2609,8 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   background-color: #080E1E;
   border-bottom-color: rgba(150, 204, 222, 0.16);
   box-shadow:
-    0 30px 64px -10px rgba(0, 0, 0, 0.85),
-    0 12px 28px -6px rgba(0, 0, 0, 0.62);
+    0 12px 24px -8px rgba(0, 0, 0, 0.62),
+    0 4px 10px -4px rgba(0, 0, 0, 0.42);
 }
 
 /* Fixed Recessed Reveal Mode (engages when footer fits cleanly inside viewport) */

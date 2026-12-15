@@ -21,7 +21,7 @@ export default function FooterArtwork() {
           className="absolute inset-0 w-full h-full object-cover object-bottom dark:brightness-[0.68] dark:contrast-[1.06]"
           draggable={false}
         />
-        <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#FCFBF8]/28 via-[#FCFBF8]/8 to-transparent dark:from-[#070D1D]/52 dark:via-[#070D1D]/20 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-[#FCFBF8]/28 via-[#FCFBF8]/8 to-transparent dark:from-[#070D1D]/26 dark:via-[#070D1D]/8 to-transparent" />
       </div>
 
       {/* Desktop / PC Full-Bleed Panoramic Artwork (Full sky + open door + pier visible with zero white cloud cutout) */}
@@ -37,7 +37,7 @@ export default function FooterArtwork() {
           className="absolute inset-0 w-full h-full object-cover object-[center_40%] dark:brightness-[0.80] dark:contrast-[1.05]"
           draggable={false}
         />
-        <div className="hidden dark:block absolute inset-x-0 top-0 h-[38%] bg-gradient-to-b from-[#070D1D]/55 via-[#070D1D]/22 to-transparent" />
+        <div className="hidden dark:block absolute inset-x-0 top-0 h-[38%] bg-gradient-to-b from-[#070D1D]/24 via-[#070D1D]/8 to-transparent" />
       </div>
     </div>
   );

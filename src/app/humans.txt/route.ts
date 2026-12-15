@@ -15,7 +15,7 @@ export async function GET() {
     "/* SITE */",
     "Language: English / Bengali (en, bn)",
     "Standards: HTML5, CSS3, Schema.org JSON-LD, OpenGraph, llms.txt",
-    "Platform: Next.js App Router + Rust Axum API",
+    "Platform: BDS Digital Platform",
     "",
   ].join("\n");
 
