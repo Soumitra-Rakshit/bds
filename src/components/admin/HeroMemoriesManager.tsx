@@ -18,6 +18,7 @@ import type { HeroMemoryItem } from "@/content/heroMemories";
 import { generatePcCardFile, type PcCardFitMode } from "@/lib/heroImageProcessor";
 import { uploadWithLosslessCompression } from "@/lib/clientCompression";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
+import SegmentedToggle from "@/components/SegmentedToggle";
 
 interface HeroMemoriesManagerProps {
   notify: (msg: string) => void;
@@ -208,7 +209,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-[#0B1528] p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="wp-card p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <LiquidInkHeading
             as="h1"
@@ -218,12 +219,12 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
             delayMs={40}
             staggerMs={110}
           />
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Add, delete, or reorder hero photos. Changes update both the PC 3:4 Card Stack and the Mobile/Tablet 3D Tape-Roll Slider live.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#4374DA]/15 text-[#96CCDE] border border-[#4374DA]/30">
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#4374DA]/15 text-[#293581] dark:text-[#96CCDE] border border-[#4374DA]/30">
             {memories.length} Photos
           </span>
           <button
@@ -234,7 +235,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                 notify("Restored default hero photos.");
               }
             }}
-            className="wp-btn wp-btn-secondary inline-flex items-center gap-1.5 text-xs"
+            className="wp-btn inline-flex items-center gap-1.5 text-xs"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Restore Defaults</span>
@@ -245,35 +246,22 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       {/* Add New Hero Photo */}
       <form
         onSubmit={handleUploadAndAdd}
-        className="bg-[#0B1528] p-5 rounded-2xl border border-white/10 space-y-4"
+        className="wp-card p-5 rounded-2xl space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <Upload className="w-4 h-4 text-[#96CCDE]" />
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Upload className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE]" />
             <span>Upload New Hero Photo (Auto-Expands for PC 3:4 Card)</span>
           </h2>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            {(
-              [
-                { id: "auto", label: "Auto Smart Fit" },
-                { id: "expand", label: "Expand Backdrop (No Crop)" },
-                { id: "cover", label: "Center Cover Crop" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => void handleModeChange(opt.id)}
-                className={`px-2.5 py-1 rounded-full border font-semibold transition cursor-pointer ${
-                  fitMode === opt.id
-                    ? "bg-[#4374DA] text-white border-[#4374DA]"
-                    : "bg-white/5 text-slate-300 border-white/10 hover:bg-white/10"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedToggle
+            ariaLabel="PC Card Fit Mode"
+            value={fitMode === "cover" ? "cover" : "auto"}
+            onChange={(val) => void handleModeChange(val)}
+            options={[
+              { value: "auto", label: "Auto Smart Fit" },
+              { value: "cover", label: "Center Cover" },
+            ]}
+          />
         </div>
 
         <div
@@ -387,14 +375,14 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                   <button
                     type="button"
                     onClick={clearUploadForm}
-                    className="wp-btn wp-btn-secondary text-xs"
+                    className="wp-btn text-xs"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isUploading || isProcessing}
-                    className="wp-btn wp-btn-primary text-xs"
+                    className="wp-btn wp-btn-shader text-xs"
                   >
                     {isUploading ? "Uploading..." : "Upload & Add to Hero"}
                   </button>
@@ -406,40 +394,25 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
       </form>
 
       {/* Existing Photos Grid */}
-      <div className="bg-[#0B1528] p-5 rounded-2xl border border-white/10 space-y-4">
+      <div className="wp-card p-5 rounded-2xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-white">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Active Hero Photos ({memories.length})
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Drag cards or use the arrow buttons to rearrange display order.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setListPreviewMode("pc")}
-              className={`px-3 py-1.5 rounded-full font-semibold border transition cursor-pointer ${
-                listPreviewMode === "pc"
-                  ? "bg-[#4374DA] text-white border-[#4374DA]"
-                  : "bg-white/5 text-slate-300 border-white/10"
-              }`}
-            >
-              PC 3:4 View
-            </button>
-            <button
-              type="button"
-              onClick={() => setListPreviewMode("mobile")}
-              className={`px-3 py-1.5 rounded-full font-semibold border transition cursor-pointer ${
-                listPreviewMode === "mobile"
-                  ? "bg-[#4374DA] text-white border-[#4374DA]"
-                  : "bg-white/5 text-slate-300 border-white/10"
-              }`}
-            >
-              Mobile Original
-            </button>
-          </div>
+          <SegmentedToggle
+            ariaLabel="Hero Photos Preview Mode"
+            value={listPreviewMode}
+            onChange={setListPreviewMode}
+            options={[
+              { value: "pc", label: "PC 3:4 View" },
+              { value: "mobile", label: "Mobile Original" },
+            ]}
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -478,8 +451,8 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                         type="button"
                         disabled={idx === 0}
                         onClick={() => moveItem(idx, -1)}
-                        title="Move earlier"
-                        className="p-1 rounded-lg bg-white/5 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                        aria-label="Move earlier"
+                        className="wp-btn !px-2 !py-1.5 !min-h-[32px] disabled:opacity-30"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -487,8 +460,8 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                         type="button"
                         disabled={idx === memories.length - 1}
                         onClick={() => moveItem(idx, 1)}
-                        title="Move later"
-                        className="p-1 rounded-lg bg-white/5 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                        aria-label="Move later"
+                        className="wp-btn !px-2 !py-1.5 !min-h-[32px] disabled:opacity-30"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -550,14 +523,15 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                       <button
                         type="button"
                         onClick={() => saveEdit(item.id)}
-                        className="flex-1 wp-btn wp-btn-primary text-xs inline-flex items-center justify-center gap-1"
+                        className="flex-1 wp-btn wp-btn-primary justify-center !py-1.5 !min-h-[34px] text-xs inline-flex items-center gap-1"
                       >
                         <Check className="w-3.5 h-3.5" /> Save
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="wp-btn wp-btn-secondary text-xs inline-flex items-center justify-center"
+                        aria-label="Cancel edit"
+                        className="wp-btn !px-2.5 !py-1.5 !min-h-[34px] text-xs inline-flex items-center justify-center"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -567,7 +541,7 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                       <button
                         type="button"
                         onClick={() => startEdit(item)}
-                        className="flex-1 wp-btn wp-btn-secondary text-xs inline-flex items-center justify-center gap-1"
+                        className="flex-1 wp-btn justify-center !py-1.5 !min-h-[34px] text-xs inline-flex items-center gap-1"
                       >
                         <Pencil className="w-3 h-3" /> Edit
                       </button>
@@ -579,8 +553,8 @@ export default function HeroMemoriesManager({ notify }: HeroMemoriesManagerProps
                             notify("Hero photo deleted.");
                           }
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 inline-flex items-center justify-center cursor-pointer transition"
-                        title="Delete photo"
+                        aria-label="Delete photo"
+                        className="wp-btn !px-2.5 !py-1.5 !min-h-[34px] !text-rose-500 dark:!text-rose-400 hover:!border-rose-500/40 inline-flex items-center justify-center"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
