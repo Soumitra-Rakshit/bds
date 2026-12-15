@@ -76,7 +76,15 @@ export default function NavigationWatchdog() {
       const href = url.pathname + url.search + url.hash;
       const loaderTimer = setTimeout(() => {
         if (pendingRef.current && committedRef.current !== target) {
-          setShowStallLoader(true);
+          let calendarHandled = false;
+          try {
+            calendarHandled =
+              target === "/tournaments" &&
+              sessionStorage.getItem("bds_calendar_preloader_shown") !== "1";
+          } catch {}
+          if (!calendarHandled) {
+            setShowStallLoader(true);
+          }
         }
       }, LOADER_DELAY_MS);
       const timer = setTimeout(() => {

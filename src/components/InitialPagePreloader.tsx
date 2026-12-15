@@ -1,15 +1,57 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import BDSLoader from "./BDSLoader";
 
 const SESSION_KEY = "bds_initial_preloader_shown";
+const CALENDAR_SESSION_KEY = "bds_calendar_preloader_shown";
 
 export default function InitialPagePreloader() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
+  const preArmedCalendarRef = useRef(false);
+
+  // Pre-arm the single unified preloader the instant the user clicks / navigates to /tournaments
+  // so there is zero gap or double-loader between route transition and tape-roll readiness.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const armIfCalendar = (rawHref: string) => {
+      try {
+        const url = new URL(rawHref, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        const clean = url.pathname.replace(/\/$/, "") || "/";
+        if (clean !== "/tournaments") return;
+        if (sessionStorage.getItem(CALENDAR_SESSION_KEY) === "1") return;
+        preArmedCalendarRef.current = true;
+        setFading(false);
+        setVisible(true);
+      } catch {}
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const el = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+      const anchor = el?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") || "";
+      if (href.startsWith("/")) armIfCalendar(href);
+    };
+
+    const onAnnounce = (e: Event) => {
+      const href = (e as CustomEvent<string>).detail;
+      if (typeof href === "string") armIfCalendar(href);
+    };
+
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("bds:navigate", onAnnounce);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("bds:navigate", onAnnounce);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -17,7 +59,7 @@ export default function InitialPagePreloader() {
 
     const isHome = pathname === "/";
     const isCalendar = pathname === "/tournaments";
-    const key = isCalendar ? "bds_calendar_preloader_shown" : SESSION_KEY;
+    const key = isCalendar ? CALENDAR_SESSION_KEY : SESSION_KEY;
 
     try {
       if (sessionStorage.getItem(key) === "1") return;
@@ -47,6 +89,7 @@ export default function InitialPagePreloader() {
 
     const finish = () => {
       if (!active || !shown) return;
+      preArmedCalendarRef.current = false;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (!active) return;
@@ -88,7 +131,7 @@ export default function InitialPagePreloader() {
     window.addEventListener("load", onLoad, { once: true });
     window.addEventListener("bds:slider-ready", onSliderReady, { once: true });
 
-    if (isCompact || isHome || isCalendar) {
+    if (isCompact || isHome || isCalendar || preArmedCalendarRef.current) {
       startPreloader(420, 2600);
     } else if (isSlowNet) {
       startPreloader(400, 2400);
@@ -104,7 +147,7 @@ export default function InitialPagePreloader() {
       }, 260);
     } else {
       try {
-        sessionStorage.setItem(SESSION_KEY, "1");
+        sessionStorage.setItem(key, "1");
       } catch {}
     }
 
