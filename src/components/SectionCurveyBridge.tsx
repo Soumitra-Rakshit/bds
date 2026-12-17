@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { haptics } from "@/lib/haptics";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 
 interface SectionCurveyBridgeProps {
   title: string;
@@ -19,9 +20,11 @@ export default function SectionCurveyBridge({
   const gradId = rawId.replace(/[:]/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
+  const [allowDecorativeMotion, setAllowDecorativeMotion] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setAllowDecorativeMotion(window.innerWidth >= 1024 && !shouldSkipHeavyWebGL());
     if (
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       typeof IntersectionObserver === "undefined"
@@ -102,11 +105,9 @@ export default function SectionCurveyBridge({
             stroke={`url(#gradL_${gradId})`}
             strokeWidth="1.4"
             strokeLinecap="round"
-            pathLength={1}
             style={{
-              strokeDasharray: 1,
-              strokeDashoffset: revealed ? 0 : 1,
-              transition: "stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)",
+              opacity: revealed ? 1 : 0,
+              transition: "opacity 650ms ease",
             }}
           />
           <path
@@ -118,8 +119,8 @@ export default function SectionCurveyBridge({
             strokeLinecap="round"
             className="animate-pillar-flow transition-opacity duration-700"
           />
-          {/* Traveling Luminous Tracer Bead (Left -> Center) */}
-          {revealed && (
+          {/* Traveling Luminous Tracer Bead (Left -> Center, capable desktop GPUs only) */}
+          {revealed && allowDecorativeMotion && (
             <circle r="1.8" fill="currentColor" opacity="0.28">
               <animateMotion dur="6.5s" repeatCount="indefinite" rotate="auto">
                 <mpath href={`#pathL_${gradId}`} />
@@ -149,11 +150,9 @@ export default function SectionCurveyBridge({
             stroke={`url(#gradR_${gradId})`}
             strokeWidth="1.4"
             strokeLinecap="round"
-            pathLength={1}
             style={{
-              strokeDasharray: 1,
-              strokeDashoffset: revealed ? 0 : 1,
-              transition: "stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)",
+              opacity: revealed ? 1 : 0,
+              transition: "opacity 650ms ease",
             }}
           />
           <path
@@ -165,8 +164,8 @@ export default function SectionCurveyBridge({
             strokeLinecap="round"
             className="animate-pillar-flow transition-opacity duration-700"
           />
-          {/* Traveling Luminous Tracer Bead (Center -> Right) */}
-          {revealed && (
+          {/* Traveling Luminous Tracer Bead (Center -> Right, capable desktop GPUs only) */}
+          {revealed && allowDecorativeMotion && (
             <circle r="1.8" fill="currentColor" opacity="0.28">
               <animateMotion dur="6.5s" begin="0.4s" repeatCount="indefinite" rotate="auto">
                 <mpath href={`#pathR_${gradId}`} />

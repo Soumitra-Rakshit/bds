@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 
 interface HeroOilyFluidCanvasProps {
   layer?: "backdrop" | "veil" | "preloader";
@@ -391,6 +392,11 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window === "undefined") return;
+
+    if (shouldSkipHeavyWebGL()) {
+      setSupported(false);
+      return;
+    }
 
     // Foreground veil layer: zero-WebGL lightweight 2D hardware blit from the primary backdrop canvas
     if (isVeil) {
@@ -1097,10 +1103,13 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         return;
       }
 
-      // On lite tier when pointer is idle, cap background ambient drift to ~30fps to save low-end GPU fill-rate
+      // On lite tier or after settled idle drift, throttle ambient frames to save GPU/CPU fill-rate
       const pointerActive = hoverTarget > 0.05 || splatQueue.length > 0 || quietTime < 2.2;
-      if (isLite && !pointerActive && now - lastLiteRender < 32) {
-        return;
+      if (!pointerActive && (isLite || quietTime > 6.5)) {
+        const minIdleMs = isLite ? 32 : 55;
+        if (now - lastLiteRender < minIdleMs) {
+          return;
+        }
       }
       lastLiteRender = now;
 
@@ -1192,14 +1201,45 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     }; // end bootWebGL
 
     let bootFrameId = 0;
+    let bootDelayTimer: ReturnType<typeof setTimeout> | null = null;
+    let loadHandler: (() => void) | null = null;
+
+    const scheduleIdleBoot = () => {
+      if (disposed) return;
+      bootDelayTimer = setTimeout(() => {
+        if (disposed) return;
+        const winIdle = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          cancelIdleCallback?: (id: number) => void;
+        };
+        if (typeof winIdle.requestIdleCallback === "function") {
+          idleHandle = winIdle.requestIdleCallback(() => bootWebGL(), { timeout: 1800 });
+        } else {
+          bootFrameId = requestAnimationFrame(bootWebGL);
+        }
+      }, 900);
+    };
+
     if (isPreloader) {
       bootWebGL();
+    } else if (document.readyState === "complete") {
+      scheduleIdleBoot();
     } else {
-      bootFrameId = requestAnimationFrame(bootWebGL);
+      loadHandler = () => {
+        scheduleIdleBoot();
+      };
+      window.addEventListener("load", loadHandler, { once: true });
     }
 
     return () => {
       disposed = true;
+      if (loadHandler) window.removeEventListener("load", loadHandler);
+      if (bootDelayTimer) clearTimeout(bootDelayTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (idleHandle !== null) {
+        const winIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+        winIdle.cancelIdleCallback?.(idleHandle);
+      }
       if (bootFrameId) cancelAnimationFrame(bootFrameId);
       teardownWebGL?.();
     };

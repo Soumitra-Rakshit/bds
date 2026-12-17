@@ -5,7 +5,6 @@ import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteCo
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
@@ -15,6 +14,7 @@ import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 
+const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), { ssr: false });
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
   ssr: false,
   loading: () => (
@@ -24,7 +24,7 @@ const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), 
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
   ssr: false,
   loading: () => (
-    <div className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] mx-auto rounded-[14px]" />
+    <div className="w-full min-h-[calc(clamp(216px,66vw,272px)*1.315)] sm:min-h-[calc(clamp(276px,42vw,334px)*1.315)] mx-auto" />
   ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
@@ -296,14 +296,18 @@ export default function HomePage() {
   }, [tournaments, circuitTournaments, todayStr]);
 
   const displayedNotices = useMemo(() => {
+    const parseDateUtcMs = (raw?: string): number => {
+      if (!raw) return 0;
+      const trimmed = raw.trim();
+      if (!trimmed) return 0;
+      const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+      const ms = Date.parse(hasTz ? trimmed : `${trimmed} UTC`);
+      if (Number.isFinite(ms)) return ms;
+      const fallback = Date.parse(trimmed);
+      return Number.isFinite(fallback) ? fallback : 0;
+    };
     return [...(notices || [])]
-      .sort((a, b) => {
-        const ta = Date.parse(a.date || "");
-        const tb = Date.parse(b.date || "");
-        const va = Number.isFinite(ta) ? ta : 0;
-        const vb = Number.isFinite(tb) ? tb : 0;
-        return vb - va;
-      })
+      .sort((a, b) => parseDateUtcMs(b.date) - parseDateUtcMs(a.date))
       .slice(0, 5);
   }, [notices]);
 
@@ -464,7 +468,7 @@ export default function HomePage() {
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="block lg:hidden order-1 w-full overflow-visible">
+          <div className="block lg:hidden order-1 w-full overflow-visible min-h-[calc(clamp(216px,66vw,272px)*1.315)] sm:min-h-[calc(clamp(276px,42vw,334px)*1.315)]">
             {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
           </div>
 

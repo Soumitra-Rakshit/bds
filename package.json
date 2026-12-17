@@ -43,14 +43,12 @@
     "typescript": "^5.9.3"
   },
   "browserslist": [
-    "defaults",
-    "iOS >= 14",
-    "Safari >= 14",
-    "Android >= 9",
-    "ChromeAndroid >= 90",
-    "Samsung >= 15",
-    "Firefox >= 90",
-    "Edge >= 90",
-    "not dead"
+    "Chrome >= 109",
+    "ChromeAndroid >= 109",
+    "Edge >= 109",
+    "Firefox >= 115",
+    "Safari >= 16",
+    "iOS >= 16",
+    "Samsung >= 20"
   ]
 }

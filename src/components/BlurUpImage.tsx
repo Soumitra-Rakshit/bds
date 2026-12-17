@@ -88,7 +88,7 @@ export default function BlurUpImage({
           alt={alt}
           fill
           sizes={sizes}
-          quality={85}
+          quality={75}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}

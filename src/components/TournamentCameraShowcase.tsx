@@ -850,6 +850,7 @@ export default function TournamentCameraShowcase({
             href={tournament.preRegUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`Pre-register for ${tournament.title}`}
             className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
           >
             <span>Pre-Register</span>
@@ -862,6 +863,7 @@ export default function TournamentCameraShowcase({
             href={tournament.facebookEventUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`See ${tournament.title} event on Facebook`}
             className={`min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-[13px] leading-tight font-bold flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition ${
               hasPreReg ? "w-full sm:w-auto sm:flex-1 btn-bds-secondary" : "w-full btn-bds-primary shadow-xs"
             }`}

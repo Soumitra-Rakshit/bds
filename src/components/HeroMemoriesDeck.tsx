@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 import { haptics } from "@/lib/haptics";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -336,6 +338,7 @@ function HeroMemoriesDeck({
       onWheel={onWheel}
       onKeyDown={onKeyDown}
       tabIndex={0}
+      role="region"
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories Photo Stack"
     >
@@ -458,20 +461,42 @@ function HeroMemoriesDeck({
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
-                <img
-                  src={item.src}
-                  alt={item.alt}
-                  draggable={false}
-                  loading={depth <= 1 ? "eager" : "lazy"}
-                  decoding="async"
-                  onLoad={(e) => {
-                    if (!accents[item.id]) {
-                      const rgb = sampleDominantRgb(e.currentTarget, item.id);
-                      setAccents((prev) => ({ ...prev, [item.id]: rgb }));
-                    }
-                  }}
-                  className="w-full h-full object-cover select-none pointer-events-none"
-                />
+                {canOptimizeWithNextImage(item.src) ? (
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    fill
+                    sizes="(max-width: 1024px) 62vw, 420px"
+                    quality={75}
+                    draggable={false}
+                    loading={depth <= 1 ? "eager" : "lazy"}
+                    fetchPriority={depth === 0 ? "high" : "low"}
+                    decoding="async"
+                    onLoad={(e) => {
+                      if (!accents[item.id]) {
+                        const rgb = sampleDominantRgb(e.currentTarget, item.id);
+                        setAccents((prev) => ({ ...prev, [item.id]: rgb }));
+                      }
+                    }}
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                  />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={item.src}
+                    alt={item.alt}
+                    draggable={false}
+                    loading={depth <= 1 ? "eager" : "lazy"}
+                    decoding="async"
+                    onLoad={(e) => {
+                      if (!accents[item.id]) {
+                        const rgb = sampleDominantRgb(e.currentTarget, item.id);
+                        setAccents((prev) => ({ ...prev, [item.id]: rgb }));
+                      }
+                    }}
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                  />
+                )}
 
                 {/* Soft Inner Edge Chromatic Bleed */}
                 <div

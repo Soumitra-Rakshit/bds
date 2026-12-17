@@ -354,7 +354,6 @@ export default function Footer() {
                     <BDSBrandLogo
                       className="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 shrink-0 aspect-square"
                       size={56}
-                      priority
                     />
                   </div>
                   <div>

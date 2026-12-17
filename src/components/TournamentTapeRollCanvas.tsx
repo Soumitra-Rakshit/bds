@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
+import { isSoftwareOrLowTierRenderer, shouldSkipHeavyWebGL } from "@/lib/perfTier";
 
 export interface TapeRollItem {
   id: string;
@@ -42,15 +44,14 @@ interface CachedPosterEntry {
 }
 
 const posterCache = new Map<string, CachedPosterEntry>();
+const posterLoadListeners = new Set<() => void>();
 
-function resolveSameOriginImageUrl(rawUrl?: string): string {
+function resolveSameOriginImageUrl(rawUrl?: string, stageW = 640): string {
   const url = (rawUrl || "/images/bds-default-cover.jpg").trim();
   if (!url) return "/images/bds-default-cover.jpg";
-  if (url.startsWith("/") || url.startsWith("data:") || url.startsWith("blob:")) {
-    return url;
-  }
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return `/_next/image?url=${encodeURIComponent(url)}&w=1024&q=85`;
+  if (canOptimizeWithNextImage(url)) {
+    const targetW = stageW < 640 ? 640 : 1024;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${targetW}&q=75`;
   }
   return url;
 }
@@ -85,8 +86,9 @@ function createPlaceholderCanvas(title: string): HTMLCanvasElement {
   return c;
 }
 
-function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPosterEntry {
-  const key = `${rawUrl || "/images/bds-default-cover.jpg"}::${title}`;
+function getOrLoadPoster(rawUrl: string | undefined, title: string, stageW = 640): CachedPosterEntry {
+  const resolvedUrl = resolveSameOriginImageUrl(rawUrl, stageW);
+  const key = `${resolvedUrl}::${title}`;
   const existing = posterCache.get(key);
   if (existing) return existing;
 
@@ -99,7 +101,6 @@ function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPoste
   };
   posterCache.set(key, entry);
 
-  const resolvedUrl = resolveSameOriginImageUrl(rawUrl);
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.decoding = "async";
@@ -109,6 +110,7 @@ function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPoste
       entry.aspect = img.naturalWidth / img.naturalHeight;
       entry.version += 1;
       entry.loading = false;
+      posterLoadListeners.forEach((fn) => fn());
     }
   };
   img.onerror = () => {
@@ -120,6 +122,7 @@ function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPoste
           entry.source = fallbackImg;
           entry.aspect = fallbackImg.naturalWidth / fallbackImg.naturalHeight;
           entry.version += 1;
+          posterLoadListeners.forEach((fn) => fn());
         }
         entry.loading = false;
       };
@@ -601,14 +604,21 @@ export default function TournamentTapeRollCanvas({
   onReadyRef.current = onReady;
 
   useEffect(() => {
+    if (shouldSkipHeavyWebGL()) return;
     for (const item of items.slice(0, 5)) {
-      getOrLoadPoster(item.imageUrl, item.title);
+      getOrLoadPoster(item.imageUrl, item.title, stageW);
     }
-  }, [items]);
+  }, [items, stageW]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    if (shouldSkipHeavyWebGL()) {
+      setWebglFailed(true);
+      onFallbackNeeded?.();
+      return;
+    }
 
     let disposed = false;
     let bootRafId = 0;
@@ -621,6 +631,12 @@ export default function TournamentTapeRollCanvas({
     const bootWebGL = () => {
       if (disposed || hasBooted) return;
       hasBooted = true;
+
+    if (shouldSkipHeavyWebGL()) {
+      setWebglFailed(true);
+      onFallbackNeeded?.();
+      return;
+    }
 
     const gl = (canvas.getContext("webgl", {
       alpha: true,
@@ -638,6 +654,17 @@ export default function TournamentTapeRollCanvas({
       setWebglFailed(true);
       onFallbackNeeded?.();
       return;
+    }
+
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    if (dbg) {
+      const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+      if (isSoftwareOrLowTierRenderer(renderer)) {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        setWebglFailed(true);
+        onFallbackNeeded?.();
+        return;
+      }
     }
 
     const prog1 = createProgram(gl, PASS1_VS, PASS1_FS);
@@ -711,9 +738,10 @@ export default function TournamentTapeRollCanvas({
 
     const glTexMap = new Map<string, { tex: WebGLTexture; version: number; aspect: number }>();
 
-    const getCardGlTexture = (item: TapeRollItem) => {
-      const key = `${item.imageUrl || "/images/bds-default-cover.jpg"}::${item.title}`;
-      const poster = getOrLoadPoster(item.imageUrl, item.title);
+    const getCardGlTexture = (item: TapeRollItem, targetStageW: number) => {
+      const resolvedUrl = resolveSameOriginImageUrl(item.imageUrl, targetStageW);
+      const key = `${resolvedUrl}::${item.title}`;
+      const poster = getOrLoadPoster(item.imageUrl, item.title, targetStageW);
       let gpu = glTexMap.get(key);
       if (!gpu) {
         const tex = gl.createTexture();
@@ -771,6 +799,17 @@ export default function TournamentTapeRollCanvas({
     let rafId = 0;
     let readySignaled = false;
     const startTime = performance.now();
+    let idleFrames = 0;
+    let prevOffset = Number.NaN;
+    let prevVel = Number.NaN;
+    let prevPull = Number.NaN;
+    let prevOrbitX = Number.NaN;
+    let prevOrbitY = Number.NaN;
+    let prevFilterBlur = Number.NaN;
+    let prevBufW = 0;
+    let prevBufH = 0;
+    let prevAnyTrail = 0;
+    let prevTexVerSum = -1;
 
     const renderFrame = (now: number) => {
       rafId = 0;
@@ -789,6 +828,7 @@ export default function TournamentTapeRollCanvas({
       const curveDir = sideCurveMode === "shrink" ? -1.0 : 1.0;
 
       const count = curItems.length;
+      let shouldScheduleNext = false;
       if (count > 0 && sW > 0 && sH > 0) {
         const isLite = document.documentElement.dataset.perfTier === "lite";
         const dpr = isLite
@@ -797,79 +837,28 @@ export default function TournamentTapeRollCanvas({
         const bufW = Math.max(2, Math.round(sW * dpr));
         const bufH = Math.max(2, Math.round(sH * dpr));
 
-        if (canvas.width !== bufW || canvas.height !== bufH) {
-          canvas.width = bufW;
-          canvas.height = bufH;
-        }
-        ensureFbo(bufW, bufH);
-
         const offset = offsetRef.current;
         const vel = velocityRef.current;
         const pull = pullRef.current;
-        const camDist = sH * 1.12;
-        const gap =
-          sideCurveMode === "shrink"
-            ? sW >= 1024
-              ? 26
-              : sW >= 640
-              ? 22
-              : 18
-            : sW >= 1024
-            ? 26
-            : sW >= 640
-            ? 18
-            : 14;
-        const stepX = cW + gap;
-        const drumRadius = Math.max(sW * 0.54, cW * 1.65);
-        const pullZ = pull * camDist * 0.34;
-        const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.52 : 0.095);
-        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.44 : -0.06);
-        const tiltMag = Math.min(1, Math.hypot(orbitXRef.current, orbitYRef.current));
-
-        // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-        gl.viewport(0, 0, bufW, bufH);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-
-        gl.useProgram(prog1);
-        gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
-        gl.enableVertexAttribArray(p1Loc.aUv);
-        gl.vertexAttribPointer(p1Loc.aUv, 2, gl.FLOAT, false, 0, 0);
-
-        gl.uniform1f(p1Loc.uStepX, stepX);
-        gl.uniform1f(p1Loc.uCardW, cW);
-        gl.uniform1f(p1Loc.uCardH, cH);
-        gl.uniform1f(p1Loc.uStageW, sW);
-        gl.uniform1f(p1Loc.uStageH, sH);
-        gl.uniform1f(p1Loc.uCamDist, camDist);
-        gl.uniform1f(p1Loc.uDrumRadius, drumRadius);
-        gl.uniform1f(p1Loc.uPullZ, pullZ);
-        gl.uniform1f(p1Loc.uSqueeze, squeeze);
-        gl.uniform1f(p1Loc.uYaw, yaw);
-        gl.uniform1f(p1Loc.uPitch, pitch);
-        gl.uniform1f(p1Loc.uCurveDir, curveDir);
-        gl.uniform1f(p1Loc.uCardAspect, cW / Math.max(1, cH));
-        gl.uniform1f(p1Loc.uRadiusPx, sW < 640 ? 12.0 : 15.0);
-        gl.uniform1f(p1Loc.uNoCenterZoom, preserveAspect ? 1.0 : 0.0);
-        gl.uniform1f(p1Loc.uSheenEnabled, sideCurveMode === "shrink" ? 1.0 : 0.0);
-        gl.uniform1f(p1Loc.uTiltMag, tiltMag);
-        gl.uniform1f(p1Loc.uSheenYaw, yaw);
-        gl.uniform1i(p1Loc.uTex, 0);
-
+        const orbitX = orbitXRef.current;
+        const orbitY = orbitYRef.current;
         const baseIdx = Math.round(offset);
         const relSlots = count >= 3 ? TAPE_SLOTS : count === 2 ? [0, 1] : [0];
 
-        const orderedSlots = [...relSlots].sort((a, b) => {
-          const slotA = count >= 3 ? baseIdx + a : a;
-          const slotB = count >= 3 ? baseIdx + b : b;
-          return Math.abs(slotB - offset) - Math.abs(slotA - offset);
-        });
+        const trail = oilyTrailRef?.current;
+        let anyTrail = 0.0;
+        if (trail) {
+          for (let i = 0; i < 6; i++) {
+            const tn = trail[i];
+            if (tn && tn.strength > 0.005) {
+              anyTrail = 1.0;
+              break;
+            }
+          }
+        }
 
-        for (const sOff of orderedSlots) {
+        let texVerSum = 0;
+        for (const sOff of relSlots) {
           const slotIdx = count >= 3 ? baseIdx + sOff : sOff;
           const itemIdx =
             count >= 3
@@ -877,88 +866,197 @@ export default function TournamentTapeRollCanvas({
               : Math.max(0, Math.min(count - 1, slotIdx));
           const item = curItems[itemIdx];
           if (!item) continue;
+          texVerSum += getOrLoadPoster(item.imageUrl, item.title, sW).version;
+        }
 
-          const gpu = getCardGlTexture(item);
-          if (!gpu) continue;
+        const dirty =
+          idleFrames === 0 ||
+          bufW !== prevBufW ||
+          bufH !== prevBufH ||
+          Math.abs(offset - prevOffset) > 1e-4 ||
+          Math.abs(vel) > 0.001 ||
+          Math.abs(vel - prevVel) > 1e-4 ||
+          pull > 0.001 ||
+          Math.abs(pull - prevPull) > 1e-4 ||
+          Math.abs(orbitX - prevOrbitX) > 1e-4 ||
+          Math.abs(orbitY - prevOrbitY) > 1e-4 ||
+          Math.abs(fBlur - prevFilterBlur) > 1e-4 ||
+          anyTrail > 0 ||
+          anyTrail !== prevAnyTrail ||
+          texVerSum !== prevTexVerSum;
 
-          const rel = slotIdx - offset;
-          let itemW = cW;
-          let itemH = cH;
-          if (preserveAspect && gpu.aspect > 0) {
-            if (gpu.aspect >= cW / Math.max(1, cH)) {
-              itemW = cW;
-              itemH = Math.round(cW / gpu.aspect);
-            } else {
-              itemH = cH;
-              itemW = Math.round(cH * gpu.aspect);
-            }
+        if (dirty || !readySignaled) {
+          idleFrames = dirty ? 1 : idleFrames + 1;
+          prevOffset = offset;
+          prevVel = vel;
+          prevPull = pull;
+          prevOrbitX = orbitX;
+          prevOrbitY = orbitY;
+          prevFilterBlur = fBlur;
+          prevBufW = bufW;
+          prevBufH = bufH;
+          prevAnyTrail = anyTrail;
+          prevTexVerSum = texVerSum;
+
+          if (canvas.width !== bufW || canvas.height !== bufH) {
+            canvas.width = bufW;
+            canvas.height = bufH;
           }
+          ensureFbo(bufW, bufH);
+
+          const camDist = sH * 1.12;
+          const gap =
+            sideCurveMode === "shrink"
+              ? sW >= 1024
+                ? 26
+                : sW >= 640
+                ? 22
+                : 18
+              : sW >= 1024
+              ? 26
+              : sW >= 640
+              ? 18
+              : 14;
+          const stepX = cW + gap;
+          const drumRadius = Math.max(sW * 0.54, cW * 1.65);
+          const pullZ = pull * camDist * 0.34;
+          const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
+          const yaw = orbitX * (sideCurveMode === "shrink" ? 0.52 : 0.095);
+          const pitch = orbitY * (sideCurveMode === "shrink" ? -0.44 : -0.06);
+          const tiltMag = Math.min(1, Math.hypot(orbitX, orbitY));
+
+          // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.viewport(0, 0, bufW, bufH);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+          gl.useProgram(prog1);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
+          gl.enableVertexAttribArray(p1Loc.aUv);
+          gl.vertexAttribPointer(p1Loc.aUv, 2, gl.FLOAT, false, 0, 0);
+
+          gl.uniform1f(p1Loc.uStepX, stepX);
+          gl.uniform1f(p1Loc.uCardW, cW);
+          gl.uniform1f(p1Loc.uCardH, cH);
+          gl.uniform1f(p1Loc.uStageW, sW);
+          gl.uniform1f(p1Loc.uStageH, sH);
+          gl.uniform1f(p1Loc.uCamDist, camDist);
+          gl.uniform1f(p1Loc.uDrumRadius, drumRadius);
+          gl.uniform1f(p1Loc.uPullZ, pullZ);
+          gl.uniform1f(p1Loc.uSqueeze, squeeze);
+          gl.uniform1f(p1Loc.uYaw, yaw);
+          gl.uniform1f(p1Loc.uPitch, pitch);
+          gl.uniform1f(p1Loc.uCurveDir, curveDir);
+          gl.uniform1f(p1Loc.uCardAspect, cW / Math.max(1, cH));
+          gl.uniform1f(p1Loc.uRadiusPx, sW < 640 ? 12.0 : 15.0);
+          gl.uniform1f(p1Loc.uNoCenterZoom, preserveAspect ? 1.0 : 0.0);
+          gl.uniform1f(p1Loc.uSheenEnabled, sideCurveMode === "shrink" ? 1.0 : 0.0);
+          gl.uniform1f(p1Loc.uTiltMag, tiltMag);
+          gl.uniform1f(p1Loc.uSheenYaw, yaw);
+          gl.uniform1i(p1Loc.uTex, 0);
+
+          const orderedSlots = [...relSlots].sort((a, b) => {
+            const slotA = count >= 3 ? baseIdx + a : a;
+            const slotB = count >= 3 ? baseIdx + b : b;
+            return Math.abs(slotB - offset) - Math.abs(slotA - offset);
+          });
+
+          for (const sOff of orderedSlots) {
+            const slotIdx = count >= 3 ? baseIdx + sOff : sOff;
+            const itemIdx =
+              count >= 3
+                ? ((slotIdx % count) + count) % count
+                : Math.max(0, Math.min(count - 1, slotIdx));
+            const item = curItems[itemIdx];
+            if (!item) continue;
+
+            const gpu = getCardGlTexture(item, sW);
+            if (!gpu) continue;
+
+            const rel = slotIdx - offset;
+            let itemW = cW;
+            let itemH = cH;
+            if (preserveAspect && gpu.aspect > 0) {
+              if (gpu.aspect >= cW / Math.max(1, cH)) {
+                itemW = cW;
+                itemH = Math.round(cW / gpu.aspect);
+              } else {
+                itemH = cH;
+                itemW = Math.round(cH * gpu.aspect);
+              }
+            }
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, gpu.tex);
+            gl.uniform1f(p1Loc.uCardW, itemW);
+            gl.uniform1f(p1Loc.uCardH, itemH);
+            gl.uniform1f(p1Loc.uCardAspect, itemW / Math.max(1, itemH));
+            gl.uniform1f(p1Loc.uRel, rel);
+            gl.uniform1f(p1Loc.uAbsRel, Math.abs(rel));
+            gl.uniform1f(p1Loc.uTexAspect, gpu.aspect);
+            gl.drawArrays(gl.TRIANGLES, 0, gridVertexCount);
+          }
+
+          // PASS 2: Barrel-lens flare + progressive side blur + water ripples + seamless feathered blend
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, bufW, bufH);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.disable(gl.BLEND);
+
+          gl.useProgram(prog2);
+          gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+          gl.enableVertexAttribArray(p2Loc.aPos);
+          gl.vertexAttribPointer(p2Loc.aPos, 2, gl.FLOAT, false, 0, 0);
+
+          const centerFlatNorm = Math.min(
+            0.84,
+            Math.max(0.30, (cW / Math.max(1, sW)) * (sideCurveMode === "shrink" ? 1.12 : 1.03))
+          );
+          const maxFlare = sW < 640 ? 0.34 : sW < 1024 ? 0.42 : 0.48;
+
           gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, gpu.tex);
-          gl.uniform1f(p1Loc.uCardW, itemW);
-          gl.uniform1f(p1Loc.uCardH, itemH);
-          gl.uniform1f(p1Loc.uCardAspect, itemW / Math.max(1, itemH));
-          gl.uniform1f(p1Loc.uRel, rel);
-          gl.uniform1f(p1Loc.uAbsRel, Math.abs(rel));
-          gl.uniform1f(p1Loc.uTexAspect, gpu.aspect);
-          gl.drawArrays(gl.TRIANGLES, 0, gridVertexCount);
-        }
+          gl.bindTexture(gl.TEXTURE_2D, fboTex);
+          gl.uniform1i(p2Loc.uScene, 0);
+          gl.uniform2f(p2Loc.uResolution, bufW, bufH);
+          gl.uniform1f(p2Loc.uTime, (now - startTime) * 0.001);
+          gl.uniform1f(p2Loc.uVelocity, vel);
+          gl.uniform1f(p2Loc.uOffset, offset);
+          gl.uniform1f(p2Loc.uFilterBlur, fBlur);
+          gl.uniform1f(p2Loc.uCenterFlatNorm, centerFlatNorm);
+          gl.uniform1f(p2Loc.uMaxFlare, maxFlare);
+          gl.uniform1f(p2Loc.uCurveDir, curveDir);
+          const tLocs = [p2Loc.uTrail0, p2Loc.uTrail1, p2Loc.uTrail2, p2Loc.uTrail3, p2Loc.uTrail4, p2Loc.uTrail5];
+          for (let i = 0; i < 6; i++) {
+            const n = trail?.[i];
+            gl.uniform4f(tLocs[i], n ? n.x : 0.5, n ? n.y : 0.5, n ? n.strength : 0.0, n ? n.radius : 0.24);
+          }
+          gl.uniform1f(p2Loc.uTrailAny, anyTrail);
+          gl.uniform1f(p2Loc.uStageAspect, sW / Math.max(1, sH));
 
-        // PASS 2: Barrel-lens flare + progressive side blur + water ripples + seamless feathered blend
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, bufW, bufH);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.disable(gl.BLEND);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-        gl.useProgram(prog2);
-        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-        gl.enableVertexAttribArray(p2Loc.aPos);
-        gl.vertexAttribPointer(p2Loc.aPos, 2, gl.FLOAT, false, 0, 0);
-
-        const centerFlatNorm = Math.min(
-          0.84,
-          Math.max(0.30, (cW / Math.max(1, sW)) * (sideCurveMode === "shrink" ? 1.12 : 1.03))
-        );
-        const maxFlare = sW < 640 ? 0.34 : sW < 1024 ? 0.42 : 0.48;
-
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, fboTex);
-        gl.uniform1i(p2Loc.uScene, 0);
-        gl.uniform2f(p2Loc.uResolution, bufW, bufH);
-        gl.uniform1f(p2Loc.uTime, (now - startTime) * 0.001);
-        gl.uniform1f(p2Loc.uVelocity, vel);
-        gl.uniform1f(p2Loc.uOffset, offset);
-        gl.uniform1f(p2Loc.uFilterBlur, fBlur);
-        gl.uniform1f(p2Loc.uCenterFlatNorm, centerFlatNorm);
-        gl.uniform1f(p2Loc.uMaxFlare, maxFlare);
-        gl.uniform1f(p2Loc.uCurveDir, curveDir);
-        const trail = oilyTrailRef?.current;
-        const tLocs = [p2Loc.uTrail0, p2Loc.uTrail1, p2Loc.uTrail2, p2Loc.uTrail3, p2Loc.uTrail4, p2Loc.uTrail5];
-        let anyTrail = 0.0;
-        for (let i = 0; i < 6; i++) {
-          const n = trail?.[i];
-          if (n && n.strength > 0.005) anyTrail = 1.0;
-          gl.uniform4f(tLocs[i], n ? n.x : 0.5, n ? n.y : 0.5, n ? n.strength : 0.0, n ? n.radius : 0.24);
-        }
-        gl.uniform1f(p2Loc.uTrailAny, anyTrail);
-        gl.uniform1f(p2Loc.uStageAspect, sW / Math.max(1, sH));
-
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-        if (!readySignaled) {
-          readySignaled = true;
-          setIsReady(true);
-          onReadyRef.current?.();
+          if (!readySignaled) {
+            readySignaled = true;
+            setIsReady(true);
+            onReadyRef.current?.();
+          }
+          shouldScheduleNext = true;
+        } else {
+          idleFrames += 1;
+          shouldScheduleNext = idleFrames < 6;
         }
       }
 
-      if (!disposed && inView && !document.hidden) {
+      if (!disposed && inView && !document.hidden && shouldScheduleNext) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
     startLoop = () => {
+      idleFrames = 1;
       if (!disposed && inView && !document.hidden && !rafId) {
         rafId = requestAnimationFrame(renderFrame);
       }
@@ -970,10 +1068,31 @@ export default function TournamentTapeRollCanvas({
       }
     };
 
+    const wakeTarget = canvas.parentElement || window;
+    const onWake = () => {
+      startLoop?.();
+    };
+    wakeTarget.addEventListener("pointerdown", onWake, { passive: true });
+    wakeTarget.addEventListener("pointermove", onWake, { passive: true });
+    wakeTarget.addEventListener("touchstart", onWake, { passive: true });
+    wakeTarget.addEventListener("touchmove", onWake, { passive: true });
+    wakeTarget.addEventListener("wheel", onWake, { passive: true });
+    window.addEventListener("resize", onWake, { passive: true });
+    window.addEventListener("bds:tape-wake", onWake);
+    posterLoadListeners.add(onWake);
+
     startLoop();
 
     teardownWebGL = () => {
       stopLoop?.();
+      wakeTarget.removeEventListener("pointerdown", onWake);
+      wakeTarget.removeEventListener("pointermove", onWake);
+      wakeTarget.removeEventListener("touchstart", onWake);
+      wakeTarget.removeEventListener("touchmove", onWake);
+      wakeTarget.removeEventListener("wheel", onWake);
+      window.removeEventListener("resize", onWake);
+      window.removeEventListener("bds:tape-wake", onWake);
+      posterLoadListeners.delete(onWake);
       if (fbo) gl.deleteFramebuffer(fbo);
       if (fboTex) gl.deleteTexture(fboTex);
       if (gridBuf) gl.deleteBuffer(gridBuf);

@@ -1060,11 +1060,12 @@ export function CMSProvider({
     } catch {}
 
     let pollTimer: NodeJS.Timeout | null = null;
+    let initialSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
 
     const scheduleNextPoll = () => {
       if (disposed) return;
-      const delay = canEditRef.current || isAdminRoute ? 6000 : 8000;
+      const delay = canEditRef.current || isAdminRoute ? 6000 : 30000;
       pollTimer = setTimeout(async () => {
         if (document.visibilityState === "visible") {
           await syncRef.current();
@@ -1095,7 +1096,13 @@ export function CMSProvider({
       }
     };
 
-    void syncRef.current();
+    if (isAdminRoute || !initialData) {
+      void syncRef.current();
+    } else {
+      initialSyncTimer = setTimeout(() => {
+        if (!disposed) void syncRef.current();
+      }, 1200);
+    }
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
@@ -1103,6 +1110,7 @@ export function CMSProvider({
     window.addEventListener("beforeunload", handleUnload);
     return () => {
       disposed = true;
+      if (initialSyncTimer) clearTimeout(initialSyncTimer);
       if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);

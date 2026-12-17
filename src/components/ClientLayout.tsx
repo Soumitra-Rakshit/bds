@@ -18,8 +18,8 @@ import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal, isAdminHostname } from "@/context/PortalContext";
-import HeroOilyFluidCanvas from "./HeroOilyFluidCanvas";
 
+const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
 const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
 const SmoothWheelScroll = dynamic(() => import("./SmoothWheelScroll"), { ssr: false });

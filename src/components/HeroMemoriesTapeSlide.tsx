@@ -5,6 +5,8 @@ import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 import TournamentTapeRollCanvas, { type OilyTrailNode, type TapeRollItem } from "@/components/TournamentTapeRollCanvas";
 import BlurUpImage from "@/components/BlurUpImage";
 import { haptics } from "@/lib/haptics";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -146,20 +148,37 @@ function HeroMemoriesTapeSlide({
   const oilyActiveRef = useRef(false);
   const oilyPointerUvRef = useRef({ x: 0.5, y: 0.5 });
   const lastTrailDropRef = useRef({ x: 0.5, y: 0.5, t: 0 });
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+
+  const wakeMotion = useCallback(() => {
+    wakeLoopRef.current?.();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("bds:tape-wake"));
+    }
+  }, []);
 
   const handleWebglFallback = useCallback(() => {
     setUseDomFallback(true);
     if (!introStartedRef.current) {
       introStartedRef.current = true;
-      goalRef.current = 0;
-      velocityRef.current = -1.6;
+      if (shouldSkipHeavyWebGL()) {
+        offsetRef.current = 0;
+        goalRef.current = 0;
+        velocityRef.current = 0;
+        pullRef.current = 0;
+        introRollingRef.current = false;
+      } else {
+        goalRef.current = 0;
+        velocityRef.current = -1.6;
+      }
     }
+    wakeMotion();
     if (typeof window !== "undefined") {
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
         window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
-  }, []);
+  }, [wakeMotion]);
 
   const handleCanvasReady = useCallback(() => {
     if (!introStartedRef.current) {
@@ -167,14 +186,25 @@ function HeroMemoriesTapeSlide({
       goalRef.current = 0;
       velocityRef.current = -1.6;
     }
+    wakeMotion();
     if (typeof window !== "undefined") {
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
         window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
-  }, []);
+  }, [wakeMotion]);
 
   useIsomorphicLayoutEffect(() => {
+    const liteMode = shouldSkipHeavyWebGL();
+    if (liteMode) {
+      setUseDomFallback(true);
+      offsetRef.current = 0;
+      goalRef.current = 0;
+      velocityRef.current = 0;
+      pullRef.current = 0;
+      introRollingRef.current = false;
+      introStartedRef.current = true;
+    }
     const updateDims = () => {
       const vw = window.innerWidth;
       const isMobileOrTablet = vw < 1024;
@@ -196,19 +226,50 @@ function HeroMemoriesTapeSlide({
     return () => window.removeEventListener("resize", updateDims);
   }, []);
 
-  // Sample dominant color for the active memory image
+  // Sample dominant color for the active memory image (deferred tiny thumbnail on capable hardware only)
   useEffect(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
+    if (shouldSkipHeavyWebGL()) return;
     const active = memories[activeIndex];
     if (!active || accents[active.id]) return;
-    const src = active.originalSrc || active.src;
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const rgb = sampleDominantRgb(img, active.id);
-      setAccents((prev) => (prev[active.id] ? prev : { ...prev, [active.id]: rgb }));
+    const rawSrc = active.src || active.originalSrc;
+    if (!rawSrc) return;
+    const sampleSrc = canOptimizeWithNextImage(rawSrc)
+      ? `/_next/image?url=${encodeURIComponent(rawSrc)}&w=64&q=75`
+      : rawSrc;
+
+    let cancelled = false;
+    let idleId: number | null = null;
+    const timer = setTimeout(() => {
+      const runSample = () => {
+        if (cancelled) return;
+        const img = new window.Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          if (cancelled) return;
+          const rgb = sampleDominantRgb(img, active.id);
+          setAccents((prev) => (prev[active.id] ? prev : { ...prev, [active.id]: rgb }));
+        };
+        img.src = sampleSrc;
+      };
+      const winIdle = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof winIdle.requestIdleCallback === "function") {
+        idleId = winIdle.requestIdleCallback(runSample, { timeout: 1200 });
+      } else {
+        runSample();
+      }
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (idleId !== null) {
+        const winIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+        winIdle.cancelIdleCallback?.(idleId);
+      }
     };
-    img.src = src;
   }, [activeIndex, memories, count, dims.isMobileOrTablet, accents]);
 
   const applySlotTransforms = useCallback(() => {
@@ -254,6 +315,9 @@ function HeroMemoriesTapeSlide({
           : 0;
       const alpha = Math.max(0, Math.min(1, 1 - Math.max(0, absRel - 0.25) * 0.2));
 
+      const isLiteOrSoftware =
+        document.documentElement.dataset.perfTier === "lite" || shouldSkipHeavyWebGL();
+
       slotEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, ${z.toFixed(
         1
       )}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${tiltX.toFixed(
@@ -262,16 +326,20 @@ function HeroMemoriesTapeSlide({
         4
       )}, 1)`;
       slotEl.style.opacity = alpha.toFixed(3);
-      const filterParts: string[] = [];
-      if (blurPx > 0.12) filterParts.push(`blur(${blurPx.toFixed(2)}px)`);
-      if (chromaPx > 0.25) {
-        filterParts.push(
-          `drop-shadow(${chromaPx.toFixed(1)}px 0 0 rgba(56,189,248,0.55)) drop-shadow(${(
-            -chromaPx
-          ).toFixed(1)}px 0 0 rgba(244,63,94,0.48))`
-        );
+      if (isLiteOrSoftware) {
+        slotEl.style.filter = "none";
+      } else {
+        const filterParts: string[] = [];
+        if (blurPx > 0.12) filterParts.push(`blur(${blurPx.toFixed(2)}px)`);
+        if (chromaPx > 0.25) {
+          filterParts.push(
+            `drop-shadow(${chromaPx.toFixed(1)}px 0 0 rgba(56,189,248,0.55)) drop-shadow(${(
+              -chromaPx
+            ).toFixed(1)}px 0 0 rgba(244,63,94,0.48))`
+          );
+        }
+        slotEl.style.filter = filterParts.length > 0 ? filterParts.join(" ") : "none";
       }
-      slotEl.style.filter = filterParts.length > 0 ? filterParts.join(" ") : "none";
       slotEl.style.zIndex = String(10 - Math.round(absRel));
 
       const cardFrame = cardFrameRefMap.current.get(slotIdx);
@@ -285,7 +353,7 @@ function HeroMemoriesTapeSlide({
 
       const chromaEl = chromaRefMap.current.get(slotIdx);
       if (chromaEl) {
-        if (chromaPx > 0.25) {
+        if (!isLiteOrSoftware && chromaPx > 0.25) {
           chromaEl.style.opacity = Math.min(1, chromaPx / 5).toFixed(2);
           chromaEl.style.boxShadow = `inset ${chromaPx.toFixed(
             1
@@ -318,8 +386,9 @@ function HeroMemoriesTapeSlide({
       } else {
         goalRef.current = Math.round(goalRef.current + delta);
       }
+      wakeMotion();
     },
-    [count]
+    [count, wakeMotion]
   );
 
   // 60-144fps Critically-Damped Spring + Velocity Camera Pull RAF Loop
@@ -421,6 +490,35 @@ function HeroMemoriesTapeSlide({
         applySlotTransforms();
       }
 
+      let maxTrail = 0;
+      for (let i = 0; i < 6; i++) {
+        if (trail[i].strength > maxTrail) maxTrail = trail[i].strength;
+      }
+
+      const settled =
+        !isDraggingRef.current &&
+        !oilyActiveRef.current &&
+        !isWheelingRef.current &&
+        Math.abs(offsetRef.current - goalRef.current) < 0.0015 &&
+        Math.abs(velocityRef.current) < 0.0015 &&
+        pullRef.current < 0.0015 &&
+        Math.abs(orbitXRef.current - targetOrbitXRef.current) < 0.0015 &&
+        Math.abs(orbitYRef.current - targetOrbitYRef.current) < 0.0015 &&
+        maxTrail < 0.004;
+
+      if (settled) {
+        offsetRef.current = goalRef.current;
+        velocityRef.current = 0;
+        pullRef.current = 0;
+        orbitXRef.current = targetOrbitXRef.current;
+        orbitYRef.current = targetOrbitYRef.current;
+        for (let i = 0; i < 6; i++) trail[i].strength = 0;
+        if (useDomFallback) {
+          applySlotTransforms();
+        }
+        return;
+      }
+
       if (!disposed && inView && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
@@ -432,6 +530,7 @@ function HeroMemoriesTapeSlide({
         rafId = requestAnimationFrame(tick);
       }
     };
+    wakeLoopRef.current = startLoop;
     const stopLoop = () => {
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -464,6 +563,9 @@ function HeroMemoriesTapeSlide({
     return () => {
       disposed = true;
       stopLoop();
+      if (wakeLoopRef.current === startLoop) {
+        wakeLoopRef.current = null;
+      }
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -511,6 +613,7 @@ function HeroMemoriesTapeSlide({
       const deltaBeta = e.beta - baseBetaRef.current;
       targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 14));
       targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 14));
+      wakeMotion();
     };
     gyroHandlerRef.current = onOrientation;
 
@@ -522,6 +625,7 @@ function HeroMemoriesTapeSlide({
       if (baseAy === null) baseAy = acc.y;
       targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 2.8));
       targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 2.8));
+      wakeMotion();
     };
 
     const doe = window.DeviceOrientationEvent as unknown as {
@@ -540,7 +644,7 @@ function HeroMemoriesTapeSlide({
       window.removeEventListener("devicemotion", onMotion, true);
       window.removeEventListener("touchstart", onFirstTouch);
     };
-  }, [dims.isMobileOrTablet, count, requestGyroIfNeeded]);
+  }, [dims.isMobileOrTablet, count, requestGyroIfNeeded, wakeMotion]);
 
   // Horizontal wheel/trackpad slide support without blocking vertical page scroll
   useEffect(() => {
@@ -568,6 +672,7 @@ function HeroMemoriesTapeSlide({
       let nextGoal = goalRef.current + delta / stepX;
       if (count < 3) nextGoal = Math.max(0, Math.min(count - 1, nextGoal));
       goalRef.current = nextGoal;
+      wakeMotion();
 
       if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
       wheelTimerRef.current = setTimeout(() => {
@@ -579,12 +684,13 @@ function HeroMemoriesTapeSlide({
         if (count < 3) snapped = Math.max(0, Math.min(count - 1, snapped));
         goalRef.current = snapped;
         wheelAccum = 0;
+        wakeMotion();
       }, 140);
     };
 
     stageEl.addEventListener("wheel", onWheel, { passive: false });
     return () => stageEl.removeEventListener("wheel", onWheel);
-  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw]);
+  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw, wakeMotion]);
 
   const updateOilyFromPointer = useCallback((clientX: number, clientY: number) => {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -593,6 +699,7 @@ function HeroMemoriesTapeSlide({
     const v = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
     oilyActiveRef.current = true;
     oilyPointerUvRef.current = { x: u, y: v };
+    wakeMotion();
 
     const now = performance.now();
     const last = lastTrailDropRef.current;
@@ -607,7 +714,7 @@ function HeroMemoriesTapeSlide({
       trail[1].y = Math.max(0, Math.min(1, trail[1].y + (Math.random() - 0.5) * 0.022));
       lastTrailDropRef.current = { x: u, y: v, t: now };
     }
-  }, []);
+  }, [wakeMotion]);
 
   // Cross-element drag / touch-through oily B&W tracking (works even if drag starts outside the picture)
   useEffect(() => {
@@ -670,6 +777,7 @@ function HeroMemoriesTapeSlide({
     lastDragXRef.current = e.clientX;
     lastDragTimeRef.current = performance.now();
     dragVelRef.current = 0;
+    wakeMotion();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -677,6 +785,7 @@ function HeroMemoriesTapeSlide({
       const rect = stageRef.current.getBoundingClientRect();
       targetOrbitXRef.current = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       targetOrbitYRef.current = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      wakeMotion();
     }
 
     if (!isDraggingRef.current) return;
@@ -701,6 +810,7 @@ function HeroMemoriesTapeSlide({
       else if (nextGoal > count - 1) nextGoal = count - 1 + (nextGoal - (count - 1)) * 0.22;
     }
     goalRef.current = nextGoal;
+    wakeMotion();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -718,6 +828,7 @@ function HeroMemoriesTapeSlide({
     if (count < 3) settled = Math.max(0, Math.min(count - 1, settled));
     velocityRef.current = -dragVelRef.current;
     goalRef.current = settled;
+    wakeMotion();
   };
 
   if (count === 0 || !dims.isMobileOrTablet) return null;
@@ -758,6 +869,7 @@ function HeroMemoriesTapeSlide({
         perspectiveOrigin: useDomFallback ? "50% 50%" : undefined,
       }}
       className={`relative left-1/2 -translate-x-1/2 w-screen overflow-x-clip overflow-y-visible flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${className}`}
+      role="region"
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >
@@ -856,9 +968,10 @@ function HeroMemoriesTapeSlide({
                     className="w-full h-full will-change-transform flex items-center justify-center"
                   >
                     <BlurUpImage
-                      src={item.originalSrc || item.src}
+                      src={item.src || item.originalSrc}
                       alt={item.alt}
                       sizes="(max-width: 640px) 66vw, 334px"
+                      priority={slotOffset === 0}
                       fallbackText={item.title}
                       className="w-full h-full object-contain rounded-[14px] pointer-events-none select-none"
                       containerClassName="w-full h-full flex items-center justify-center"

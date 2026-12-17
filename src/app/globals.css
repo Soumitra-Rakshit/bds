@@ -1042,6 +1042,28 @@ body:not(:has(#bds-admin-portal)) [data-bds-typing="true"][data-bds-pulse="b"] {
   }
 }
 
+@keyframes bdsKineticWordEnterLite {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.98);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bdsKineticWordExitLite {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -14px, 0) scale(1.01);
+    opacity: 0;
+  }
+}
+
 @keyframes bdsKineticWordFadeEnter {
   0% {
     opacity: 0;
@@ -1994,13 +2016,30 @@ html[data-perf-tier="lite"] .animate-water-ripple-2,
 html[data-perf-tier="lite"] .animate-water-ripple-3,
 html[data-perf-tier="lite"] .animate-water-ripple-4,
 html[data-perf-tier="lite"] .animate-bds-flow-line,
+html[data-perf-tier="lite"] .animate-pillar-flow,
+html[data-perf-tier="lite"] .animate-bengal-wave,
+html[data-perf-tier="lite"] .animate-bengal-wave-reverse,
 html[data-perf-tier="lite"] .animate-bds-map-beacon,
 html[data-perf-tier="lite"] .animate-bds-arch-float,
 html[data-perf-tier="lite"] .animate-suta-flow,
 html[data-perf-tier="lite"] .animate-suta-flow-fast,
 html[data-perf-tier="lite"] .animate-suta-compass,
+html[data-perf-tier="lite"] .animate-hero-stream-left,
+html[data-perf-tier="lite"] .animate-hero-stream-left-fast,
+html[data-perf-tier="lite"] .animate-hero-stream-left-slow,
+html[data-perf-tier="lite"] .animate-hero-stream-left-steady,
+html[data-perf-tier="lite"] .animate-hero-stream-right,
+html[data-perf-tier="lite"] .animate-hero-stream-right-slow,
 html[data-perf-tier="lite"] .bds-404-pulse {
   animation: none !important;
+}
+html[data-perf-tier="lite"] .bds-kinetic-word-enter {
+  will-change: transform, opacity;
+  animation: bdsKineticWordEnterLite 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-perf-tier="lite"] .bds-kinetic-word-exit {
+  will-change: transform, opacity;
+  animation: bdsKineticWordExitLite 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 html[data-perf-tier="lite"] * {
   will-change: auto !important;
@@ -2090,6 +2129,28 @@ section[data-offscreen="true"] .animate-hero-stream-right-slow {
   .bds-tree-node,
   .bds-tree-view-enter {
     filter: none !important;
+  }
+  .animate-bds-flow-line,
+  .animate-pillar-flow,
+  .animate-bds-map-beacon,
+  .animate-bds-arch-float,
+  .animate-suta-flow,
+  .animate-suta-flow-fast,
+  .animate-suta-compass,
+  .animate-bengal-wave,
+  .animate-bengal-wave-reverse,
+  .dock-shader-rotor,
+  .btn-bds-shader::before,
+  .bds-icon-shader-rim::before {
+    animation: none !important;
+  }
+  .bds-kinetic-word-enter {
+    will-change: transform, opacity;
+    animation: bdsKineticWordEnterLite 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .bds-kinetic-word-exit {
+    will-change: transform, opacity;
+    animation: bdsKineticWordExitLite 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 }
 
