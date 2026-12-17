@@ -129,6 +129,25 @@ body {
   }
 }
 
+html.bds-preloader-lock,
+html.bds-preloader-lock body {
+  overflow: hidden !important;
+  overflow-y: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+}
+
+html.bds-preloader-lock #bds-admin-portal-wrapper,
+html.bds-preloader-lock .wpa {
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
 .bds-shell-clip {
   overflow-x: hidden;
 }
@@ -2681,47 +2700,6 @@ html.dark ::-moz-selection {
   mix-blend-mode: soft-light;
   filter: contrast(1.45);
   opacity: 0.28;
-}
-
-/* Preloader oily iridescent fluid blur clouds */
-@keyframes bdsPreloaderOilDrift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(28px, -22px, 0) scale(1.12) rotate(12deg);
-  }
-}
-
-.bds-preloader-oil-blob-1 {
-  background: radial-gradient(circle at 35% 35%, rgba(67, 116, 218, 0.34), rgba(150, 204, 222, 0.22) 48%, transparent 74%);
-  animation: bdsPreloaderOilDrift 11s ease-in-out infinite;
-}
-.bds-preloader-oil-blob-2 {
-  background: radial-gradient(circle at 65% 45%, rgba(0, 106, 78, 0.24), rgba(56, 189, 248, 0.20) 50%, transparent 75%);
-  animation: bdsPreloaderOilDrift 14s ease-in-out infinite reverse;
-}
-.bds-preloader-oil-blob-3 {
-  background: radial-gradient(circle at 50% 60%, rgba(139, 92, 246, 0.20), rgba(41, 53, 129, 0.22) 52%, transparent 76%);
-  animation: bdsPreloaderOilDrift 17s ease-in-out infinite;
-}
-
-.dark .bds-preloader-oil-blob-1 {
-  background: radial-gradient(circle at 35% 35%, rgba(52, 92, 174, 0.28), rgba(46, 128, 184, 0.16) 48%, transparent 74%);
-}
-.dark .bds-preloader-oil-blob-2 {
-  background: radial-gradient(circle at 65% 45%, rgba(12, 92, 78, 0.22), rgba(92, 148, 178, 0.13) 50%, transparent 75%);
-}
-.dark .bds-preloader-oil-blob-3 {
-  background: radial-gradient(circle at 50% 60%, rgba(86, 76, 176, 0.19), rgba(34, 48, 112, 0.22) 52%, transparent 76%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bds-preloader-oil-blob-1,
-  .bds-preloader-oil-blob-2,
-  .bds-preloader-oil-blob-3 {
-    animation: none;
-  }
 }
 
 /* ==========================================================================

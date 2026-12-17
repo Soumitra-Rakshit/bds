@@ -32,7 +32,16 @@ const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDiv
 const HeroOilyFluidCanvas = dynamic(() => import("@/components/HeroOilyFluidCanvas"), { ssr: false });
 const TournamentCameraShowcase = dynamic(() => import("@/components/TournamentCameraShowcase"), { ssr: false });
 import { useCMS } from "@/context/CMSContext";
-import { getTournamentCategories, sanitizeFeeDisplay, formatDateRange } from "@/content/siteContent";
+import {
+  getTournamentCategories,
+  sanitizeFeeDisplay,
+  formatDateRange,
+  sortTenuresDescending,
+  formatTenureShort,
+  resolveLeadershipTenurePanel,
+  hasTenurePanelContent,
+} from "@/content/siteContent";
+import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
 import BlurUpImage from "@/components/BlurUpImage";
 import {
   ArrowRight,
@@ -48,8 +57,38 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const { tournaments, notices, circuitTournaments, heroMemories, openPreRegisterModal } = useCMS();
+  const {
+    tournaments,
+    notices,
+    circuitTournaments,
+    heroMemories,
+    leadership,
+    leadershipTenures,
+    leadershipTenurePanels,
+    openPreRegisterModal,
+  } = useCMS();
   const heroSectionRef = useRef<HTMLElement | null>(null);
+
+  const { homePanel, homeTenureShort } = useMemo(() => {
+    const allTenures = sortTenuresDescending([
+      ...leadership.map((l) => l.tenure),
+      ...leadershipTenures,
+      ...leadershipTenurePanels.map((p) => p.tenure),
+    ]);
+    let chosen = null;
+    for (const ten of allTenures) {
+      const candidate = resolveLeadershipTenurePanel(ten, leadershipTenurePanels);
+      if (hasTenurePanelContent(candidate)) {
+        chosen = candidate;
+        break;
+      }
+    }
+    if (!chosen) {
+      chosen = resolveLeadershipTenurePanel("2026–2027", leadershipTenurePanels);
+    }
+    const shortLabel = formatTenureShort(chosen?.tenure || allTenures[0] || "2026–2027");
+    return { homePanel: chosen, homeTenureShort: shortLabel };
+  }, [leadership, leadershipTenures, leadershipTenurePanels]);
 
   // Live user local date in YYYY-MM-DD (never frozen at build time)
   const getLocalTodayIso = () => {
@@ -828,8 +867,8 @@ export default function HomePage() {
             <div className="space-y-0.5 sm:space-y-1">
               <LiquidInkHeading
                 as="h2"
-                text="Executive Committee 2026–27"
-                segments={["Executive", "Committee", "2026–27"]}
+                text={`Executive Committee ${homeTenureShort}`}
+                segments={["Executive", "Committee", homeTenureShort]}
                 delayMs={85}
                 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug"
               />
@@ -848,48 +887,13 @@ export default function HomePage() {
         </div>
 
         {/* Flush Top Showcase on Mobile/Tab & Side-by-Side Split on Desktop */}
-        <div className="editorial-card rounded-[28px] sm:rounded-[32px] overflow-hidden p-0 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 items-center shadow-[0_16px_45px_-10px_rgba(11,37,69,0.14)] dark:shadow-[0_20px_55px_-12px_rgba(0,0,0,0.7)]">
-          {/* Panel Image: Edge-to-Edge Flush Top Banner on Mobile/Tab, Framed Right Column on Desktop */}
-          <div className="lg:col-span-7 order-1 lg:order-2 w-full">
-            <Link
-              href="/leadership"
-              className="block lg:rounded-2xl overflow-hidden border-b lg:border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-sm lg:shadow-lg group"
-            >
-              <img
-                src="/images/bds-executive-committee-2026-27.jpg"
-                alt="Bangladesh Debaters Society Executive Committee 2026–27"
-                className="w-full h-auto object-contain block transition-transform duration-500 group-hover:scale-[1.015]"
-                loading="lazy"
-                decoding="async"
-              />
-            </Link>
-          </div>
-
-          {/* Editorial Leadership Narrative */}
-          <div className="lg:col-span-5 order-2 lg:order-1 p-5 sm:p-7 lg:p-0 space-y-4 text-left">
-            <blockquote className="p-3.5 sm:p-4 rounded-2xl bg-[#4374DA]/[0.06] dark:bg-white/[0.04] border-l-4 border-[#4374DA] dark:border-[#96CCDE] text-sm sm:text-base lg:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en leading-snug shadow-xs">
-              “Leadership is not a title; it is a responsibility to maintain what has been accomplished, to improve what is already there, and to create what comes next.”
-            </blockquote>
-
-            <div className="space-y-2.5 sm:space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-              <p>
-                With that responsibility comes the <strong className="text-slate-900 dark:text-white font-semibold">Bangladesh Debaters Society Executive Committee for 2026–27</strong>. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.
-              </p>
-              <p>
-                The next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.
-              </p>
-              <p>
-                This Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.
-              </p>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200/60 dark:border-white/10">
-              <span className="inline-block text-sm sm:text-base font-bold text-[#4374DA] dark:text-[#96CCDE] font-editorial-en tracking-tight">
-                And the next chapter begins.
-              </span>
-            </div>
-          </div>
-        </div>
+        {homePanel && hasTenurePanelContent(homePanel) && (
+          <ExecutivePanelShowcase
+            variant="home"
+            panel={homePanel}
+            tenure={homePanel.tenure}
+          />
+        )}
         </section>
       </SectionSlideReveal>
     </div>

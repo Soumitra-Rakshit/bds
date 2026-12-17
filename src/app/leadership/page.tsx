@@ -4,24 +4,31 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check, X, Calendar } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
-import { LeadershipMember } from "@/content/siteContent";
+import {
+  LeadershipMember,
+  sortTenuresDescending,
+  normalizeTenureKey,
+  resolveLeadershipTenurePanel,
+  hasTenurePanelContent,
+} from "@/content/siteContent";
 import LeadershipTree, { LeaderAvatar } from "@/components/LeadershipTree";
+import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
 import SegmentedToggle from "@/components/SegmentedToggle";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { haptics } from "@/lib/haptics";
 
 export default function LeadershipPage() {
-  const { leadership } = useCMS();
+  const { leadership, leadershipTenures, leadershipTenurePanels } = useCMS();
   const [viewMode, setViewMode] = useState<"tree" | "grid">("tree");
   const [tenureDialogOpen, setTenureDialogOpen] = useState(false);
 
   const allTenures = React.useMemo(() => {
-    const set = new Set<string>();
-    leadership.forEach((l) => {
-      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
-    });
-    return Array.from(set).sort().reverse();
-  }, [leadership]);
+    return sortTenuresDescending([
+      ...leadership.map((l) => l.tenure),
+      ...leadershipTenures,
+      ...leadershipTenurePanels.map((p) => p.tenure),
+    ]);
+  }, [leadership, leadershipTenures, leadershipTenurePanels]);
 
   const [selectedTenure, setSelectedTenure] = useState<string>(() => allTenures[0] || "all");
   const hasUserPickedTenureRef = React.useRef(false);
@@ -46,10 +53,28 @@ export default function LeadershipPage() {
       ? `All Executive Records (${leadership.length})`
       : `${selectedTenure} Executive Committee`;
 
+  const selectedKey = normalizeTenureKey(selectedTenure);
   const displayMembers: LeadershipMember[] =
     selectedTenure === "all"
       ? leadership
-      : leadership.filter((l) => l.tenure === selectedTenure || l.tenure.includes(selectedTenure));
+      : leadership.filter(
+          (l) =>
+            normalizeTenureKey(l.tenure || "") === selectedKey ||
+            (l.tenure || "").includes(selectedTenure)
+        );
+
+  const activePanel = React.useMemo(() => {
+    if (selectedTenure === "all") {
+      for (const ten of allTenures) {
+        const candidate = resolveLeadershipTenurePanel(ten, leadershipTenurePanels);
+        if (hasTenurePanelContent(candidate)) return candidate;
+      }
+      return resolveLeadershipTenurePanel(allTenures[0] || "2026–2027", leadershipTenurePanels);
+    }
+    return resolveLeadershipTenurePanel(selectedTenure, leadershipTenurePanels);
+  }, [selectedTenure, allTenures, leadershipTenurePanels]);
+
+  const showShowcase = Boolean(activePanel && hasTenurePanelContent(activePanel));
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -184,51 +209,35 @@ export default function LeadershipPage() {
           )}
       </div>
 
-      {/* Official Executive Committee 2026–27 Side-by-Side Showcase + External Vertical Switcher */}
-      <div className="flex items-center gap-4">
-        <div className="flex-1 min-w-0 editorial-card rounded-[32px] p-5 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-          <div className="lg:col-span-7 order-1 lg:order-2">
-            <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-lg">
-              <img
-                src="/images/bds-executive-committee-2026-27.jpg"
-                alt="Bangladesh Debaters Society Executive Committee 2026–27"
-                className="w-full h-auto object-contain block"
-                loading="eager"
-                decoding="sync"
-              />
-            </div>
+      {/* Executive Committee Showcase (Per-Tenure Dynamic Panel) + External Vertical Switcher */}
+      {showShowcase && activePanel ? (
+        <div className="flex items-center gap-4">
+          <div key={activePanel.tenure} className="flex-1 min-w-0 bds-tree-view-enter">
+            <ExecutivePanelShowcase
+              variant="leadership"
+              panel={activePanel}
+              tenure={activePanel.tenure}
+            />
           </div>
 
-          <div className="lg:col-span-5 order-2 lg:order-1 space-y-4 text-left">
-            <blockquote className="pl-4 border-l-4 border-[#4374DA] dark:border-[#96CCDE] text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en leading-snug">
-              “Leadership is not a title; it is a responsibility to maintain what has been accomplished, to improve what is already there, and to create what comes next.”
-            </blockquote>
-
-            <div className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-              <p>
-                With that responsibility comes the <strong className="text-slate-900 dark:text-white font-semibold">Bangladesh Debaters Society Executive Committee for 2026–27</strong>. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.
-              </p>
-              <p>
-                The next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.
-              </p>
-              <p>
-                This Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.
-              </p>
-            </div>
-
-            <div className="pt-2">
-              <span className="inline-block text-sm sm:text-base font-bold text-[#4374DA] dark:text-[#96CCDE] font-editorial-en tracking-tight">
-                And the next chapter begins.
-              </span>
-            </div>
+          {/* Draggable Vertical Tree / Grid Switcher beside the entire block (Tablet & PC) */}
+          <div className="hidden sm:flex shrink-0">
+            <SegmentedToggle
+              ariaLabel="Leadership View Mode"
+              orientation="vertical"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "tree", label: "Tree" },
+                { value: "grid", label: "Grid" },
+              ]}
+            />
           </div>
         </div>
-
-        {/* Draggable Vertical Tree / Grid Switcher beside the entire block (Tablet & PC) */}
-        <div className="hidden sm:flex shrink-0">
+      ) : (
+        <div className="hidden sm:flex justify-end">
           <SegmentedToggle
             ariaLabel="Leadership View Mode"
-            orientation="vertical"
             value={viewMode}
             onChange={setViewMode}
             options={[
@@ -237,7 +246,7 @@ export default function LeadershipPage() {
             ]}
           />
         </div>
-      </div>
+      )}
 
       {/* Mobile Tree / Grid Switcher */}
       <div className="flex justify-center sm:hidden">

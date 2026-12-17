@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowDownToLine, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, CheckCircle2, Image as ImageIcon, RefreshCw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { autoCropPortraitFile } from "@/lib/portraitFocus";
 import { useCMS } from "@/context/CMSContext";
@@ -32,6 +32,10 @@ import {
   formatDateRange,
   formatFeeString,
   parseFeeString,
+  normalizeTenureKey,
+  sortTenuresDescending,
+  resolveLeadershipTenurePanel,
+  hasTenurePanelContent,
 } from "@/content/siteContent";
 import { uploadWithLosslessCompression, formatBytes } from "@/lib/clientCompression";
 import { secureFetch } from "@/lib/securityClient";
@@ -109,6 +113,7 @@ function Upload({
   accept,
   label,
   preview,
+  previewFit = "cover",
   preprocessFile,
 }: {
   value?: string;
@@ -117,6 +122,7 @@ function Upload({
   accept: string;
   label: string;
   preview?: boolean;
+  previewFit?: "cover" | "contain";
   preprocessFile?: (file: File) => Promise<File>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -150,7 +156,16 @@ function Upload({
     <div className="wp-upload">
       {preview && value && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={value} alt="" className="wp-upload-preview" />
+        <img
+          src={value}
+          alt=""
+          className="wp-upload-preview"
+          style={
+            previewFit === "contain"
+              ? { objectFit: "contain", background: "rgba(15, 23, 42, 0.9)" }
+              : undefined
+          }
+        />
       )}
       {!preview && value && (
         <div className="wp-upload-file">
@@ -2151,6 +2166,15 @@ interface LeaderForm {
   imageUrl: string;
 }
 
+interface PanelEditorState {
+  tenure: string;
+  photoUrl: string;
+  caption: string;
+  description: string;
+  endingLine: string;
+  dirty: boolean;
+}
+
 export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
   const cms = useCMS();
   const [q, setQ] = useState("");
@@ -2165,24 +2189,87 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [editor, setEditor] = useState<{ id: string | null; form: LeaderForm } | null>(null);
+  const [panelEditor, setPanelEditor] = useState<PanelEditorState | null>(null);
 
   // Compute all available tenures
   const allTenures = useMemo(() => {
-    const set = new Set<string>();
-    cms.leadership.forEach((l) => {
-      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
-    });
-    cms.leadershipTenures.forEach((t) => {
-      if (t && t.trim()) set.add(t.trim());
-    });
-    if (set.size === 0) set.add("2026–2027");
-    return Array.from(set).sort().reverse();
-  }, [cms.leadership, cms.leadershipTenures]);
+    const sorted = sortTenuresDescending([
+      ...cms.leadership.map((l) => l.tenure),
+      ...cms.leadershipTenures,
+      ...cms.leadershipTenurePanels.map((p) => p.tenure),
+    ]);
+    return sorted.length > 0 ? sorted : ["2026–2027"];
+  }, [cms.leadership, cms.leadershipTenures, cms.leadershipTenurePanels]);
 
   const defaultTenure = allTenures[0] || "2026–2027";
 
+  const loadPanelForm = useCallback(
+    (tenure: string): PanelEditorState => {
+      const resolved = resolveLeadershipTenurePanel(tenure, cms.leadershipTenurePanels);
+      return {
+        tenure,
+        photoUrl: resolved?.photoUrl || "",
+        caption: resolved?.caption || "",
+        description: resolved?.description || "",
+        endingLine: resolved?.endingLine || "",
+        dirty: false,
+      };
+    },
+    [cms.leadershipTenurePanels]
+  );
+
+  const openPanelEditor = (targetTenure?: string) => {
+    setErr("");
+    setEditor(null);
+    const chosen =
+      targetTenure ||
+      (selectedTenure !== "all" && selectedTenure !== "trash"
+        ? selectedTenure
+        : defaultTenure);
+    setPanelEditor(loadPanelForm(chosen));
+  };
+
+  const switchPanelTenure = (nextTenure: string) => {
+    if (!nextTenure || nextTenure === panelEditor?.tenure) return;
+    if (
+      panelEditor?.dirty &&
+      !confirm("You have unsaved changes for this tenure panel. Switch anyway?")
+    ) {
+      return;
+    }
+    setErr("");
+    setPanelEditor(loadPanelForm(nextTenure));
+  };
+
+  const savePanel = async () => {
+    if (!panelEditor || saving) return;
+    setSaving(true);
+    setErr("");
+    try {
+      cms.upsertLeadershipTenurePanel({
+        tenure: panelEditor.tenure,
+        photoUrl: panelEditor.photoUrl,
+        caption: panelEditor.caption,
+        description: panelEditor.description,
+        endingLine: panelEditor.endingLine,
+      });
+      const res = await cms.flushPushNow();
+      if (res.success) {
+        const savedTenure = panelEditor.tenure;
+        setPanelEditor(null);
+        setSelectedTenure(savedTenure);
+        notify(`Saved executive panel showcase for "${savedTenure}". Live on the site.`);
+      } else {
+        setErr(res.error || "Save failed — check connection or sign in again.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const open = (leader?: LeadershipMember, presetTenure?: string) => {
     setErr("");
+    setPanelEditor(null);
     if (leader) {
       setEditor({
         id: leader.id,
@@ -2228,8 +2315,11 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
+    const selectedKey = normalizeTenureKey(selectedTenure);
     return cms.leadership.filter((l) => {
-      const matchesTenure = selectedTenure === "all" || l.tenure === selectedTenure;
+      const matchesTenure =
+        selectedTenure === "all" ||
+        normalizeTenureKey(l.tenure || "") === selectedKey;
       const matchesSearch =
         !s ||
         l.name.toLowerCase().includes(s) ||
@@ -2237,6 +2327,11 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       return matchesTenure && matchesSearch;
     });
   }, [cms.leadership, selectedTenure, q]);
+
+  const activeTenurePanel = useMemo(() => {
+    if (selectedTenure === "all" || selectedTenure === "trash") return null;
+    return resolveLeadershipTenurePanel(selectedTenure, cms.leadershipTenurePanels);
+  }, [selectedTenure, cms.leadershipTenurePanels]);
 
   const save = async () => {
     if (!editor || saving) return;
@@ -2308,10 +2403,128 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     ...allTenures.map((ten) => ({
       id: ten,
       label: ten,
-      count: cms.leadership.filter((l) => l.tenure === ten).length,
+      count: cms.leadership.filter(
+        (l) => normalizeTenureKey(l.tenure || "") === normalizeTenureKey(ten)
+      ).length,
     })),
     { id: "trash", label: "Trash", count: leadershipTrashCount },
   ];
+
+  if (panelEditor) {
+    const patchPanel = (patch: Partial<PanelEditorState>) =>
+      setPanelEditor((prev) => (prev ? { ...prev, ...patch, dirty: true } : prev));
+
+    const panelActions = (
+      <>
+        <button type="button" className="wp-link" onClick={() => setPanelEditor(null)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="wp-btn wp-btn-primary"
+          disabled={saving}
+          onClick={savePanel}
+        >
+          {saving ? "Saving..." : "Save Panel Showcase"}
+        </button>
+      </>
+    );
+
+    return (
+      <div className="wp-wrap">
+        <div className="wp-head">
+          <h1 className="wp-h1">Executive Panel Showcase</h1>
+          <button type="button" className="wp-btn" onClick={() => setPanelEditor(null)}>
+            ← All Leadership Records
+          </button>
+        </div>
+        {err && <Notice tone="error">{err}</Notice>}
+
+        <div className="wp-editor">
+          <div className="wp-editor-main">
+            <Box title="Executive Caption / Quote">
+              <Field
+                label="Featured Quote / Caption"
+                hint="Displayed in the highlighted quote block beside the executive panel photo."
+              >
+                <textarea
+                  rows={3}
+                  placeholder="e.g. “Leadership is not a title; it is a responsibility...”"
+                  value={panelEditor.caption}
+                  onChange={(e) => patchPanel({ caption: e.target.value })}
+                />
+              </Field>
+            </Box>
+
+            <Box title="Committee Description">
+              <Field
+                label="Description Paragraphs"
+                hint="Separate paragraphs with a blank line. Wrap words in **double asterisks** for bold text."
+              >
+                <textarea
+                  rows={7}
+                  placeholder="Write the committee introduction and vision paragraphs..."
+                  value={panelEditor.description}
+                  onChange={(e) => patchPanel({ description: e.target.value })}
+                />
+              </Field>
+            </Box>
+
+            <Box title="Ending Line">
+              <Field
+                label="Closing Statement"
+                hint="Highlighted accent line shown at the bottom of the committee section."
+              >
+                <input
+                  type="text"
+                  placeholder="e.g. And the next chapter begins."
+                  value={panelEditor.endingLine}
+                  onChange={(e) => patchPanel({ endingLine: e.target.value })}
+                />
+              </Field>
+            </Box>
+          </div>
+
+          <div className="wp-editor-side">
+            <Box title="Tenure Panel" foot={panelActions}>
+              <Field label="Select Tenure Panel">
+                <AdminSelect
+                  ariaLabel="Select Tenure Panel"
+                  value={panelEditor.tenure}
+                  onChange={switchPanelTenure}
+                  options={allTenures.map((ten) => ({
+                    value: ten,
+                    label: `${ten}${ten === allTenures[0] ? " (Current)" : ""}`,
+                  }))}
+                  className="w-full !rounded-xl !h-10"
+                />
+              </Field>
+              <span className="wp-hint">
+                Shown on the Leadership page when &ldquo;{panelEditor.tenure}&rdquo; is selected
+                {panelEditor.tenure === allTenures[0] ? " (and featured on the Home page)." : "."}
+              </span>
+            </Box>
+
+            <Box title="Executive Panel Photo">
+              <Upload
+                folder="banners"
+                accept="image/*"
+                label="panel photo"
+                preview
+                previewFit="contain"
+                value={panelEditor.photoUrl}
+                onChange={(url) => patchPanel({ photoUrl: url })}
+              />
+              <span className="wp-hint">
+                Upload the executive committee group or banner photo for this tenure.
+              </span>
+            </Box>
+          </div>
+        </div>
+        <div className="wp-stickybar">{panelActions}</div>
+      </div>
+    );
+  }
 
   if (editor) {
     const f = editor.form;
@@ -2421,6 +2634,13 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
           <button
             type="button"
             className="wp-btn wp-btn-ghost"
+            onClick={() => openPanelEditor()}
+          >
+            Edit Panel Showcase
+          </button>
+          <button
+            type="button"
+            className="wp-btn wp-btn-ghost"
             onClick={() => setIsAddingTenure(!isAddingTenure)}
           >
             + New Tenure Session
@@ -2476,6 +2696,74 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         </div>
       ) : (
         <div key={`leadership-${selectedTenure}`} className="wpa-subview-enter space-y-4">
+      {selectedTenure !== "all" && (
+        <div
+          className="wp-box"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "14px",
+            padding: "12px 16px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: "1 1 260px" }}>
+            <div
+              style={{
+                width: "76px",
+                height: "48px",
+                borderRadius: "10px",
+                overflow: "hidden",
+                border: "1px solid var(--wp-line)",
+                background: "rgba(15, 23, 42, 0.9)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              {activeTenurePanel?.photoUrl?.trim() ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={activeTenurePanel.photoUrl.trim()}
+                  alt={`${selectedTenure} panel`}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              ) : (
+                <ImageIcon className="w-4 h-4 opacity-50 text-slate-300" />
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: "13px", color: "var(--wp-text)" }}>
+                {selectedTenure} Panel Showcase
+              </div>
+              <div
+                style={{
+                  fontSize: "12px",
+                  color: "var(--wp-muted)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  maxWidth: "560px",
+                }}
+              >
+                {activeTenurePanel?.caption?.trim() ||
+                  (hasTenurePanelContent(activeTenurePanel)
+                    ? activeTenurePanel?.endingLine?.trim() || "Panel photo & copy configured."
+                    : "No panel photo or description configured for this tenure yet.")}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="wp-btn wp-btn-ghost"
+            onClick={() => openPanelEditor(selectedTenure)}
+          >
+            Edit Panel
+          </button>
+        </div>
+      )}
       <div className="wp-toolbar">
         <span className="wp-count">{list.length} {list.length === 1 ? "leader" : "leaders"}</span>
         <AdminExpandableSearch

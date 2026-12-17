@@ -13,7 +13,7 @@ export default function BDSLoader({
   return (
     <div
       className={`flex flex-col items-center justify-center gap-3 select-none ${
-        fullScreen ? "min-h-[100dvh] w-full" : "min-h-[55vh] w-full py-16"
+        fullScreen ? "h-full w-full" : "min-h-[55vh] w-full py-16"
       }`}
       role="status"
       aria-live="polite"

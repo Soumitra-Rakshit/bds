@@ -239,6 +239,8 @@ export default async function RootLayout({
             notices: cms.notices,
             resources: cms.resources,
             leadership: cms.leadership,
+            leadershipTenures: cms.leadershipTenures,
+            leadershipTenurePanels: cms.leadershipTenurePanels,
           }}
         >
           <PortalProvider>

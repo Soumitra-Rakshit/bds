@@ -23,6 +23,93 @@ export interface LeadershipMember {
   imageUrl?: string;
 }
 
+export interface LeadershipTenurePanel {
+  id: string;
+  tenure: string;
+  title?: string;
+  photoUrl?: string;
+  caption?: string;
+  description?: string;
+  endingLine?: string;
+  updatedAt?: string;
+}
+
+export const DEFAULT_LEADERSHIP_TENURE_PANELS: LeadershipTenurePanel[] = [
+  {
+    id: "2026–2027",
+    tenure: "2026–2027",
+    title: "2026–2027 Executive Committee",
+    photoUrl: "/images/bds-executive-committee-2026-27.jpg",
+    caption:
+      "“Leadership is not a title; it is a responsibility to maintain what has been accomplished, to improve what is already there, and to create what comes next.”",
+    description:
+      "With that responsibility comes the **Bangladesh Debaters Society Executive Committee for 2026–27**. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.\n\nThe next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.\n\nThis Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.",
+    endingLine: "And the next chapter begins.",
+  },
+];
+
+export function normalizeTenureKey(tenure: string): string {
+  return tenure
+    .trim()
+    .replace(/\s*[-–—]+\s*/g, "–")
+    .toLowerCase();
+}
+
+export function sortTenuresDescending(tenures: Iterable<string>): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of tenures) {
+    const clean = (raw || "").trim();
+    if (!clean) continue;
+    const key = normalizeTenureKey(clean);
+    if (!byKey.has(key)) {
+      byKey.set(key, clean);
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => {
+    const ya = parseInt((a.match(/\d{4}/) || ["0"])[0], 10);
+    const yb = parseInt((b.match(/\d{4}/) || ["0"])[0], 10);
+    if (yb !== ya) return yb - ya;
+    return b.localeCompare(a);
+  });
+}
+
+export function formatTenureShort(tenure: string): string {
+  const clean = tenure.trim();
+  const match = clean.match(/^(\d{4})\s*[-–—]+\s*(\d{4})$/);
+  if (match) {
+    const [, startYear, endYear] = match;
+    if (startYear.slice(0, 2) === endYear.slice(0, 2)) {
+      return `${startYear}–${endYear.slice(2)}`;
+    }
+    return `${startYear}–${endYear}`;
+  }
+  return clean;
+}
+
+export function hasTenurePanelContent(panel?: LeadershipTenurePanel | null): boolean {
+  if (!panel) return false;
+  return Boolean(
+    panel.photoUrl?.trim() ||
+      panel.caption?.trim() ||
+      panel.description?.trim() ||
+      panel.endingLine?.trim()
+  );
+}
+
+export function resolveLeadershipTenurePanel(
+  tenure: string,
+  panels: LeadershipTenurePanel[]
+): LeadershipTenurePanel | null {
+  const key = normalizeTenureKey(tenure);
+  if (!key) return null;
+  const saved = panels.find((p) => normalizeTenureKey(p.tenure || "") === key);
+  if (saved) return saved;
+  const fallback = DEFAULT_LEADERSHIP_TENURE_PANELS.find(
+    (p) => normalizeTenureKey(p.tenure) === key
+  );
+  return fallback || null;
+}
+
 export type TournamentCategory = "Open" | "IC" | "ISC (Open)" | "ISC (Institutional)" | "IV";
 export const TOURNAMENT_CATEGORIES: TournamentCategory[] = [
   "Open",

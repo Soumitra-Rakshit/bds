@@ -4,16 +4,19 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef 
 import { usePathname } from "next/navigation";
 import {
   siteContent,
+  DEFAULT_LEADERSHIP_TENURE_PANELS,
   TournamentItem,
   CircuitTournamentItem,
   NoticeItem,
   LeadershipMember,
+  LeadershipTenurePanel,
   TournamentCategory,
   TournamentFormat,
   EventFormPhase,
   TournamentFormDocument,
   getTournamentCategories,
   formatDateRange,
+  normalizeTenureKey,
   sanitizeFeeDisplay,
 } from "@/content/siteContent";
 import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
@@ -255,7 +258,7 @@ export interface TrashEntry {
   deletedBy: string;
 }
 
-const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "leadershipTenures", "resources", "heroMemories", "formFields", "tournamentForms"] as const;
+const PUBLIC_SYNC_KEYS = ["brand", "contact", "socials", "tournaments", "circuitTournaments", "notices", "leadership", "leadershipTenures", "leadershipTenurePanels", "resources", "heroMemories", "formFields", "tournamentForms"] as const;
 
 interface CMSContextType {
   // Data
@@ -267,6 +270,7 @@ interface CMSContextType {
   notices: NoticeItem[];
   leadership: LeadershipMember[];
   leadershipTenures: string[];
+  leadershipTenurePanels: LeadershipTenurePanel[];
   resources: ResourceItem[];
   heroMemories: HeroMemoryItem[];
   registrations: RegistrationRecord[];
@@ -302,6 +306,13 @@ interface CMSContextType {
   updateLeadership: (id: string, l: Partial<LeadershipMember>) => void;
   deleteLeadership: (id: string) => void;
   addLeadershipTenure: (tenure: string) => void;
+  upsertLeadershipTenurePanel: (panel: {
+    tenure: string;
+    photoUrl?: string;
+    caption?: string;
+    description?: string;
+    endingLine?: string;
+  }) => void;
 
   // Resources
   addResource: (r: Omit<ResourceItem, "id">) => void;
@@ -658,6 +669,8 @@ export interface InitialCmsData {
   notices?: NoticeItem[];
   resources?: ResourceItem[];
   leadership?: LeadershipMember[];
+  leadershipTenures?: string[];
+  leadershipTenurePanels?: LeadershipTenurePanel[];
 }
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
@@ -691,15 +704,23 @@ export function CMSProvider({
     Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership
   );
   const [leadershipTenures, setLeadershipTenures] = useState<string[]>(() => {
-    const src = Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership;
-    return Array.from(
-      new Set(
-        src
-          .map((l) => l.tenure?.trim())
-          .filter((t): t is string => Boolean(t))
-      )
-    );
+    const set = new Set<string>();
+    (initialData?.leadershipTenures || []).forEach((t) => {
+      if (t && t.trim()) set.add(t.trim());
+    });
+    (Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership).forEach((l) => {
+      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
+    });
+    (initialData?.leadershipTenurePanels || []).forEach((p) => {
+      if (p?.tenure && p.tenure.trim()) set.add(p.tenure.trim());
+    });
+    return Array.from(set);
   });
+  const [leadershipTenurePanels, setLeadershipTenurePanels] = useState<LeadershipTenurePanel[]>(
+    Array.isArray(initialData?.leadershipTenurePanels)
+      ? initialData.leadershipTenurePanels
+      : DEFAULT_LEADERSHIP_TENURE_PANELS
+  );
   const [resources, setResources] = useState<ResourceItem[]>(
     Array.isArray(initialData?.resources) ? initialData.resources : initialResources
   );
@@ -820,6 +841,9 @@ export function CMSProvider({
       }
       if (Array.isArray(parsed.leadership)) setLeadership(parsed.leadership);
       if (Array.isArray(parsed.leadershipTenures)) setLeadershipTenures(parsed.leadershipTenures);
+      if (Array.isArray(parsed.leadershipTenurePanels)) {
+        setLeadershipTenurePanels(parsed.leadershipTenurePanels);
+      }
       if (Array.isArray(parsed.heroMemories) && parsed.heroMemories.length > 0) {
         setHeroMemories(parsed.heroMemories);
       }
@@ -870,7 +894,7 @@ export function CMSProvider({
 
   if (!isPushPending()) {
     latestRef.current = {
-      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, leadershipTenures, resources, heroMemories,
+      brand, contact, socials, tournaments, circuitTournaments, notices, leadership, leadershipTenures, leadershipTenurePanels, resources, heroMemories,
       users, currentUser, formFields, tournamentForms, securityLogs, integrations, trash, trashRetentionDays,
     };
   }
@@ -1261,6 +1285,7 @@ export function CMSProvider({
     notices?: NoticeItem[];
     leadership?: LeadershipMember[];
     leadershipTenures?: string[];
+    leadershipTenurePanels?: LeadershipTenurePanel[];
     resources?: ResourceItem[];
     heroMemories?: HeroMemoryItem[];
     users?: AdminUser[];
@@ -1283,6 +1308,10 @@ export function CMSProvider({
         notices: data.notices !== undefined ? data.notices : base.notices,
         leadership: data.leadership !== undefined ? data.leadership : base.leadership,
         leadershipTenures: data.leadershipTenures !== undefined ? data.leadershipTenures : base.leadershipTenures,
+        leadershipTenurePanels:
+          data.leadershipTenurePanels !== undefined
+            ? data.leadershipTenurePanels
+            : base.leadershipTenurePanels,
         resources: data.resources !== undefined ? data.resources : base.resources,
         heroMemories: data.heroMemories !== undefined ? data.heroMemories : base.heroMemories,
         users: data.users !== undefined ? data.users : base.users,
@@ -1633,6 +1662,47 @@ export function CMSProvider({
     const updated = [clean, ...prevTenures];
     setLeadershipTenures(updated);
     saveAll({ leadershipTenures: updated });
+  };
+
+  const upsertLeadershipTenurePanel = (panel: {
+    tenure: string;
+    photoUrl?: string;
+    caption?: string;
+    description?: string;
+    endingLine?: string;
+  }) => {
+    const cleanTenure = panel.tenure.trim();
+    if (!cleanTenure) return;
+    const key = normalizeTenureKey(cleanTenure);
+    const prevPanels =
+      (latestRef.current.leadershipTenurePanels as LeadershipTenurePanel[]) ||
+      leadershipTenurePanels;
+    const nextEntry: LeadershipTenurePanel = {
+      id: cleanTenure,
+      tenure: cleanTenure,
+      title: `${cleanTenure} Executive Committee`,
+      photoUrl: panel.photoUrl?.trim() || "",
+      caption: panel.caption?.trim() || "",
+      description: panel.description?.trim() || "",
+      endingLine: panel.endingLine?.trim() || "",
+      updatedAt: new Date().toISOString(),
+    };
+    const idx = prevPanels.findIndex((p) => normalizeTenureKey(p.tenure || "") === key);
+    const updatedPanels =
+      idx >= 0
+        ? prevPanels.map((p, i) => (i === idx ? nextEntry : p))
+        : [nextEntry, ...prevPanels];
+    setLeadershipTenurePanels(updatedPanels);
+
+    const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;
+    const hasTenure = prevTenures.some((t) => normalizeTenureKey(t) === key);
+    if (!hasTenure) {
+      const nextTenures = [cleanTenure, ...prevTenures];
+      setLeadershipTenures(nextTenures);
+      saveAll({ leadershipTenurePanels: updatedPanels, leadershipTenures: nextTenures });
+    } else {
+      saveAll({ leadershipTenurePanels: updatedPanels });
+    }
   };
 
   // Hero Memories
@@ -2635,6 +2705,7 @@ export function CMSProvider({
       setCircuitTournaments(siteContent.circuitTournaments);
       setNotices(siteContent.notices);
       setLeadership(siteContent.leadership);
+      setLeadershipTenurePanels(DEFAULT_LEADERSHIP_TENURE_PANELS);
       setHeroMemories(HERO_MEMORIES);
       setResources(initialResources);
       setUsers(initialUsers);
@@ -2685,6 +2756,10 @@ export function CMSProvider({
       setLeadershipTenures(snap.leadershipTenures);
       patch.leadershipTenures = snap.leadershipTenures;
     }
+    if (Array.isArray(snap.leadershipTenurePanels)) {
+      setLeadershipTenurePanels(snap.leadershipTenurePanels);
+      patch.leadershipTenurePanels = snap.leadershipTenurePanels;
+    }
     if (Array.isArray(snap.resources)) {
       setResources(snap.resources);
       patch.resources = snap.resources;
@@ -2714,6 +2789,7 @@ export function CMSProvider({
     notices,
     leadership,
     leadershipTenures,
+    leadershipTenurePanels,
     resources,
     heroMemories,
     registrations,
@@ -2745,6 +2821,7 @@ export function CMSProvider({
     updateLeadership,
     deleteLeadership,
     addLeadershipTenure,
+    upsertLeadershipTenurePanel,
 
     addResource,
     updateResource,
@@ -2822,6 +2899,7 @@ export function CMSProvider({
     notices,
     leadership,
     leadershipTenures,
+    leadershipTenurePanels,
     resources,
     heroMemories,
     registrations,

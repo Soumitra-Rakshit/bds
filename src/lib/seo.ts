@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
   siteContent,
+  DEFAULT_LEADERSHIP_TENURE_PANELS,
   getEventSlug,
   getTournamentCategories,
   type TournamentItem,
@@ -10,6 +11,7 @@ import {
   type NoticeItem,
   type ResourceItem,
   type LeadershipMember,
+  type LeadershipTenurePanel,
 } from "@/content/siteContent";
 
 export const VERIFIED_ORG = {
@@ -65,6 +67,8 @@ export interface PublishedCmsSnapshot {
   notices: NoticeItem[];
   resources: ResourceItem[];
   leadership: LeadershipMember[];
+  leadershipTenures: string[];
+  leadershipTenurePanels: LeadershipTenurePanel[];
 }
 
 let cachedSnapshot: { data: PublishedCmsSnapshot; fetchedAt: number } | null = null;
@@ -72,6 +76,13 @@ let inflightSnapshot: Promise<PublishedCmsSnapshot> | null = null;
 const SNAPSHOT_TTL_MS = 60_000;
 
 async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
+  const defaultTenures = Array.from(
+    new Set(
+      siteContent.leadership
+        .map((l) => l.tenure?.trim())
+        .filter((t): t is string => Boolean(t))
+    )
+  );
   const fallback: PublishedCmsSnapshot = {
     brand: siteContent.brand,
     contact: siteContent.contact,
@@ -80,6 +91,8 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     notices: siteContent.notices,
     resources: siteContent.resources,
     leadership: siteContent.leadership,
+    leadershipTenures: defaultTenures,
+    leadershipTenurePanels: DEFAULT_LEADERSHIP_TENURE_PANELS,
   };
 
   let rawData: Partial<PublishedCmsSnapshot> | null = null;
@@ -142,6 +155,18 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const notices = Array.isArray(rawData.notices) ? rawData.notices : fallback.notices;
   const resources = Array.isArray(rawData.resources) ? rawData.resources : fallback.resources;
   const leadership = Array.isArray(rawData.leadership) ? rawData.leadership : fallback.leadership;
+  const leadershipTenures = Array.isArray(rawData.leadershipTenures)
+    ? rawData.leadershipTenures
+    : Array.from(
+        new Set(
+          leadership
+            .map((l) => l.tenure?.trim())
+            .filter((t): t is string => Boolean(t))
+        )
+      );
+  const leadershipTenurePanels = Array.isArray(rawData.leadershipTenurePanels)
+    ? rawData.leadershipTenurePanels
+    : fallback.leadershipTenurePanels;
 
   const snapshot: PublishedCmsSnapshot = {
     brand: rawData.brand ? { ...siteContent.brand, ...rawData.brand } : siteContent.brand,
@@ -151,6 +176,8 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     notices,
     resources,
     leadership,
+    leadershipTenures,
+    leadershipTenurePanels,
   };
   cachedSnapshot = { data: snapshot, fetchedAt: Date.now() };
   return snapshot;

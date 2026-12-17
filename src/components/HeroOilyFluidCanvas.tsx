@@ -386,14 +386,14 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
   const [ready, setReady] = useState(false);
   const isVeil = layer === "veil";
   const isPreloader = layer === "preloader";
-  const isBlitLayer = isVeil || isPreloader;
+  const isBackdrop = layer === "backdrop";
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window === "undefined") return;
 
-    // Foreground veil / preloader layer: zero-WebGL lightweight 2D hardware blit from the primary backdrop canvas
-    if (isBlitLayer) {
+    // Foreground veil layer: zero-WebGL lightweight 2D hardware blit from the primary backdrop canvas
+    if (isVeil) {
       const ctx2d = canvas.getContext("2d", { alpha: true });
       if (!ctx2d) {
         setSupported(false);
@@ -430,11 +430,6 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         const w = canvas.width;
         const h = canvas.height;
         ctx2d.clearRect(0, 0, w, h);
-        if (isPreloader) {
-          ctx2d.globalAlpha = isLite ? (isDark ? 0.86 : 0.80) : isDark ? 0.94 : 0.88;
-          ctx2d.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
-          return;
-        }
         ctx2d.globalAlpha = isLite ? (isDark ? 0.34 : 0.30) : isDark ? 0.50 : 0.44;
         // Slight offset crop gives independent foreground veil depth over hero content
         const insetX = src.width * 0.035;
@@ -765,7 +760,9 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       if (root.classList.contains("theme-instant")) {
         currentDark = targetDark;
         renderDisplay(elapsedTime);
-        veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+        if (isBackdrop) {
+          veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+        }
       }
     });
     themeObserver.observe(document.documentElement, {
@@ -782,7 +779,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     document.addEventListener("visibilitychange", onVisibility);
 
     let io: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== "undefined") {
+    if (!isPreloader && typeof IntersectionObserver !== "undefined") {
       io = new IntersectionObserver(
         (entries) => {
           isOffscreen = !(entries[0]?.isIntersecting ?? true);
@@ -820,9 +817,13 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       drawQuad(progDisplay);
     };
 
-    sharedBackdropCanvas = canvas;
+    if (isBackdrop) {
+      sharedBackdropCanvas = canvas;
+    }
     syncSizeAndDraw();
-    veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+    if (isBackdrop) {
+      veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+    }
     setReady(true);
 
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncSizeAndDraw) : null;
@@ -1140,14 +1141,16 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       }
 
       renderDisplay(elapsedTime);
-      veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+      if (isBackdrop) {
+        veilSubscribers.forEach((fn) => fn(currentDark > 0.5, isLite));
+      }
     };
 
     rafId = requestAnimationFrame(loop);
 
     teardownWebGL = () => {
       cancelAnimationFrame(rafId);
-      if (sharedBackdropCanvas === canvas) {
+      if (isBackdrop && sharedBackdropCanvas === canvas) {
         sharedBackdropCanvas = null;
       }
       themeObserver.disconnect();
@@ -1186,7 +1189,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       cancelAnimationFrame(bootFrameId);
       teardownWebGL?.();
     };
-  }, [isBlitLayer, isPreloader]);
+  }, [isVeil, isBackdrop, isPreloader]);
 
   if (!supported) return null;
 

@@ -7,7 +7,7 @@ import Image from "next/image";
 import "./admin-theme.css";
 import { AdminLoginVault, AuthView } from "./modules/AdminLoginVault";
 import BDSBrandLogo from "@/components/BDSBrandLogo";
-import BDSLoader from "@/components/BDSLoader";
+import BDSPreloaderScreen, { usePreloaderScrollLock } from "@/components/BDSPreloaderScreen";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import {
   AdminBulkBar,
@@ -1773,6 +1773,7 @@ export default function AdminPage() {
       notices: cms.notices,
       leadership: cms.leadership,
       leadershipTenures: cms.leadershipTenures,
+      leadershipTenurePanels: cms.leadershipTenurePanels,
       resources: cms.resources,
       contact: cms.contact,
       socials: cms.socials,
@@ -1834,6 +1835,8 @@ export default function AdminPage() {
     e.target.value = "";
   };
 
+  usePreloaderScrollLock(isCheckingSession);
+
   React.useEffect(() => {
     if (!isCheckingSession) {
       setShowSessionLoader(false);
@@ -1850,27 +1853,19 @@ export default function AdminPage() {
       return (
         <div
           id="bds-admin-portal"
-          className="wpa min-h-[100dvh] w-full bg-[#f6fafc] dark:bg-[#040711]"
+          data-no-ptr="true"
+          className="fixed inset-0 z-[10000] h-[100dvh] w-full overflow-hidden touch-none overscroll-none select-none bg-[#f6fafc] dark:bg-[#040711]"
           aria-busy="true"
           aria-label="Restoring session"
         />
       );
     }
     return (
-      <div
+      <BDSPreloaderScreen
         id="bds-admin-portal"
-        className="wpa relative min-h-[100dvh] w-full flex items-center justify-center overflow-hidden bg-[#f6fafc] dark:bg-[#040711]"
-        aria-busy="true"
-        aria-label="Restoring session"
-      >
-        <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
-          <HeroOilyFluidCanvas layer="backdrop" />
-          <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-90" />
-        </div>
-        <div className="relative z-10">
-          <BDSLoader fullScreen label="Restoring session" />
-        </div>
-      </div>
+        visible
+        label="Restoring session"
+      />
     );
   }
 
