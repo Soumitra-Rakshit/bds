@@ -1,12 +1,9 @@
 "use client";
 
 import React, { useEffect } from "react";
-import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import BDSLoader from "./BDSLoader";
-
-const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), {
-  ssr: false,
-});
+import HeroOilyFluidCanvas from "./HeroOilyFluidCanvas";
 
 let activeScrollLocks = 0;
 let savedScrollY = 0;
@@ -114,7 +111,7 @@ export default function BDSPreloaderScreen({
 
   if (!visible) return null;
 
-  return (
+  const overlay = (
     <div
       id={id}
       data-no-ptr="true"
@@ -126,6 +123,34 @@ export default function BDSPreloaderScreen({
       }`}
     >
       <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div
+          className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] z-[1] dark:hidden"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(67,116,218,0.12) 0%, rgba(67,116,218,0.04) 45%, transparent 72%)",
+          }}
+        />
+        <div
+          className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] z-[1] hidden dark:block"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(41,53,129,0.18) 0%, rgba(41,53,129,0.05) 45%, transparent 72%)",
+          }}
+        />
+        <div
+          className="absolute bottom-[4%] -right-[10%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] z-[1] dark:hidden"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(150,204,222,0.18) 0%, rgba(150,204,222,0.05) 45%, transparent 72%)",
+          }}
+        />
+        <div
+          className="absolute bottom-[4%] -right-[10%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] z-[1] hidden dark:block"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)",
+          }}
+        />
         <HeroOilyFluidCanvas layer="preloader" />
         <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-90" />
       </div>
@@ -138,4 +163,6 @@ export default function BDSPreloaderScreen({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(overlay, document.body) : overlay;
 }

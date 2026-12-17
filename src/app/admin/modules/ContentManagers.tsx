@@ -101,6 +101,7 @@ function isManagedUploadUrl(url?: string): boolean {
   if (!url) return false;
   return (
     url.startsWith("/uploads/") ||
+    url.startsWith("/images/") ||
     url.startsWith("data:") ||
     url.includes(".supabase.co/storage/")
   );
@@ -114,6 +115,7 @@ function Upload({
   label,
   preview,
   previewFit = "cover",
+  allowUrlInput = true,
   preprocessFile,
 }: {
   value?: string;
@@ -123,6 +125,7 @@ function Upload({
   label: string;
   preview?: boolean;
   previewFit?: "cover" | "contain";
+  allowUrlInput?: boolean;
   preprocessFile?: (file: File) => Promise<File>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -213,7 +216,7 @@ function Upload({
         </button>
       )}
       {msg && <div className="wp-hint" role="status">{msg}</div>}
-      {!isManaged && (
+      {allowUrlInput && !isManaged && (
         <input
           type="text"
           placeholder="…or paste a link (https://)"
@@ -2512,6 +2515,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                 label="panel photo"
                 preview
                 previewFit="contain"
+                allowUrlInput={false}
                 value={panelEditor.photoUrl}
                 onChange={(url) => patchPanel({ photoUrl: url })}
               />

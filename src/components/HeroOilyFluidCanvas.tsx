@@ -733,8 +733,8 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
 
     const syncSizeAndDraw = () => {
       const rect = canvas.getBoundingClientRect();
-      cssW = Math.max(1, rect.width);
-      cssH = Math.max(1, rect.height);
+      cssW = Math.max(1, rect.width || (isPreloader ? window.innerWidth : 1));
+      cssH = Math.max(1, rect.height || (isPreloader ? window.innerHeight : 1));
       const dprScale = isLite
         ? 0.36
         : Math.min(window.devicePixelRatio || 1, 1.4) * 0.50;
@@ -1077,7 +1077,13 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
       gl.bindTexture(gl.TEXTURE_2D, null);
     };
 
-    renderDisplay(0);
+    if (isPreloader) {
+      stepFluid(0.016);
+      stepFluid(0.016);
+      renderDisplay(0.35);
+    } else {
+      renderDisplay(0);
+    }
 
     let rafId = 0;
     const startTime = performance.now();
@@ -1179,14 +1185,22 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         progDisp,
         progDisplay,
       ].forEach((p) => gl.deleteProgram(p));
+      if (isPreloader) {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      }
     };
     }; // end bootWebGL
 
-    const bootFrameId = requestAnimationFrame(bootWebGL);
+    let bootFrameId = 0;
+    if (isPreloader) {
+      bootWebGL();
+    } else {
+      bootFrameId = requestAnimationFrame(bootWebGL);
+    }
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(bootFrameId);
+      if (bootFrameId) cancelAnimationFrame(bootFrameId);
       teardownWebGL?.();
     };
   }, [isVeil, isBackdrop, isPreloader]);
@@ -1197,8 +1211,10 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className={`absolute inset-0 w-full h-full pointer-events-none select-none transition-opacity duration-500 ${
-        ready ? "opacity-100" : "opacity-0"
+      className={`absolute inset-0 w-full h-full pointer-events-none select-none ${
+        isPreloader
+          ? "opacity-100"
+          : `transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`
       } ${
         isVeil
           ? "z-20 blur-[3px] sm:blur-[5px]"

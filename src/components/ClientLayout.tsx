@@ -18,11 +18,11 @@ import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal, isAdminHostname } from "@/context/PortalContext";
+import HeroOilyFluidCanvas from "./HeroOilyFluidCanvas";
 
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
 const PreRegisterModal = dynamic(() => import("./PreRegisterModal"), { ssr: false });
 const SmoothWheelScroll = dynamic(() => import("./SmoothWheelScroll"), { ssr: false });
-const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
