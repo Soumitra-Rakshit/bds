@@ -44,6 +44,7 @@ import {
 } from "@/content/siteContent";
 import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
 import BlurUpImage from "@/components/BlurUpImage";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 import {
   ArrowRight,
   Bell,
@@ -102,18 +103,47 @@ export default function HomePage() {
   const [todayStr, setTodayStr] = useState<string>("");
   const [isDesktop, setIsDesktop] = useState<boolean>(false);
   const [viewportReady, setViewportReady] = useState<boolean>(false);
+  const [canRunHeavyWebGL, setCanRunHeavyWebGL] = useState<boolean>(false);
   const [mobileSlideReady, setMobileSlideReady] = useState<boolean>(false);
+  const [mobileCarouselActive, setMobileCarouselActive] = useState<boolean>(false);
+  const [pendingCarouselStep, setPendingCarouselStep] = useState<number>(0);
+  const [aboutMapVisible, setAboutMapVisible] = useState<boolean>(false);
+  const aboutSectionRef = useRef<HTMLElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const firstHeroMemory = heroMemories[0];
 
   useEffect(() => {
     const syncDesktop = () => {
       setIsDesktop(window.innerWidth >= 1024);
+      setCanRunHeavyWebGL(!shouldSkipHeavyWebGL());
       setViewportReady(true);
     };
     syncDesktop();
     window.addEventListener("resize", syncDesktop, { passive: true });
     return () => window.removeEventListener("resize", syncDesktop);
   }, []);
+
+  useEffect(() => {
+    const el = aboutSectionRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setAboutMapVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setAboutMapVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const showAmbientMaps = viewportReady && isDesktop && canRunHeavyWebGL;
 
   useEffect(() => {
     const syncDate = () => setTodayStr(getLocalTodayIso());
@@ -315,10 +345,11 @@ export default function HomePage() {
   }, [notices]);
 
   return (
-    <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
+    <div className="relative isolate">
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
-      <SutaMapBackdrop />
+      {showAmbientMaps && <SutaMapBackdrop />}
 
+      <div className="space-y-8 sm:space-y-12 lg:space-y-16">
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
       <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
@@ -338,12 +369,13 @@ export default function HomePage() {
           </div>
 
           {/* 4. Authentic Cartographic Bangladesh Map Backdrop (Optimized for Mobile, Tablet & PC with Living Animations) */}
-          <HeroCartographicMap />
+          {showAmbientMaps && <HeroCartographicMap />}
 
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
+          {isDesktop && (
           <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
             {/* Track 01: International Relations & Diplomacy */}
             <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
@@ -467,27 +499,88 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+          )}
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="relative flex items-center justify-center lg:hidden order-1 w-full overflow-visible h-[calc(clamp(216px,66vw,272px)*1.315)] sm:h-[calc(clamp(276px,42vw,334px)*1.315)]">
-            {!mobileSlideReady && firstHeroMemory && (
-              <div className="relative w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] max-h-[318px] sm:max-h-[392px] rounded-[14px] overflow-hidden -mt-3">
-                <Image
-                  src={firstHeroMemory.src}
-                  alt={firstHeroMemory.alt}
-                  fill
-                  preload
-                  sizes="(max-width: 640px) 272px, 334px"
-                  quality={75}
-                  fetchPriority="high"
-                  loading="eager"
-                  className="object-contain rounded-[14px] select-none pointer-events-none"
+          <div
+            className="relative flex items-center justify-center lg:hidden order-1 w-full overflow-visible h-[calc(clamp(216px,66vw,272px)*1.315)] sm:h-[calc(clamp(276px,42vw,334px)*1.315)]"
+            onPointerDown={(e) => {
+              if (e.pointerType !== "touch" && !mobileCarouselActive && !(e.target as HTMLElement)?.closest("button")) {
+                setMobileCarouselActive(true);
+              }
+            }}
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchMove={(e) => {
+              if (mobileCarouselActive || touchStartXRef.current === null) return;
+              const currentX = e.touches[0]?.clientX;
+              if (typeof currentX !== "number") return;
+              const dx = currentX - touchStartXRef.current;
+              if (Math.abs(dx) > 10) {
+                setPendingCarouselStep(dx < 0 ? 1 : -1);
+                setMobileCarouselActive(true);
+              }
+            }}
+            onWheel={(e) => {
+              if (!mobileCarouselActive && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 2) {
+                setPendingCarouselStep(e.deltaX > 0 ? 1 : -1);
+                setMobileCarouselActive(true);
+              }
+            }}
+          >
+            {(!mobileCarouselActive || !mobileSlideReady) && firstHeroMemory && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[clamp(248px,74vw,318px)] sm:w-[clamp(318px,48vw,386px)] aspect-[1/1.15] rounded-full blur-[34px] opacity-50 dark:opacity-65 -mt-3"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 48%, rgba(67, 116, 218, 0.36) 0%, rgba(67, 116, 218, 0.14) 55%, transparent 80%)",
+                  }}
                 />
-              </div>
+                <div className="relative w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] max-h-[318px] sm:max-h-[392px] rounded-[14px] overflow-hidden -mt-3 shadow-[0_18px_36px_-10px_rgba(67,116,218,0.28)]">
+                  <Image
+                    src={firstHeroMemory.src}
+                    alt={firstHeroMemory.alt}
+                    fill
+                    preload
+                    sizes="(max-width: 640px) 240px, 334px"
+                    quality={75}
+                    fetchPriority="high"
+                    loading="eager"
+                    className="object-contain rounded-[14px] select-none pointer-events-none"
+                  />
+                </div>
+                {!mobileCarouselActive && heroMemories.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous memory"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingCarouselStep(-1);
+                        setMobileCarouselActive(true);
+                      }}
+                      className="absolute left-0 inset-y-4 w-12 z-20 cursor-pointer bg-transparent"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Next memory"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingCarouselStep(1);
+                        setMobileCarouselActive(true);
+                      }}
+                      className="absolute right-0 inset-y-4 w-12 z-20 cursor-pointer bg-transparent"
+                    />
+                  </>
+                )}
+              </>
             )}
-            {viewportReady && !isDesktop && (
+            {viewportReady && !isDesktop && mobileCarouselActive && (
               <div
                 className={
                   mobileSlideReady
@@ -497,6 +590,7 @@ export default function HomePage() {
               >
                 <HeroMemoriesTapeSlide
                   memories={heroMemories}
+                  initialStep={pendingCarouselStep}
                   onSlideReady={() => setMobileSlideReady(true)}
                 />
               </div>
@@ -541,7 +635,7 @@ export default function HomePage() {
           className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-20 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)]"
           aria-hidden="true"
         >
-          <HeroOilyFluidCanvas layer="veil" />
+          {canRunHeavyWebGL && <HeroOilyFluidCanvas layer="veil" />}
         </div>
       </section>
 
@@ -747,7 +841,7 @@ export default function HomePage() {
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
       <SectionSlideReveal>
-      <section id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
+      <section ref={aboutSectionRef} id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
           className="absolute -top-12 -bottom-12 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)]"
@@ -761,19 +855,19 @@ export default function HomePage() {
           >
             {/* Elevation Contour 1: Alluvial Floodplain & Coastal Delta (0-10m) */}
             <path d="M0 60 C 110 35, 220 95, 330 50 C 385 30, 425 55, 460 45" stroke="currentColor" strokeWidth="0.8" />
-            <text x="15" y="52" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="52" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
               ০ - ১০ মি. উপকূলীয় বদ্বীপ ও প্লাবনভূমি • ALLUVIAL DELTA PLAINS
             </text>
 
             {/* Elevation Contour 2: Barind & Madhupur Elevated Terraces (15-30m) */}
             <path d="M0 110 C 120 75, 230 145, 340 100 C 390 80, 430 105, 460 95" stroke="currentColor" strokeWidth="0.65" strokeDasharray="5 5" />
-            <text x="15" y="102" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="102" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
               ১৫ - ৩০ মি. বরেন্দ্র ও মধুপুর গড় • BARIND & MADHUPUR TRACTS
             </text>
 
             {/* Elevation Contour 3: Sylhet & Chittagong Hill Ranges (300-1000m) */}
             <path d="M0 160 C 130 115, 240 195, 350 150 C 400 130, 435 155, 460 145" stroke="currentColor" strokeWidth="0.8" />
-            <text x="15" y="152" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="152" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
               ৩০০ - ১০০০ মি. পার্বত্য চট্টগ্রাম ও সিলেট শৈলশিরা • HILL TRACTS
             </text>
           </svg>
@@ -799,7 +893,7 @@ export default function HomePage() {
               <circle cx="190" cy="150" r="3" fill="currentColor" opacity="0.4" />
               <circle cx="190" cy="150" r="14" stroke="currentColor" strokeWidth="0.5" fill="none" opacity="0.25" />
             </g>
-            <text x="190" y="304" textAnchor="middle" fill="currentColor" fontSize="8" fontWeight="600" opacity="0.4" className="font-editorial-bn">
+            <text x="190" y="304" textAnchor="middle" fill="currentColor" fontSize="8" fontWeight="700" opacity="0.4" className="font-editorial-bn">
               ঐতিহ্যবাহী জামদানি বুনন • JAMDANI WEAVE LATTICE
             </text>
           </svg>
@@ -849,7 +943,7 @@ export default function HomePage() {
 
             {/* Authentic Cartographic 8-Division Map of Bangladesh in Background */}
             <div className="absolute -bottom-6 -right-6 w-52 h-auto text-[#96CCDE]/[0.09] pointer-events-none select-none">
-              <BangladeshDivisionalMap />
+              {aboutMapVisible && <BangladeshDivisionalMap />}
             </div>
 
             {/* Subtle Bengali Riverine Wave Watermark at Bottom */}
@@ -931,6 +1025,7 @@ export default function HomePage() {
         )}
         </section>
       </SectionSlideReveal>
+      </div>
     </div>
   );
 }

@@ -76,6 +76,12 @@ const nextConfig: NextConfig = {
       static: 1800,
     },
   },
+  turbopack: {
+    resolveAlias: {
+      "../build/polyfills/polyfill-module": "./src/lib/emptyPolyfill.ts",
+      "next/dist/build/polyfills/polyfill-module": "./src/lib/emptyPolyfill.ts",
+    },
+  },
   images: {
     dangerouslyAllowSVG: false,
     contentDispositionType: "attachment",

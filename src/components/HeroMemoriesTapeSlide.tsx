@@ -72,12 +72,14 @@ function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number,
 interface HeroMemoriesTapeSlideProps {
   memories?: HeroMemoryItem[];
   className?: string;
+  initialStep?: number;
   onSlideReady?: () => void;
 }
 
 function HeroMemoriesTapeSlide({
   memories = HERO_MEMORIES,
   className = "",
+  initialStep = 0,
   onSlideReady,
 }: HeroMemoriesTapeSlideProps) {
   const tapeItems = useMemo<TapeRollItem[]>(
@@ -154,6 +156,7 @@ function HeroMemoriesTapeSlide({
   const wakeLoopRef = useRef<(() => void) | null>(null);
   const hasInteractedRef = useRef(false);
   const slideReadySentRef = useRef(false);
+  const initialStepRef = useRef(initialStep);
 
   const markInteracted = useCallback(() => {
     if (!hasInteractedRef.current) {
@@ -179,15 +182,16 @@ function HeroMemoriesTapeSlide({
     setUseDomFallback(true);
     if (!introStartedRef.current) {
       introStartedRef.current = true;
+      const step = initialStepRef.current;
       if (shouldSkipHeavyWebGL()) {
-        offsetRef.current = 0;
-        goalRef.current = 0;
+        offsetRef.current = step;
+        goalRef.current = step;
         velocityRef.current = 0;
         pullRef.current = 0;
         introRollingRef.current = false;
       } else {
-        goalRef.current = 0;
-        velocityRef.current = -1.6;
+        goalRef.current = step;
+        velocityRef.current = step === 0 ? -1.6 : step > 0 ? 1.4 : -1.4;
       }
     }
     wakeMotion();
@@ -202,8 +206,9 @@ function HeroMemoriesTapeSlide({
   const handleCanvasReady = useCallback(() => {
     if (!introStartedRef.current) {
       introStartedRef.current = true;
-      goalRef.current = 0;
-      velocityRef.current = -1.6;
+      const step = initialStepRef.current;
+      goalRef.current = step;
+      velocityRef.current = step === 0 ? -1.6 : step > 0 ? 1.4 : -1.4;
     }
     wakeMotion();
     notifySlideReady();
@@ -222,12 +227,29 @@ function HeroMemoriesTapeSlide({
 
   useIsomorphicLayoutEffect(() => {
     const liteMode = shouldSkipHeavyWebGL();
+    const step = initialStepRef.current;
     if (liteMode) {
       setUseDomFallback(true);
-      offsetRef.current = 0;
-      goalRef.current = 0;
+      offsetRef.current = step;
+      goalRef.current = step;
+      baseIdxRef.current = step;
+      setBaseOffsetIdx(step);
+      const wrapped =
+        count >= 3
+          ? ((step % count) + count) % count
+          : Math.max(0, Math.min(Math.max(0, count - 1), step));
+      activeIndexRef.current = wrapped;
+      setActiveIndex(wrapped);
       velocityRef.current = 0;
       pullRef.current = 0;
+      introRollingRef.current = false;
+      introStartedRef.current = true;
+    } else if (step !== 0) {
+      hasInteractedRef.current = true;
+      setHasInteracted(true);
+      offsetRef.current = 0;
+      goalRef.current = step;
+      velocityRef.current = step > 0 ? 1.4 : -1.4;
       introRollingRef.current = false;
       introStartedRef.current = true;
     }

@@ -32,24 +32,9 @@ const inter = localFont({
 const lora = localFont({
   src: [
     {
-      path: "../fonts/Lora-400.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Lora-600.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
       path: "../fonts/Lora-700.woff2",
       weight: "700",
       style: "normal",
-    },
-    {
-      path: "../fonts/Lora-400-Italic.woff2",
-      weight: "400",
-      style: "italic",
     },
   ],
   variable: "--font-lora",
@@ -58,30 +43,11 @@ const lora = localFont({
   adjustFontFallback: "Times New Roman",
 });
 
-const kalpurush = localFont({
-  src: [
-    {
-      path: "../fonts/kalpurush.ttf",
-      weight: "400",
-      style: "normal",
-    },
-  ],
-  variable: "--font-kalpurush",
-  display: "swap",
-  preload: false,
-  adjustFontFallback: false,
-});
-
 const notoSerifBengali = localFont({
   src: [
     {
       path: "../fonts/NotoSerifBengali-400.woff2",
       weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/NotoSerifBengali-600.woff2",
-      weight: "600",
       style: "normal",
     },
     {
@@ -230,7 +196,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
+      <body className={`${inter.variable} ${lora.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
         <SecurityGuard />
         <CMSProvider
           initialData={{

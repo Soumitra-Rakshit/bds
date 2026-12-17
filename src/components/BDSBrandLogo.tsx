@@ -42,8 +42,8 @@ export default function BDSBrandLogo({
       ? "/bds-logo-dark.png"
       : "/bds-logo-dark-trimmed.png";
   const logoSizes = `${size}px`;
-  const imgLoading = priority ? "eager" : "lazy";
-  const imgFetchPriority = priority ? "high" : "auto";
+  const imgLoading = "lazy" as const;
+  const imgFetchPriority = "auto" as const;
 
   const curvedRingClass =
     variant === "curved"

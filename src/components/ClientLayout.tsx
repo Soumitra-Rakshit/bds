@@ -18,6 +18,7 @@ import MobilePageTransition from "./MobilePageTransition";
 import PullToRefresh from "./PullToRefresh";
 import { useCMS } from "@/context/CMSContext";
 import { usePortal, isAdminHostname } from "@/context/PortalContext";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 
 const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), { ssr: false });
 const MobileDrawer = dynamic(() => import("./MobileDrawer"), { ssr: false });
@@ -34,11 +35,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const [isClientSubdomain, setIsClientSubdomain] = useState(false);
   const [isDesktopFinePointer, setIsDesktopFinePointer] = useState(false);
+  const [canRunHeavyWebGL, setCanRunHeavyWebGL] = useState(false);
 
   useEffect(() => {
     setIsDesktopFinePointer(
       window.innerWidth >= 1024 && window.matchMedia("(pointer: fine)").matches
     );
+    setCanRunHeavyWebGL(!shouldSkipHeavyWebGL());
   }, []);
 
   useEffect(() => {
@@ -268,7 +271,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
           {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
           <div className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden">
-            <HeroOilyFluidCanvas layer="backdrop" />
+            {canRunHeavyWebGL && <HeroOilyFluidCanvas layer="backdrop" />}
             <div aria-hidden="true" className="absolute inset-0 z-[3] bds-frozen-crisp-grain" />
           </div>
 
