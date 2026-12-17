@@ -7,19 +7,25 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
-import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
-import NoticeNotificationStack from "@/components/NoticeNotificationStack";
-import CorePillarsTree from "@/components/CorePillarsTree";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 import HeroMemoriesDeck from "@/components/HeroMemoriesDeck";
 
+const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
+  ssr: false,
+});
+const NoticeNotificationStack = dynamic(() => import("@/components/NoticeNotificationStack"), {
+  ssr: false,
+});
+const CorePillarsTree = dynamic(() => import("@/components/CorePillarsTree"), {
+  ssr: false,
+});
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
   ssr: false,
   loading: () => (
-    <div className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] mx-auto rounded-[14px]" />
+    <div className="w-full h-[clamp(282px,87.2vw,356px)] sm:h-[clamp(363px,55.5vw,439px)]" />
   ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
@@ -63,8 +69,10 @@ export default function HomePage() {
     openPreRegisterModal,
   } = useCMS();
   const heroSectionRef = useRef<HTMLElement | null>(null);
+  const noticesSectionRef = useRef<HTMLElement | null>(null);
   const tournamentSectionRef = useRef<HTMLElement | null>(null);
   const aboutSectionRef = useRef<HTMLElement | null>(null);
+  const [noticesSectionNear, setNoticesSectionNear] = useState(false);
   const [tournamentSectionNear, setTournamentSectionNear] = useState(false);
   const [aboutSectionNear, setAboutSectionNear] = useState(false);
   const [backdropReady, setBackdropReady] = useState(false);
@@ -110,7 +118,10 @@ export default function HomePage() {
         (entries) => {
           for (const entry of entries) {
             if (!entry.isIntersecting) continue;
-            if (entry.target === tournamentSectionRef.current) {
+            if (entry.target === noticesSectionRef.current) {
+              setNoticesSectionNear(true);
+              io?.unobserve(entry.target);
+            } else if (entry.target === tournamentSectionRef.current) {
               setTournamentSectionNear(true);
               io?.unobserve(entry.target);
             } else if (entry.target === aboutSectionRef.current) {
@@ -121,9 +132,11 @@ export default function HomePage() {
         },
         { rootMargin: "450px 0px" }
       );
+      if (noticesSectionRef.current) io.observe(noticesSectionRef.current);
       if (tournamentSectionRef.current) io.observe(tournamentSectionRef.current);
       if (aboutSectionRef.current) io.observe(aboutSectionRef.current);
     } else {
+      setNoticesSectionNear(true);
       setTournamentSectionNear(true);
       setAboutSectionNear(true);
     }
@@ -519,7 +532,7 @@ export default function HomePage() {
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="block lg:hidden order-1 w-full overflow-visible">
+          <div className="block lg:hidden order-1 w-full overflow-visible min-h-[clamp(282px,87.2vw,356px)] sm:min-h-[clamp(363px,55.5vw,439px)]">
             {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
           </div>
 
@@ -571,7 +584,7 @@ export default function HomePage() {
       {/* OFFICIAL NOTICES & CIRCULARS (Editorial-INSPIRED ARCHITECTURAL SURFACE & SMOOTH ANIMATIONS) */}
       {displayedNotices.length > 0 && (
         <SectionSlideReveal>
-          <section className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
+          <section ref={noticesSectionRef} className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
           {/* Architectural Dot-Matrix Grid Pattern (Editorial-Inspired) */}
           <div
             className="absolute inset-0 opacity-[0.14] dark:opacity-[0.12] pointer-events-none bg-[radial-gradient(#4374DA_1px,transparent_1px)] dark:bg-[radial-gradient(#96CCDE_1px,transparent_1px)] [background-size:24px_24px]"
@@ -653,8 +666,10 @@ export default function HomePage() {
 
               {/* Remaining 4 Notices: Lock-Screen Stack on Mobile/Tab, 4-Row List on PC */}
               {(!viewportReady || !isDesktop) && (
-                <div className="lg:hidden">
-                  <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} fullContent={true} showViewLink={true} />
+                <div className="lg:hidden min-h-[260px]">
+                  {noticesSectionNear && (
+                    <NoticeNotificationStack notices={displayedNotices.slice(1, 5)} showControls={false} fullContent={true} showViewLink={true} />
+                  )}
                 </div>
               )}
 
@@ -737,13 +752,15 @@ export default function HomePage() {
 
         {/* Mobile & Tablet: Cards Mode Only */}
         {(!viewportReady || !isDesktop) && (
-          <div className="lg:hidden">
-            <TournamentSwipeDeck
-              tournaments={unifiedUpcomingTournaments as never}
-              todayStr={todayStr}
-              getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
-              onOpenPreRegister={openPreRegisterModal}
-            />
+          <div className="lg:hidden min-h-[640px] sm:min-h-[660px]">
+            {tournamentSectionNear && (
+              <TournamentSwipeDeck
+                tournaments={unifiedUpcomingTournaments as never}
+                todayStr={todayStr}
+                getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
+                onOpenPreRegister={openPreRegisterModal}
+              />
+            )}
           </div>
         )}
 
@@ -908,7 +925,9 @@ export default function HomePage() {
           </div>
 
           {/* 4 Core Pillars Landscape Tree */}
-          <CorePillarsTree />
+          <div className="min-h-[341px] sm:min-h-[300px] lg:min-h-[360px]">
+            {aboutSectionNear && <CorePillarsTree />}
+          </div>
         </div>
       </section>
       </SectionSlideReveal>

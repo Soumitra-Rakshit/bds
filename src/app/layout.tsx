@@ -226,6 +226,13 @@ export default async function RootLayout({
           media="(min-width: 1024px)"
           fetchPriority="high"
         />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/memories/original/memory-01-swadhin-bangla-champion.webp"
+          media="(max-width: 1023px)"
+          fetchPriority="high"
+        />
         <style
           dangerouslySetInnerHTML={{
             __html: `html{background-color:#f6fafc;color-scheme:light;}@media(prefers-color-scheme:dark){html:not(.light){background-color:#080E1E;color-scheme:dark;}}html.dark{background-color:#080E1E;color-scheme:dark;}html.light{background-color:#f6fafc;color-scheme:light;}`,
