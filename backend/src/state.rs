@@ -32,6 +32,7 @@ pub struct AppState {
     pub agents_state: AgentsState,
     pub registrations_state: RegistrationsState,
     pub audit_state: AuditState,
+    pub resources_cache: moka::future::Cache<String, crate::resources::CachedResourcesPayload>,
 }
 
 pub fn load_env_files(project_root: &Path) {
@@ -68,6 +69,10 @@ impl AppState {
         let google_oauth_state = GoogleOAuthState::new(&data_dir);
         let registrations_state = RegistrationsState::new(&data_dir);
         let audit_state = AuditState::new(&data_dir);
+        let resources_cache = moka::future::Cache::builder()
+            .max_capacity(16)
+            .time_to_live(Duration::from_secs(300))
+            .build();
 
         Arc::new(Self {
             project_root,
@@ -85,10 +90,13 @@ impl AppState {
             agents_state,
             registrations_state,
             audit_state,
+            resources_cache,
         })
     }
 
     pub async fn reload_all_from_disk(&self) {
+        self.cms_state.invalidate_cache().await;
+        self.resources_cache.invalidate_all();
         self.auth_state.reload_from_disk().await;
         self.agents_state.reload_from_disk().await;
         self.fb_calendar_sync.reload_from_disk().await;

@@ -55,7 +55,6 @@ use crate::compression::{compress_lossless_sync, detect_verified_format};
 use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt};
 use crate::state::{now_millis, AppState};
 
-const CACHE_TTL_MS: i64 = 6 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES: usize = 500;
 const IP_WINDOW_MS: i64 = 10 * 60 * 1000;
 const IP_MAX_REQ: usize = 6;
@@ -89,11 +88,10 @@ pub struct FbPreviewData {
 struct CachedFbPreview {
     data: FbPreviewData,
     filled_fields: Vec<String>,
-    expires_at: i64,
 }
 
 pub struct FbPreviewState {
-    cache: RwLock<HashMap<String, CachedFbPreview>>,
+    cache: moka::future::Cache<String, CachedFbPreview>,
     ip_hits: RwLock<HashMap<String, Vec<i64>>>,
     global_outbound_hits: RwLock<Vec<i64>>,
     client: reqwest::Client,
@@ -130,8 +128,13 @@ impl FbPreviewState {
             .build()
             .expect("Failed to initialize FB preview HTTP client");
 
+        let cache = moka::future::Cache::builder()
+            .max_capacity(MAX_CACHE_ENTRIES as u64)
+            .time_to_live(Duration::from_secs(6 * 3600))
+            .build();
+
         Self {
-            cache: RwLock::new(HashMap::new()),
+            cache,
             ip_hits: RwLock::new(HashMap::new()),
             global_outbound_hits: RwLock::new(Vec::new()),
             client,
@@ -992,6 +995,19 @@ pub async fn preview_fb_event(
         list.push(now);
     }
 
+    // 2. Moka in-memory cache lookup before hitting global outbound budget
+    if let Some(hit) = state.fb_preview_state.cache.get(&cache_key).await {
+        let autofill_token = sign_autofill_token(&cache_key, &state.security_state.csrf_secret);
+        return Json(serde_json::json!({
+            "success": true,
+            "cached": true,
+            "data": hit.data,
+            "filledFields": hit.filled_fields,
+            "autofillToken": autofill_token,
+        }))
+        .into_response();
+    }
+
     // 3. Global outbound cap to protect server IP from Facebook rate-bans
     {
         let mut global = state.fb_preview_state.global_outbound_hits.write().await;
@@ -1013,6 +1029,17 @@ pub async fn preview_fb_event(
     match fetch_fb_event_internal(&state, &raw_url).await {
         Ok(data) => {
             let filled_fields = collect_filled_fields(&data);
+            state
+                .fb_preview_state
+                .cache
+                .insert(
+                    cache_key.clone(),
+                    CachedFbPreview {
+                        data: data.clone(),
+                        filled_fields: filled_fields.clone(),
+                    },
+                )
+                .await;
             let autofill_token = sign_autofill_token(&cache_key, &state.security_state.csrf_secret);
             Json(serde_json::json!({
                 "success": true,

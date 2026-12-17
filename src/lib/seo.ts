@@ -71,9 +71,23 @@ export interface PublishedCmsSnapshot {
   leadershipTenurePanels: LeadershipTenurePanel[];
 }
 
+export const CMS_CACHE_TAGS = [
+  "cms",
+  "events",
+  "tournaments",
+  "notices",
+  "leadership",
+  "resources",
+] as const;
+
 let cachedSnapshot: { data: PublishedCmsSnapshot; fetchedAt: number } | null = null;
 let inflightSnapshot: Promise<PublishedCmsSnapshot> | null = null;
 const SNAPSHOT_TTL_MS = 60_000;
+
+export function invalidatePublishedCmsSnapshotCache(): void {
+  cachedSnapshot = null;
+  inflightSnapshot = null;
+}
 
 async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const defaultTenures = Array.from(
@@ -104,7 +118,7 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     const internalProxyKey = process.env.BDS_INTERNAL_PROXY_KEY?.trim();
     const res = await fetch(`${backendUrl}/api/cms`, {
       signal: controller.signal,
-      next: { revalidate: 60 },
+      next: { revalidate: 300, tags: [...CMS_CACHE_TAGS] },
       headers: internalProxyKey ? { "x-bds-internal-proxy": internalProxyKey } : undefined,
     });
     clearTimeout(timer);

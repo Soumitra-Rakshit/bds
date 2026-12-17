@@ -872,6 +872,7 @@ export function CMSProvider({
   const latestRef = useRef<Record<string, any>>({});
   const pathname = usePathname();
   const lastVersionRef = useRef(0);
+  const lastEtagRef = useRef<string | null>(null);
   const serverHydratedRef = useRef(false);
   const canEditRef = useRef(false);
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -913,17 +914,34 @@ export function CMSProvider({
     try {
       const fetchStartedAt = Date.now();
       const adminCtx = isAdminPortalContext() || canEditRef.current;
+      if (adminCtx) {
+        lastEtagRef.current = null;
+      }
       const fetchCms = async () => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), adminCtx ? 45000 : 20000);
-        const url = `/api/cms?_t=${Date.now()}`;
+        const url = adminCtx ? `/api/cms?_t=${Date.now()}` : "/api/cms";
+        const reqHeaders: Record<string, string> = {};
+        if (adminCtx) {
+          reqHeaders["Cache-Control"] = "no-cache";
+          reqHeaders["Pragma"] = "no-cache";
+        } else if (lastEtagRef.current) {
+          reqHeaders["If-None-Match"] = lastEtagRef.current;
+        }
         const res = await fetch(url, {
           credentials: "same-origin",
           cache: "no-store",
-          headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+          headers: reqHeaders,
           signal: controller.signal,
         }).finally(() => clearTimeout(timeoutId));
+        if (res.status === 304) {
+          return { notModified: true as const };
+        }
         if (!res.ok) return null;
+        const etag = res.headers.get("etag");
+        if (!adminCtx && etag) {
+          lastEtagRef.current = etag;
+        }
         return res.json();
       };
       const j = adminCtx
@@ -931,6 +949,7 @@ export function CMSProvider({
         : await frontendCache.dedupe("cms:fetch", fetchCms);
       if (!j) return;
       serverHydratedRef.current = true;
+      if (j.notModified) return;
       canEditRef.current = Boolean(j.canEdit);
 
       if (
@@ -1186,7 +1205,15 @@ export function CMSProvider({
                 persistToIdb: true,
               });
             }
+            lastEtagRef.current = null;
             notifyServiceWorkerInvalidateCms();
+            void fetch("/api/revalidate", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ keys: keysToSend }),
+              keepalive: useKeepalive,
+            }).catch(() => {});
             try { channelRef.current?.postMessage("changed"); } catch {}
             result = { success: true };
           } else {

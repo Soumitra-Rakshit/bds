@@ -1,14 +1,16 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use std::net::SocketAddr;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, State};
-use axum::http::header::{CACHE_CONTROL, PRAGMA};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, PRAGMA, VARY};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use moka::future::Cache;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -89,11 +91,43 @@ pub struct TournamentFormsSnapshot {
     pub forms: Vec<Value>,
 }
 
+#[derive(Clone, Debug)]
+pub struct CachedPublicCmsPayload {
+    pub version: i64,
+    pub etag: String,
+    pub body: Bytes,
+}
+
+fn normalize_etag_token(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    trimmed
+        .strip_prefix("W/")
+        .or_else(|| trimmed.strip_prefix("w/"))
+        .unwrap_or(trimmed)
+        .trim()
+}
+
+pub fn etag_matches(headers: &HeaderMap, current_etag: &str) -> bool {
+    let Some(if_none_match) = headers.get(IF_NONE_MATCH).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let expected = normalize_etag_token(current_etag);
+    if expected.is_empty() {
+        return false;
+    }
+    if_none_match
+        .split(',')
+        .map(str::trim)
+        .any(|candidate| candidate == "*" || normalize_etag_token(candidate) == expected)
+}
+
 pub struct CmsState {
     file_path: PathBuf,
     forms_file_path: PathBuf,
     pub write_lock: Mutex<()>,
     submit_hits: RwLock<HashMap<String, Vec<i64>>>,
+    snapshot_cache: Cache<&'static str, CmsSnapshot>,
+    public_response_cache: Cache<&'static str, CachedPublicCmsPayload>,
 }
 
 impl CmsState {
@@ -103,7 +137,22 @@ impl CmsState {
             forms_file_path: data_dir.join("tournament-forms.json"),
             write_lock: Mutex::new(()),
             submit_hits: RwLock::new(HashMap::new()),
+            snapshot_cache: Cache::builder()
+                .max_capacity(1)
+                .time_to_live(Duration::from_secs(60))
+                .build(),
+            public_response_cache: Cache::builder()
+                .max_capacity(1)
+                .time_to_live(Duration::from_secs(60))
+                .build(),
         }
+    }
+
+    pub async fn invalidate_cache(&self) {
+        self.snapshot_cache.invalidate_all();
+        self.public_response_cache.invalidate_all();
+        self.snapshot_cache.run_pending_tasks().await;
+        self.public_response_cache.run_pending_tasks().await;
     }
 
     pub fn read_forms(&self) -> Option<TournamentFormsSnapshot> {
@@ -117,6 +166,7 @@ impl CmsState {
         atomic_write_json_local(&self.forms_file_path, &bytes)
             .map_err(|e| format!("Failed to write tournament forms locally: {e}"))?;
         crate::supabase_sync::sync_key_now("tournament-forms.json", &bytes).await?;
+        self.invalidate_cache().await;
         Ok(())
     }
 
@@ -147,15 +197,16 @@ impl CmsState {
         }
         let snap = TournamentFormsSnapshot { version, forms };
         if let Ok(bytes) = serde_json::to_vec_pretty(&snap) {
-            if atomic_write_json_local(&self.forms_file_path, &bytes).is_ok()
-                && crate::supabase_sync::is_hydrated()
-            {
-                let _ = crate::supabase_sync::sync_key_now("tournament-forms.json", &bytes).await;
+            if atomic_write_json_local(&self.forms_file_path, &bytes).is_ok() {
+                if crate::supabase_sync::is_hydrated() {
+                    let _ = crate::supabase_sync::sync_key_now("tournament-forms.json", &bytes).await;
+                }
+                self.invalidate_cache().await;
             }
         }
     }
 
-    pub async fn read_store(&self) -> CmsSnapshot {
+    fn read_store_from_disk(&self) -> CmsSnapshot {
         let Ok(raw) = std::fs::read_to_string(&self.file_path) else {
             return CmsSnapshot::default();
         };
@@ -206,9 +257,44 @@ impl CmsState {
         }
     }
 
+    pub async fn read_store(&self) -> CmsSnapshot {
+        if let Some(snap) = self.snapshot_cache.get(&"cms").await {
+            return snap;
+        }
+        let snap = self.read_store_from_disk();
+        self.snapshot_cache.insert("cms", snap.clone()).await;
+        snap
+    }
+
+    pub async fn get_public_payload(&self) -> (CachedPublicCmsPayload, bool) {
+        if let Some(cached) = self.public_response_cache.get(&"public").await {
+            return (cached, true);
+        }
+        let snap = self.read_store().await;
+        let json_val = serde_json::json!({
+            "version": snap.version,
+            "data": snap.data,
+            "canEdit": false,
+            "submissions": serde_json::Value::Array(Vec::new()),
+            "trash": serde_json::Value::Array(Vec::new()),
+            "trashRetentionDays": 30,
+        });
+        let body = Bytes::from(serde_json::to_vec(&json_val).unwrap_or_else(|_| b"{}".to_vec()));
+        let payload = CachedPublicCmsPayload {
+            version: snap.version,
+            etag: format!("W/\"cms-v{}\"", snap.version),
+            body,
+        };
+        self.public_response_cache
+            .insert("public", payload.clone())
+            .await;
+        (payload, false)
+    }
+
     pub async fn write_store(&self, snap: CmsSnapshot) -> std::io::Result<()> {
         let bytes = serde_json::to_vec(&snap).map_err(std::io::Error::other)?;
         atomic_write_json(&self.file_path, &bytes)?;
+        self.invalidate_cache().await;
         Ok(())
     }
 
@@ -251,9 +337,41 @@ fn with_no_store(mut resp: Response) -> Response {
 }
 
 pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
-    let mut snap = state.cms_state.read_store().await;
     let can_edit = is_admin_request_async(&headers, &state).await;
-    if can_edit && !snap.trash.is_empty() {
+    if !can_edit {
+        let (payload, hit) = state.cms_state.get_public_payload().await;
+        let cache_status = if hit { "HIT" } else { "MISS" };
+        if etag_matches(&headers, &payload.etag) {
+            let mut resp = StatusCode::NOT_MODIFIED.into_response();
+            let h = resp.headers_mut();
+            if let Ok(hv) = HeaderValue::from_str(&payload.etag) {
+                h.insert(ETAG, hv);
+            }
+            h.insert(
+                CACHE_CONTROL,
+                HeaderValue::from_static("private, max-age=15, stale-while-revalidate=60"),
+            );
+            h.insert(VARY, HeaderValue::from_static("Cookie, Accept-Encoding"));
+            h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
+            return resp;
+        }
+        let mut resp = (StatusCode::OK, payload.body).into_response();
+        let h = resp.headers_mut();
+        h.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        if let Ok(hv) = HeaderValue::from_str(&payload.etag) {
+            h.insert(ETAG, hv);
+        }
+        h.insert(
+            CACHE_CONTROL,
+            HeaderValue::from_static("private, max-age=15, stale-while-revalidate=60"),
+        );
+        h.insert(VARY, HeaderValue::from_static("Cookie, Accept-Encoding"));
+        h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
+        return resp;
+    }
+
+    let mut snap = state.cms_state.read_store().await;
+    if !snap.trash.is_empty() {
         let now = now_millis();
         let mut probe = snap.trash.clone();
         if purge_expired_trash(&mut probe, snap.trash_retention_days, now) > 0 {
@@ -267,21 +385,24 @@ pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
             }
         }
     }
-    let submissions = if can_edit { snap.submissions } else { Vec::new() };
-    let trash = if can_edit { snap.trash } else { Vec::new() };
-    let trash_retention_days = if can_edit { snap.trash_retention_days } else { 30 };
 
-    let resp = Json(serde_json::json!({
+    let mut resp = Json(serde_json::json!({
         "version": snap.version,
         "data": snap.data,
-        "canEdit": can_edit,
-        "submissions": submissions,
-        "trash": trash,
-        "trashRetentionDays": trash_retention_days,
+        "canEdit": true,
+        "submissions": snap.submissions,
+        "trash": snap.trash,
+        "trashRetentionDays": snap.trash_retention_days,
     }))
     .into_response();
 
-    with_no_store(resp)
+    resp.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store, no-cache, must-revalidate, max-age=0"),
+    );
+    resp.headers_mut().insert(PRAGMA, HeaderValue::from_static("no-cache"));
+    resp.headers_mut().insert(VARY, HeaderValue::from_static("Cookie, Accept-Encoding"));
+    resp
 }
 
 pub async fn put_cms(
@@ -470,6 +591,9 @@ pub async fn put_cms(
         )
             .into_response();
     }
+
+    state.cms_state.invalidate_cache().await;
+    state.resources_cache.invalidate_all();
 
     if let Some(forms_arr) = incoming_forms {
         if let Err(err) = state

@@ -30,6 +30,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "nat
 lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-native-tls"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 lopdf = "0.34"
+moka = { version = "0.12", features = ["future"] }
 
 [profile.release]
 opt-level = 3

@@ -99,7 +99,7 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/api/:path*",
+          source: "/api/:path((?!revalidate$).*)",
           destination: `${RUST_BACKEND_URL}/api/:path*`,
         },
       ],
@@ -192,7 +192,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/api/:path*",
+        source: "/api/:path((?!cms$|resources$).*)",
         headers: [
           { key: "Cache-Control", value: "no-store, max-age=0, must-revalidate" },
         ],

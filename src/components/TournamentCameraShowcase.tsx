@@ -959,6 +959,7 @@ export default function TournamentCameraShowcase({
                     <BlurUpImage
                       src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
                       alt={tournament.title}
+                      sizes="(max-width: 640px) 92vw, (max-width: 1024px) 50vw, 420px"
                       fallbackText={tournament.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       containerClassName="w-full h-full"
@@ -1192,6 +1193,7 @@ export default function TournamentCameraShowcase({
                       <BlurUpImage
                         src={item.imageUrl || "/images/bds-default-cover.jpg"}
                         alt={item.title}
+                        sizes="(max-width: 640px) 92vw, (max-width: 1024px) 50vw, 420px"
                         fallbackText={item.title}
                         className="w-full h-full object-cover pointer-events-none"
                         containerClassName="w-full h-full"

@@ -349,6 +349,7 @@ mod tests {
             avatar_url: String::new(),
             last_login: "Active Now".to_string(),
             created_at: "2025-06-01".to_string(),
+            is_online: true,
             permissions: None,
         };
         let token = create_session_token(&user, secret, "127.0.0.1", "test-agent", 60_000, false);
@@ -872,7 +873,7 @@ mod tests {
         let disk_entries = serde_json::json!([
             {
                 "id": "aud-disk-1",
-                "timestamp": 12345,
+                "timestamp": crate::state::now_millis(),
                 "actorId": "usr-1",
                 "actorName": "Zaman Apple",
                 "actorEmail": "chairman@bds.org.bd",
@@ -913,5 +914,83 @@ mod tests {
         // Safe no-op when background worker isn't started
         crate::supabase_sync::enqueue_sync(std::path::Path::new("cms-content.json"), b"{}");
         crate::supabase_sync::flush_pending().await;
+    }
+
+    #[test]
+    fn test_etag_matches_weak_strong_and_wildcard() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert(
+            axum::http::header::IF_NONE_MATCH,
+            axum::http::HeaderValue::from_static("W/\"cms-v5\""),
+        );
+        assert!(crate::cms::etag_matches(&headers, "W/\"cms-v5\""));
+        assert!(crate::cms::etag_matches(&headers, "\"cms-v5\""));
+        assert!(!crate::cms::etag_matches(&headers, "W/\"cms-v6\""));
+
+        headers.insert(
+            axum::http::header::IF_NONE_MATCH,
+            axum::http::HeaderValue::from_static("\"other\", W/\"cms-v5\""),
+        );
+        assert!(crate::cms::etag_matches(&headers, "W/\"cms-v5\""));
+
+        headers.insert(
+            axum::http::header::IF_NONE_MATCH,
+            axum::http::HeaderValue::from_static("*"),
+        );
+        assert!(crate::cms::etag_matches(&headers, "W/\"cms-v99\""));
+    }
+
+    #[tokio::test]
+    async fn test_cms_moka_cache_hit_and_write_invalidation() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "bds_moka_test_{}_{}",
+            std::process::id(),
+            crate::state::now_millis()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let cms_state = crate::cms::CmsState::new(&tmp_dir);
+
+        let mut d1 = serde_json::Map::new();
+        d1.insert("notices".to_string(), serde_json::json!([{ "id": "n-1", "title": "V10" }]));
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 10,
+                data: Some(d1),
+                submissions: vec![],
+                trash: vec![],
+                trash_retention_days: 30,
+            })
+            .await
+            .unwrap();
+
+        let (p1, hit1) = cms_state.get_public_payload().await;
+        assert!(!hit1);
+        assert_eq!(p1.version, 10);
+        assert_eq!(p1.etag, "W/\"cms-v10\"");
+
+        let (p2, hit2) = cms_state.get_public_payload().await;
+        assert!(hit2);
+        assert_eq!(p2.version, 10);
+        assert_eq!(p2.etag, "W/\"cms-v10\"");
+
+        let mut d2 = serde_json::Map::new();
+        d2.insert("notices".to_string(), serde_json::json!([{ "id": "n-2", "title": "V20" }]));
+        cms_state
+            .write_store(crate::cms::CmsSnapshot {
+                version: 20,
+                data: Some(d2),
+                submissions: vec![],
+                trash: vec![],
+                trash_retention_days: 30,
+            })
+            .await
+            .unwrap();
+
+        let (p3, hit3) = cms_state.get_public_payload().await;
+        assert!(!hit3);
+        assert_eq!(p3.version, 20);
+        assert_eq!(p3.etag, "W/\"cms-v20\"");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

@@ -3,12 +3,20 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, VARY};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+#[derive(Clone, Debug)]
+pub struct CachedResourcesPayload {
+    pub etag: String,
+    pub body: Bytes,
+}
 
 use crate::auth::is_admin_request_async;
 use crate::security::verify_csrf_request;
@@ -123,50 +131,96 @@ fn combined_local_resources(data_dir: &Path) -> Vec<ResourceItem> {
     list
 }
 
-pub async fn get_resources(State(state): State<Arc<AppState>>) -> Response {
+pub async fn get_resources(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
     let cms_snap = state.cms_state.read_store().await;
-    if let Some(cms_resources) = cms_snap
-        .data
-        .as_ref()
-        .and_then(|d| d.get("resources"))
-        .and_then(|v| v.as_array())
-    {
-        if !cms_resources.is_empty() {
-            return Json(serde_json::json!({
-                "success": true,
-                "resources": cms_resources,
-            }))
-            .into_response();
-        }
-    }
+    let cache_key = format!("resources:v{}", cms_snap.version);
 
-    if let Some((sb_url, sb_key)) = supabase_config() {
-        let endpoint = format!("{sb_url}/rest/v1/resources?select=*&order=created_at.asc");
-        let mut req = state.http_client.get(&endpoint).header("apikey", &sb_key);
-        if !sb_key.starts_with("sb_") {
-            req = req.header("Authorization", format!("Bearer {sb_key}"));
+    let (payload, hit) = if let Some(cached) = state.resources_cache.get(&cache_key).await {
+        (cached, true)
+    } else {
+        let mut resolved_json: Option<Value> = None;
+
+        if let Some(cms_resources) = cms_snap
+            .data
+            .as_ref()
+            .and_then(|d| d.get("resources"))
+            .and_then(|v| v.as_array())
+        {
+            if !cms_resources.is_empty() {
+                resolved_json = Some(serde_json::json!({
+                    "success": true,
+                    "resources": cms_resources,
+                }));
+            }
         }
-        if let Ok(res) = req.send().await {
-            if res.status().is_success() {
-                if let Ok(Value::Array(rows)) = res.json::<Value>().await {
-                    if !rows.is_empty() {
-                        return Json(serde_json::json!({
-                            "success": true,
-                            "resources": rows,
-                        }))
-                        .into_response();
+
+        if resolved_json.is_none() {
+            if let Some((sb_url, sb_key)) = supabase_config() {
+                let endpoint = format!("{sb_url}/rest/v1/resources?select=*&order=created_at.asc");
+                let mut req = state.http_client.get(&endpoint).header("apikey", &sb_key);
+                if !sb_key.starts_with("sb_") {
+                    req = req.header("Authorization", format!("Bearer {sb_key}"));
+                }
+                if let Ok(res) = req.send().await {
+                    if res.status().is_success() {
+                        if let Ok(Value::Array(rows)) = res.json::<Value>().await {
+                            if !rows.is_empty() {
+                                resolved_json = Some(serde_json::json!({
+                                    "success": true,
+                                    "resources": rows,
+                                }));
+                            }
+                        }
                     }
                 }
             }
         }
+
+        let final_json = resolved_json.unwrap_or_else(|| {
+            let resources = combined_local_resources(&state.data_dir);
+            serde_json::json!({
+                "success": true,
+                "resources": resources,
+            })
+        });
+
+        let body = Bytes::from(serde_json::to_vec(&final_json).unwrap_or_else(|_| b"{}".to_vec()));
+        let hash = hex::encode(Sha256::digest(&body));
+        let etag = format!("W/\"res-{}\"", &hash[..16]);
+        let entry = CachedResourcesPayload { etag, body };
+        state.resources_cache.insert(cache_key, entry.clone()).await;
+        (entry, false)
+    };
+
+    let cache_status = if hit { "HIT" } else { "MISS" };
+    if crate::cms::etag_matches(&headers, &payload.etag) {
+        let mut resp = StatusCode::NOT_MODIFIED.into_response();
+        let h = resp.headers_mut();
+        if let Ok(hv) = HeaderValue::from_str(&payload.etag) {
+            h.insert(ETAG, hv);
+        }
+        h.insert(
+            CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=60, s-maxage=300, stale-while-revalidate=600"),
+        );
+        h.insert(VARY, HeaderValue::from_static("Accept-Encoding"));
+        h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
+        return resp;
     }
 
-    let resources = combined_local_resources(&state.data_dir);
-    Json(serde_json::json!({
-        "success": true,
-        "resources": resources,
-    }))
-    .into_response()
+    let mut resp = (StatusCode::OK, payload.body).into_response();
+    let h = resp.headers_mut();
+    h.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    if let Ok(hv) = HeaderValue::from_str(&payload.etag) {
+        h.insert(ETAG, hv);
+    }
+    h.insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=60, s-maxage=300, stale-while-revalidate=600"),
+    );
+    h.insert(VARY, HeaderValue::from_static("Accept-Encoding"));
+    h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
+    resp
 }
 
 #[derive(Deserialize)]
@@ -309,6 +363,7 @@ pub async fn create_resource(
             if res.status().is_success() {
                 if let Ok(Value::Array(mut rows)) = res.json::<Value>().await {
                     if let Some(created) = rows.pop() {
+                        state.resources_cache.invalidate_all();
                         return (
                             StatusCode::CREATED,
                             Json(serde_json::json!({
@@ -324,6 +379,7 @@ pub async fn create_resource(
     }
 
     append_local_resource(&state.data_dir, &new_resource).await;
+    state.resources_cache.invalidate_all();
 
     (
         StatusCode::CREATED,

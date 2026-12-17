@@ -25,6 +25,8 @@ const inter = localFont({
   ],
   variable: "--font-inter",
   display: "swap",
+  preload: true,
+  adjustFontFallback: "Arial",
 });
 
 const lora = localFont({
@@ -52,6 +54,8 @@ const lora = localFont({
   ],
   variable: "--font-lora",
   display: "swap",
+  preload: true,
+  adjustFontFallback: "Times New Roman",
 });
 
 const kalpurush = localFont({
@@ -65,6 +69,7 @@ const kalpurush = localFont({
   variable: "--font-kalpurush",
   display: "swap",
   preload: false,
+  adjustFontFallback: false,
 });
 
 const notoSerifBengali = localFont({
@@ -88,6 +93,7 @@ const notoSerifBengali = localFont({
   variable: "--font-noto-bengali",
   display: "swap",
   preload: true,
+  adjustFontFallback: "Times New Roman",
 });
 
 export const viewport: Viewport = {

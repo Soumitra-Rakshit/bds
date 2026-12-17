@@ -598,9 +598,13 @@ pub async fn security_middleware(
         }
     }
 
+    let is_uploads_get =
+        matches!(*req.method(), Method::GET | Method::HEAD) && req.uri().path().starts_with("/uploads/");
+
     let mut resp = next.run(req).await;
 
     // 4. Response Header Scrubbing & Hardening
+    let is_success = resp.status().is_success();
     let headers = resp.headers_mut();
     headers.remove("server");
     headers.remove("x-powered-by");
@@ -622,10 +626,19 @@ pub async fn security_middleware(
         "x-download-options",
         HeaderValue::from_static("noopen"),
     );
-    headers.insert(
-        CACHE_CONTROL,
-        HeaderValue::from_static("no-store, no-cache, must-revalidate"),
-    );
+    if !headers.contains_key(CACHE_CONTROL) {
+        if is_uploads_get && is_success {
+            headers.insert(
+                CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=31536000, stale-while-revalidate=86400"),
+            );
+        } else {
+            headers.insert(
+                CACHE_CONTROL,
+                HeaderValue::from_static("no-store, no-cache, must-revalidate"),
+            );
+        }
+    }
 
     resp
 }

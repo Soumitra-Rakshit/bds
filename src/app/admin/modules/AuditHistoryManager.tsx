@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AlertCircle, RefreshCw, History, ChevronRight, RotateCcw } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import { MODULE_METADATA, useCMS } from "@/context/CMSContext";
+import { notifyServiceWorkerInvalidateCms } from "@/lib/frontendCache";
 import { secureFetch } from "@/lib/securityClient";
 import { AdminExpandableSearch, AdminSelect } from "../components/AdminPolish";
 
@@ -61,6 +62,13 @@ export function AuditHistoryManager({ notify }: { notify: (msg: string) => void 
         return;
       }
       cms.syncNow();
+      notifyServiceWorkerInvalidateCms();
+      void fetch("/api/revalidate", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).catch(() => {});
       notifyRef.current(data.message || "Change reverted and synced to cloud.");
       await loadHistory(false);
     } catch {

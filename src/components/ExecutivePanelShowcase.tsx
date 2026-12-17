@@ -1,8 +1,10 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import type { LeadershipTenurePanel } from "@/content/siteContent";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 
 interface ExecutivePanelShowcaseProps {
   panel: LeadershipTenurePanel;
@@ -46,6 +48,7 @@ export default function ExecutivePanelShowcase({
 
   const isHome = variant === "home";
   const altText = `Bangladesh Debaters Society Executive Committee ${tenure}`;
+  const optimizePhoto = canOptimizeWithNextImage(photoUrl);
 
   return (
     <div
@@ -68,25 +71,55 @@ export default function ExecutivePanelShowcase({
               href="/leadership"
               className="block lg:rounded-2xl overflow-hidden border-b lg:border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-sm lg:shadow-lg group"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl}
-                alt={altText}
-                className="w-full h-auto object-contain block transition-transform duration-500 group-hover:scale-[1.015]"
-                loading="lazy"
-                decoding="async"
-              />
+              {optimizePhoto ? (
+                <Image
+                  src={photoUrl}
+                  alt={altText}
+                  width={1600}
+                  height={1067}
+                  sizes="(max-width: 1024px) 100vw, 58vw"
+                  quality={85}
+                  loading="lazy"
+                  fetchPriority="low"
+                  decoding="async"
+                  className="w-full h-auto object-contain block transition-transform duration-500 group-hover:scale-[1.015]"
+                />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={photoUrl}
+                  alt={altText}
+                  className="w-full h-auto object-contain block transition-transform duration-500 group-hover:scale-[1.015]"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
             </Link>
           ) : (
             <div className="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-lg">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl}
-                alt={altText}
-                className="w-full h-auto object-contain block"
-                loading="eager"
-                decoding="sync"
-              />
+              {optimizePhoto ? (
+                <Image
+                  src={photoUrl}
+                  alt={altText}
+                  width={1600}
+                  height={1067}
+                  sizes="(max-width: 1024px) 100vw, 58vw"
+                  quality={85}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="sync"
+                  className="w-full h-auto object-contain block"
+                />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={photoUrl}
+                  alt={altText}
+                  className="w-full h-auto object-contain block"
+                  loading="eager"
+                  decoding="sync"
+                />
+              )}
             </div>
           )}
         </div>

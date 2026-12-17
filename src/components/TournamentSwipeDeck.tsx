@@ -527,6 +527,7 @@ export default function TournamentSwipeDeck({
                     <BlurUpImage
                       src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
                       alt={tournament.title}
+                      sizes="(max-width: 640px) 92vw, 480px"
                       fallbackText={tournament.title}
                       className="w-full h-full object-cover"
                       containerClassName="w-full h-full"
