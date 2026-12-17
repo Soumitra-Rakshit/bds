@@ -40,8 +40,12 @@ const DIAL_ITEMS: DialItem[] = [
 ];
 
 const ITEM_COUNT = DIAL_ITEMS.length;
-const STEP_DEG = 360 / ITEM_COUNT; // 45 deg per detent -> seamless 360° mechanical loop
-const TICK_DEG = 7.5; // Fine mechanical gear tooth click every 7.5°
+const STEP_DEG = 360 / ITEM_COUNT; // ~51.43 deg per detent -> seamless 360° mechanical loop
+const TICK_COUNT = 21; // 7 primary detents aligned 1:1 with items + 2 subtle minor ticks between each
+const TICK_STEP_DEG = 360 / TICK_COUNT;
+const TICK_DEG = TICK_STEP_DEG;
+const ACTIVATE_DIST = 56;
+const CANCEL_HYSTERESIS_DIST = 46;
 
 function normalizeDeg(deg: number): number {
   return ((deg % 360) + 360) % 360;
@@ -64,6 +68,16 @@ function getInitialIndexForPath(pathname: string): number {
   return 1; // About
 }
 
+interface DialTick {
+  key: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  sw: number;
+  op: number;
+}
+
 export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -72,8 +86,11 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const [angle, setAngle] = useState(0);
   const [pullState, setPullState] = useState<{
     idx: number;
-    stretch: number;
+    dx: number;
+    dy: number;
+    dist: number;
     ready: boolean;
+    flipLabelAbove: boolean;
   } | null>(null);
 
   const angleRef = useRef(0);
@@ -83,9 +100,14 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const gestureAxisRef = useRef<"spin" | "pull" | null>(null);
+  const startedOnOrbRef = useRef(false);
+  const startedOnActiveOrbRef = useRef(false);
+  const orbStartClientRef = useRef({ x: 0, y: 0 });
   const pullIdxRef = useRef(0);
   const pullThresholdHitRef = useRef(false);
   const totalDragRef = useRef(0);
+  const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTickBucketRef = useRef(0);
   const lastActiveIdxRef = useRef(0);
   const rafRef = useRef<number | null>(null);
@@ -115,6 +137,12 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       return () => cancelAnimationFrame(raf);
     } else {
       setEntered(false);
+      setPullState(null);
+      isDraggingRef.current = false;
+      gestureAxisRef.current = null;
+      startedOnOrbRef.current = false;
+      startedOnActiveOrbRef.current = false;
+      pullThresholdHitRef.current = false;
       stopMotion();
       const t = setTimeout(() => setMounted(false), 480);
       return () => clearTimeout(t);
@@ -134,7 +162,12 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, onClose]);
 
-  useEffect(() => () => stopMotion(), [stopMotion]);
+  useEffect(() => {
+    return () => {
+      stopMotion();
+      if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+    };
+  }, [stopMotion]);
 
   const emitHapticsForAngle = useCallback((nextAngle: number) => {
     const tickBucket = Math.floor(nextAngle / TICK_DEG);
@@ -159,7 +192,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     [emitHapticsForAngle]
   );
 
-  // Coast with inertia and magnetically snap to nearest 45° detent
+  // Coast with inertia and magnetically snap to nearest detent
   const startSnapAnimation = useCallback(() => {
     stopMotion();
     const step = () => {
@@ -187,95 +220,6 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     rafRef.current = requestAnimationFrame(step);
   }, [applyAngle, stopMotion]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    stopMotion();
-    isDraggingRef.current = true;
-    lastYRef.current = e.clientY;
-    startXRef.current = e.clientX;
-    startYRef.current = e.clientY;
-    gestureAxisRef.current = null;
-    pullThresholdHitRef.current = false;
-    totalDragRef.current = 0;
-    velocityRef.current = 0;
-    const dialTarget = (e.target as HTMLElement).closest("[data-dial-idx]");
-    const targetIdx = dialTarget ? Number(dialTarget.getAttribute("data-dial-idx")) : NaN;
-    const fallbackIdx =
-      ((Math.round(-angleRef.current / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
-    pullIdxRef.current = !Number.isNaN(targetIdx) ? targetIdx : fallbackIdx;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRef.current) return;
-    const dxTotal = e.clientX - startXRef.current;
-    const dyTotal = e.clientY - startYRef.current;
-    const dy = e.clientY - lastYRef.current;
-    lastYRef.current = e.clientY;
-    totalDragRef.current += Math.abs(dy);
-
-    if (!gestureAxisRef.current) {
-      if (Math.abs(dxTotal) > 8 || Math.abs(dyTotal) > 8) {
-        if (dxTotal < 0 && Math.abs(dxTotal) > Math.abs(dyTotal) * 1.15) {
-          gestureAxisRef.current = "pull";
-        } else {
-          gestureAxisRef.current = "spin";
-        }
-      } else {
-        return;
-      }
-    }
-
-    if (gestureAxisRef.current === "pull") {
-      const stretch = Math.min(96, Math.max(0, -dxTotal) * 0.68);
-      const ready = stretch >= 56;
-      if (ready && !pullThresholdHitRef.current) {
-        pullThresholdHitRef.current = true;
-        haptics.ratchetLock();
-      } else if (!ready && pullThresholdHitRef.current) {
-        pullThresholdHitRef.current = false;
-      }
-      setPullState({ idx: pullIdxRef.current, stretch, ready });
-      return;
-    }
-
-    // Dragging down rotates wheel clockwise (+angle), dragging up rotates counter-clockwise (-angle)
-    const deltaAngle = dy * 0.55;
-    velocityRef.current = deltaAngle;
-    applyAngle(angleRef.current + deltaAngle);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRef.current) return;
-    isDraggingRef.current = false;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {}
-
-    if (gestureAxisRef.current === "pull") {
-      const item = DIAL_ITEMS[pullIdxRef.current];
-      const shouldLaunch = pullThresholdHitRef.current && Boolean(item);
-      gestureAxisRef.current = null;
-      setPullState(null);
-      if (shouldLaunch && item) {
-        navigateToItem(item);
-      }
-      return;
-    }
-
-    gestureAxisRef.current = null;
-    startSnapAnimation();
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    stopMotion();
-    const delta = e.deltaY * 0.22;
-    velocityRef.current = delta * 0.35;
-    applyAngle(angleRef.current + delta);
-    startSnapAnimation();
-  };
-
   const navigateToItem = (item: DialItem) => {
     haptics.medium();
     onClose();
@@ -298,8 +242,159 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
     router.push(item.href);
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("[data-dial-close]")) {
+      return;
+    }
+
+    stopMotion();
+    isDraggingRef.current = true;
+    lastYRef.current = e.clientY;
+    startXRef.current = e.clientX;
+    startYRef.current = e.clientY;
+    gestureAxisRef.current = null;
+    pullThresholdHitRef.current = false;
+    totalDragRef.current = 0;
+    velocityRef.current = 0;
+
+    const dialTarget = (e.target as HTMLElement).closest("[data-dial-idx]") as HTMLElement | null;
+    const targetIdx = dialTarget ? Number(dialTarget.getAttribute("data-dial-idx")) : NaN;
+    const currentActiveIdx =
+      ((Math.round(-angleRef.current / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
+
+    const hasTargetOrb = Boolean(dialTarget) && !Number.isNaN(targetIdx);
+    startedOnOrbRef.current = hasTargetOrb;
+    startedOnActiveOrbRef.current = hasTargetOrb && targetIdx === currentActiveIdx;
+    pullIdxRef.current = hasTargetOrb ? targetIdx : currentActiveIdx;
+
+    if (dialTarget) {
+      const rect = dialTarget.getBoundingClientRect();
+      orbStartClientRef.current = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      };
+    } else {
+      orbStartClientRef.current = { x: e.clientX, y: e.clientY };
+    }
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    const dxTotal = e.clientX - startXRef.current;
+    const dyTotal = e.clientY - startYRef.current;
+    const dy = e.clientY - lastYRef.current;
+    lastYRef.current = e.clientY;
+
+    const moveDist = Math.hypot(dxTotal, dyTotal);
+    totalDragRef.current = Math.max(totalDragRef.current, moveDist);
+
+    if (!gestureAxisRef.current) {
+      if (moveDist > 8) {
+        if (startedOnActiveOrbRef.current) {
+          // Focused active orb can be dragged freely anywhere in 360°
+          gestureAxisRef.current = "pull";
+        } else if (
+          startedOnOrbRef.current &&
+          dxTotal < 0 &&
+          Math.abs(dxTotal) > Math.abs(dyTotal) * 1.1
+        ) {
+          gestureAxisRef.current = "pull";
+        } else {
+          gestureAxisRef.current = "spin";
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (gestureAxisRef.current === "pull") {
+      const pad = 36;
+      const targetClientX = Math.max(
+        pad,
+        Math.min(window.innerWidth - pad, orbStartClientRef.current.x + dxTotal)
+      );
+      const targetClientY = Math.max(
+        pad,
+        Math.min(window.innerHeight - pad, orbStartClientRef.current.y + dyTotal)
+      );
+      const clampedDx = targetClientX - orbStartClientRef.current.x;
+      const clampedDy = targetClientY - orbStartClientRef.current.y;
+      const dist = Math.hypot(clampedDx, clampedDy);
+
+      if (!pullThresholdHitRef.current && dist >= ACTIVATE_DIST) {
+        pullThresholdHitRef.current = true;
+        haptics.ratchetLock();
+      } else if (pullThresholdHitRef.current && dist < CANCEL_HYSTERESIS_DIST) {
+        pullThresholdHitRef.current = false;
+      }
+
+      const flipLabelAbove = targetClientX < 145;
+      setPullState({
+        idx: pullIdxRef.current,
+        dx: clampedDx,
+        dy: clampedDy,
+        dist,
+        ready: pullThresholdHitRef.current,
+        flipLabelAbove,
+      });
+      return;
+    }
+
+    // Dragging down rotates wheel clockwise (+angle), dragging up rotates counter-clockwise (-angle)
+    const deltaAngle = dy * 0.55;
+    velocityRef.current = deltaAngle;
+    applyAngle(angleRef.current + deltaAngle);
+  };
+
+  const finishPointer = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+
+    if (totalDragRef.current > 8) {
+      suppressClickRef.current = true;
+      if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 140);
+    }
+
+    if (gestureAxisRef.current === "pull") {
+      const item = DIAL_ITEMS[pullIdxRef.current];
+      const shouldLaunch = !cancelled && pullThresholdHitRef.current && Boolean(item);
+      gestureAxisRef.current = null;
+      pullThresholdHitRef.current = false;
+      startedOnOrbRef.current = false;
+      startedOnActiveOrbRef.current = false;
+      setPullState(null);
+      if (shouldLaunch && item) {
+        navigateToItem(item);
+      }
+      return;
+    }
+
+    gestureAxisRef.current = null;
+    startedOnOrbRef.current = false;
+    startedOnActiveOrbRef.current = false;
+    startSnapAnimation();
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    stopMotion();
+    const delta = e.deltaY * 0.22;
+    velocityRef.current = delta * 0.35;
+    applyAngle(angleRef.current + delta);
+    startSnapAnimation();
+  };
+
   const handleSelectItem = (item: DialItem) => {
-    if (totalDragRef.current > 8) return;
+    if (totalDragRef.current > 8 || suppressClickRef.current) return;
     navigateToItem(item);
   };
 
@@ -319,6 +414,54 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const activeIndex =
     ((Math.round(-angle / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
   const radius = 166;
+
+  // Build progressive parallax + optical blur-fade dial ticks around 9 o'clock (180°)
+  const sharpTicks: DialTick[] = [];
+  const softBlurTicks: DialTick[] = [];
+  const farBlurTicks: DialTick[] = [];
+
+  for (let i = 0; i < TICK_COUNT; i++) {
+    const tickWorldDeg = 180 + i * TICK_STEP_DEG + angle;
+    const dist = Math.abs(shortestSignedDiff(tickWorldDeg, 180));
+    if (dist > 86) continue;
+
+    const isDetent = i % 3 === 0;
+    const t = Math.min(1, Math.max(0, (dist - 35) / 51));
+    const e = t * t * (3 - 2 * t);
+
+    const rOuter = 156 - e * 8;
+    const baseLen = isDetent ? 11 : 5.8;
+    const len = baseLen * (1 - 0.62 * e);
+    const sw = (isDetent ? 1.55 : 0.95) * (1 - 0.42 * e);
+    const op =
+      dist <= 35
+        ? isDetent
+          ? 0.82 - 0.16 * (dist / 35)
+          : 0.48 - 0.14 * (dist / 35)
+        : (isDetent ? 0.66 : 0.34) * Math.pow(1 - t, 1.55);
+
+    const rad = (tickWorldDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const tick: DialTick = {
+      key: i,
+      x1: 166 + cos * rOuter,
+      y1: 166 + sin * rOuter,
+      x2: 166 + cos * (rOuter - len),
+      y2: 166 + sin * (rOuter - len),
+      sw,
+      op,
+    };
+
+    if (dist <= 35) {
+      sharpTicks.push(tick);
+    } else if (dist <= 56) {
+      softBlurTicks.push(tick);
+    } else {
+      farBlurTicks.push(tick);
+    }
+  }
 
   return createPortal(
     <div
@@ -366,8 +509,8 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerUp={(e) => finishPointer(e, false)}
+        onPointerCancel={(e) => finishPointer(e, true)}
         onWheel={handleWheel}
         style={{
           touchAction: "none",
@@ -380,7 +523,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
       >
         {/* Shared Pivot Centered on Right Edge */}
         <div className="absolute right-[-44px] top-1/2 w-0 h-0">
-          {/* Knurled Vintage Radio Dial Ring (Synchronized 1:1 with Orbs) */}
+          {/* Minimalist Rotary Scale Ring with Parallax Recession & Progressive Blur Fade */}
           <div
             aria-hidden="true"
             className="absolute left-0 top-0 w-[332px] h-[332px] -ml-[166px] -mt-[166px] pointer-events-none"
@@ -391,151 +534,224 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                 "linear-gradient(to bottom, transparent 4%, black 32%, black 68%, transparent 96%)",
             }}
           >
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              transform: `rotate(${angle}deg)`,
-            }}
-          >
             <svg
               viewBox="0 0 332 332"
-              className="w-full h-full text-[#293581]/30 dark:text-[#96CCDE]/35"
+              className="w-full h-full text-[#293581]/35 dark:text-[#96CCDE]/40"
             >
+              <defs>
+                <filter
+                  id="bds-dial-blur-soft"
+                  filterUnits="userSpaceOnUse"
+                  x="-20"
+                  y="-20"
+                  width="372"
+                  height="372"
+                >
+                  <feGaussianBlur stdDeviation="0.95" />
+                </filter>
+                <filter
+                  id="bds-dial-blur-far"
+                  filterUnits="userSpaceOnUse"
+                  x="-20"
+                  y="-20"
+                  width="372"
+                  height="372"
+                >
+                  <feGaussianBlur stdDeviation="2.1" />
+                </filter>
+              </defs>
               <circle
                 cx="166"
                 cy="166"
-                r="158"
+                r="134"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.2"
-                strokeDasharray="2 6"
+                strokeWidth="0.75"
+                opacity="0.22"
               />
-              <circle
-                cx="166"
-                cy="166"
-                r="128"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="0.9"
-                opacity="0.45"
-              />
-              {Array.from({ length: 70 }).map((_, i) => {
-                const deg = i * (360 / 70);
-                const isDetent = i % 10 === 0;
-                return (
+              <g>
+                {sharpTicks.map((t) => (
                   <line
-                    key={i}
-                    x1="166"
-                    y1={isDetent ? "6" : "11"}
-                    x2="166"
-                    y2="18"
+                    key={t.key}
+                    x1={t.x1.toFixed(2)}
+                    y1={t.y1.toFixed(2)}
+                    x2={t.x2.toFixed(2)}
+                    y2={t.y2.toFixed(2)}
                     stroke="currentColor"
-                    strokeWidth={isDetent ? "1.8" : "0.85"}
-                    opacity={isDetent ? "0.85" : "0.55"}
-                    transform={`rotate(${deg} 166 166)`}
+                    strokeWidth={t.sw.toFixed(2)}
+                    strokeLinecap="round"
+                    opacity={t.op.toFixed(3)}
                   />
-                );
-              })}
+                ))}
+              </g>
+              <g filter="url(#bds-dial-blur-soft)">
+                {softBlurTicks.map((t) => (
+                  <line
+                    key={t.key}
+                    x1={t.x1.toFixed(2)}
+                    y1={t.y1.toFixed(2)}
+                    x2={t.x2.toFixed(2)}
+                    y2={t.y2.toFixed(2)}
+                    stroke="currentColor"
+                    strokeWidth={t.sw.toFixed(2)}
+                    strokeLinecap="round"
+                    opacity={t.op.toFixed(3)}
+                  />
+                ))}
+              </g>
+              <g filter="url(#bds-dial-blur-far)">
+                {farBlurTicks.map((t) => (
+                  <line
+                    key={t.key}
+                    x1={t.x1.toFixed(2)}
+                    y1={t.y1.toFixed(2)}
+                    x2={t.x2.toFixed(2)}
+                    y2={t.y2.toFixed(2)}
+                    stroke="currentColor"
+                    strokeWidth={t.sw.toFixed(2)}
+                    strokeLinecap="round"
+                    opacity={t.op.toFixed(3)}
+                  />
+                ))}
+              </g>
             </svg>
           </div>
-          </div>
 
-          {/* Stationary 9 O'Clock Mechanical Index Notch */}
+          {/* Slim Stationary 9 O'Clock Index Marker */}
           <div
             aria-hidden="true"
-            className="absolute -left-[114px] top-0 -translate-y-1/2 w-3.5 h-[2px] rounded-full bg-[#293581] dark:bg-[#96CCDE] opacity-75 pointer-events-none"
+            className="absolute -left-[122px] top-0 -translate-y-1/2 w-2.5 h-[1.5px] rounded-full bg-[#293581]/65 dark:bg-[#96CCDE]/70 pointer-events-none"
           />
 
-          {/* 8 Circular Navigation Orbs on the Mechanical Loop */}
+          {/* 7 Circular Navigation Orbs on the Mechanical Loop */}
           {DIAL_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             // Focus slot sits at 180° (9 o'clock, facing left)
             const itemDeg = 180 + idx * STEP_DEG + angle;
             const rad = (itemDeg * Math.PI) / 180;
-            const x = Math.cos(rad) * radius;
-            const y = Math.sin(rad) * radius;
-
             const distFromFocus = Math.abs(shortestSignedDiff(itemDeg, 180));
-            const isFocused = idx === activeIndex && distFromFocus < 22.5;
+            const isFocused = idx === activeIndex && distFromFocus < STEP_DEG * 0.5;
 
-            // Smooth fade + blur + scale as non-selected options recede behind
+            // Gentle parallax radial recession + optical depth-of-field blur & fade
+            const depthT = Math.min(1, distFromFocus / 115);
+            const effectiveRadius = radius - Math.pow(depthT, 1.55) * 14;
+            const x = Math.cos(rad) * effectiveRadius;
+            const y = Math.sin(rad) * effectiveRadius;
+
             const opacity =
-              distFromFocus <= 60
-                ? 1 - 0.38 * (distFromFocus / 60)
-                : Math.max(0, 0.62 * (1 - (distFromFocus - 60) / 80));
-            const blurPx = Math.min(8, (Math.max(0, distFromFocus - 8) / 90) * 10);
-            const scale = isFocused
-              ? 1.14
-              : Math.max(0.58, 0.94 - (distFromFocus / 135) * 0.36);
+              distFromFocus <= 55
+                ? 1 - 0.28 * (distFromFocus / 55)
+                : Math.max(
+                    0,
+                    0.72 * Math.pow(1 - Math.min(1, (distFromFocus - 55) / 65), 1.35)
+                  );
+            const blurPx =
+              distFromFocus <= 22
+                ? 0
+                : Math.min(7, Math.pow((distFromFocus - 22) / 80, 1.35) * 6.2);
+            const baseScale = isFocused
+              ? 1.1
+              : Math.max(
+                  0.54,
+                  1.04 - Math.pow(Math.min(1, distFromFocus / 120), 0.95) * 0.48
+                );
 
             const isPulled = pullState?.idx === idx;
-            const stretch = isPulled ? pullState.stretch : 0;
-            const stretchProgress = Math.min(1, stretch / 56);
+            const dragDx = isPulled ? pullState.dx : 0;
+            const dragDy = isPulled ? pullState.dy : 0;
+            const dragDist = isPulled ? pullState.dist : 0;
             const isReadyToOpen = Boolean(isPulled && pullState?.ready);
-            const scaleX = isPulled ? 1 + stretchProgress * 0.16 : 1;
-            const scaleY = isPulled ? 1 - stretchProgress * 0.06 : 1;
+            const flipLabelAbove = Boolean(isPulled && pullState?.flipLabelAbove);
+            const effectiveScale = isPulled
+              ? baseScale * (1 + Math.min(1, dragDist / 64) * 0.08)
+              : baseScale;
+            const tetherAngleDeg =
+              isPulled && dragDist > 4
+                ? (Math.atan2(dragDy, dragDx) * 180) / Math.PI
+                : 0;
 
             return (
-              <div
-                key={item.id}
-                data-dial-idx={idx}
-                style={{
-                  transform: `translate3d(${x - stretch}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX.toFixed(3)}) scaleY(${scaleY.toFixed(3)})`,
-                  opacity,
-                  filter: blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : "none",
-                  pointerEvents: entered && distFromFocus < 78 ? "auto" : "none",
-                  transition: isPulled
-                    ? "none"
-                    : "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)",
-                }}
-                className="absolute left-0 top-0 -ml-7 -mt-7 w-14 h-14 flex items-center justify-center"
-              >
-                {/* Elastic Tether Line when pulling orb left */}
-                {isPulled && stretch > 4 && (
-                  <span
-                    aria-hidden="true"
-                    style={{ width: `${stretch}px` }}
-                    className={`absolute left-full top-1/2 -translate-y-1/2 h-[2px] rounded-full pointer-events-none transition-colors duration-150 ${
-                      isReadyToOpen
-                        ? "bg-[#4374DA] dark:bg-[#96CCDE] shadow-[0_0_10px_rgba(67,116,218,0.65)]"
-                        : "bg-[#4374DA]/50 dark:bg-[#96CCDE]/50"
-                    }`}
-                  />
+              <React.Fragment key={item.id}>
+                {/* Original Socket Ghost Ring & Dynamic 2D Tether While Dragging */}
+                {isPulled && dragDist > 4 && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}
+                      className="absolute left-0 top-0 -ml-7 -mt-7 w-14 h-14 rounded-full border border-dashed border-[#293581]/35 dark:border-[#96CCDE]/40 pointer-events-none"
+                    />
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: `${dragDist}px`,
+                        transformOrigin: "0 50%",
+                        transform: `translate3d(${x}px, ${y}px, 0) rotate(${tetherAngleDeg.toFixed(2)}deg)`,
+                      }}
+                      className={`absolute left-0 top-0 -mt-[1px] h-[2px] rounded-full pointer-events-none transition-colors duration-150 ${
+                        isReadyToOpen
+                          ? "bg-[#4374DA] dark:bg-[#96CCDE] shadow-[0_0_10px_rgba(67,116,218,0.65)]"
+                          : "bg-[#4374DA]/45 dark:bg-[#96CCDE]/45"
+                      }`}
+                    />
+                  </>
                 )}
 
-                {/* Floating Label Pill to the Left */}
-                <span
-                  className={`absolute right-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap pointer-events-none transition-all duration-150 ${
-                    isReadyToOpen
-                      ? "bg-[#4374DA] text-white dark:bg-[#96CCDE] dark:text-[#080E1E] shadow-lg scale-105"
-                      : isFocused
-                      ? "bg-[#15171A] text-white dark:bg-white dark:text-[#15171A] shadow-md"
-                      : "bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15"
-                  }`}
+                <div
+                  data-dial-idx={idx}
+                  style={{
+                    transform: `translate3d(${x + dragDx}px, ${y + dragDy}px, 0) scale(${effectiveScale.toFixed(3)})`,
+                    opacity: isPulled ? 1 : opacity,
+                    filter:
+                      !isPulled && blurPx > 0.15
+                        ? `blur(${blurPx.toFixed(2)}px)`
+                        : "none",
+                    zIndex: isPulled ? 30 : isFocused ? 20 : 10,
+                    pointerEvents: entered && (isPulled || distFromFocus < 78) ? "auto" : "none",
+                    transition: isPulled
+                      ? "none"
+                      : "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+                  }}
+                  className="absolute left-0 top-0 -ml-7 -mt-7 w-14 h-14 flex items-center justify-center"
                 >
-                  {item.label}
-                </span>
+                  {/* Floating Label Pill (flips above if dragged near left viewport edge) */}
+                  <span
+                    className={`absolute px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap pointer-events-none transition-all duration-150 ${
+                      flipLabelAbove
+                        ? "bottom-[calc(100%+10px)] left-1/2 -translate-x-1/2"
+                        : "right-[calc(100%+12px)] top-1/2 -translate-y-1/2"
+                    } ${
+                      isReadyToOpen
+                        ? "bg-[#4374DA] text-white dark:bg-[#96CCDE] dark:text-[#080E1E] shadow-lg scale-105"
+                        : isFocused
+                        ? "bg-[#15171A] text-white dark:bg-white dark:text-[#15171A] shadow-md"
+                        : "bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
 
-                {/* Circular Pop-Up Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSelectItem(item)}
-                  aria-label={item.label}
-                  className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95 ${
-                    isFocused
-                      ? "bds-dial-orb-active text-white"
-                      : "bds-dial-orb text-[#293581] dark:text-[#96CCDE]"
-                  }`}
-                >
-                  <Icon className="w-5 h-5" strokeWidth={isFocused ? 2.2 : 1.8} />
-                </button>
-              </div>
+                  {/* Circular Navigation Orb */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectItem(item)}
+                    aria-label={item.label}
+                    className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95 ${
+                      isFocused
+                        ? "bds-dial-orb-active text-white"
+                        : "bds-dial-orb text-[#293581] dark:text-[#96CCDE]"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" strokeWidth={isFocused ? 2.2 : 1.8} />
+                  </button>
+                </div>
+              </React.Fragment>
             );
           })}
 
           {/* Center Right-Edge Close Hub */}
           <button
             type="button"
+            data-dial-close="true"
             onClick={() => {
               haptics.light();
               onClose();
