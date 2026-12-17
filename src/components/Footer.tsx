@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCMS } from "@/context/CMSContext";
@@ -8,9 +8,6 @@ import { siteContent } from "@/content/siteContent";
 import { Phone, Mail, ArrowUp } from "lucide-react";
 import BDSBrandLogo from "./BDSBrandLogo";
 import FooterArtwork from "./FooterArtwork";
-
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export default function Footer() {
   const pathname = usePathname();
@@ -29,7 +26,7 @@ export default function Footer() {
   const contactColRef = useRef<HTMLDivElement | null>(null);
   const copyrightRef = useRef<HTMLDivElement | null>(null);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const footerEl = footerRef.current;
     if (!footerEl) return;
@@ -38,6 +35,7 @@ export default function Footer() {
 
     let footerHeight = 0;
     let isFixedMode = false;
+    let fixedActivated = false;
     let scrollRafId: number | null = null;
     let damperRafId: number | null = null;
 
@@ -212,6 +210,11 @@ export default function Footer() {
       const distanceToBottom = docHeight - (scrollY + winHeight);
       setShowTopBtn(distanceToBottom <= 600 && scrollY > 250);
 
+      if (!fixedActivated && scrollY >= 80) {
+        measureFooter();
+        return;
+      }
+
       if (!isFixedMode) {
         if (damperRafId !== null) {
           window.cancelAnimationFrame(damperRafId);
@@ -271,20 +274,58 @@ export default function Footer() {
       }
     };
 
-    const measureFooter = () => {
-      const rect = footerEl.getBoundingClientRect();
-      const h = Math.round(footerEl.offsetHeight || rect.height || 0);
-      footerHeight = h;
-      root.style.setProperty("--bds-footer-height", `${h}px`);
+    const activateFixedIfEligible = (h: number, winH: number) => {
+      const fitsViewport = h > 0 && h <= winH - 12;
+      const eligible =
+        fixedActivated ||
+        window.scrollY >= 80 ||
+        root.scrollHeight <= winH * 1.4;
+      const canFixed = fitsViewport && eligible;
 
-      // Responsive dvh-clamped padding ensures h fits inside PC (100%/125%/150% scaling), Tablet & Mobile viewports
-      const canFixed = h > 0 && h <= window.innerHeight - 12;
+      if (canFixed && !isFixedMode) {
+        fixedActivated = true;
+        const curtainEl = document.getElementById("bds-gliding-curtain");
+        const revealedPx = curtainEl
+          ? winH - curtainEl.getBoundingClientRect().bottom
+          : 0;
+        if (revealedPx <= -32) {
+          footerEl.style.visibility = "hidden";
+          footerEl.style.pointerEvents = "none";
+        }
+      }
+
       isFixedMode = canFixed;
-      root.dataset.footerCurtain = canFixed ? "fixed" : "flow";
-      updateTargetFromScroll();
+      if (canFixed) {
+        root.style.setProperty("--bds-footer-height", `${h}px`);
+        root.dataset.footerCurtain = "fixed";
+      } else {
+        root.dataset.footerCurtain = "flow";
+      }
     };
 
-    measureFooter();
+    const measureFooter = () => {
+      const winH = window.innerHeight;
+      const eligible =
+        fixedActivated ||
+        window.scrollY >= 80 ||
+        root.scrollHeight <= winH * 1.4;
+      if (!eligible) {
+        isFixedMode = false;
+        return;
+      }
+      const rect = footerEl.getBoundingClientRect();
+      const h = Math.round(rect.height || footerEl.offsetHeight || 0);
+      footerHeight = h;
+      activateFixedIfEligible(h, winH);
+      scheduleScrollUpdate();
+    };
+
+    let initRafId: number | null = window.requestAnimationFrame(() => {
+      initRafId = null;
+      if (window.scrollY >= 80 || root.scrollHeight <= window.innerHeight * 1.4) {
+        measureFooter();
+      }
+    });
 
     const ro =
       typeof ResizeObserver !== "undefined"
@@ -298,6 +339,7 @@ export default function Footer() {
     window.addEventListener("resize", measureFooter, { passive: true });
 
     return () => {
+      if (initRafId !== null) window.cancelAnimationFrame(initRafId);
       if (scrollRafId !== null) window.cancelAnimationFrame(scrollRafId);
       if (damperRafId !== null) window.cancelAnimationFrame(damperRafId);
       ro?.disconnect();
@@ -354,7 +396,6 @@ export default function Footer() {
                     <BDSBrandLogo
                       className="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 shrink-0 aspect-square"
                       size={56}
-                      priority
                     />
                   </div>
                   <div>
@@ -378,7 +419,8 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Facebook Page"
-                    className="w-9 h-9 rounded-full bg-white/85 hover:bg-[#4374DA] dark:bg-white/10 dark:hover:bg-[#4374DA] border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-all duration-300 hover:scale-110 active:scale-95"
+                    aria-label="Official Facebook Page"
+                    className="w-9 h-9 rounded-full bg-white/85 hover:bg-[#4374DA] dark:bg-white/10 dark:hover:bg-[#4374DA] border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-[transform,background-color,color,border-color] duration-300 hover:scale-110 active:scale-95"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
@@ -390,7 +432,8 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Instagram"
-                    className="w-9 h-9 rounded-full bg-white/85 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 dark:bg-white/10 border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-all duration-300 hover:scale-110 active:scale-95"
+                    aria-label="Official Instagram"
+                    className="w-9 h-9 rounded-full bg-white/85 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 dark:bg-white/10 border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-[transform,background-color,color,border-color] duration-300 hover:scale-110 active:scale-95"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />

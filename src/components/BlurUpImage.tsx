@@ -79,6 +79,8 @@ export default function BlurUpImage({
     if (onLoad) onLoad();
   };
 
+  const showImmediately = priority || isLoaded;
+
   return (
     <div className={resolvedContainerClass}>
       {useNextImage ? (
@@ -88,7 +90,7 @@ export default function BlurUpImage({
           alt={alt}
           fill
           sizes={sizes}
-          quality={85}
+          quality={75}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}
@@ -97,7 +99,7 @@ export default function BlurUpImage({
             if (!hasError) setHasError(true);
           }}
           className={`transition-opacity duration-200 ${
-            isLoaded ? "opacity-100" : "opacity-0"
+            showImmediately ? "opacity-100" : "opacity-0"
           } ${className}`}
         />
       ) : (
@@ -113,7 +115,7 @@ export default function BlurUpImage({
             if (!hasError) setHasError(true);
           }}
           className={`transition-opacity duration-200 ${
-            isLoaded ? "opacity-100" : "opacity-0"
+            showImmediately ? "opacity-100" : "opacity-0"
           } ${className}`}
         />
       )}

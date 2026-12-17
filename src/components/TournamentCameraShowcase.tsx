@@ -1237,6 +1237,8 @@ export default function TournamentCameraShowcase({
         >
           {/* FRONT FACE */}
           <div
+            aria-hidden={isDetailFlipped}
+            inert={isDetailFlipped}
             onClick={(e) => {
               if (dragMovedRef.current) return;
               if ((e.target as HTMLElement).closest("button, a")) return;
@@ -1375,6 +1377,8 @@ export default function TournamentCameraShowcase({
 
           {/* BACK FACE */}
           <div
+            aria-hidden={!isDetailFlipped}
+            inert={!isDetailFlipped}
             onClick={(e) => {
               if (dragMovedRef.current) return;
               if ((e.target as HTMLElement).closest("button, a")) return;

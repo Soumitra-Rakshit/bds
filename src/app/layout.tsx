@@ -99,8 +99,6 @@ const notoSerifBengali = localFont({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f6fafc" },
@@ -144,9 +142,6 @@ export async function generateMetadata(): Promise<Metadata> {
       capable: true,
       statusBarStyle: "black-translucent",
       title: "BDS",
-    },
-    other: {
-      "mobile-web-app-capable": "yes",
     },
     formatDetection: {
       telephone: false,
