@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   CircuitTournamentItem,
@@ -12,8 +13,11 @@ import {
   getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
-import EventPhotoLightbox from "@/components/EventPhotoLightbox";
 import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
+
+const EventPhotoLightbox = dynamic(() => import("@/components/EventPhotoLightbox"), {
+  ssr: false,
+});
 import { haptics } from "@/lib/haptics";
 import { useCMS } from "@/context/CMSContext";
 import {
@@ -423,6 +427,7 @@ export default function TournamentSwipeDeck({
                   {/* FRONT FACE */}
                   <div
                     aria-hidden={!isTop || isFlipped}
+                    inert={!isTop || isFlipped}
                     onClick={(e) => handleCardClick(e, tournament.id, isTop)}
                     style={{
                       backfaceVisibility: "hidden",
@@ -474,14 +479,21 @@ export default function TournamentSwipeDeck({
                     }
                     className="relative w-full h-44 sm:h-52 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0 cursor-pointer"
                   >
-                    <BlurUpImage
-                      src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                      alt={tournament.title}
-                      sizes="(max-width: 640px) 92vw, 480px"
-                      fallbackText={tournament.title}
-                      className="w-full h-full object-cover"
-                      containerClassName="w-full h-full"
-                    />
+                    {depth <= 1 ? (
+                      <BlurUpImage
+                        src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                        alt={tournament.title}
+                        sizes="(max-width: 640px) 92vw, 480px"
+                        fallbackText={tournament.title}
+                        className="w-full h-full object-cover"
+                        containerClassName="w-full h-full"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950"
+                      />
+                    )}
                   </div>
 
                   <div>
@@ -570,6 +582,7 @@ export default function TournamentSwipeDeck({
                         href={tournament.preRegUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        tabIndex={!isTop || isFlipped ? -1 : undefined}
                         className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                       >
                         <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
@@ -580,6 +593,7 @@ export default function TournamentSwipeDeck({
                         <button
                           key={formItem.formId || `deck-form-${fIdx}`}
                           type="button"
+                          tabIndex={!isTop || isFlipped ? -1 : undefined}
                           onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
                           className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
                             fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
@@ -596,6 +610,7 @@ export default function TournamentSwipeDeck({
                       href={tournament.preRegUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      tabIndex={!isTop || isFlipped ? -1 : undefined}
                       aria-label={`Pre-register for ${tournament.title}`}
                       className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                     >
@@ -611,6 +626,7 @@ export default function TournamentSwipeDeck({
                       href={tournament.facebookEventUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      tabIndex={!isTop || isFlipped ? -1 : undefined}
                       aria-label={`See ${tournament.title} event on Facebook`}
                       className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
                         spanSecondaryFull ? "col-span-2" : ""
@@ -637,6 +653,7 @@ export default function TournamentSwipeDeck({
                   {/* BACK FACE (Event Description — content mounted only when flipped) */}
                   <div
                     aria-hidden={!isFlipped}
+                    inert={!isFlipped}
                     onClick={(e) => handleCardClick(e, tournament.id, isTop)}
                     style={{
                       backfaceVisibility: "hidden",
@@ -814,12 +831,14 @@ export default function TournamentSwipeDeck({
       </div>
       )}
 
-      <EventPhotoLightbox
-        isOpen={Boolean(lightbox)}
-        src={lightbox?.src || ""}
-        title={lightbox?.title || ""}
-        onClose={() => setLightbox(null)}
-      />
+      {lightbox && (
+        <EventPhotoLightbox
+          isOpen={true}
+          src={lightbox.src}
+          title={lightbox.title}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }

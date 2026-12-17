@@ -4,6 +4,7 @@ import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteCo
 
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
@@ -101,6 +102,8 @@ export default function HomePage() {
   const [todayStr, setTodayStr] = useState<string>("");
   const [isDesktop, setIsDesktop] = useState<boolean>(false);
   const [viewportReady, setViewportReady] = useState<boolean>(false);
+  const [mobileSlideReady, setMobileSlideReady] = useState<boolean>(false);
+  const firstHeroMemory = heroMemories[0];
 
   useEffect(() => {
     const syncDesktop = () => {
@@ -468,8 +471,36 @@ export default function HomePage() {
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="block lg:hidden order-1 w-full overflow-visible min-h-[calc(clamp(216px,66vw,272px)*1.315)] sm:min-h-[calc(clamp(276px,42vw,334px)*1.315)]">
-            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
+          <div className="relative flex items-center justify-center lg:hidden order-1 w-full overflow-visible h-[calc(clamp(216px,66vw,272px)*1.315)] sm:h-[calc(clamp(276px,42vw,334px)*1.315)]">
+            {!mobileSlideReady && firstHeroMemory && (
+              <div className="relative w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] max-h-[318px] sm:max-h-[392px] rounded-[14px] overflow-hidden -mt-3">
+                <Image
+                  src={firstHeroMemory.src}
+                  alt={firstHeroMemory.alt}
+                  fill
+                  preload
+                  sizes="(max-width: 640px) 272px, 334px"
+                  quality={75}
+                  fetchPriority="high"
+                  loading="eager"
+                  className="object-contain rounded-[14px] select-none pointer-events-none"
+                />
+              </div>
+            )}
+            {viewportReady && !isDesktop && (
+              <div
+                className={
+                  mobileSlideReady
+                    ? "absolute inset-0 flex items-center justify-center"
+                    : "absolute inset-0 flex items-center justify-center opacity-0 pointer-events-none"
+                }
+              >
+                <HeroMemoriesTapeSlide
+                  memories={heroMemories}
+                  onSlideReady={() => setMobileSlideReady(true)}
+                />
+              </div>
+            )}
           </div>
 
           {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}

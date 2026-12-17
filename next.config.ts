@@ -34,7 +34,7 @@ const securityHeaders = [
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(self), gyroscope=(self), interest-cohort=()",
   },
   {
     key: "Cross-Origin-Resource-Policy",
@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 85, 90],
     minimumCacheTTL: 31536000,
-    deviceSizes: [360, 414, 640, 768, 1024, 1280, 1536],
+    deviceSizes: [360, 414, 480, 640, 768, 1024, 1280, 1536],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },

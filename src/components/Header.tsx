@@ -31,9 +31,6 @@ const NAV_ICON_MAP: Record<string, LucideIcon> = {
   contact: Headphones,
 };
 
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
-
 function Header() {
   const pathname = usePathname();
   const router = useRouter();
@@ -420,7 +417,8 @@ function Header() {
     };
   }, [pathname]);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
+    if (typeof window === "undefined" || window.innerWidth < 1024) return;
     const rawTarget = isDraggingNav && previewHref ? previewHref : activeHref;
     const targetNavHref = rawTarget === "/events" ? "/tournaments" : rawTarget;
     const updateGlider = () => {
@@ -442,7 +440,6 @@ function Header() {
     };
 
     let cancelled = false;
-    updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
     const timeoutId = setTimeout(updateGlider, 60);
     const timeoutId2 = setTimeout(updateGlider, 220);

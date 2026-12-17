@@ -19,7 +19,7 @@ import {
   normalizeTenureKey,
   sanitizeFeeDisplay,
 } from "@/content/siteContent";
-import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
+import type { RegistrationRecord } from "@/lib/supabase";
 import { ResourceItem } from "@/content/siteContent";
 import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 import { frontendCache, notifyServiceWorkerInvalidateCms } from "@/lib/frontendCache";
@@ -990,7 +990,7 @@ export function CMSProvider({
         }
         if (!adminDataLoadedRef.current) {
           adminDataLoadedRef.current = true;
-          getRegistrations().then(setRegistrations);
+          void import("@/lib/supabase").then((m) => m.getRegistrations()).then(setRegistrations);
           refreshInquiries();
         }
         const subs: CircuitTournamentItem[] = Array.isArray(j.submissions) ? j.submissions : [];
@@ -1049,7 +1049,7 @@ export function CMSProvider({
 
     if (isAdminRoute) {
       adminDataLoadedRef.current = true;
-      getRegistrations().then(setRegistrations);
+      void import("@/lib/supabase").then((m) => m.getRegistrations()).then(setRegistrations);
       refreshInquiries();
     }
 
@@ -1811,12 +1811,14 @@ export function CMSProvider({
 
   // Registrations
   const refreshRegistrations = async () => {
+    const { getRegistrations } = await import("@/lib/supabase");
     const data = await getRegistrations();
     setRegistrations(data);
   };
 
   const changeRegistrationStatus = async (id: string, status: RegistrationRecord["status"]) => {
-    await updateSupabaseRegStatus(id, status);
+    const { updateRegistrationStatus } = await import("@/lib/supabase");
+    await updateRegistrationStatus(id, status);
     setRegistrations((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );

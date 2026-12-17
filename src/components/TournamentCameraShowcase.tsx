@@ -16,6 +16,7 @@ const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDe
   ssr: false,
 });
 import { haptics } from "@/lib/haptics";
+import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 import { useCMS } from "@/context/CMSContext";
 import {
   Calendar,
@@ -673,6 +674,16 @@ export default function TournamentCameraShowcase({
   // Device gyroscope 3D tilt for mobile & tablet in Slide mode
   useEffect(() => {
     if (renderedMode !== "slide" || count === 0) return;
+    if (typeof window === "undefined" || window.innerWidth >= 1024 || shouldSkipHeavyWebGL()) {
+      return;
+    }
+    const policy = (document as Document & {
+      featurePolicy?: { allowsFeature?: (f: string) => boolean };
+      permissionsPolicy?: { allowsFeature?: (f: string) => boolean };
+    }).permissionsPolicy || (document as Document & { featurePolicy?: { allowsFeature?: (f: string) => boolean } }).featurePolicy;
+    if (policy?.allowsFeature && !policy.allowsFeature("gyroscope")) {
+      return;
+    }
 
     const onOrientation = (e: DeviceOrientationEvent) => {
       if (typeof e.gamma === "number") {

@@ -218,6 +218,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
+  const [preRegisterMounted, setPreRegisterMounted] = useState(false);
+
+  useEffect(() => {
+    if (isPreRegisterModalOpen) {
+      setPreRegisterMounted(true);
+    }
+  }, [isPreRegisterModalOpen]);
 
   if (isAdmin) {
     return (
@@ -329,15 +336,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         />
       )}
 
-      {/* Phased Pre-Registration Modal */}
-      <PreRegisterModal
-        isOpen={isPreRegisterModalOpen}
-        tournament={preRegisterTournament}
-        tournamentTitle={preRegisterTournamentTitle}
-        forcedPhase={preRegisterForcedPhase}
-        forcedFormId={preRegisterForcedFormId}
-        onClose={closePreRegisterModal}
-      />
+      {/* Phased Pre-Registration Modal (lazy-mounted on first open) */}
+      {preRegisterMounted && (
+        <PreRegisterModal
+          isOpen={isPreRegisterModalOpen}
+          tournament={preRegisterTournament}
+          tournamentTitle={preRegisterTournamentTitle}
+          forcedPhase={preRegisterForcedPhase}
+          forcedFormId={preRegisterForcedFormId}
+          onClose={closePreRegisterModal}
+        />
+      )}
     </div>
   );
 }

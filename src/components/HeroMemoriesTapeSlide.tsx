@@ -72,11 +72,13 @@ function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number,
 interface HeroMemoriesTapeSlideProps {
   memories?: HeroMemoryItem[];
   className?: string;
+  onSlideReady?: () => void;
 }
 
 function HeroMemoriesTapeSlide({
   memories = HERO_MEMORIES,
   className = "",
+  onSlideReady,
 }: HeroMemoriesTapeSlideProps) {
   const tapeItems = useMemo<TapeRollItem[]>(
     () =>
@@ -108,6 +110,7 @@ function HeroMemoriesTapeSlide({
   });
   const [dimsReady, setDimsReady] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -149,6 +152,21 @@ function HeroMemoriesTapeSlide({
   const oilyPointerUvRef = useRef({ x: 0.5, y: 0.5 });
   const lastTrailDropRef = useRef({ x: 0.5, y: 0.5, t: 0 });
   const wakeLoopRef = useRef<(() => void) | null>(null);
+  const hasInteractedRef = useRef(false);
+  const slideReadySentRef = useRef(false);
+
+  const markInteracted = useCallback(() => {
+    if (!hasInteractedRef.current) {
+      hasInteractedRef.current = true;
+      setHasInteracted(true);
+    }
+  }, []);
+
+  const notifySlideReady = useCallback(() => {
+    if (slideReadySentRef.current) return;
+    slideReadySentRef.current = true;
+    onSlideReady?.();
+  }, [onSlideReady]);
 
   const wakeMotion = useCallback(() => {
     wakeLoopRef.current?.();
@@ -173,12 +191,13 @@ function HeroMemoriesTapeSlide({
       }
     }
     wakeMotion();
+    notifySlideReady();
     if (typeof window !== "undefined") {
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
         window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
-  }, [wakeMotion]);
+  }, [wakeMotion, notifySlideReady]);
 
   const handleCanvasReady = useCallback(() => {
     if (!introStartedRef.current) {
@@ -187,12 +206,19 @@ function HeroMemoriesTapeSlide({
       velocityRef.current = -1.6;
     }
     wakeMotion();
+    notifySlideReady();
     if (typeof window !== "undefined") {
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
         window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
-  }, [wakeMotion]);
+  }, [wakeMotion, notifySlideReady]);
+
+  useEffect(() => {
+    if (dimsReady && useDomFallback) {
+      notifySlideReady();
+    }
+  }, [dimsReady, useDomFallback, notifySlideReady]);
 
   useIsomorphicLayoutEffect(() => {
     const liteMode = shouldSkipHeavyWebGL();
@@ -272,10 +298,17 @@ function HeroMemoriesTapeSlide({
     };
   }, [activeIndex, memories, count, dims.isMobileOrTablet, accents]);
 
+  const activeRelativeSlots = useMemo(() => {
+    if (count < 3) return count === 2 ? [0, 1] : [0];
+    if (useDomFallback && dims.vw < 640 && !hasInteracted) return [-1, 0, 1];
+    if (useDomFallback && dims.vw < 640) return [-2, -1, 0, 1, 2];
+    return RELATIVE_SLOTS;
+  }, [count, useDomFallback, dims.vw, hasInteracted]);
+
   const applySlotTransforms = useCallback(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
     const currentBase = Math.round(offsetRef.current);
-    const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
+    const slots = activeRelativeSlots;
     const cameraScale = 1 / (1 + pullRef.current * 0.9);
     const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
 
@@ -371,7 +404,7 @@ function HeroMemoriesTapeSlide({
         imgWrap.style.transform = `scale(${imgScale.toFixed(4)})`;
       }
     }
-  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw]);
+  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw, activeRelativeSlots]);
 
   useIsomorphicLayoutEffect(() => {
     applySlotTransforms();
@@ -380,6 +413,7 @@ function HeroMemoriesTapeSlide({
   const stepBy = useCallback(
     (delta: number) => {
       if (count <= 1) return;
+      markInteracted();
       introRollingRef.current = false;
       if (count < 3) {
         goalRef.current = Math.max(0, Math.min(count - 1, Math.round(goalRef.current + delta)));
@@ -388,7 +422,7 @@ function HeroMemoriesTapeSlide({
       }
       wakeMotion();
     },
-    [count, wakeMotion]
+    [count, wakeMotion, markInteracted]
   );
 
   // 60-144fps Critically-Damped Spring + Velocity Camera Pull RAF Loop
@@ -572,8 +606,23 @@ function HeroMemoriesTapeSlide({
   }, [dims.isMobileOrTablet, count, applySlotTransforms, useDomFallback]);
 
   // Slow, weighted device gyroscope 3D tilt for mobile & tablet (with iOS permission & devicemotion fallback)
+  const isGyroPermitted = useCallback(() => {
+    if (typeof window === "undefined" || shouldSkipHeavyWebGL()) return false;
+    if (typeof document !== "undefined") {
+      const docPolicy = document as Document & {
+        featurePolicy?: { allowsFeature?: (f: string) => boolean };
+        permissionsPolicy?: { allowsFeature?: (f: string) => boolean };
+      };
+      const policy = docPolicy.permissionsPolicy || docPolicy.featurePolicy;
+      if (policy?.allowsFeature && !policy.allowsFeature("gyroscope")) {
+        return false;
+      }
+    }
+    return true;
+  }, []);
+
   const requestGyroIfNeeded = useCallback(() => {
-    if (gyroRequestedRef.current || typeof window === "undefined") return;
+    if (gyroRequestedRef.current || !isGyroPermitted()) return;
     gyroRequestedRef.current = true;
     const doe = window.DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<string>;
@@ -594,10 +643,11 @@ function HeroMemoriesTapeSlide({
     if (typeof dme?.requestPermission === "function") {
       dme.requestPermission().catch(() => {});
     }
-  }, []);
+  }, [isGyroPermitted]);
 
   useEffect(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
+    if (!isGyroPermitted()) return;
 
     let hasOrientationReading = false;
     let baseAx: number | null = null;
@@ -644,7 +694,7 @@ function HeroMemoriesTapeSlide({
       window.removeEventListener("devicemotion", onMotion, true);
       window.removeEventListener("touchstart", onFirstTouch);
     };
-  }, [dims.isMobileOrTablet, count, requestGyroIfNeeded, wakeMotion]);
+  }, [dims.isMobileOrTablet, count, isGyroPermitted, requestGyroIfNeeded, wakeMotion]);
 
   // Horizontal wheel/trackpad slide support without blocking vertical page scroll
   useEffect(() => {
@@ -664,6 +714,7 @@ function HeroMemoriesTapeSlide({
       e.preventDefault();
       e.stopPropagation();
 
+      markInteracted();
       introRollingRef.current = false;
       isWheelingRef.current = true;
       wheelAccum += delta;
@@ -690,7 +741,7 @@ function HeroMemoriesTapeSlide({
 
     stageEl.addEventListener("wheel", onWheel, { passive: false });
     return () => stageEl.removeEventListener("wheel", onWheel);
-  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw, wakeMotion]);
+  }, [dims.isMobileOrTablet, count, dims.cardW, dims.vw, wakeMotion, markInteracted]);
 
   const updateOilyFromPointer = useCallback((clientX: number, clientY: number) => {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -768,6 +819,7 @@ function HeroMemoriesTapeSlide({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     requestGyroIfNeeded();
     if (e.button !== 0 || count <= 1) return;
+    markInteracted();
     updateOilyFromPointer(e.clientX, e.clientY);
     introRollingRef.current = false;
     isDraggingRef.current = true;
@@ -833,7 +885,7 @@ function HeroMemoriesTapeSlide({
 
   if (count === 0 || !dims.isMobileOrTablet) return null;
 
-  const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
+  const slots = activeRelativeSlots;
   const activeMemory = memories[activeIndex] || memories[0];
   const [ar, ag, ab] = accents[activeMemory.id] || hashAccent(activeMemory.id);
 
@@ -970,7 +1022,7 @@ function HeroMemoriesTapeSlide({
                     <BlurUpImage
                       src={item.src || item.originalSrc}
                       alt={item.alt}
-                      sizes="(max-width: 640px) 66vw, 334px"
+                      sizes="(max-width: 640px) 272px, 334px"
                       priority={slotOffset === 0}
                       fallbackText={item.title}
                       className="w-full h-full object-contain rounded-[14px] pointer-events-none select-none"
