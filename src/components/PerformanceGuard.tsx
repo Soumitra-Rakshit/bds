@@ -1,19 +1,45 @@
 "use client";
 
 import { useEffect } from "react";
-import { detectGpuCapabilities } from "@/lib/perfTier";
 
 interface NetworkInfo extends EventTarget {
   saveData?: boolean;
   effectiveType?: string;
 }
 
+function detectLowTierGpu(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const gl = (canvas.getContext("webgl") ||
+      canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null;
+    if (!gl) return true;
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    if (dbg) {
+      const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+      // Software renderers, very old Gen7/Gen8 Intel HD Graphics (2000-5500), and entry-level mobile GPUs
+      if (
+        /SwiftShader|Software|Basic Render Driver|llvmpipe|GDI Generic|Intel\(R\)\s*HD Graphics\s*([2-4]\d{3}|5[0-5]\d{2}|$)|Mali-4|Mali-T|Mali-G3|Mali-G5[12]|Adreno\s*\(TM\)\s*[345]|PowerVR/i.test(
+          renderer
+        )
+      ) {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return true;
+      }
+    }
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Detects CPU/RAM, integrated/low-end GPU, live scroll frame drops, and network
- * conditions to set `data-perf-tier` ("lite" | "full"), `data-gpu-tier`
- * ("software" | "low" | "high"), and `data-net-tier` ("slow" | "fast") on <html>,
- * keeping the visual design 100% intact while shedding costly background GPU passes
- * on low-end PCs, tablets, and phones.
+ * conditions to set `data-perf-tier` ("lite" | "full") and `data-net-tier`
+ * ("slow" | "fast") on <html>, keeping the visual design 100% intact while
+ * shedding costly background GPU passes on low-end PCs, tablets, and phones.
  */
 export default function PerformanceGuard() {
   useEffect(() => {
@@ -24,8 +50,7 @@ export default function PerformanceGuard() {
       connection?: NetworkInfo;
     };
 
-    const gpu = detectGpuCapabilities();
-    const lowGpu = gpu.lowTierGpu;
+    const lowGpu = detectLowTierGpu();
     let promotedToLiteByFps = false;
 
     const applyTiers = () => {
@@ -33,7 +58,6 @@ export default function PerformanceGuard() {
       const lowCpu = typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 4;
       const isLite = promotedToLiteByFps || lowMem || lowCpu || lowGpu;
       root.dataset.perfTier = isLite ? "lite" : "full";
-      root.dataset.gpuTier = gpu.softwareGpu ? "software" : gpu.lowTierGpu ? "low" : "high";
 
       const conn = nav.connection;
       const slowNet = Boolean(

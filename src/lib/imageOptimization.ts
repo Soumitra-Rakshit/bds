@@ -1,6 +1,5 @@
 const ALLOWED_STATIC_PREFIXES = [
   "/images/",
-  "/uploads/",
   "/bds-logo",
   "/og-image",
   "/icon",
@@ -36,7 +35,7 @@ export function canOptimizeWithNextImage(src?: string | null): boolean {
 
   if (trimmed.startsWith("/")) {
     const pathname = lower.split(/[?#]/)[0];
-    if (pathname.endsWith(".svg")) {
+    if (pathname.endsWith(".svg") || pathname.startsWith("/uploads/")) {
       return false;
     }
     return ALLOWED_STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));

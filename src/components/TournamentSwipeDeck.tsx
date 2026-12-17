@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import Image from "next/image";
 import {
   CircuitTournamentItem,
   getTournamentCategories,
@@ -13,11 +11,7 @@ import {
   getActiveEventForms,
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
-import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
-
-const EventPhotoLightbox = dynamic(() => import("@/components/EventPhotoLightbox"), {
-  ssr: false,
-});
+import EventPhotoLightbox from "@/components/EventPhotoLightbox";
 import { haptics } from "@/lib/haptics";
 import { useCMS } from "@/context/CMSContext";
 import {
@@ -58,6 +52,38 @@ function hashAccent(key: string): [number, number, number] {
   return FALLBACK_ACCENTS[Math.abs(h) % FALLBACK_ACCENTS.length];
 }
 
+function sampleDominantRgb(img: HTMLImageElement, fallbackKey: string): [number, number, number] {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 24;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return hashAccent(fallbackKey);
+    ctx.drawImage(img, 0, 0, 24, 24);
+    const data = ctx.getImageData(0, 0, 24, 24).data;
+    let bestScore = -1;
+    let bestRgb: [number, number, number] = hashAccent(fallbackKey);
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const lum = (r + g + b) / 3;
+      if (lum < 28 || lum > 235) continue;
+      const score = sat * 2.2 + (1 - Math.abs(lum - 128) / 128);
+      if (score > bestScore) {
+        bestScore = score;
+        bestRgb = [r, g, b];
+      }
+    }
+    return bestRgb;
+  } catch {
+    return hashAccent(fallbackKey);
+  }
+}
+
 export default function TournamentSwipeDeck({
   tournaments,
   todayStr,
@@ -71,6 +97,7 @@ export default function TournamentSwipeDeck({
   const [isDragging, setIsDragging] = useState(false);
   const [exiting, setExiting] = useState<{ phase: "out" | "tuck"; dir: -1 | 1; y: number } | null>(null);
   const [enteringBackId, setEnteringBackId] = useState<string | null>(null);
+  const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
   const [flippedId, setFlippedId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
 
@@ -370,10 +397,8 @@ export default function TournamentSwipeDeck({
               ? 1
               : 0;
             const spanSecondaryFull = primaryActionCount !== 1;
-            const [ar, ag, ab] = hashAccent(tournament.id);
+            const [ar, ag, ab] = accents[tournament.id] || hashAccent(tournament.id);
             const isFlipped = isTop && flippedId === tournament.id;
-            const thumbUrl = tournament.imageUrl || "/images/bds-default-cover.jpg";
-            const optimizeThumb = canOptimizeWithNextImage(thumbUrl);
 
             return (
               <div
@@ -426,8 +451,6 @@ export default function TournamentSwipeDeck({
                 >
                   {/* FRONT FACE */}
                   <div
-                    aria-hidden={!isTop || isFlipped}
-                    inert={!isTop || isFlipped}
                     onClick={(e) => handleCardClick(e, tournament.id, isTop)}
                     style={{
                       backfaceVisibility: "hidden",
@@ -440,12 +463,34 @@ export default function TournamentSwipeDeck({
                     }}
                     className="absolute inset-0 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_8px_18px_-10px_rgba(11,37,69,0.14)] dark:shadow-[0_10px_22px_-10px_rgba(0,0,0,0.5)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
                   >
-                {/* Radial Chromatic Ambient Color Glow (CSS gradient, zero extra image download) */}
+                {/* Banner-Matched Ambient Color Glow + Radial Chromatic Wash */}
+                <img
+                  src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                  alt=""
+                  aria-hidden="true"
+                  crossOrigin="anonymous"
+                  onLoad={(e) => {
+                    if (!accents[tournament.id]) {
+                      const rgb = sampleDominantRgb(e.currentTarget, tournament.id);
+                      setAccents((prev) => ({ ...prev, [tournament.id]: rgb }));
+                    }
+                  }}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                  style={{
+                    maskImage:
+                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                    WebkitMaskImage:
+                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                  }}
+                  className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.16] dark:opacity-[0.24] pointer-events-none z-0"
+                />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 pointer-events-none z-0"
                   style={{
-                    background: `radial-gradient(75% 58% at 16% 0%, rgba(${ar}, ${ag}, ${ab}, 0.20) 0%, rgba(${ar}, ${ag}, ${ab}, 0.06) 52%, transparent 100%)`,
+                    background: `radial-gradient(75% 58% at 16% 0%, rgba(${ar}, ${ag}, ${ab}, 0.15) 0%, rgba(${ar}, ${ag}, ${ab}, 0.04) 52%, transparent 100%)`,
                   }}
                 />
 
@@ -479,21 +524,14 @@ export default function TournamentSwipeDeck({
                     }
                     className="relative w-full h-44 sm:h-52 rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm bg-slate-900 shrink-0 cursor-pointer"
                   >
-                    {depth <= 1 ? (
-                      <BlurUpImage
-                        src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                        alt={tournament.title}
-                        sizes="(max-width: 640px) 92vw, 480px"
-                        fallbackText={tournament.title}
-                        className="w-full h-full object-cover"
-                        containerClassName="w-full h-full"
-                      />
-                    ) : (
-                      <div
-                        aria-hidden="true"
-                        className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950"
-                      />
-                    )}
+                    <BlurUpImage
+                      src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                      alt={tournament.title}
+                      sizes="(max-width: 640px) 92vw, 480px"
+                      fallbackText={tournament.title}
+                      className="w-full h-full object-cover"
+                      containerClassName="w-full h-full"
+                    />
                   </div>
 
                   <div>
@@ -582,7 +620,6 @@ export default function TournamentSwipeDeck({
                         href={tournament.preRegUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        tabIndex={!isTop || isFlipped ? -1 : undefined}
                         className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                       >
                         <span>{getActiveEventForm(tournament as any, tournamentForms).ctaLabel}</span>
@@ -593,7 +630,6 @@ export default function TournamentSwipeDeck({
                         <button
                           key={formItem.formId || `deck-form-${fIdx}`}
                           type="button"
-                          tabIndex={!isTop || isFlipped ? -1 : undefined}
                           onClick={() => onOpenPreRegister(tournament.title, formItem.formId)}
                           className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition cursor-pointer ${
                             fIdx === 0 ? "btn-bds-primary" : "btn-bds-shader"
@@ -610,8 +646,6 @@ export default function TournamentSwipeDeck({
                       href={tournament.preRegUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      tabIndex={!isTop || isFlipped ? -1 : undefined}
-                      aria-label={`Pre-register for ${tournament.title}`}
                       className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                     >
                       <span>Pre-Register</span>
@@ -626,8 +660,6 @@ export default function TournamentSwipeDeck({
                       href={tournament.facebookEventUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      tabIndex={!isTop || isFlipped ? -1 : undefined}
-                      aria-label={`See ${tournament.title} event on Facebook`}
                       className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
                         spanSecondaryFull ? "col-span-2" : ""
                       } ${
@@ -650,10 +682,8 @@ export default function TournamentSwipeDeck({
                 </div>
                   </div>
 
-                  {/* BACK FACE (Event Description — content mounted only when flipped) */}
+                  {/* BACK FACE (Event Description) */}
                   <div
-                    aria-hidden={!isFlipped}
-                    inert={!isFlipped}
                     onClick={(e) => handleCardClick(e, tournament.id, isTop)}
                     style={{
                       backfaceVisibility: "hidden",
@@ -667,8 +697,6 @@ export default function TournamentSwipeDeck({
                     }}
                     className="absolute inset-0 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_8px_18px_-10px_rgba(11,37,69,0.14)] dark:shadow-[0_10px_22px_-10px_rgba(0,0,0,0.5)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
                   >
-                    {isFlipped && (
-                      <>
                     <div
                       aria-hidden="true"
                       className="absolute inset-0 pointer-events-none z-0"
@@ -679,26 +707,11 @@ export default function TournamentSwipeDeck({
 
                     <div className="relative z-10 flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-white/10 shrink-0">
                       <div className="flex items-center gap-3 min-w-0">
-                        {optimizeThumb ? (
-                          <Image
-                            src={thumbUrl}
-                            alt=""
-                            width={44}
-                            height={44}
-                            quality={75}
-                            loading="lazy"
-                            className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
-                          />
-                        ) : (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={thumbUrl}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
-                          />
-                        )}
+                        <img
+                          src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
+                          alt=""
+                          className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                        />
                         <div className="min-w-0">
                           <h3 className="text-sm sm:text-base font-bold font-editorial-en tracking-tight line-clamp-2 leading-snug">
                             {tournament.title}
@@ -762,7 +775,6 @@ export default function TournamentSwipeDeck({
                           href={tournament.preRegUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Pre-register for ${tournament.title}`}
                           className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
                         >
                           <span>Pre-Register</span>
@@ -777,7 +789,6 @@ export default function TournamentSwipeDeck({
                           href={tournament.facebookEventUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`See ${tournament.title} event on Facebook`}
                           className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
                             spanSecondaryFull ? "col-span-2" : ""
                           } ${
@@ -798,8 +809,6 @@ export default function TournamentSwipeDeck({
                         </div>
                       )}
                     </div>
-                      </>
-                    )}
                   </div>
                 </div>
               </div>
@@ -831,14 +840,12 @@ export default function TournamentSwipeDeck({
       </div>
       )}
 
-      {lightbox && (
-        <EventPhotoLightbox
-          isOpen={true}
-          src={lightbox.src}
-          title={lightbox.title}
-          onClose={() => setLightbox(null)}
-        />
-      )}
+      <EventPhotoLightbox
+        isOpen={Boolean(lightbox)}
+        src={lightbox?.src || ""}
+        title={lightbox?.title || ""}
+        onClose={() => setLightbox(null)}
+      />
     </div>
   );
 }

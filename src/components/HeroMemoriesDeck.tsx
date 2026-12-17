@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
-import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 import { haptics } from "@/lib/haptics";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -64,15 +62,13 @@ const FAN_SLOTS = [
 interface HeroMemoriesDeckProps {
   memories?: HeroMemoryItem[];
   className?: string;
-  initialIndex?: number;
 }
 
 function HeroMemoriesDeck({
   memories = HERO_MEMORIES,
   className = "",
-  initialIndex = 0,
 }: HeroMemoriesDeckProps) {
-  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [flipState, setFlipState] = useState<{
     phase: "out" | "tuck";
@@ -126,16 +122,14 @@ function HeroMemoriesDeck({
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [flipState, total]);
 
-  // Preload next 2 images via Next.js optimizer so flipping never flashes blank
+  // Preload next 2 images so flipping never flashes blank
   useEffect(() => {
     if (typeof window === "undefined" || total === 0) return;
     [1, 2].forEach((offset) => {
       const next = memories[(activeIndex + offset) % total];
       if (next?.src) {
         const img = new window.Image();
-        img.src = canOptimizeWithNextImage(next.src)
-          ? `/_next/image?url=${encodeURIComponent(next.src)}&w=480&q=75`
-          : next.src;
+        img.src = next.src;
       }
     });
   }, [activeIndex, memories, total]);
@@ -342,7 +336,6 @@ function HeroMemoriesDeck({
       onWheel={onWheel}
       onKeyDown={onKeyDown}
       tabIndex={0}
-      role="region"
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories Photo Stack"
     >
@@ -455,7 +448,7 @@ function HeroMemoriesDeck({
                       ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, filter 220ms ease"
                       : flipState?.phase === "tuck"
                       ? "transform 260ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 240ms ease, filter 240ms ease"
-                      : "transform 440ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 280ms ease, filter 280ms ease",
+                      : "transform 440ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 280ms ease, filter 280ms ease, box-shadow 360ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !flipState ? "auto" : "none",
                   transformOrigin: "center center",
@@ -465,42 +458,20 @@ function HeroMemoriesDeck({
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
               >
-                {canOptimizeWithNextImage(item.src) ? (
-                  <Image
-                    src={item.src}
-                    alt={item.alt}
-                    fill
-                    sizes="(max-width: 1024px) 62vw, 420px"
-                    quality={75}
-                    draggable={false}
-                    loading={depth <= 1 ? "eager" : "lazy"}
-                    fetchPriority={depth === 0 ? "high" : "low"}
-                    decoding="async"
-                    onLoad={(e) => {
-                      if (!accents[item.id]) {
-                        const rgb = sampleDominantRgb(e.currentTarget, item.id);
-                        setAccents((prev) => ({ ...prev, [item.id]: rgb }));
-                      }
-                    }}
-                    className="w-full h-full object-cover select-none pointer-events-none"
-                  />
-                ) : (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={item.src}
-                    alt={item.alt}
-                    draggable={false}
-                    loading={depth <= 1 ? "eager" : "lazy"}
-                    decoding="async"
-                    onLoad={(e) => {
-                      if (!accents[item.id]) {
-                        const rgb = sampleDominantRgb(e.currentTarget, item.id);
-                        setAccents((prev) => ({ ...prev, [item.id]: rgb }));
-                      }
-                    }}
-                    className="w-full h-full object-cover select-none pointer-events-none"
-                  />
-                )}
+                <img
+                  src={item.src}
+                  alt={item.alt}
+                  draggable={false}
+                  loading={depth <= 1 ? "eager" : "lazy"}
+                  decoding="async"
+                  onLoad={(e) => {
+                    if (!accents[item.id]) {
+                      const rgb = sampleDominantRgb(e.currentTarget, item.id);
+                      setAccents((prev) => ({ ...prev, [item.id]: rgb }));
+                    }
+                  }}
+                  className="w-full h-full object-cover select-none pointer-events-none"
+                />
 
                 {/* Soft Inner Edge Chromatic Bleed */}
                 <div

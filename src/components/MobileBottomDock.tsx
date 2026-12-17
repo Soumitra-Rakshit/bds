@@ -46,6 +46,8 @@ const DOCK_TABS: DockTab[] = [
   { id: "menu", label: "Menu", href: "#menu", icon: MenuGridIcon, isDrawerTrigger: true },
 ];
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 export default function MobileBottomDock({
   isDrawerOpen,
   onCloseDrawer,
@@ -104,7 +106,7 @@ export default function MobileBottomDock({
     let targetP = smoothP;
     let footerHideP = 0;
     let footerHideTarget = 0;
-    let cachedDocHeight = 0;
+    let cachedDocHeight = document.documentElement.scrollHeight;
     let lastAtEnd = false;
 
     const applyTransform = (p: number, hideP: number) => {
@@ -154,9 +156,6 @@ export default function MobileBottomDock({
 
     const checkFooter = () => {
       footerRafId = 0;
-      if (!cachedDocHeight) {
-        cachedDocHeight = document.documentElement.scrollHeight;
-      }
       const atEnd = (window.scrollY || 0) + window.innerHeight >= cachedDocHeight - 200;
       if (atEnd !== lastAtEnd) {
         lastAtEnd = atEnd;
@@ -216,7 +215,7 @@ export default function MobileBottomDock({
     ro?.observe(document.documentElement);
 
     applyTransform(holdFullRef.current ? 0 : smoothP, holdFullRef.current ? 0 : footerHideP);
-    footerRafId = window.requestAnimationFrame(checkFooter);
+    checkFooter();
     if (Math.abs((holdFullRef.current ? 0 : targetP) - smoothP) > 0.0008 && !rafId) {
       rafId = window.requestAnimationFrame(tick);
     }
@@ -282,7 +281,7 @@ export default function MobileBottomDock({
   }, [pendingIndex]);
 
   // Sync glider position when active index or window size changes (when not dragging)
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const updateGlider = () => {
       if (isDragging || !containerRef.current) return;
       const targetBtn = containerRef.current.querySelector(
@@ -308,6 +307,7 @@ export default function MobileBottomDock({
     };
 
     let cancelled = false;
+    updateGlider();
     const rafId = requestAnimationFrame(updateGlider);
     const safetyTimer = setTimeout(updateGlider, 180);
     let ro: ResizeObserver | null = null;

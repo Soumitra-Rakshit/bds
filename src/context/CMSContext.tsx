@@ -19,7 +19,7 @@ import {
   normalizeTenureKey,
   sanitizeFeeDisplay,
 } from "@/content/siteContent";
-import type { RegistrationRecord } from "@/lib/supabase";
+import { RegistrationRecord, getRegistrations, updateRegistrationStatus as updateSupabaseRegStatus } from "@/lib/supabase";
 import { ResourceItem } from "@/content/siteContent";
 import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 import { frontendCache, notifyServiceWorkerInvalidateCms } from "@/lib/frontendCache";
@@ -990,7 +990,7 @@ export function CMSProvider({
         }
         if (!adminDataLoadedRef.current) {
           adminDataLoadedRef.current = true;
-          void import("@/lib/supabase").then((m) => m.getRegistrations()).then(setRegistrations);
+          getRegistrations().then(setRegistrations);
           refreshInquiries();
         }
         const subs: CircuitTournamentItem[] = Array.isArray(j.submissions) ? j.submissions : [];
@@ -1049,7 +1049,7 @@ export function CMSProvider({
 
     if (isAdminRoute) {
       adminDataLoadedRef.current = true;
-      void import("@/lib/supabase").then((m) => m.getRegistrations()).then(setRegistrations);
+      getRegistrations().then(setRegistrations);
       refreshInquiries();
     }
 
@@ -1060,12 +1060,11 @@ export function CMSProvider({
     } catch {}
 
     let pollTimer: NodeJS.Timeout | null = null;
-    let initialSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
 
     const scheduleNextPoll = () => {
       if (disposed) return;
-      const delay = canEditRef.current || isAdminRoute ? 6000 : 30000;
+      const delay = canEditRef.current || isAdminRoute ? 6000 : 8000;
       pollTimer = setTimeout(async () => {
         if (document.visibilityState === "visible") {
           await syncRef.current();
@@ -1096,13 +1095,7 @@ export function CMSProvider({
       }
     };
 
-    if (isAdminRoute || !initialData) {
-      void syncRef.current();
-    } else {
-      initialSyncTimer = setTimeout(() => {
-        if (!disposed) void syncRef.current();
-      }, 1200);
-    }
+    void syncRef.current();
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
@@ -1110,7 +1103,6 @@ export function CMSProvider({
     window.addEventListener("beforeunload", handleUnload);
     return () => {
       disposed = true;
-      if (initialSyncTimer) clearTimeout(initialSyncTimer);
       if (pollTimer) clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
@@ -1811,14 +1803,12 @@ export function CMSProvider({
 
   // Registrations
   const refreshRegistrations = async () => {
-    const { getRegistrations } = await import("@/lib/supabase");
     const data = await getRegistrations();
     setRegistrations(data);
   };
 
   const changeRegistrationStatus = async (id: string, status: RegistrationRecord["status"]) => {
-    const { updateRegistrationStatus } = await import("@/lib/supabase");
-    await updateRegistrationStatus(id, status);
+    await updateSupabaseRegStatus(id, status);
     setRegistrations((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );

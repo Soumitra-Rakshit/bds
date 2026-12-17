@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 interface LiquidInkHeadingProps {
   /** Semantic heading tag to render */
@@ -21,8 +23,12 @@ interface LiquidInkHeadingProps {
 /**
  * Bleibtgleich-inspired SVG Liquid-Ink Metaball Heading Reveal (`<feGaussianBlur>` + `<feColorMatrix>`).
  *
- * - On capable desktop hardware, phrase segments emerge from liquid-ink droplets and settle into sharp text.
- * - On mobile/lite/reduced-motion viewports, settles via a zero-reflow GPU-composited opacity+transform reveal.
+ * - As the heading scrolls into view on PC, Tablet, or Mobile, phrase segments emerge from organic
+ *   liquid-ink droplets -> fuse into rounded metaball word forms -> separate cleanly into sharp
+ *   editorial letterforms.
+ * - Uses `colorInterpolationFilters="sRGB"` and interpolates smoothly to the exact identity matrix
+ *   (`stdDeviation=0`, alpha `1*A + 0`) before stripping `filter` and unmounting `<svg>` `<defs>`,
+ *   leaving 100% crisp native text with zero color/thickness snap and zero permanent GPU cost.
  */
 export default function LiquidInkHeading({
   as: Tag = "h2",
@@ -55,12 +61,10 @@ export default function LiquidInkHeading({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (typeof window === "undefined") return;
     const el = headingRef.current;
     if (!el) return;
-
-    const useSimpleReveal = shouldSkipHeavyWebGL() || window.innerWidth < 1024;
 
     const cancelPending = () => {
       if (rafRef.current !== null) {
@@ -81,7 +85,6 @@ export default function LiquidInkHeading({
       for (let i = 0; i < parts.length; i++) {
         const sp = spanRefs.current[i];
         if (!sp) continue;
-        sp.style.transition = "";
         sp.style.opacity = "0";
         sp.style.filter = "none";
         sp.style.transform = "translate3d(0, 6px, 0)";
@@ -94,46 +97,27 @@ export default function LiquidInkHeading({
         if (!sp) continue;
         sp.style.filter = "";
         sp.style.removeProperty("-webkit-filter");
-        sp.style.transition = "";
         sp.style.opacity = "1";
         sp.style.transform = "";
       }
+      // Force synchronous Blink paint-property invalidation on static viewports (scrollY = 0)
+      void el.offsetHeight;
     };
 
     const finishReveal = () => {
       cancelPending();
       stateRef.current = "settled";
       setSpansSettled();
-      if (!useSimpleReveal) {
-        // Unmount <svg><defs> two frames AFTER spans have repainted unfiltered so Blink never caches a stale filter layer
+      // Unmount <svg><defs> two frames AFTER spans have repainted unfiltered so Blink never caches a stale filter layer
+      rafRef.current = requestAnimationFrame(() => {
         rafRef.current = requestAnimationFrame(() => {
-          rafRef.current = requestAnimationFrame(() => {
-            rafRef.current = null;
-            setFilterMounted(false);
-          });
+          rafRef.current = null;
+          setFilterMounted(false);
         });
-      }
-    };
-
-    const startSimpleReveal = (extraDelay: number) => {
-      cancelPending();
-      stateRef.current = "settled";
-      for (let i = 0; i < parts.length; i++) {
-        const sp = spanRefs.current[i];
-        if (!sp) continue;
-        const totalDelay = Math.max(0, extraDelay) + i * 45;
-        sp.style.filter = "";
-        sp.style.transition = `opacity 380ms ease ${totalDelay}ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) ${totalDelay}ms`;
-        sp.style.opacity = "1";
-        sp.style.transform = "translate3d(0, 0, 0)";
-      }
+      });
     };
 
     const startReveal = (extraDelay: number) => {
-      if (useSimpleReveal) {
-        startSimpleReveal(extraDelay);
-        return;
-      }
       // Only skip if an active timer or rAF loop is genuinely running
       if (
         stateRef.current === "animating" &&
@@ -146,7 +130,9 @@ export default function LiquidInkHeading({
       setSpansHidden();
       setFilterMounted(true);
 
-      const maxSigma = 9.0;
+      const isLite = document.documentElement.dataset.perfTier === "lite";
+      const isCompact = window.innerWidth < 768;
+      const maxSigma = isLite ? 5.6 : isCompact ? 6.8 : 9.0;
       const durationMs = parts.length === 1 ? 900 : 880;
       const totalRunMs = extraDelay + durationMs + Math.max(0, parts.length - 1) * staggerMs;
 
@@ -241,16 +227,24 @@ export default function LiquidInkHeading({
       }, Math.max(0, extraDelay));
     };
 
-    if (useSimpleReveal) {
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+
+    if (rect.top <= vh * 0.92 && rect.bottom >= 0) {
+      // Already inside the initial viewport on mount (e.g. top h1 on sub-pages or mobile Notices) -> coalesce immediately!
+      startReveal(delayMs);
+    } else if (rect.top > vh * 0.92) {
+      // Below the fold -> arm cleanly offscreen so it reveals as the user scrolls down
+      stateRef.current = "armed";
+      setSpansHidden();
+    } else {
+      // Already scrolled past above the viewport (e.g. browser scroll restoration) -> keep crisp
       stateRef.current = "settled";
       setSpansSettled();
-      return () => cancelPending();
     }
 
     let io: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {
-      stateRef.current = "armed";
-      setSpansHidden();
       io = new IntersectionObserver(
         (entries) => {
           const entry = entries[0];
@@ -261,6 +255,7 @@ export default function LiquidInkHeading({
               startReveal(delayMs);
             }
           } else {
+            // Re-arm quietly ONLY when the heading drops completely below the bottom of the viewport
             const curVh = window.innerHeight || 800;
             if (entry.boundingClientRect.top > curVh * 1.02 && stateRef.current === "settled") {
               stateRef.current = "armed";
@@ -271,9 +266,6 @@ export default function LiquidInkHeading({
         { threshold: 0.14, rootMargin: "0px 0px -8% 0px" }
       );
       io.observe(el);
-    } else {
-      stateRef.current = "settled";
-      setSpansSettled();
     }
 
     return () => {

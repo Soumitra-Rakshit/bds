@@ -4,8 +4,8 @@ import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteCo
 
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
+import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import TournamentSwipeDeck from "@/components/TournamentSwipeDeck";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
@@ -15,7 +15,6 @@ import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 
-const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), { ssr: false });
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
   ssr: false,
   loading: () => (
@@ -25,7 +24,7 @@ const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), 
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
   ssr: false,
   loading: () => (
-    <div className="w-full min-h-[calc(clamp(216px,66vw,272px)*1.315)] sm:min-h-[calc(clamp(276px,42vw,334px)*1.315)] mx-auto" />
+    <div className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] mx-auto rounded-[14px]" />
   ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
@@ -44,7 +43,6 @@ import {
 } from "@/content/siteContent";
 import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
 import BlurUpImage from "@/components/BlurUpImage";
-import { shouldSkipHeavyWebGL } from "@/lib/perfTier";
 import {
   ArrowRight,
   Bell,
@@ -56,8 +54,6 @@ import {
   Clock,
   Tag,
   Globe,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 export default function HomePage() {
@@ -105,71 +101,16 @@ export default function HomePage() {
   const [todayStr, setTodayStr] = useState<string>("");
   const [isDesktop, setIsDesktop] = useState<boolean>(false);
   const [viewportReady, setViewportReady] = useState<boolean>(false);
-  const [canRunHeavyWebGL, setCanRunHeavyWebGL] = useState<boolean>(false);
-  const [mobileSlideReady, setMobileSlideReady] = useState<boolean>(false);
-  const [mobileCarouselActive, setMobileCarouselActive] = useState<boolean>(false);
-  const [pendingCarouselStep, setPendingCarouselStep] = useState<number>(0);
-  const [desktopDeckActive, setDesktopDeckActive] = useState<boolean>(false);
-  const [desktopInitialIndex, setDesktopInitialIndex] = useState<number>(0);
-  const [tournamentsVisible, setTournamentsVisible] = useState<boolean>(false);
-  const [aboutMapVisible, setAboutMapVisible] = useState<boolean>(false);
-  const tournamentsSectionRef = useRef<HTMLElement | null>(null);
-  const aboutSectionRef = useRef<HTMLElement | null>(null);
-  const touchStartXRef = useRef<number | null>(null);
-  const firstHeroMemory = heroMemories[0];
 
   useEffect(() => {
     const syncDesktop = () => {
       setIsDesktop(window.innerWidth >= 1024);
-      setCanRunHeavyWebGL(!shouldSkipHeavyWebGL());
       setViewportReady(true);
     };
     syncDesktop();
     window.addEventListener("resize", syncDesktop, { passive: true });
     return () => window.removeEventListener("resize", syncDesktop);
   }, []);
-
-  useEffect(() => {
-    const el = tournamentsSectionRef.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setTournamentsVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setTournamentsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "250px 0px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const el = aboutSectionRef.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setAboutMapVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setAboutMapVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "200px 0px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const showAmbientMaps = viewportReady && isDesktop && canRunHeavyWebGL;
 
   useEffect(() => {
     const syncDate = () => setTodayStr(getLocalTodayIso());
@@ -355,27 +296,22 @@ export default function HomePage() {
   }, [tournaments, circuitTournaments, todayStr]);
 
   const displayedNotices = useMemo(() => {
-    const parseDateUtcMs = (raw?: string): number => {
-      if (!raw) return 0;
-      const trimmed = raw.trim();
-      if (!trimmed) return 0;
-      const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
-      const ms = Date.parse(hasTz ? trimmed : `${trimmed} UTC`);
-      if (Number.isFinite(ms)) return ms;
-      const fallback = Date.parse(trimmed);
-      return Number.isFinite(fallback) ? fallback : 0;
-    };
     return [...(notices || [])]
-      .sort((a, b) => parseDateUtcMs(b.date) - parseDateUtcMs(a.date))
+      .sort((a, b) => {
+        const ta = Date.parse(a.date || "");
+        const tb = Date.parse(b.date || "");
+        const va = Number.isFinite(ta) ? ta : 0;
+        const vb = Number.isFinite(tb) ? tb : 0;
+        return vb - va;
+      })
       .slice(0, 5);
   }, [notices]);
 
   return (
-    <div className="relative isolate">
+    <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
-      {showAmbientMaps && <SutaMapBackdrop />}
+      <SutaMapBackdrop />
 
-      <div className="space-y-8 sm:space-y-12 lg:space-y-16">
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
       <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
@@ -395,14 +331,13 @@ export default function HomePage() {
           </div>
 
           {/* 4. Authentic Cartographic Bangladesh Map Backdrop (Optimized for Mobile, Tablet & PC with Living Animations) */}
-          {showAmbientMaps && <HeroCartographicMap />}
+          <HeroCartographicMap />
 
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
-          {showAmbientMaps && (
-          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-bold text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
+          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
             {/* Track 01: International Relations & Diplomacy */}
             <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
@@ -525,102 +460,12 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-          )}
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
           {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div
-            className="relative flex items-center justify-center lg:hidden order-1 w-full overflow-visible h-[calc(clamp(216px,66vw,272px)*1.315)] sm:h-[calc(clamp(276px,42vw,334px)*1.315)]"
-            onPointerDown={(e) => {
-              if (e.pointerType !== "touch" && !mobileCarouselActive && !(e.target as HTMLElement)?.closest("button")) {
-                setMobileCarouselActive(true);
-              }
-            }}
-            onTouchStart={(e) => {
-              touchStartXRef.current = e.touches[0]?.clientX ?? null;
-            }}
-            onTouchMove={(e) => {
-              if (mobileCarouselActive || touchStartXRef.current === null) return;
-              const currentX = e.touches[0]?.clientX;
-              if (typeof currentX !== "number") return;
-              const dx = currentX - touchStartXRef.current;
-              if (Math.abs(dx) > 10) {
-                setPendingCarouselStep(dx < 0 ? 1 : -1);
-                setMobileCarouselActive(true);
-              }
-            }}
-            onWheel={(e) => {
-              if (!mobileCarouselActive && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 2) {
-                setPendingCarouselStep(e.deltaX > 0 ? 1 : -1);
-                setMobileCarouselActive(true);
-              }
-            }}
-          >
-            {(!mobileCarouselActive || !mobileSlideReady) && firstHeroMemory && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[clamp(248px,74vw,318px)] sm:w-[clamp(318px,48vw,386px)] aspect-[1/1.15] rounded-full blur-[34px] opacity-50 dark:opacity-65 -mt-3"
-                  style={{
-                    background:
-                      "radial-gradient(circle at 50% 48%, rgba(67, 116, 218, 0.36) 0%, rgba(67, 116, 218, 0.14) 55%, transparent 80%)",
-                  }}
-                />
-                <div className="relative w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] aspect-[1/1.18] max-h-[318px] sm:max-h-[392px] rounded-[14px] overflow-hidden -mt-3 shadow-[0_18px_36px_-10px_rgba(67,116,218,0.28)]">
-                  <Image
-                    src={firstHeroMemory.src}
-                    alt={firstHeroMemory.alt}
-                    fill
-                    preload
-                    sizes="(max-width: 640px) 240px, (max-width: 1024px) 334px, 420px"
-                    quality={75}
-                    fetchPriority="high"
-                    loading="eager"
-                    className="object-contain rounded-[14px] select-none pointer-events-none"
-                  />
-                </div>
-                {!mobileCarouselActive && heroMemories.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous memory"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPendingCarouselStep(-1);
-                        setMobileCarouselActive(true);
-                      }}
-                      className="absolute left-0 inset-y-4 w-12 z-20 cursor-pointer bg-transparent"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Next memory"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPendingCarouselStep(1);
-                        setMobileCarouselActive(true);
-                      }}
-                      className="absolute right-0 inset-y-4 w-12 z-20 cursor-pointer bg-transparent"
-                    />
-                  </>
-                )}
-              </>
-            )}
-            {viewportReady && !isDesktop && mobileCarouselActive && (
-              <div
-                className={
-                  mobileSlideReady
-                    ? "absolute inset-0 flex items-center justify-center"
-                    : "absolute inset-0 flex items-center justify-center opacity-0 pointer-events-none"
-                }
-              >
-                <HeroMemoriesTapeSlide
-                  memories={heroMemories}
-                  initialStep={pendingCarouselStep}
-                  onSlideReady={() => setMobileSlideReady(true)}
-                />
-              </div>
-            )}
+          <div className="block lg:hidden order-1 w-full overflow-visible">
+            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
           </div>
 
           {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}
@@ -652,108 +497,7 @@ export default function HomePage() {
 
           {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
           <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
-            {isDesktop && desktopDeckActive ? (
-              <HeroMemoriesDeck memories={heroMemories} initialIndex={desktopInitialIndex} />
-            ) : firstHeroMemory ? (
-              <div
-                onPointerDown={(e) => {
-                  if ((e.target as HTMLElement).closest("button")) return;
-                  setDesktopDeckActive(true);
-                }}
-                onWheel={() => setDesktopDeckActive(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    setDesktopInitialIndex(heroMemories.length > 1 ? heroMemories.length - 1 : 0);
-                    setDesktopDeckActive(true);
-                  } else if (e.key === "ArrowRight") {
-                    e.preventDefault();
-                    setDesktopInitialIndex(heroMemories.length > 1 ? 1 : 0);
-                    setDesktopDeckActive(true);
-                  }
-                }}
-                tabIndex={0}
-                role="region"
-                aria-roledescription="carousel"
-                aria-label="BDS Organizational Memories Photo Stack"
-                className="relative w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] mx-auto select-none flex flex-col items-center lg:gap-4 group/crest focus:outline-none"
-              >
-                <div
-                  aria-hidden="true"
-                  className="absolute -inset-10 sm:-inset-14 lg:-inset-16 rounded-full blur-[80px] saturate-[210%] opacity-55 dark:opacity-70 pointer-events-none -z-10"
-                  style={{
-                    background:
-                      "radial-gradient(circle at 50% 45%, rgba(67, 116, 218, 0.48) 0%, rgba(67, 116, 218, 0.16) 55%, transparent 78%)",
-                  }}
-                />
-                <div className="relative w-full aspect-[3/4] z-10">
-                  {heroMemories.length > 2 && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        zIndex: 1,
-                        transform: "translate3d(32px, -10px, 0) rotateZ(6deg) scale(0.89)",
-                        opacity: 0.72,
-                      }}
-                      className="absolute inset-0 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/25 dark:border-[#96CCDE]/20 bg-slate-900/90 pointer-events-none shadow-[0_16px_34px_-12px_rgba(67,116,218,0.28)]"
-                    />
-                  )}
-                  {heroMemories.length > 1 && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        zIndex: 2,
-                        transform: "translate3d(18px, -6px, 0) rotateZ(3.2deg) scale(0.945)",
-                        opacity: 0.88,
-                      }}
-                      className="absolute inset-0 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/30 dark:border-[#96CCDE]/25 bg-slate-900/95 pointer-events-none shadow-[0_16px_34px_-12px_rgba(67,116,218,0.28)]"
-                    />
-                  )}
-                  <div
-                    style={{ zIndex: 4 }}
-                    className="relative w-full h-full rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/45 dark:border-[#96CCDE]/40 ring-1 ring-inset ring-white/40 dark:ring-white/20 bg-slate-900 shadow-[0_28px_60px_-12px_rgba(67,116,218,0.44),0_12px_26px_-8px_rgba(67,116,218,0.24)] cursor-grab"
-                  >
-                    <Image
-                      src={firstHeroMemory.src}
-                      alt={firstHeroMemory.alt}
-                      fill
-                      preload
-                      sizes="(max-width: 640px) 240px, (max-width: 1024px) 334px, 420px"
-                      quality={75}
-                      fetchPriority="high"
-                      loading="eager"
-                      className="w-full h-full object-cover select-none pointer-events-none"
-                    />
-                  </div>
-                </div>
-                <div className="w-full hidden lg:flex items-center justify-center gap-4 z-20">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDesktopInitialIndex(heroMemories.length > 1 ? heroMemories.length - 1 : 0);
-                      setDesktopDeckActive(true);
-                    }}
-                    disabled={heroMemories.length <= 1}
-                    aria-label="Previous memory"
-                    className="w-10 h-10 shrink-0 rounded-full glass-surface-subtle bg-white/90 dark:bg-white/10 border border-slate-200/90 dark:border-white/15 flex items-center justify-center text-[#0B2545] dark:text-slate-100 hover:border-[#4374DA]/50 dark:hover:border-[#96CCDE]/50 active:scale-95 transition disabled:opacity-40 cursor-pointer shadow-xs"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDesktopInitialIndex(heroMemories.length > 1 ? 1 : 0);
-                      setDesktopDeckActive(true);
-                    }}
-                    disabled={heroMemories.length <= 1}
-                    aria-label="Next memory"
-                    className="w-10 h-10 shrink-0 rounded-full glass-surface-subtle bg-white/90 dark:bg-white/10 border border-slate-200/90 dark:border-white/15 flex items-center justify-center text-[#0B2545] dark:text-slate-100 hover:border-[#4374DA]/50 dark:hover:border-[#96CCDE]/50 active:scale-95 transition disabled:opacity-40 cursor-pointer shadow-xs"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            {isDesktop && <HeroMemoriesDeck memories={heroMemories} />}
           </div>
         </div>
 
@@ -762,7 +506,7 @@ export default function HomePage() {
           className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-20 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)]"
           aria-hidden="true"
         >
-          {canRunHeavyWebGL && <HeroOilyFluidCanvas layer="veil" />}
+          <HeroOilyFluidCanvas layer="veil" />
         </div>
       </section>
 
@@ -904,7 +648,7 @@ export default function HomePage() {
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
       <SectionSlideReveal>
-        <section ref={tournamentsSectionRef} className="space-y-4 sm:space-y-5">
+        <section className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
@@ -949,8 +693,8 @@ export default function HomePage() {
         )}
 
         {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
-        <div className="hidden lg:block pt-6 pb-2 min-h-[600px]">
-          {isDesktop && tournamentsVisible && (
+        {isDesktop && (
+          <div className="hidden lg:block pt-6 pb-2">
             <TournamentCameraShowcase
               tournaments={unifiedUpcomingTournaments}
               todayStr={todayStr}
@@ -958,8 +702,8 @@ export default function HomePage() {
               onOpenPreRegister={openPreRegisterModal}
               mode="slide"
             />
-          )}
-        </div>
+          </div>
+        )}
       </section>
       </SectionSlideReveal>
 
@@ -968,7 +712,7 @@ export default function HomePage() {
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
       <SectionSlideReveal>
-      <section ref={aboutSectionRef} id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
+      <section id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
           className="absolute -top-12 -bottom-12 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)]"
@@ -982,19 +726,19 @@ export default function HomePage() {
           >
             {/* Elevation Contour 1: Alluvial Floodplain & Coastal Delta (0-10m) */}
             <path d="M0 60 C 110 35, 220 95, 330 50 C 385 30, 425 55, 460 45" stroke="currentColor" strokeWidth="0.8" />
-            <text x="15" y="52" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="52" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
               ০ - ১০ মি. উপকূলীয় বদ্বীপ ও প্লাবনভূমি • ALLUVIAL DELTA PLAINS
             </text>
 
             {/* Elevation Contour 2: Barind & Madhupur Elevated Terraces (15-30m) */}
             <path d="M0 110 C 120 75, 230 145, 340 100 C 390 80, 430 105, 460 95" stroke="currentColor" strokeWidth="0.65" strokeDasharray="5 5" />
-            <text x="15" y="102" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="102" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
               ১৫ - ৩০ মি. বরেন্দ্র ও মধুপুর গড় • BARIND & MADHUPUR TRACTS
             </text>
 
             {/* Elevation Contour 3: Sylhet & Chittagong Hill Ranges (300-1000m) */}
             <path d="M0 160 C 130 115, 240 195, 350 150 C 400 130, 435 155, 460 145" stroke="currentColor" strokeWidth="0.8" />
-            <text x="15" y="152" fill="currentColor" fontSize="7.5" fontWeight="700" opacity="0.4" className="font-editorial-bn">
+            <text x="15" y="152" fill="currentColor" fontSize="7.5" fontWeight="600" opacity="0.4" className="font-editorial-bn">
               ৩০০ - ১০০০ মি. পার্বত্য চট্টগ্রাম ও সিলেট শৈলশিরা • HILL TRACTS
             </text>
           </svg>
@@ -1020,7 +764,7 @@ export default function HomePage() {
               <circle cx="190" cy="150" r="3" fill="currentColor" opacity="0.4" />
               <circle cx="190" cy="150" r="14" stroke="currentColor" strokeWidth="0.5" fill="none" opacity="0.25" />
             </g>
-            <text x="190" y="304" textAnchor="middle" fill="currentColor" fontSize="8" fontWeight="700" opacity="0.4" className="font-editorial-bn">
+            <text x="190" y="304" textAnchor="middle" fill="currentColor" fontSize="8" fontWeight="600" opacity="0.4" className="font-editorial-bn">
               ঐতিহ্যবাহী জামদানি বুনন • JAMDANI WEAVE LATTICE
             </text>
           </svg>
@@ -1070,7 +814,7 @@ export default function HomePage() {
 
             {/* Authentic Cartographic 8-Division Map of Bangladesh in Background */}
             <div className="absolute -bottom-6 -right-6 w-52 h-auto text-[#96CCDE]/[0.09] pointer-events-none select-none">
-              {aboutMapVisible && <BangladeshDivisionalMap />}
+              <BangladeshDivisionalMap />
             </div>
 
             {/* Subtle Bengali Riverine Wave Watermark at Bottom */}
@@ -1152,7 +896,6 @@ export default function HomePage() {
         )}
         </section>
       </SectionSlideReveal>
-      </div>
     </div>
   );
 }

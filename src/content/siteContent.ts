@@ -162,55 +162,45 @@ export const TOURNAMENT_FORMAT_META: Record<string, { short: string; full: strin
   Australs: { short: "Australs", full: "Australasian Parliamentary" },
 };
 
-const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function parseUtcDateParts(raw: string): { day: number; month: string; year: number } | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
-  if (isoMatch) {
-    const year = Number(isoMatch[1]);
-    const monthIdx = Number(isoMatch[2]) - 1;
-    const day = Number(isoMatch[3]);
-    if (monthIdx >= 0 && monthIdx < 12 && day >= 1 && day <= 31) {
-      return { day, month: SHORT_MONTHS[monthIdx], year };
-    }
-  }
-  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
-  const parsed = new Date(hasTz ? trimmed : `${trimmed} UTC`);
-  const d = Number.isNaN(parsed.getTime()) ? new Date(trimmed) : parsed;
-  if (Number.isNaN(d.getTime())) return null;
-  return {
-    day: d.getUTCDate(),
-    month: SHORT_MONTHS[d.getUTCMonth()],
-    year: d.getUTCFullYear(),
-  };
-}
-
 export function formatDateRange(start?: string, end?: string): string {
   if (!start && !end) return "";
   if (start && !end) {
-    const s = parseUtcDateParts(start);
-    return s ? `${s.day} ${s.month} ${s.year}` : start;
+    try {
+      return new Date(start).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      return start;
+    }
   }
   if (!start && end) {
-    const e = parseUtcDateParts(end);
-    return e ? `${e.day} ${e.month} ${e.year}` : end;
+    try {
+      return new Date(end).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      return end;
+    }
   }
-  const s = parseUtcDateParts(start!);
-  const e = parseUtcDateParts(end!);
-  if (!s || !e) {
+  try {
+    const s = new Date(start!);
+    const e = new Date(end!);
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) {
+      return `${start} – ${end}`;
+    }
+    const sDay = s.getDate();
+    const eDay = e.getDate();
+    const sMonth = s.toLocaleDateString("en-GB", { month: "short" });
+    const eMonth = e.toLocaleDateString("en-GB", { month: "short" });
+    const sYear = s.getFullYear();
+    const eYear = e.getFullYear();
+
+    if (sYear === eYear && sMonth === eMonth) {
+      return `${sDay}–${eDay} ${sMonth} ${sYear}`;
+    }
+    if (sYear === eYear) {
+      return `${sDay} ${sMonth} – ${eDay} ${eMonth} ${sYear}`;
+    }
+    return `${sDay} ${sMonth} ${sYear} – ${eDay} ${eMonth} ${eYear}`;
+  } catch {
     return `${start} – ${end}`;
   }
-  if (s.year === e.year && s.month === e.month) {
-    return s.day === e.day
-      ? `${s.day} ${s.month} ${s.year}`
-      : `${s.day}–${e.day} ${s.month} ${s.year}`;
-  }
-  if (s.year === e.year) {
-    return `${s.day} ${s.month} – ${e.day} ${e.month} ${s.year}`;
-  }
-  return `${s.day} ${s.month} ${s.year} – ${e.day} ${e.month} ${e.year}`;
 }
 
 export function formatTournamentDescription(raw?: string): string {

@@ -91,7 +91,7 @@ export default function CorePillarsTree() {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [hasEntered, setHasEntered] = useState<boolean>(false);
   const [revealedCount, setRevealedCount] = useState<number>(1);
-  const [isDesktop, setIsDesktop] = useState<boolean>(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(true);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

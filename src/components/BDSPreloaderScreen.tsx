@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import BDSLoader from "./BDSLoader";
+import HeroOilyFluidCanvas from "./HeroOilyFluidCanvas";
 
 let activeScrollLocks = 0;
 let savedScrollY = 0;
@@ -150,6 +151,7 @@ export default function BDSPreloaderScreen({
               "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)",
           }}
         />
+        <HeroOilyFluidCanvas layer="preloader" />
         <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-90" />
       </div>
       <div

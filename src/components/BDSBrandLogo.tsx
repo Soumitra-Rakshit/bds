@@ -41,9 +41,7 @@ export default function BDSBrandLogo({
       : variant === "full"
       ? "/bds-logo-dark.png"
       : "/bds-logo-dark-trimmed.png";
-  const logoSizes = `${size}px`;
-  const imgLoading = "lazy" as const;
-  const imgFetchPriority = "auto" as const;
+  const logoSizes = `${Math.max(size * 2, 96)}px`;
 
   const curvedRingClass =
     variant === "curved"
@@ -69,10 +67,8 @@ export default function BDSBrandLogo({
           width={size}
           height={size}
           sizes={logoSizes}
-          quality={75}
-          loading={imgLoading}
-          fetchPriority={imgFetchPriority}
           className="w-full h-full object-contain filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
+          priority={priority}
         />
         {shineEl}
       </div>
@@ -88,10 +84,8 @@ export default function BDSBrandLogo({
           width={size}
           height={size}
           sizes={logoSizes}
-          quality={75}
-          loading={imgLoading}
-          fetchPriority={imgFetchPriority}
           className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+          priority={priority}
         />
         {shineEl}
       </div>
@@ -107,10 +101,8 @@ export default function BDSBrandLogo({
         width={size}
         height={size}
         sizes={logoSizes}
-        quality={75}
-        loading={imgLoading}
-        fetchPriority={imgFetchPriority}
         className="w-full h-full object-contain dark:hidden filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
+        priority={priority}
       />
       {/* Dark Mode Logo (White/Ice-Blue BDS text on Dark backgrounds) */}
       <Image
@@ -119,10 +111,8 @@ export default function BDSBrandLogo({
         width={size}
         height={size}
         sizes={logoSizes}
-        quality={75}
-        loading={imgLoading}
-        fetchPriority={imgFetchPriority}
         className="w-full h-full object-contain hidden dark:block filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+        priority={priority}
       />
       {shineEl}
     </div>

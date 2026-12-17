@@ -23,7 +23,6 @@ const PHRASES = [
 const PHRASE_WORDS = PHRASES.map((phrase) => phrase.split(" "));
 
 // Motion constants
-const INITIAL_DISPLAY_DURATION = 5200; // Initial display hold before first phrase transition
 const DISPLAY_DURATION = 3200; // 3.2s phrase display time
 const TRANSITION_DURATION = 1100; // 1100ms smooth overlapping blur cross-fade
 
@@ -56,10 +55,10 @@ function HeroKineticHeadline() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     // 2. Continuous rotation loop (only advances when tab is visible & heading is on screen)
-    const scheduleNextRotation = (delayMs = DISPLAY_DURATION) => {
+    const scheduleNextRotation = () => {
       timerRef.current = setTimeout(() => {
         if (!isTabVisibleRef.current || !isInViewRef.current) {
-          scheduleNextRotation(DISPLAY_DURATION);
+          scheduleNextRotation();
           return;
         }
 
@@ -73,12 +72,12 @@ function HeroKineticHeadline() {
         settleTimerRef.current = setTimeout(() => {
           setPrevIndex(null);
           setIsTransitioning(false);
-          scheduleNextRotation(DISPLAY_DURATION);
+          scheduleNextRotation();
         }, TRANSITION_DURATION);
-      }, delayMs);
+      }, DISPLAY_DURATION);
     };
 
-    scheduleNextRotation(INITIAL_DISPLAY_DURATION);
+    scheduleNextRotation();
 
     return () => {
       if (observer) observer.disconnect();
@@ -101,7 +100,7 @@ function HeroKineticHeadline() {
       {/* Visual Kinetic Masked Text Stage with Optical Motion Blur Space */}
       <span
         aria-hidden="true"
-        className="bds-kinetic-stage grid grid-cols-1 [grid-template-areas:'stack'] relative overflow-hidden py-3 sm:py-4 -my-2 sm:-my-2.5 select-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_90%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_90%,transparent_100%)]"
+        className="grid grid-cols-1 [grid-template-areas:'stack'] relative overflow-hidden py-3 sm:py-4 -my-2 sm:-my-2.5 select-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_90%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_10%,black_90%,transparent_100%)]"
       >
         {/* Sizer: Invisible ghost of longest phrase ensuring zero layout shift across all viewports */}
         <span
