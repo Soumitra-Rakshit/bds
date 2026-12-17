@@ -41,8 +41,9 @@ export function detectGpuCapabilities(): GpuCapabilities {
     const canvas = document.createElement("canvas");
     canvas.width = 1;
     canvas.height = 1;
-    const gl = (canvas.getContext("webgl") ||
-      canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null;
+    const gl = canvas.getContext("webgl", {
+      failIfMajorPerformanceCaveat: true,
+    }) as WebGLRenderingContext | null;
     if (!gl) {
       cachedGpuCaps = {
         webglSupported: false,

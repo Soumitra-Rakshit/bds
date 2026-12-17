@@ -12,6 +12,7 @@ import {
 } from "@/content/siteContent";
 import BlurUpImage from "@/components/BlurUpImage";
 import TournamentTapeRollCanvas from "@/components/TournamentTapeRollCanvas";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
   ssr: false,
 });
@@ -290,6 +291,11 @@ export default function TournamentCameraShowcase({
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIndexRef = useRef(0);
   const baseIdxRef = useRef(0);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+
+  const wakeMotion = useCallback(() => {
+    wakeLoopRef.current?.();
+  }, []);
 
   const [dims, setDims] = useState({ vw: 1280, cardW: 438, cardH: 272, pitch: 468 });
   const [dimsReady, setDimsReady] = useState(false);
@@ -300,7 +306,12 @@ export default function TournamentCameraShowcase({
   const triggerIntroRoll = useCallback(() => {
     if (!introStartedRef.current) {
       introStartedRef.current = true;
-      if (tournaments.length >= 3) {
+      if (shouldSkipHeavyWebGL()) {
+        introRollingRef.current = false;
+        offsetRef.current = 0;
+        goalRef.current = 0;
+        velocityRef.current = 0;
+      } else if (tournaments.length >= 3) {
         goalRef.current = 0;
         velocityRef.current = -1.6;
       } else {
@@ -309,13 +320,14 @@ export default function TournamentCameraShowcase({
         goalRef.current = 0;
         velocityRef.current = 0;
       }
+      wakeMotion();
       if (typeof window !== "undefined") {
         (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
           window.location.pathname.replace(/\/$/, "") || "/";
         window.dispatchEvent(new Event("bds:slider-ready"));
       }
     }
-  }, [tournaments.length]);
+  }, [tournaments.length, wakeMotion]);
 
   const handleWebglFallback = useCallback(() => {
     setUseDomFallback(true);
@@ -323,6 +335,15 @@ export default function TournamentCameraShowcase({
   }, [triggerIntroRoll]);
 
   useIsomorphicLayoutEffect(() => {
+    if (shouldSkipHeavyWebGL()) {
+      setUseDomFallback(true);
+      offsetRef.current = 0;
+      goalRef.current = 0;
+      velocityRef.current = 0;
+      pullRef.current = 0;
+      introRollingRef.current = false;
+      introStartedRef.current = true;
+    }
     const updateDims = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -496,8 +517,9 @@ export default function TournamentCameraShowcase({
       } else {
         goalRef.current = Math.round(goalRef.current + delta);
       }
+      wakeMotion();
     },
-    [count]
+    [count, wakeMotion]
   );
 
   // Keyboard navigation in Slide mode
@@ -592,6 +614,27 @@ export default function TournamentCameraShowcase({
         applySlotTransforms();
       }
 
+      const settled =
+        !isDraggingRef.current &&
+        !isWheelingRef.current &&
+        Math.abs(offsetRef.current - goalRef.current) < 0.0015 &&
+        Math.abs(velocityRef.current) < 0.0015 &&
+        pullRef.current < 0.0015 &&
+        Math.abs(orbitXRef.current - targetOrbitXRef.current) < 0.0015 &&
+        Math.abs(orbitYRef.current - targetOrbitYRef.current) < 0.0015;
+
+      if (settled) {
+        offsetRef.current = goalRef.current;
+        velocityRef.current = 0;
+        pullRef.current = 0;
+        orbitXRef.current = targetOrbitXRef.current;
+        orbitYRef.current = targetOrbitYRef.current;
+        if (useDomFallback) {
+          applySlotTransforms();
+        }
+        return;
+      }
+
       if (!disposed && inView && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
@@ -603,6 +646,7 @@ export default function TournamentCameraShowcase({
         rafId = requestAnimationFrame(tick);
       }
     };
+    wakeLoopRef.current = startLoop;
     const stopLoop = () => {
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -635,6 +679,9 @@ export default function TournamentCameraShowcase({
     return () => {
       disposed = true;
       stopLoop();
+      if (wakeLoopRef.current === startLoop) {
+        wakeLoopRef.current = null;
+      }
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -708,6 +755,7 @@ export default function TournamentCameraShowcase({
     lastDragXRef.current = e.clientX;
     lastDragTimeRef.current = performance.now();
     dragVelRef.current = 0;
+    wakeMotion();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -715,6 +763,7 @@ export default function TournamentCameraShowcase({
       const rect = stageRef.current.getBoundingClientRect();
       targetOrbitXRef.current = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       targetOrbitYRef.current = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      wakeMotion();
     }
 
     if (!isDraggingRef.current) return;
@@ -739,6 +788,7 @@ export default function TournamentCameraShowcase({
       else if (nextGoal > count - 1) nextGoal = count - 1 + (nextGoal - (count - 1)) * 0.22;
     }
     goalRef.current = nextGoal;
+    wakeMotion();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -755,6 +805,7 @@ export default function TournamentCameraShowcase({
     if (count < 3) settled = Math.max(0, Math.min(count - 1, settled));
     velocityRef.current = -dragVelRef.current;
     goalRef.current = settled;
+    wakeMotion();
   };
 
   // Native non-passive mouse-wheel slide triggering when pointer is over Slide stage
@@ -782,6 +833,7 @@ export default function TournamentCameraShowcase({
       let nextGoal = goalRef.current + delta / stepX;
       if (count < 3) nextGoal = Math.max(0, Math.min(count - 1, nextGoal));
       goalRef.current = nextGoal;
+      wakeMotion();
 
       if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
       wheelTimerRef.current = setTimeout(() => {
@@ -793,12 +845,13 @@ export default function TournamentCameraShowcase({
         if (count < 3) snapped = Math.max(0, Math.min(count - 1, snapped));
         goalRef.current = snapped;
         wheelAccum = 0;
+        wakeMotion();
       }, 140);
     };
 
     stageEl.addEventListener("wheel", onWheel, { passive: false });
     return () => stageEl.removeEventListener("wheel", onWheel);
-  }, [renderedMode, count, dims.cardW, dims.vw]);
+  }, [renderedMode, count, dims.cardW, dims.vw, wakeMotion]);
 
   const renderActions = (tournament: ShowcaseTournamentItem) => {
     const endKey = getTournamentEndDateKey(tournament);
@@ -1078,6 +1131,10 @@ export default function TournamentCameraShowcase({
   const activeTournament = tournaments[detailIndex] || tournaments[activeIndex] || tournaments[0];
   const activeCats = getTournamentCategories(activeTournament as never);
   const [ar, ag, ab] = accents[activeTournament.id] || hashAccent(activeTournament.id);
+  const rawActiveImg = activeTournament.imageUrl || "/images/bds-default-cover.jpg";
+  const blurBgSrc = canOptimizeWithNextImage(rawActiveImg)
+    ? `/_next/image?url=${encodeURIComponent(rawActiveImg)}&w=96&q=50`
+    : rawActiveImg;
   const stageH = dims.cardH + (dims.vw >= 1024 ? 188 : dims.vw >= 640 ? 148 : 124);
 
   return (
@@ -1106,6 +1163,7 @@ export default function TournamentCameraShowcase({
         onPointerLeave={() => {
           targetOrbitXRef.current = 0;
           targetOrbitYRef.current = 0;
+          wakeMotion();
         }}
         style={{
           height: `${stageH}px`,
@@ -1117,9 +1175,11 @@ export default function TournamentCameraShowcase({
       >
         {/* Ambient Artwork-Tinted Center Shadow */}
         <img
-          src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
+          src={blurBgSrc}
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           onError={(e) => {
             (e.currentTarget as HTMLImageElement).style.display = "none";
           }}
@@ -1250,6 +1310,8 @@ export default function TournamentCameraShowcase({
         >
           {/* FRONT FACE */}
           <div
+            aria-hidden={isDetailFlipped}
+            inert={isDetailFlipped || undefined}
             onClick={(e) => {
               if (dragMovedRef.current) return;
               if ((e.target as HTMLElement).closest("button, a")) return;
@@ -1264,13 +1326,15 @@ export default function TournamentCameraShowcase({
               boxShadow: `0 18px 42px -14px rgba(${ar}, ${ag}, ${ab}, 0.16), 0 10px 24px -10px rgba(11, 37, 69, 0.12)`,
               pointerEvents: isDetailFlipped ? "none" : "auto",
             }}
-            className="relative rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden transition-[border-color,box-shadow] duration-500"
+            className="relative rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden"
           >
             <img
-              src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
+              src={blurBgSrc}
               alt=""
               aria-hidden="true"
-              crossOrigin="anonymous"
+              loading="lazy"
+              decoding="async"
+              crossOrigin={blurBgSrc.startsWith("/") ? undefined : "anonymous"}
               onLoad={(e) => {
                 if (!accents[activeTournament.id]) {
                   const rgb = sampleDominantRgb(e.currentTarget, activeTournament.id);
@@ -1290,7 +1354,7 @@ export default function TournamentCameraShowcase({
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 m-0 pointer-events-none z-0 transition-all duration-500"
+              className="absolute inset-0 m-0 pointer-events-none z-0 transition-opacity duration-500"
               style={{
                 background: `radial-gradient(70% 55% at 16% 0%, rgba(${ar}, ${ag}, ${ab}, 0.13) 0%, rgba(${ar}, ${ag}, ${ab}, 0.04) 52%, transparent 100%)`,
               }}
@@ -1388,6 +1452,8 @@ export default function TournamentCameraShowcase({
 
           {/* BACK FACE */}
           <div
+            aria-hidden={!isDetailFlipped}
+            inert={!isDetailFlipped || undefined}
             onClick={(e) => {
               if (dragMovedRef.current) return;
               if ((e.target as HTMLElement).closest("button, a")) return;
@@ -1404,21 +1470,25 @@ export default function TournamentCameraShowcase({
             }}
             className="absolute inset-0 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden"
           >
-            <img
-              src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
-              alt=""
-              aria-hidden="true"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-              }}
-              style={{
-                maskImage:
-                  "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
-                WebkitMaskImage:
-                  "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
-              }}
-              className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.10] dark:opacity-[0.18] pointer-events-none z-0"
-            />
+            {isDetailFlipped && (
+              <img
+                src={blurBgSrc}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+                style={{
+                  maskImage:
+                    "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                  WebkitMaskImage:
+                    "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                }}
+                className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.10] dark:opacity-[0.18] pointer-events-none z-0"
+              />
+            )}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none z-0"

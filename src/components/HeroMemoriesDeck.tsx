@@ -64,13 +64,15 @@ const FAN_SLOTS = [
 interface HeroMemoriesDeckProps {
   memories?: HeroMemoryItem[];
   className?: string;
+  initialIndex?: number;
 }
 
 function HeroMemoriesDeck({
   memories = HERO_MEMORIES,
   className = "",
+  initialIndex = 0,
 }: HeroMemoriesDeckProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [isDragging, setIsDragging] = useState(false);
   const [flipState, setFlipState] = useState<{
     phase: "out" | "tuck";
@@ -124,14 +126,16 @@ function HeroMemoriesDeck({
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [flipState, total]);
 
-  // Preload next 2 images so flipping never flashes blank
+  // Preload next 2 images via Next.js optimizer so flipping never flashes blank
   useEffect(() => {
     if (typeof window === "undefined" || total === 0) return;
     [1, 2].forEach((offset) => {
       const next = memories[(activeIndex + offset) % total];
       if (next?.src) {
         const img = new window.Image();
-        img.src = next.src;
+        img.src = canOptimizeWithNextImage(next.src)
+          ? `/_next/image?url=${encodeURIComponent(next.src)}&w=480&q=75`
+          : next.src;
       }
     });
   }, [activeIndex, memories, total]);
@@ -451,7 +455,7 @@ function HeroMemoriesDeck({
                       ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, filter 220ms ease"
                       : flipState?.phase === "tuck"
                       ? "transform 260ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 240ms ease, filter 240ms ease"
-                      : "transform 440ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 280ms ease, filter 280ms ease, box-shadow 360ms ease",
+                      : "transform 440ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 280ms ease, filter 280ms ease",
                   touchAction: isTop ? "pan-y" : "none",
                   pointerEvents: isTop && !flipState ? "auto" : "none",
                   transformOrigin: "center center",

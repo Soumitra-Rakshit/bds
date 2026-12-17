@@ -56,6 +56,8 @@ import {
   Clock,
   Tag,
   Globe,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 export default function HomePage() {
@@ -107,7 +109,11 @@ export default function HomePage() {
   const [mobileSlideReady, setMobileSlideReady] = useState<boolean>(false);
   const [mobileCarouselActive, setMobileCarouselActive] = useState<boolean>(false);
   const [pendingCarouselStep, setPendingCarouselStep] = useState<number>(0);
+  const [desktopDeckActive, setDesktopDeckActive] = useState<boolean>(false);
+  const [desktopInitialIndex, setDesktopInitialIndex] = useState<number>(0);
+  const [tournamentsVisible, setTournamentsVisible] = useState<boolean>(false);
   const [aboutMapVisible, setAboutMapVisible] = useState<boolean>(false);
+  const tournamentsSectionRef = useRef<HTMLElement | null>(null);
   const aboutSectionRef = useRef<HTMLElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
   const firstHeroMemory = heroMemories[0];
@@ -121,6 +127,26 @@ export default function HomePage() {
     syncDesktop();
     window.addEventListener("resize", syncDesktop, { passive: true });
     return () => window.removeEventListener("resize", syncDesktop);
+  }, []);
+
+  useEffect(() => {
+    const el = tournamentsSectionRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setTournamentsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setTournamentsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "250px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -375,8 +401,8 @@ export default function HomePage() {
           <HeroArchitecturalBackdrop />
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
-          {isDesktop && (
-          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
+          {showAmbientMaps && (
+          <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-bold text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
             {/* Track 01: International Relations & Diplomacy */}
             <div className="w-full overflow-hidden flex justify-start text-left hero-stream-row-1">
               <div className="animate-hero-stream-left flex whitespace-nowrap gap-6 py-0.5">
@@ -547,7 +573,7 @@ export default function HomePage() {
                     alt={firstHeroMemory.alt}
                     fill
                     preload
-                    sizes="(max-width: 640px) 240px, 334px"
+                    sizes="(max-width: 640px) 240px, (max-width: 1024px) 334px, 420px"
                     quality={75}
                     fetchPriority="high"
                     loading="eager"
@@ -626,7 +652,108 @@ export default function HomePage() {
 
           {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
           <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
-            {isDesktop && <HeroMemoriesDeck memories={heroMemories} />}
+            {isDesktop && desktopDeckActive ? (
+              <HeroMemoriesDeck memories={heroMemories} initialIndex={desktopInitialIndex} />
+            ) : firstHeroMemory ? (
+              <div
+                onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest("button")) return;
+                  setDesktopDeckActive(true);
+                }}
+                onWheel={() => setDesktopDeckActive(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    setDesktopInitialIndex(heroMemories.length > 1 ? heroMemories.length - 1 : 0);
+                    setDesktopDeckActive(true);
+                  } else if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    setDesktopInitialIndex(heroMemories.length > 1 ? 1 : 0);
+                    setDesktopDeckActive(true);
+                  }
+                }}
+                tabIndex={0}
+                role="region"
+                aria-roledescription="carousel"
+                aria-label="BDS Organizational Memories Photo Stack"
+                className="relative w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] mx-auto select-none flex flex-col items-center lg:gap-4 group/crest focus:outline-none"
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-10 sm:-inset-14 lg:-inset-16 rounded-full blur-[80px] saturate-[210%] opacity-55 dark:opacity-70 pointer-events-none -z-10"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 45%, rgba(67, 116, 218, 0.48) 0%, rgba(67, 116, 218, 0.16) 55%, transparent 78%)",
+                  }}
+                />
+                <div className="relative w-full aspect-[3/4] z-10">
+                  {heroMemories.length > 2 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        zIndex: 1,
+                        transform: "translate3d(32px, -10px, 0) rotateZ(6deg) scale(0.89)",
+                        opacity: 0.72,
+                      }}
+                      className="absolute inset-0 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/25 dark:border-[#96CCDE]/20 bg-slate-900/90 pointer-events-none shadow-[0_16px_34px_-12px_rgba(67,116,218,0.28)]"
+                    />
+                  )}
+                  {heroMemories.length > 1 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        zIndex: 2,
+                        transform: "translate3d(18px, -6px, 0) rotateZ(3.2deg) scale(0.945)",
+                        opacity: 0.88,
+                      }}
+                      className="absolute inset-0 rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/30 dark:border-[#96CCDE]/25 bg-slate-900/95 pointer-events-none shadow-[0_16px_34px_-12px_rgba(67,116,218,0.28)]"
+                    />
+                  )}
+                  <div
+                    style={{ zIndex: 4 }}
+                    className="relative w-full h-full rounded-[28px] sm:rounded-[34px] lg:rounded-[38px] overflow-hidden border border-[#4374DA]/45 dark:border-[#96CCDE]/40 ring-1 ring-inset ring-white/40 dark:ring-white/20 bg-slate-900 shadow-[0_28px_60px_-12px_rgba(67,116,218,0.44),0_12px_26px_-8px_rgba(67,116,218,0.24)] cursor-grab"
+                  >
+                    <Image
+                      src={firstHeroMemory.src}
+                      alt={firstHeroMemory.alt}
+                      fill
+                      preload
+                      sizes="(max-width: 640px) 240px, (max-width: 1024px) 334px, 420px"
+                      quality={75}
+                      fetchPriority="high"
+                      loading="eager"
+                      className="w-full h-full object-cover select-none pointer-events-none"
+                    />
+                  </div>
+                </div>
+                <div className="w-full hidden lg:flex items-center justify-center gap-4 z-20">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesktopInitialIndex(heroMemories.length > 1 ? heroMemories.length - 1 : 0);
+                      setDesktopDeckActive(true);
+                    }}
+                    disabled={heroMemories.length <= 1}
+                    aria-label="Previous memory"
+                    className="w-10 h-10 shrink-0 rounded-full glass-surface-subtle bg-white/90 dark:bg-white/10 border border-slate-200/90 dark:border-white/15 flex items-center justify-center text-[#0B2545] dark:text-slate-100 hover:border-[#4374DA]/50 dark:hover:border-[#96CCDE]/50 active:scale-95 transition disabled:opacity-40 cursor-pointer shadow-xs"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesktopInitialIndex(heroMemories.length > 1 ? 1 : 0);
+                      setDesktopDeckActive(true);
+                    }}
+                    disabled={heroMemories.length <= 1}
+                    aria-label="Next memory"
+                    className="w-10 h-10 shrink-0 rounded-full glass-surface-subtle bg-white/90 dark:bg-white/10 border border-slate-200/90 dark:border-white/15 flex items-center justify-center text-[#0B2545] dark:text-slate-100 hover:border-[#4374DA]/50 dark:hover:border-[#96CCDE]/50 active:scale-95 transition disabled:opacity-40 cursor-pointer shadow-xs"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -777,7 +904,7 @@ export default function HomePage() {
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
       <SectionSlideReveal>
-        <section className="space-y-4 sm:space-y-5">
+        <section ref={tournamentsSectionRef} className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
@@ -822,8 +949,8 @@ export default function HomePage() {
         )}
 
         {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
-        {isDesktop && (
-          <div className="hidden lg:block pt-6 pb-2">
+        <div className="hidden lg:block pt-6 pb-2 min-h-[600px]">
+          {isDesktop && tournamentsVisible && (
             <TournamentCameraShowcase
               tournaments={unifiedUpcomingTournaments}
               todayStr={todayStr}
@@ -831,8 +958,8 @@ export default function HomePage() {
               onOpenPreRegister={openPreRegisterModal}
               mode="slide"
             />
-          </div>
-        )}
+          )}
+        </div>
       </section>
       </SectionSlideReveal>
 

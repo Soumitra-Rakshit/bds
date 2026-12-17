@@ -269,37 +269,36 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         >
           <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
 
-          {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
+          {/* Global Interactive Oily Fluid Backdrop & Ambient Glows (fixed to viewport so page height changes cause 0 CLS) */}
           <div className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden">
             {canRunHeavyWebGL && <HeroOilyFluidCanvas layer="backdrop" />}
+            {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
+            <div
+              className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
+              style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
+            />
+            <div
+              className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
+              style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
+            />
+            <div
+              className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] dark:hidden"
+              style={{ background: "radial-gradient(circle, rgba(150,204,222,0.16) 0%, rgba(150,204,222,0.04) 45%, transparent 72%)" }}
+            />
+            <div
+              className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] hidden dark:block"
+              style={{ background: "radial-gradient(circle, rgba(67,116,218,0.07) 0%, rgba(67,116,218,0.02) 45%, transparent 72%)" }}
+            />
+            <div
+              className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] dark:hidden"
+              style={{ background: "radial-gradient(circle, rgba(209,232,231,0.26) 0%, rgba(209,232,231,0.08) 45%, transparent 72%)" }}
+            />
+            <div
+              className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] hidden dark:block"
+              style={{ background: "radial-gradient(circle, rgba(13,24,46,0.22) 0%, rgba(13,24,46,0.06) 45%, transparent 72%)" }}
+            />
             <div aria-hidden="true" className="absolute inset-0 z-[3] bds-frozen-crisp-grain" />
           </div>
-
-          {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
-          <div
-            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
-            style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
-          />
-          <div
-            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
-            style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
-          />
-          <div
-            className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] dark:hidden"
-            style={{ background: "radial-gradient(circle, rgba(150,204,222,0.16) 0%, rgba(150,204,222,0.04) 45%, transparent 72%)" }}
-          />
-          <div
-            className="absolute top-[30%] -right-[15%] w-[70vw] h-[70vw] max-w-[980px] max-h-[980px] hidden dark:block"
-            style={{ background: "radial-gradient(circle, rgba(67,116,218,0.07) 0%, rgba(67,116,218,0.02) 45%, transparent 72%)" }}
-          />
-          <div
-            className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] dark:hidden"
-            style={{ background: "radial-gradient(circle, rgba(209,232,231,0.26) 0%, rgba(209,232,231,0.08) 45%, transparent 72%)" }}
-          />
-          <div
-            className="absolute bottom-[2%] left-[15%] w-[80vw] h-[80vw] max-w-[1100px] max-h-[1100px] hidden dark:block"
-            style={{ background: "radial-gradient(circle, rgba(13,24,46,0.22) 0%, rgba(13,24,46,0.06) 45%, transparent 72%)" }}
-          />
 
           {/* Subtle Ambient Grain Texture across page sheet */}
           <div className="absolute inset-0 bg-grainy-noise opacity-30 dark:opacity-15 pointer-events-none" />

@@ -35,6 +35,7 @@ export default function Footer() {
 
     let footerHeight = 0;
     let isFixedMode = false;
+    let fixedActivated = false;
     let scrollRafId: number | null = null;
     let damperRafId: number | null = null;
 
@@ -209,6 +210,11 @@ export default function Footer() {
       const distanceToBottom = docHeight - (scrollY + winHeight);
       setShowTopBtn(distanceToBottom <= 600 && scrollY > 250);
 
+      if (!fixedActivated && scrollY >= 80) {
+        measureFooter();
+        return;
+      }
+
       if (!isFixedMode) {
         if (damperRafId !== null) {
           window.cancelAnimationFrame(damperRafId);
@@ -268,23 +274,57 @@ export default function Footer() {
       }
     };
 
+    const activateFixedIfEligible = (h: number, winH: number) => {
+      const fitsViewport = h > 0 && h <= winH - 12;
+      const eligible =
+        fixedActivated ||
+        window.scrollY >= 80 ||
+        root.scrollHeight <= winH * 1.4;
+      const canFixed = fitsViewport && eligible;
+
+      if (canFixed && !isFixedMode) {
+        fixedActivated = true;
+        const curtainEl = document.getElementById("bds-gliding-curtain");
+        const revealedPx = curtainEl
+          ? winH - curtainEl.getBoundingClientRect().bottom
+          : 0;
+        if (revealedPx <= -32) {
+          footerEl.style.visibility = "hidden";
+          footerEl.style.pointerEvents = "none";
+        }
+      }
+
+      isFixedMode = canFixed;
+      if (canFixed) {
+        root.style.setProperty("--bds-footer-height", `${h}px`);
+        root.dataset.footerCurtain = "fixed";
+      } else {
+        root.dataset.footerCurtain = "flow";
+      }
+    };
+
     const measureFooter = () => {
+      const winH = window.innerHeight;
+      const eligible =
+        fixedActivated ||
+        window.scrollY >= 80 ||
+        root.scrollHeight <= winH * 1.4;
+      if (!eligible) {
+        isFixedMode = false;
+        return;
+      }
       const rect = footerEl.getBoundingClientRect();
       const h = Math.round(rect.height || footerEl.offsetHeight || 0);
-      const winH = window.innerHeight;
       footerHeight = h;
-      root.style.setProperty("--bds-footer-height", `${h}px`);
-
-      // Responsive dvh-clamped padding ensures h fits inside PC (100%/125%/150% scaling), Tablet & Mobile viewports
-      const canFixed = h > 0 && h <= winH - 12;
-      isFixedMode = canFixed;
-      root.dataset.footerCurtain = canFixed ? "fixed" : "flow";
+      activateFixedIfEligible(h, winH);
       scheduleScrollUpdate();
     };
 
     let initRafId: number | null = window.requestAnimationFrame(() => {
       initRafId = null;
-      measureFooter();
+      if (window.scrollY >= 80 || root.scrollHeight <= window.innerHeight * 1.4) {
+        measureFooter();
+      }
     });
 
     const ro =
@@ -379,6 +419,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Facebook Page"
+                    aria-label="Official Facebook Page"
                     className="w-9 h-9 rounded-full bg-white/85 hover:bg-[#4374DA] dark:bg-white/10 dark:hover:bg-[#4374DA] border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-[transform,background-color,color,border-color] duration-300 hover:scale-110 active:scale-95"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -391,6 +432,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Instagram"
+                    aria-label="Official Instagram"
                     className="w-9 h-9 rounded-full bg-white/85 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-pink-500 hover:to-purple-600 dark:bg-white/10 border border-slate-300/70 dark:border-white/15 flex items-center justify-center text-slate-800 hover:text-white dark:text-slate-200 transition-[transform,background-color,color,border-color] duration-300 hover:scale-110 active:scale-95"
                   >
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
