@@ -666,6 +666,7 @@ export interface InitialCmsData {
   brand?: Partial<SiteBrand>;
   contact?: Partial<SiteContact>;
   tournaments?: TournamentItem[];
+  circuitTournaments?: CircuitTournamentItem[];
   notices?: NoticeItem[];
   resources?: ResourceItem[];
   leadership?: LeadershipMember[];
@@ -696,7 +697,11 @@ export function CMSProvider({
   const [tournaments, setTournaments] = useState<TournamentItem[]>(
     Array.isArray(initialData?.tournaments) ? initialData.tournaments : siteContent.tournaments
   );
-  const [circuitTournaments, setCircuitTournaments] = useState<CircuitTournamentItem[]>(siteContent.circuitTournaments);
+  const [circuitTournaments, setCircuitTournaments] = useState<CircuitTournamentItem[]>(
+    Array.isArray(initialData?.circuitTournaments)
+      ? initialData.circuitTournaments
+      : siteContent.circuitTournaments
+  );
   const [notices, setNotices] = useState<NoticeItem[]>(
     Array.isArray(initialData?.notices) ? initialData.notices : siteContent.notices
   );
@@ -1101,7 +1106,7 @@ export function CMSProvider({
     } else {
       initialSyncTimer = setTimeout(() => {
         if (!disposed) void syncRef.current();
-      }, 1200);
+      }, 5000);
     }
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);

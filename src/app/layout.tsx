@@ -219,6 +219,13 @@ export default async function RootLayout({
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <link
+          rel="preload"
+          as="image"
+          href="/images/memories/memory-01-swadhin-bangla-champion.webp"
+          media="(min-width: 1024px)"
+          fetchPriority="high"
+        />
         <style
           dangerouslySetInnerHTML={{
             __html: `html{background-color:#f6fafc;color-scheme:light;}@media(prefers-color-scheme:dark){html:not(.light){background-color:#080E1E;color-scheme:dark;}}html.dark{background-color:#080E1E;color-scheme:dark;}html.light{background-color:#f6fafc;color-scheme:light;}`,
@@ -237,6 +244,7 @@ export default async function RootLayout({
             brand: cms.brand,
             contact: cms.contact,
             tournaments: cms.tournaments,
+            circuitTournaments: cms.circuitTournaments,
             notices: cms.notices,
             resources: cms.resources,
             leadership: cms.leadership,

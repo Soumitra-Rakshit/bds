@@ -14,13 +14,8 @@ import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
+import HeroMemoriesDeck from "@/components/HeroMemoriesDeck";
 
-const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), {
-  ssr: false,
-  loading: () => (
-    <div className="w-[clamp(220px,62vw,275px)] sm:w-[clamp(270px,38vw,320px)] lg:w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] aspect-[3/4] rounded-[28px] sm:rounded-[34px] lg:rounded-[38px]" />
-  ),
-});
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
   ssr: false,
   loading: () => (
@@ -68,6 +63,11 @@ export default function HomePage() {
     openPreRegisterModal,
   } = useCMS();
   const heroSectionRef = useRef<HTMLElement | null>(null);
+  const tournamentSectionRef = useRef<HTMLElement | null>(null);
+  const aboutSectionRef = useRef<HTMLElement | null>(null);
+  const [tournamentSectionNear, setTournamentSectionNear] = useState(false);
+  const [aboutSectionNear, setAboutSectionNear] = useState(false);
+  const [backdropReady, setBackdropReady] = useState(false);
 
   const { homePanel, homeTenureShort } = useMemo(() => {
     const allTenures = sortTenuresDescending([
@@ -101,6 +101,61 @@ export default function HomePage() {
   const [todayStr, setTodayStr] = useState<string>("");
   const [isDesktop, setIsDesktop] = useState<boolean>(false);
   const [viewportReady, setViewportReady] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            if (entry.target === tournamentSectionRef.current) {
+              setTournamentSectionNear(true);
+              io?.unobserve(entry.target);
+            } else if (entry.target === aboutSectionRef.current) {
+              setAboutSectionNear(true);
+              io?.unobserve(entry.target);
+            }
+          }
+        },
+        { rootMargin: "450px 0px" }
+      );
+      if (tournamentSectionRef.current) io.observe(tournamentSectionRef.current);
+      if (aboutSectionRef.current) io.observe(aboutSectionRef.current);
+    } else {
+      setTournamentSectionNear(true);
+      setAboutSectionNear(true);
+    }
+
+    let idleHandle: number | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleBackdrop = () => {
+      const winWithIdle = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        idleHandle = winWithIdle.requestIdleCallback(() => setBackdropReady(true), { timeout: 1200 });
+      } else {
+        fallbackTimer = setTimeout(() => setBackdropReady(true), 400);
+      }
+    };
+    if (document.readyState === "complete") {
+      scheduleBackdrop();
+    } else {
+      window.addEventListener("load", scheduleBackdrop, { once: true });
+    }
+
+    return () => {
+      io?.disconnect();
+      window.removeEventListener("load", scheduleBackdrop);
+      if (idleHandle !== null) {
+        const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+        winWithIdle.cancelIdleCallback?.(idleHandle);
+      }
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    };
+  }, []);
 
   useEffect(() => {
     const syncDesktop = () => {
@@ -310,7 +365,7 @@ export default function HomePage() {
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
-      <SutaMapBackdrop />
+      {backdropReady && <SutaMapBackdrop />}
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
       <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
@@ -506,7 +561,7 @@ export default function HomePage() {
           className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-20 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_12%,#000_82%,transparent_100%)]"
           aria-hidden="true"
         >
-          <HeroOilyFluidCanvas layer="veil" />
+          {backdropReady && <HeroOilyFluidCanvas layer="veil" />}
         </div>
       </section>
 
@@ -648,7 +703,7 @@ export default function HomePage() {
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
       <SectionSlideReveal>
-        <section className="space-y-4 sm:space-y-5">
+        <section ref={tournamentSectionRef} className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="space-y-0.5 sm:space-y-1">
@@ -694,14 +749,16 @@ export default function HomePage() {
 
         {/* Desktop (PC): Curved 3D Camera Slide Mode Only */}
         {isDesktop && (
-          <div className="hidden lg:block pt-6 pb-2">
-            <TournamentCameraShowcase
-              tournaments={unifiedUpcomingTournaments}
-              todayStr={todayStr}
-              getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
-              onOpenPreRegister={openPreRegisterModal}
-              mode="slide"
-            />
+          <div className="hidden lg:block pt-6 pb-2 min-h-[560px]">
+            {tournamentSectionNear && (
+              <TournamentCameraShowcase
+                tournaments={unifiedUpcomingTournaments}
+                todayStr={todayStr}
+                getTournamentEndDateKey={(t) => t.endDate || t.startDate || ""}
+                onOpenPreRegister={openPreRegisterModal}
+                mode="slide"
+              />
+            )}
           </div>
         )}
       </section>
@@ -712,7 +769,7 @@ export default function HomePage() {
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
       <SectionSlideReveal>
-      <section id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
+      <section ref={aboutSectionRef} id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
           className="absolute -top-12 -bottom-12 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden -z-10 [mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_15%,#000_85%,transparent_100%)]"
@@ -814,7 +871,7 @@ export default function HomePage() {
 
             {/* Authentic Cartographic 8-Division Map of Bangladesh in Background */}
             <div className="absolute -bottom-6 -right-6 w-52 h-auto text-[#96CCDE]/[0.09] pointer-events-none select-none">
-              <BangladeshDivisionalMap />
+              {aboutSectionNear && <BangladeshDivisionalMap />}
             </div>
 
             {/* Subtle Bengali Riverine Wave Watermark at Bottom */}

@@ -2,8 +2,12 @@
 
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import BDSLoader from "./BDSLoader";
-import HeroOilyFluidCanvas from "./HeroOilyFluidCanvas";
+
+const HeroOilyFluidCanvas = dynamic(() => import("./HeroOilyFluidCanvas"), {
+  ssr: false,
+});
 
 let activeScrollLocks = 0;
 let savedScrollY = 0;

@@ -218,6 +218,51 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
+  const [fluidReady, setFluidReady] = useState(false);
+  const [smoothScrollReady, setSmoothScrollReady] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || isAdmin) return;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let fluidIdle: number | null = null;
+    let fluidTimer: ReturnType<typeof setTimeout> | null = null;
+    let scrollIdle: number | null = null;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleFluid = () => {
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        fluidIdle = winWithIdle.requestIdleCallback(() => setFluidReady(true), { timeout: 1200 });
+      } else {
+        fluidTimer = setTimeout(() => setFluidReady(true), 400);
+      }
+    };
+
+    if (document.readyState === "complete") {
+      scheduleFluid();
+    } else {
+      window.addEventListener("load", scheduleFluid, { once: true });
+    }
+
+    const enableSmoothScroll = () => setSmoothScrollReady(true);
+    window.addEventListener("wheel", enableSmoothScroll, { once: true, passive: true });
+    if (typeof winWithIdle.requestIdleCallback === "function") {
+      scrollIdle = winWithIdle.requestIdleCallback(enableSmoothScroll, { timeout: 2000 });
+    } else {
+      scrollTimer = setTimeout(enableSmoothScroll, 1200);
+    }
+
+    return () => {
+      window.removeEventListener("load", scheduleFluid);
+      window.removeEventListener("wheel", enableSmoothScroll);
+      if (fluidIdle !== null) winWithIdle.cancelIdleCallback?.(fluidIdle);
+      if (fluidTimer !== null) clearTimeout(fluidTimer);
+      if (scrollIdle !== null) winWithIdle.cancelIdleCallback?.(scrollIdle);
+      if (scrollTimer !== null) clearTimeout(scrollTimer);
+    };
+  }, [isAdmin]);
 
   if (isAdmin) {
     return (
@@ -241,7 +286,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <HapticsListener />
       <FluidInputListener />
       <ScrollHeaderBlur />
-      {isDesktopFinePointer && <SmoothWheelScroll />}
+      {isDesktopFinePointer && smoothScrollReady && <SmoothWheelScroll />}
       <PerformanceGuard />
       
       <Header />
@@ -261,7 +306,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
           {/* Global Interactive Oily Fluid Backdrop across all public pages (Mobile, Tablet & PC) */}
           <div className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden">
-            <HeroOilyFluidCanvas layer="backdrop" />
+            {fluidReady && <HeroOilyFluidCanvas layer="backdrop" />}
             <div aria-hidden="true" className="absolute inset-0 z-[3] bds-frozen-crisp-grain" />
           </div>
 
@@ -330,14 +375,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       )}
 
       {/* Phased Pre-Registration Modal */}
-      <PreRegisterModal
-        isOpen={isPreRegisterModalOpen}
-        tournament={preRegisterTournament}
-        tournamentTitle={preRegisterTournamentTitle}
-        forcedPhase={preRegisterForcedPhase}
-        forcedFormId={preRegisterForcedFormId}
-        onClose={closePreRegisterModal}
-      />
+      {isPreRegisterModalOpen && (
+        <PreRegisterModal
+          isOpen={isPreRegisterModalOpen}
+          tournament={preRegisterTournament}
+          tournamentTitle={preRegisterTournamentTitle}
+          forcedPhase={preRegisterForcedPhase}
+          forcedFormId={preRegisterForcedFormId}
+          onClose={closePreRegisterModal}
+        />
+      )}
     </div>
   );
 }
