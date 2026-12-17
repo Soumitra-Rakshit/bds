@@ -1527,7 +1527,7 @@ body:has(#bds-admin-portal-wrapper) main {
 /* Theme Hexes: #172243 (Navy), #293581 (Royal), #4374DA (Action), */
 /* #96CCDE (Ice), #D1E8E7 (Pearl Mint) */
 .btn-bds-primary {
-  background: linear-gradient(135deg, #4374DA 0%, #293581 100%) !important;
+  background: linear-gradient(135deg, #3462C4 0%, #243076 100%) !important;
   color: #FFFFFF !important;
   border: 1px solid rgba(255, 255, 255, 0.25) !important;
   box-shadow: 0 4px 14px -2px rgba(67, 116, 218, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.45) !important;

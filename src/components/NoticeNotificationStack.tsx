@@ -221,17 +221,17 @@ export default function NoticeNotificationStack({
                 />
 
                 <div className="relative z-10 space-y-1.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium">
                     <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE] shrink-0" />
                     <span>{notice.date}</span>
                   </div>
-                  <h4
+                  <h3
                     className={`font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en break-words ${
                       fullContent ? "leading-snug" : "line-clamp-1"
                     }`}
                   >
                     {notice.title}
-                  </h4>
+                  </h3>
                   <p
                     className={`text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words ${
                       fullContent ? "" : "line-clamp-2"

@@ -78,7 +78,7 @@ export default function ExecutivePanelShowcase({
                   width={1600}
                   height={1067}
                   sizes="(max-width: 1024px) 100vw, 58vw"
-                  quality={85}
+                  quality={75}
                   loading="lazy"
                   fetchPriority="low"
                   decoding="async"
@@ -167,7 +167,7 @@ export default function ExecutivePanelShowcase({
                   : "pt-2"
               }
             >
-              <span className="inline-block text-sm sm:text-base font-bold text-[#4374DA] dark:text-[#96CCDE] font-editorial-en tracking-tight">
+              <span className="inline-block text-sm sm:text-base font-bold text-[#2B5AC2] dark:text-[#96CCDE] font-editorial-en tracking-tight">
                 {endingLine}
               </span>
             </div>

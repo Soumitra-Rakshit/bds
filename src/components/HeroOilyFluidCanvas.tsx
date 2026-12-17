@@ -1192,14 +1192,38 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
     }; // end bootWebGL
 
     let bootFrameId = 0;
+    const scheduleIdleBoot = () => {
+      if (disposed) return;
+      const winWithIdle = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        idleHandle = winWithIdle.requestIdleCallback(() => {
+          bootFrameId = requestAnimationFrame(bootWebGL);
+        }, { timeout: 1200 });
+      } else {
+        fallbackTimer = setTimeout(() => {
+          bootFrameId = requestAnimationFrame(bootWebGL);
+        }, 400);
+      }
+    };
+
     if (isPreloader) {
       bootWebGL();
+    } else if (document.readyState === "complete") {
+      scheduleIdleBoot();
     } else {
-      bootFrameId = requestAnimationFrame(bootWebGL);
+      window.addEventListener("load", scheduleIdleBoot, { once: true });
     }
 
     return () => {
       disposed = true;
+      window.removeEventListener("load", scheduleIdleBoot);
+      if (idleHandle !== null) {
+        const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
+        winWithIdle.cancelIdleCallback?.(idleHandle);
+      }
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
       if (bootFrameId) cancelAnimationFrame(bootFrameId);
       teardownWebGL?.();
     };

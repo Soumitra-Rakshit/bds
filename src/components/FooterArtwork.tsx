@@ -16,7 +16,7 @@ export default function FooterArtwork() {
           alt=""
           fill
           sizes="100vw"
-          quality={85}
+          quality={75}
           loading="lazy"
           fetchPriority="low"
           decoding="async"
@@ -33,7 +33,7 @@ export default function FooterArtwork() {
           alt=""
           fill
           sizes="100vw"
-          quality={85}
+          quality={75}
           loading="lazy"
           fetchPriority="low"
           decoding="async"

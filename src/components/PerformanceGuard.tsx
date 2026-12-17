@@ -50,7 +50,7 @@ export default function PerformanceGuard() {
       connection?: NetworkInfo;
     };
 
-    const lowGpu = detectLowTierGpu();
+    let lowGpu = false;
     let promotedToLiteByFps = false;
 
     const applyTiers = () => {
@@ -81,6 +81,26 @@ export default function PerformanceGuard() {
     applyTiers();
     applyVisibility();
     applyViewport();
+
+    let gpuIdleHandle: number | null = null;
+    let gpuFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const runGpuProbe = () => {
+      if (root.dataset.perfTier === "lite") return;
+      if (detectLowTierGpu()) {
+        lowGpu = true;
+        applyTiers();
+        window.dispatchEvent(new CustomEvent("bds:perf-tier-change", { detail: "lite" }));
+      }
+    };
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof winWithIdle.requestIdleCallback === "function") {
+      gpuIdleHandle = winWithIdle.requestIdleCallback(runGpuProbe, { timeout: 1500 });
+    } else {
+      gpuFallbackTimer = setTimeout(runGpuProbe, 600);
+    }
 
     // One-way live frame-budget monitor during scroll: if a machine drops below ~38fps
     // consistently while scrolling, promote it to "lite" once for butter-smooth scrolling.
@@ -136,6 +156,8 @@ export default function PerformanceGuard() {
     document.addEventListener("visibilitychange", applyVisibility);
 
     return () => {
+      if (gpuIdleHandle !== null) winWithIdle.cancelIdleCallback?.(gpuIdleHandle);
+      if (gpuFallbackTimer !== null) clearTimeout(gpuFallbackTimer);
       if (monitorRaf !== null) cancelAnimationFrame(monitorRaf);
       if (stopMonitorTimer) clearTimeout(stopMonitorTimer);
       window.removeEventListener("scroll", onScrollMonitor);

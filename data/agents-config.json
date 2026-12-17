@@ -1,0 +1,11 @@
+{
+  "fbCalendarSyncEnabled": true,
+  "fbCalendarPostUrl": "https://www.facebook.com/share/p/192DGXpdVi/",
+  "fbCalendarSyncIntervalHours": 48,
+  "fbCalendarDedupOnStartup": true,
+  "fbPreviewEnabled": true,
+  "aiSubmissionVerifierEnabled": true,
+  "autoTrashPurgerEnabled": true,
+  "trafficTelemetryEnabled": true,
+  "updatedAt": 1797066323240
+}

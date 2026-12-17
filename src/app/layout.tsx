@@ -92,7 +92,7 @@ const notoSerifBengali = localFont({
   ],
   variable: "--font-noto-bengali",
   display: "swap",
-  preload: true,
+  preload: false,
   adjustFontFallback: "Times New Roman",
 });
 

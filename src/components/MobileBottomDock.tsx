@@ -579,6 +579,7 @@ export default function MobileBottomDock({
                   data-dock-id={tab.id}
                   data-haptic="medium"
                   aria-label="Open Institutional Menu"
+                  aria-expanded={isDrawerOpen}
                   onClick={(e) => handleTabClick(tab, index, e)}
                   className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[48px] min-h-[44px] transition-transform ${
                     isActive ? "is-active" : ""
@@ -596,6 +597,8 @@ export default function MobileBottomDock({
                 prefetch={true}
                 data-dock-id={tab.id}
                 data-haptic="light"
+                aria-label={tab.label}
+                aria-current={isActive ? "page" : undefined}
                 onClick={(e) => handleTabClick(tab, index, e)}
                 className={`mobile-tab-btn relative flex flex-col items-center justify-center h-[48px] min-h-[44px] transition-transform ${
                   isActive ? "is-active" : ""

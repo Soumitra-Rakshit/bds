@@ -564,7 +564,7 @@ export default function HomePage() {
                 <div className="lg:col-span-5 editorial-card rounded-3xl p-4 sm:p-6 flex flex-col justify-between space-y-4 border-l-4 border-l-[#4374DA] dark:border-l-[#96CCDE] group transition-all duration-300 hover:-translate-y-1 shadow-[0_10px_28px_-6px_rgba(11,37,69,0.12)] dark:shadow-[0_14px_32px_-6px_rgba(0,0,0,0.6)]">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
                         <span>{displayedNotices[0].date}</span>
                       </span>
@@ -613,14 +613,14 @@ export default function HomePage() {
                   >
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0 flex items-center gap-1.5">
+                        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium shrink-0 flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
                           <span>{notice.date}</span>
                         </span>
                       </div>
-                      <h4 className="font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en truncate group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
+                      <h3 className="font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en truncate group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors">
                         {notice.title}
-                      </h4>
+                      </h3>
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-1">
                         {notice.summary}
                       </p>

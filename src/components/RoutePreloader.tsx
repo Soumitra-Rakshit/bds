@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useCMS } from "@/context/CMSContext";
 
 const CORE_PUBLIC_ROUTES = [
   "/tournaments",
@@ -24,9 +23,8 @@ function resolveEventElement(target: EventTarget | null): Element | null {
 export default function RoutePreloader() {
   const router = useRouter();
   const pathname = usePathname();
-  const { tournaments, circuitTournaments, leadership } = useCMS();
   const prefetchedRef = useRef(new Set<string>());
-  const warmedPostersRef = useRef(false);
+  const hasNavigatedRef = useRef(false);
 
   useEffect(() => {
     // 1. Anticipatory preloader: when pointer hovers or touches any internal link,
@@ -54,12 +52,18 @@ export default function RoutePreloader() {
     document.addEventListener("pointerover", handlePointerPreload, { passive: true });
     document.addEventListener("touchstart", handlePointerPreload, { passive: true });
 
-    // 2. Idle-time Layer 4 Router Cache warming for core public routes
+    // 2. Idle-time Router Cache warming for core public routes, deferred until first interaction or window load + idle
     const isAdminHost =
       typeof window !== "undefined" &&
       window.location.pathname.startsWith("/admin");
 
-    const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }) : null;
+    const nav =
+      typeof navigator !== "undefined"
+        ? (navigator as Navigator & {
+            deviceMemory?: number;
+            connection?: { saveData?: boolean; effectiveType?: string };
+          })
+        : null;
     const isSlowOrSaveData = Boolean(
       nav?.connection?.saveData ||
         nav?.connection?.effectiveType === "2g" ||
@@ -69,65 +73,67 @@ export default function RoutePreloader() {
 
     let idleHandle: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let warmed = false;
     const staggerTimers: ReturnType<typeof setTimeout>[] = [];
 
-    if (!isAdminHost && typeof window !== "undefined") {
-      // Calendar & Notices first (mobile dock destinations), then secondary pages.
+    const warmCoreRoutes = () => {
+      if (warmed) return;
+      warmed = true;
       const routesToWarm = isSlowOrSaveData
         ? ["/tournaments", "/notices"]
         : CORE_PUBLIC_ROUTES;
-      // Sequential, well-spaced warming so a modest server is never flooded with
-      // parallel full-page renders right when the user taps the dock.
-      const warmCoreRoutes = () => {
-        routesToWarm.forEach((route, idx) => {
-          if (!prefetchedRef.current.has(route) && window.location.pathname !== route) {
-            const t = setTimeout(() => {
-              if (prefetchedRef.current.has(route)) return;
-              prefetchedRef.current.add(route);
-              try {
-                router.prefetch(route);
-              } catch {}
-            }, idx * 90);
-            staggerTimers.push(t);
-          }
-        });
-        if (!isSlowOrSaveData) {
-          const chunkTimer = setTimeout(() => {
-            if (window.innerWidth < 1024) {
-              void import("@/components/MobileDrawer").catch(() => {});
-              void import("@/components/TournamentSwipeDeck").catch(() => {});
-            }
-            void import("@/components/TournamentCameraShowcase").catch(() => {});
-            void import("@/components/TournamentTapeRollCanvas").catch(() => {});
-            void import("@/components/NoticeNotificationStack").catch(() => {});
-            void import("@/components/NoticeAISearch").catch(() => {});
-            void import("@/components/ResourceAISearch").catch(() => {});
-            void import("@/components/LeadershipTree").catch(() => {});
-          }, 160);
-          staggerTimers.push(chunkTimer);
-        }
-      };
 
+      routesToWarm.forEach((route, idx) => {
+        if (!prefetchedRef.current.has(route) && window.location.pathname !== route) {
+          const t = setTimeout(() => {
+            if (prefetchedRef.current.has(route)) return;
+            prefetchedRef.current.add(route);
+            try {
+              router.prefetch(route);
+            } catch {}
+          }, idx * 90);
+          staggerTimers.push(t);
+        }
+      });
+    };
+
+    const scheduleIdleWarm = () => {
+      if (warmed) return;
       const winWithIdle = window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
       };
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 4500 });
+      } else {
+        fallbackTimer = setTimeout(warmCoreRoutes, 4500);
+      }
+    };
 
-      const scheduleIdle = () => {
-        if (typeof winWithIdle.requestIdleCallback === "function") {
-          idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 350 });
-        } else {
-          fallbackTimer = setTimeout(warmCoreRoutes, 180);
-        }
-      };
+    const onFirstInteraction = () => {
+      warmCoreRoutes();
+    };
 
-      // Start warming shortly after mount without waiting for heavy images/WebGL window.load
-      fallbackTimer = setTimeout(scheduleIdle, 120);
+    if (!isAdminHost && typeof window !== "undefined") {
+      window.addEventListener("pointerdown", onFirstInteraction, { once: true, passive: true });
+      window.addEventListener("keydown", onFirstInteraction, { once: true, passive: true });
+      window.addEventListener("scroll", onFirstInteraction, { once: true, passive: true });
+      window.addEventListener("touchstart", onFirstInteraction, { once: true, passive: true });
+
+      if (document.readyState === "complete") {
+        scheduleIdleWarm();
+      } else {
+        window.addEventListener("load", scheduleIdleWarm, { once: true });
+      }
     }
 
     return () => {
       document.removeEventListener("pointerover", handlePointerPreload);
       document.removeEventListener("touchstart", handlePointerPreload);
+      window.removeEventListener("pointerdown", onFirstInteraction);
+      window.removeEventListener("keydown", onFirstInteraction);
+      window.removeEventListener("scroll", onFirstInteraction);
+      window.removeEventListener("touchstart", onFirstInteraction);
+      window.removeEventListener("load", scheduleIdleWarm);
       if (idleHandle !== null) {
         const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
         winWithIdle.cancelIdleCallback?.(idleHandle);
@@ -137,41 +143,20 @@ export default function RoutePreloader() {
     };
   }, [router]);
 
-  // Idle-warm top 8 Debate Calendar poster images & top 6 Leadership photos
+  // Re-warm sibling core routes after each client-side navigation so repeat visits stay instant in Router Cache
   useEffect(() => {
-    if (typeof window === "undefined" || warmedPostersRef.current) return;
-    if (window.location.pathname.startsWith("/admin")) return;
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
-    if (nav?.connection?.saveData || nav?.connection?.effectiveType === "2g" || nav?.connection?.effectiveType === "slow-2g") {
+    if (!hasNavigatedRef.current) {
+      hasNavigatedRef.current = true;
       return;
     }
-    const items = [...(tournaments || []), ...(circuitTournaments || [])].slice(0, 8);
-    const leaders = (leadership || []).slice(0, 6);
-    if (items.length === 0 && leaders.length === 0) return;
-    warmedPostersRef.current = true;
-    const t = setTimeout(() => {
-      items.forEach((item) => {
-        if (item.imageUrl) {
-          const img = new window.Image();
-          img.src = item.imageUrl;
-        }
-      });
-      leaders.forEach((m) => {
-        if (m.imageUrl) {
-          const img = new window.Image();
-          img.src = m.imageUrl;
-        }
-      });
-    }, 350);
-    return () => clearTimeout(t);
-  }, [tournaments, circuitTournaments, leadership]);
-
-  // Re-warm sibling core routes after each navigation so repeat visits stay instant in Router Cache
-  useEffect(() => {
     if (typeof window === "undefined") return;
     if (pathname?.startsWith("/admin")) return;
     const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
-    if (nav?.connection?.saveData || nav?.connection?.effectiveType === "2g" || nav?.connection?.effectiveType === "slow-2g") {
+    if (
+      nav?.connection?.saveData ||
+      nav?.connection?.effectiveType === "2g" ||
+      nav?.connection?.effectiveType === "slow-2g"
+    ) {
       return;
     }
     const timers: ReturnType<typeof setTimeout>[] = [];

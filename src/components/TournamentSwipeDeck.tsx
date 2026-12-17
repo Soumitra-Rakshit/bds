@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 import {
   CircuitTournamentItem,
   getTournamentCategories,
@@ -399,6 +401,8 @@ export default function TournamentSwipeDeck({
             const spanSecondaryFull = primaryActionCount !== 1;
             const [ar, ag, ab] = accents[tournament.id] || hashAccent(tournament.id);
             const isFlipped = isTop && flippedId === tournament.id;
+            const coverSrc = tournament.imageUrl || "/images/bds-default-cover.jpg";
+            const optimizeCover = canOptimizeWithNextImage(coverSrc);
 
             return (
               <div
@@ -466,28 +470,64 @@ export default function TournamentSwipeDeck({
                     className="absolute inset-0 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 shadow-[0_8px_18px_-10px_rgba(11,37,69,0.14)] dark:shadow-[0_10px_22px_-10px_rgba(0,0,0,0.5)] text-[#0B2545] dark:text-white flex flex-col justify-between overflow-hidden"
                   >
                 {/* Banner-Matched Ambient Color Glow + Radial Chromatic Wash */}
-                <img
-                  src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                  alt=""
-                  aria-hidden="true"
-                  crossOrigin="anonymous"
-                  onLoad={(e) => {
-                    if (!accents[tournament.id]) {
-                      const rgb = sampleDominantRgb(e.currentTarget, tournament.id);
-                      setAccents((prev) => ({ ...prev, [tournament.id]: rgb }));
-                    }
-                  }}
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = "none";
-                  }}
-                  style={{
-                    maskImage:
-                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
-                    WebkitMaskImage:
-                      "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
-                  }}
-                  className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.16] dark:opacity-[0.24] pointer-events-none z-0"
-                />
+                {optimizeCover ? (
+                  <Image
+                    src={coverSrc}
+                    alt=""
+                    aria-hidden="true"
+                    width={48}
+                    height={48}
+                    sizes="48px"
+                    quality={75}
+                    loading="lazy"
+                    decoding="async"
+                    fetchPriority="low"
+                    crossOrigin="anonymous"
+                    onLoad={(e) => {
+                      if (!accents[tournament.id]) {
+                        const rgb = sampleDominantRgb(e.currentTarget, tournament.id);
+                        setAccents((prev) => ({ ...prev, [tournament.id]: rgb }));
+                      }
+                    }}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                    style={{
+                      maskImage:
+                        "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                      WebkitMaskImage:
+                        "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                    }}
+                    className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.16] dark:opacity-[0.24] pointer-events-none z-0"
+                  />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={coverSrc}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
+                    fetchPriority="low"
+                    crossOrigin="anonymous"
+                    onLoad={(e) => {
+                      if (!accents[tournament.id]) {
+                        const rgb = sampleDominantRgb(e.currentTarget, tournament.id);
+                        setAccents((prev) => ({ ...prev, [tournament.id]: rgb }));
+                      }
+                    }}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                    style={{
+                      maskImage:
+                        "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                      WebkitMaskImage:
+                        "radial-gradient(85% 65% at 18% 0%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 45%, transparent 78%)",
+                    }}
+                    className="absolute inset-0 w-full h-full max-w-none object-cover blur-[44px] saturate-[180%] scale-125 opacity-[0.16] dark:opacity-[0.24] pointer-events-none z-0"
+                  />
+                )}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 pointer-events-none z-0"
@@ -537,10 +577,10 @@ export default function TournamentSwipeDeck({
                   </div>
 
                   <div>
-                    <h2 className="text-base sm:text-lg font-bold font-editorial-en tracking-tight leading-snug line-clamp-2">
+                    <h3 className="text-base sm:text-lg font-bold font-editorial-en tracking-tight leading-snug line-clamp-2">
                       {tournament.title}
-                    </h2>
-                    <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
+                    </h3>
+                    <div className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                       Organized by:{" "}
                       <strong className="text-slate-700 dark:text-slate-200 font-semibold">
                         {tournament.organizer}
@@ -550,21 +590,21 @@ export default function TournamentSwipeDeck({
 
                   <div className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 space-y-1 p-2.5 bg-slate-50/90 dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 shrink-0">Category &amp; Format:</span>
+                      <span className="text-slate-600 dark:text-slate-400 shrink-0">Category &amp; Format:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
                         {getTournamentCategories(tournament).join(", ")} • {tournament.format || "AP"}
                       </span>
                     </div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-600 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Location:</span>
                       </span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200 break-words leading-snug text-right">
                         {tournament.isLocationTba || tournament.locationType === "TBA" ? (
-                          <span className="text-amber-600 dark:text-amber-400 font-bold">TBA</span>
+                          <span className="text-amber-700 dark:text-amber-400 font-bold">TBA</span>
                         ) : tournament.locationType === "Online" ? (
-                          <span className="text-[#4374DA] dark:text-[#96CCDE] font-bold inline-flex items-center gap-1">
+                          <span className="text-[#2B5AC2] dark:text-[#96CCDE] font-bold inline-flex items-center gap-1">
                             <Globe className="w-3 h-3" />
                             Online
                           </span>
@@ -575,8 +615,8 @@ export default function TournamentSwipeDeck({
                       </span>
                     </div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-600 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                        <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Schedule:</span>
                       </span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-words leading-snug">
@@ -586,8 +626,8 @@ export default function TournamentSwipeDeck({
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                        <Trophy className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-600 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                        <Trophy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Fee:</span>
                       </span>
                       <strong className="text-right font-bold text-slate-800 dark:text-slate-200">
@@ -597,8 +637,8 @@ export default function TournamentSwipeDeck({
                       </strong>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-600 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                        <Users className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Slots:</span>
                       </span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
@@ -673,7 +713,7 @@ export default function TournamentSwipeDeck({
                     </a>
                   ) : (
                     <div
-                      className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                      className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 select-none ${
                         spanSecondaryFull ? "col-span-2" : ""
                       }`}
                     >
@@ -711,16 +751,36 @@ export default function TournamentSwipeDeck({
 
                     <div className="relative z-10 flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-white/10 shrink-0">
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={tournament.imageUrl || "/images/bds-default-cover.jpg"}
-                          alt=""
-                          className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
-                        />
+                        {isFlipped ? (
+                          optimizeCover ? (
+                            <Image
+                              src={coverSrc}
+                              alt=""
+                              width={44}
+                              height={44}
+                              sizes="44px"
+                              quality={75}
+                              loading="lazy"
+                              className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                            />
+                          ) : (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={coverSrc}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                            />
+                          )
+                        ) : (
+                          <div className="w-11 h-11 rounded-xl border border-slate-200 dark:border-white/10 shrink-0 bg-slate-100 dark:bg-slate-800" />
+                        )}
                         <div className="min-w-0">
                           <h3 className="text-sm sm:text-base font-bold font-editorial-en tracking-tight line-clamp-2 leading-snug">
                             {tournament.title}
                           </h3>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-1">
                             {tournament.organizer}
                           </p>
                         </div>
@@ -806,7 +866,7 @@ export default function TournamentSwipeDeck({
                         </a>
                       ) : (
                         <div
-                          className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 select-none ${
+                          className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium flex items-center justify-center gap-1.5 border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 select-none ${
                             spanSecondaryFull ? "col-span-2" : ""
                           }`}
                         >

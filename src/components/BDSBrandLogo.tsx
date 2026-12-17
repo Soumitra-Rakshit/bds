@@ -123,10 +123,10 @@ export default function BDSBrandLogo({
         height={size}
         sizes={logoSizes}
         quality={75}
-        loading={imgLoading}
-        fetchPriority={imgFetchPriority}
+        loading="lazy"
+        fetchPriority="auto"
         className="w-full h-full object-contain hidden dark:block filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
-        priority={priority}
+        priority={false}
       />
       {shineEl}
     </div>
