@@ -385,6 +385,16 @@ pub async fn revert_audit_entry(
         )
             .into_response();
     }
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Invalid security token."
+            })),
+        )
+            .into_response();
+    }
 
     let Some((reverted_entry, snapshot_val)) = state.audit_state.take_revert_snapshot(&id).await else {
         return (

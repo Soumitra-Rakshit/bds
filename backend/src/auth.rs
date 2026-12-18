@@ -67,6 +67,8 @@ pub struct ServerAdminUser {
     pub permissions: Option<Vec<String>>,
     #[serde(default)]
     pub trusted_ips: Vec<String>,
+    #[serde(default)]
+    pub token_version: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -130,6 +132,8 @@ pub struct SessionPayload {
     pub exp: i64,
     #[serde(default)]
     pub remember_me: bool,
+    #[serde(default)]
+    pub token_version: u64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -303,6 +307,7 @@ impl AuthState {
                 salt: salt1,
                 permissions: None,
                 trusted_ips: Vec::new(),
+                token_version: 0,
             },
             ServerAdminUser {
                 id: "usr-2".to_string(),
@@ -320,6 +325,7 @@ impl AuthState {
                 salt: salt2,
                 permissions: None,
                 trusted_ips: Vec::new(),
+                token_version: 0,
             },
             ServerAdminUser {
                 id: "usr-3".to_string(),
@@ -347,6 +353,7 @@ impl AuthState {
                     "resources".to_string(),
                 ]),
                 trusted_ips: Vec::new(),
+                token_version: 0,
             },
         ];
 
@@ -516,6 +523,26 @@ pub fn create_session_token(
     ttl_ms: i64,
     remember_me: bool,
 ) -> String {
+    create_session_token_with_version(
+        user,
+        session_secret,
+        client_ip,
+        user_agent,
+        ttl_ms,
+        remember_me,
+        0,
+    )
+}
+
+pub fn create_session_token_with_version(
+    user: &SanitizedUser,
+    session_secret: &str,
+    client_ip: &str,
+    user_agent: &str,
+    ttl_ms: i64,
+    remember_me: bool,
+    token_version: u64,
+) -> String {
     let payload = SessionPayload {
         user_id: user.id.clone(),
         role: user.role.clone(),
@@ -525,6 +552,7 @@ pub fn create_session_token(
         ua_hash: hash_binding(user_agent, session_secret),
         exp: now_millis() + ttl_ms,
         remember_me,
+        token_version,
     };
     let json = serde_json::to_vec(&payload).unwrap_or_default();
     let data = URL_SAFE_NO_PAD.encode(json);
@@ -574,7 +602,7 @@ fn extract_session_cookie_value(headers: &HeaderMap, cookie_secure: bool) -> Opt
     let cookie_hdr = headers.get(COOKIE)?.to_str().ok()?;
     let target_name = session_cookie_name(cookie_secure);
     for cookie in Cookie::split_parse(cookie_hdr).flatten() {
-        if cookie.name() == target_name || cookie.name() == "bds_session" {
+        if cookie.name() == target_name {
             return Some(cookie.value().to_string());
         }
     }
@@ -637,6 +665,12 @@ pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bo
     let Some(user) = users.iter().find(|u| u.id == payload.user_id) else {
         return false;
     };
+    if user.status.eq_ignore_ascii_case("inactive") || user.status.eq_ignore_ascii_case("suspended") {
+        return false;
+    }
+    if payload.token_version != user.token_version {
+        return false;
+    }
     is_ip_trusted_for_user(user, headers)
 }
 
@@ -680,6 +714,12 @@ pub async fn resolve_session_actor(
     let actor = {
         let users = state.auth_state.users.read().await;
         let u = users.iter().find(|u| u.id == payload.user_id)?;
+        if u.status.eq_ignore_ascii_case("inactive") || u.status.eq_ignore_ascii_case("suspended") {
+            return None;
+        }
+        if payload.token_version != u.token_version {
+            return None;
+        }
         if !is_ip_trusted_for_user(u, headers) {
             return None;
         }
@@ -957,6 +997,7 @@ pub async fn login(
         &user,
         &ip,
         req.remember_me,
+        matched_raw.token_version,
         "Authentication successful.",
     );
 
@@ -990,18 +1031,20 @@ fn issue_login_session_response(
     user: &SanitizedUser,
     ip: &str,
     remember_me: bool,
+    token_version: u64,
     message: &str,
 ) -> Response {
     let ua = extract_ua(headers);
     let ttl_secs = if remember_me { REMEMBER_ME_TTL_SECS } else { SESSION_TTL_SECS };
     let ttl_ms = if remember_me { REMEMBER_ME_TTL_MS } else { SESSION_TTL_MS };
-    let token = create_session_token(
+    let token = create_session_token_with_version(
         user,
         &state.auth_state.session_secret,
         ip,
         ua,
         ttl_ms,
         remember_me,
+        token_version,
     );
     let session_cookie = build_session_cookie_header(
         &token,
@@ -1204,7 +1247,7 @@ pub async fn verify_login_otp(
             .into_response();
     };
 
-    let sanitized_user = {
+    let (sanitized_user, token_version) = {
         let mut users = state.auth_state.users.write().await;
         let Some(u) = users.iter_mut().find(|u| u.id == ch.user_id) else {
             return (
@@ -1213,6 +1256,13 @@ pub async fn verify_login_otp(
             )
                 .into_response();
         };
+        if u.status.eq_ignore_ascii_case("inactive") || u.status.eq_ignore_ascii_case("suspended") {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({ "success": false, "error": "This account has been suspended." })),
+            )
+                .into_response();
+        }
         if !u.trusted_ips.iter().any(|known| known == &ip) {
             u.trusted_ips.push(ip.clone());
             if u.trusted_ips.len() > 50 {
@@ -1221,10 +1271,11 @@ pub async fn verify_login_otp(
             }
         }
         let sanitized = u.to_sanitized_with_presence(true);
+        let tv = u.token_version;
         if let Err(e) = save_users_synced(&state.auth_state.users_path, &users).await {
             tracing::warn!("[Auth] Failed to persist trusted_ips for {}: {e}", sanitized.id);
         }
-        sanitized
+        (sanitized, tv)
     };
 
     clear_bucket(&state.auth_state.ip_rate_limits, &ip).await;
@@ -1237,6 +1288,7 @@ pub async fn verify_login_otp(
         &sanitized_user,
         &ip,
         ch.remember_me,
+        token_version,
         "Verification complete. Authentication successful.",
     );
 
@@ -1320,6 +1372,17 @@ pub async fn session_status(
     let Some(user) = users.iter().find(|u| u.id == payload.user_id) else {
         return Json(serde_json::json!({ "authenticated": false })).into_response();
     };
+    if user.status.eq_ignore_ascii_case("inactive")
+        || user.status.eq_ignore_ascii_case("suspended")
+        || payload.token_version != user.token_version
+    {
+        let cookie_val = build_session_cookie_header("", 0, state.auth_state.cookie_secure);
+        let mut resp = Json(serde_json::json!({ "authenticated": false })).into_response();
+        if let Ok(hv) = HeaderValue::from_str(&cookie_val) {
+            resp.headers_mut().insert(SET_COOKIE, hv);
+        }
+        return resp;
+    }
 
     if !ip_matches_trusted_list(&user.trusted_ips, &ip) {
         let cookie_val = build_session_cookie_header("", 0, state.auth_state.cookie_secure);
@@ -1462,6 +1525,14 @@ pub async fn reset_password(
         };
 
         if !valid {
+            drop(challenges);
+            let _ = record_bucket_failure(
+                &state.auth_state.reset_rate_limits,
+                &ip,
+                RESET_REQUEST_MAX_PER_WINDOW,
+                LOGIN_LOCKOUT_MS,
+            )
+            .await;
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(serde_json::json!({
@@ -1563,6 +1634,8 @@ pub async fn reset_password(
                 let new_hash = hash_password(&new_pass, &new_salt, &state.auth_state.auth_pepper);
                 user.salt = new_salt;
                 user.password_hash = new_hash;
+                user.token_version = user.token_version.saturating_add(1);
+                user.trusted_ips.clear();
                 updated_actor = Some((
                     user.id.clone(),
                     user.name.clone(),
@@ -1630,76 +1703,60 @@ pub async fn reset_password(
 
     if let Some(user) = matched_user {
         let now = now_millis();
-        {
+        let in_cooldown = {
             let challenges = state.auth_state.reset_challenges.read().await;
-            if let Some(existing) = challenges.get(&user.id) {
-                let elapsed = now - existing.sent_at;
-                if elapsed < RESET_RESEND_COOLDOWN_MS && existing.expires_at > now {
-                    let wait_secs = ((RESET_RESEND_COOLDOWN_MS - elapsed + 999) / 1000).max(1);
-                    return (
-                        StatusCode::TOO_MANY_REQUESTS,
-                        Json(serde_json::json!({
-                            "success": false,
-                            "error": format!("Please wait {wait_secs}s before requesting another code."),
-                            "retryAfter": wait_secs
-                        })),
-                    )
-                        .into_response();
-                }
-            }
-        }
+            challenges
+                .get(&user.id)
+                .is_some_and(|existing| (now - existing.sent_at) < RESET_RESEND_COOLDOWN_MS && existing.expires_at > now)
+        };
 
-        let verification_code = OsRng.gen_range(100_000..=999_999).to_string();
-        let code_hash = hash_binding(&verification_code, &state.auth_state.session_secret);
-        let expires_at = now + RESET_TTL_MS;
+        if !in_cooldown {
+            let verification_code = OsRng.gen_range(100_000..=999_999).to_string();
+            let code_hash = hash_binding(&verification_code, &state.auth_state.session_secret);
+            let expires_at = now + RESET_TTL_MS;
 
-        {
-            let mut challenges = state.auth_state.reset_challenges.write().await;
-            challenges.retain(|_, ch| ch.expires_at > now);
-            challenges.insert(
-                user.id.clone(),
-                ResetChallenge {
-                    code_hash,
-                    expires_at,
-                    sent_at: now,
-                    attempts: 0,
-                },
-            );
-        }
-
-        if crate::mailer::is_mail_configured() {
-            match crate::mailer::send_otp_email(
-                &state.http_client,
-                &user.recovery_email,
-                &user.name,
-                &verification_code,
-                10,
-            )
-            .await
             {
-                Ok(provider) => {
-                    tracing::info!("Password reset OTP dispatched via {provider} for user {}", user.id);
-                }
-                Err(err_msg) => {
-                    tracing::warn!("Password reset OTP dispatch failed for user {}: {err_msg}", user.id);
-                    let mut challenges = state.auth_state.reset_challenges.write().await;
-                    challenges.remove(&user.id);
-                    return (
-                        StatusCode::BAD_GATEWAY,
-                        Json(serde_json::json!({
-                            "success": false,
-                            "error": err_msg
-                        })),
-                    )
-                        .into_response();
-                }
+                let mut challenges = state.auth_state.reset_challenges.write().await;
+                challenges.retain(|_, ch| ch.expires_at > now);
+                challenges.insert(
+                    user.id.clone(),
+                    ResetChallenge {
+                        code_hash,
+                        expires_at,
+                        sent_at: now,
+                        attempts: 0,
+                    },
+                );
             }
-        } else if !state.security_state.is_production {
-            tracing::info!(
-                "[DEV ONLY] Password reset OTP for '{}' ({}): {verification_code}",
-                user.username,
-                user.recovery_email
-            );
+
+            if crate::mailer::is_mail_configured() {
+                match crate::mailer::send_otp_email(
+                    &state.http_client,
+                    &user.recovery_email,
+                    &user.name,
+                    &verification_code,
+                    10,
+                )
+                .await
+                {
+                    Ok(provider) => {
+                        tracing::info!("Password reset OTP dispatched via {provider} for user {}", user.id);
+                    }
+                    Err(err_msg) => {
+                        tracing::warn!("Password reset OTP dispatch failed for user {}: {err_msg}", user.id);
+                        let mut challenges = state.auth_state.reset_challenges.write().await;
+                        challenges.remove(&user.id);
+                    }
+                }
+            } else if !state.security_state.is_production {
+                tracing::info!(
+                    "[DEV ONLY] Password reset OTP for '{}' ({}): {verification_code}",
+                    user.username,
+                    user.recovery_email
+                );
+            }
+        } else {
+            tracing::debug!("Password reset request ignored due to cooldown for user {}", user.id);
         }
     } else {
         tracing::warn!("Password reset requested for unrecognized identifier");
@@ -1718,7 +1775,7 @@ pub async fn get_auth_users(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    let Some((uid, _, _, _)) = resolve_session_actor(&headers, &state).await else {
+    let Some((uid, _, _, actor_role)) = resolve_session_actor(&headers, &state).await else {
         return (
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
@@ -1728,8 +1785,10 @@ pub async fn get_auth_users(
 
     let online_ids = state.auth_state.snapshot_online_users().await;
     let users = state.auth_state.users.read().await;
+    let is_super = actor_role == "Super Admin";
     let sanitized: Vec<SanitizedUser> = users
         .iter()
+        .filter(|u| is_super || u.id == uid)
         .map(|u| u.to_sanitized_with_presence(online_ids.contains(&u.id)))
         .collect();
     let current_user = users
@@ -1801,6 +1860,7 @@ pub async fn put_auth_profile(
     }
 
     let mut updated_user: Option<SanitizedUser> = None;
+    let mut rotated_version: Option<u64> = None;
     let sanitized_list: Vec<SanitizedUser>;
     let snapshot = {
         let mut users = state.auth_state.users.write().await;
@@ -1816,24 +1876,44 @@ pub async fn put_auth_profile(
         }
 
         if let Some(user) = users.iter_mut().find(|u| u.id == uid) {
+            let prev_version = user.token_version;
             if let Some(name) = req.name.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
                 user.name = name.to_string();
             }
             if let Some(email) = req.email.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                if email.len() > 160 || !email.contains('@') || email.chars().any(char::is_whitespace) {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "success": false, "error": "Please enter a valid email address." })),
+                    )
+                        .into_response();
+                }
                 user.email = email.to_string();
                 user.recovery_email = email.to_string();
+                user.token_version = user.token_version.saturating_add(1);
             }
             if let Some(designation) = req.designation.as_ref().map(|s| s.trim()) {
                 user.designation = designation.to_string();
             }
             if let Some(avatar_url) = req.avatar_url.as_ref() {
-                user.avatar_url = avatar_url.trim().to_string();
+                let clean = avatar_url.trim();
+                let ok_scheme = clean.is_empty()
+                    || clean.starts_with("https://")
+                    || clean.starts_with("http://")
+                    || clean.starts_with('/');
+                if ok_scheme {
+                    user.avatar_url = clean.to_string();
+                }
             }
             if let Some(pw) = req.password.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
                 let new_salt = generate_salt();
                 let new_hash = hash_password(pw, &new_salt, &state.auth_state.auth_pepper);
                 user.salt = new_salt;
                 user.password_hash = new_hash;
+                user.token_version = user.token_version.saturating_add(1);
+            }
+            if user.token_version != prev_version {
+                rotated_version = Some(user.token_version);
             }
             updated_user = Some(user.to_sanitized());
         }
@@ -1869,12 +1949,36 @@ pub async fn put_auth_profile(
     )
     .await;
 
-    Json(serde_json::json!({
+    let mut resp = Json(serde_json::json!({
         "success": true,
         "user": user,
         "users": sanitized_list,
     }))
-    .into_response()
+    .into_response();
+
+    if let Some(new_version) = rotated_version {
+        let ip = resolve_request_ip_from_headers(&headers).unwrap_or_default();
+        let ua = extract_ua(&headers);
+        let fresh_tok = create_session_token_with_version(
+            &user,
+            &state.auth_state.session_secret,
+            &ip,
+            ua,
+            SESSION_TTL_MS,
+            false,
+            new_version,
+        );
+        let cookie_val = build_session_cookie_header(
+            &fresh_tok,
+            SESSION_TTL_SECS,
+            state.auth_state.cookie_secure,
+        );
+        if let Ok(hv) = HeaderValue::from_str(&cookie_val) {
+            resp.headers_mut().append(SET_COOKIE, hv);
+        }
+    }
+
+    resp
 }
 
 #[derive(Deserialize)]
@@ -1988,6 +2092,7 @@ pub async fn post_auth_users(
         salt: new_salt,
         permissions: req.permissions,
         trusted_ips: Vec::new(),
+        token_version: 0,
     };
 
     let sanitized_created = new_user.to_sanitized();
@@ -2125,16 +2230,29 @@ pub async fn put_auth_users(
                 user.recovery_email = email.to_string();
             }
             if let Some(role) = req.role.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                if user.role != role {
+                    user.token_version = user.token_version.saturating_add(1);
+                }
                 user.role = role.to_string();
             }
             if let Some(designation) = req.designation.as_ref().map(|s| s.trim()) {
                 user.designation = designation.to_string();
             }
             if let Some(status) = req.status.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                if user.status != status {
+                    user.token_version = user.token_version.saturating_add(1);
+                }
                 user.status = status.to_string();
             }
             if let Some(avatar_url) = req.avatar_url.as_ref() {
-                user.avatar_url = avatar_url.trim().to_string();
+                let clean = avatar_url.trim();
+                let ok_scheme = clean.is_empty()
+                    || clean.starts_with("https://")
+                    || clean.starts_with("http://")
+                    || clean.starts_with('/');
+                if ok_scheme {
+                    user.avatar_url = clean.to_string();
+                }
             }
             if let Some(perms) = req.permissions {
                 user.permissions = Some(perms);
@@ -2144,6 +2262,7 @@ pub async fn put_auth_users(
                 let new_hash = hash_password(pw, &new_salt, &state.auth_state.auth_pepper);
                 user.salt = new_salt;
                 user.password_hash = new_hash;
+                user.token_version = user.token_version.saturating_add(1);
             }
             updated_user = Some(user.to_sanitized());
         }

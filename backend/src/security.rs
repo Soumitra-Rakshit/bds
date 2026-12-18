@@ -340,7 +340,7 @@ pub fn build_csrf_cookie_header(value: &str, max_age: i64, secure: bool) -> Stri
     format!("bds_csrf={value}; SameSite=Strict; Path=/; Max-Age={max_age}{secure_attr}")
 }
 
-fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
+pub fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
     let Ok(parsed) = url::Url::parse(origin_or_referer) else {
         return false;
     };

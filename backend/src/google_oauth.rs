@@ -193,34 +193,44 @@ pub fn is_oauth_configured() -> bool {
     oauth_client_credentials().is_some()
 }
 
-fn resolve_public_origin(headers: &HeaderMap) -> String {
-    if let Some(origin) = headers
-        .get("x-bds-public-origin")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
-    {
-        return origin.trim_end_matches('/').to_string();
+fn resolve_public_origin(headers: &HeaderMap, is_production: bool) -> String {
+    for hdr_name in ["x-bds-public-origin", "origin"] {
+        if let Some(origin) = headers
+            .get(hdr_name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
+        {
+            let trimmed = origin.trim_end_matches('/');
+            if crate::security::is_allowed_origin(trimmed, is_production) {
+                return trimmed.to_string();
+            }
+        }
     }
-    if let Some(origin) = headers
-        .get("origin")
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
-    {
-        return origin.trim_end_matches('/').to_string();
+    if let Ok(site_url) = std::env::var("NEXT_PUBLIC_SITE_URL") {
+        let trimmed = site_url.trim().trim_end_matches('/');
+        if !trimmed.is_empty() && crate::security::is_allowed_origin(trimmed, is_production) {
+            return trimmed.to_string();
+        }
     }
-    "http://localhost:3000".to_string()
+    if is_production {
+        "https://bds.org.bd".to_string()
+    } else {
+        "http://localhost:3000".to_string()
+    }
 }
 
-fn resolve_redirect_uri(headers: &HeaderMap) -> String {
+fn resolve_redirect_uri(headers: &HeaderMap, is_production: bool) -> String {
     if let Ok(explicit) = std::env::var("GOOGLE_REDIRECT_URI") {
         let trimmed = explicit.trim();
         if !trimmed.is_empty() {
             return trimmed.to_string();
         }
     }
-    format!("{}/api/auth/google/callback", resolve_public_origin(headers))
+    format!(
+        "{}/api/auth/google/callback",
+        resolve_public_origin(headers, is_production)
+    )
 }
 
 fn random_state_hex() -> String {
@@ -250,7 +260,7 @@ pub async fn get_google_auth_status(
         "email": if connected { guard.email.clone() } else { None },
         "name": if connected { guard.name.clone() } else { None },
         "connectedAt": if connected { guard.connected_at } else { 0 },
-        "redirectUriHint": resolve_redirect_uri(&headers),
+        "redirectUriHint": resolve_redirect_uri(&headers, state.security_state.is_production),
     }))
     .into_response()
 }
@@ -259,7 +269,7 @@ pub async fn start_google_oauth(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    let return_origin = resolve_public_origin(&headers);
+    let return_origin = resolve_public_origin(&headers, state.security_state.is_production);
     if !is_admin_request_async(&headers, &state).await {
         return Redirect::temporary(&format!("{return_origin}/admin?tab=agents&google=unauthorized"))
             .into_response();
@@ -270,7 +280,7 @@ pub async fn start_google_oauth(
             .into_response();
     };
 
-    let redirect_uri = resolve_redirect_uri(&headers);
+    let redirect_uri = resolve_redirect_uri(&headers, state.security_state.is_production);
     let state_nonce = random_state_hex();
     let now = now_millis();
 

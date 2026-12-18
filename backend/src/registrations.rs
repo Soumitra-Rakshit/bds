@@ -713,6 +713,29 @@ pub async fn post_registration(
         }
     }
 
+    if let Some(ref raw_slip) = record.payment_slip_url {
+        let trimmed = raw_slip.trim();
+        if !trimmed.is_empty() {
+            let lower = trimmed.to_lowercase();
+            let valid_scheme = lower.starts_with("https://")
+                || lower.starts_with("http://")
+                || trimmed.starts_with("/uploads/");
+            if !valid_scheme {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "error": "Payment attachment URL must be an https://, http://, or uploaded file link."
+                    })),
+                )
+                    .into_response();
+            }
+            record.payment_slip_url = Some(trimmed.to_string());
+        } else {
+            record.payment_slip_url = None;
+        }
+    }
+
     if record.id.trim().is_empty() {
         let mut rng = rand::thread_rng();
         let suffix: u32 = rng.gen_range(1000..9999);
@@ -775,13 +798,46 @@ pub async fn post_registration(
                     tracing::warn!("[GoogleSheetsAPI] Auto-append failed: {e}");
                 }
             } else {
+                let mut safe_rec = rec_clone.clone();
+                let esc_cell = |s: &str| -> String {
+                    let t = s.trim_start();
+                    if t.starts_with('=')
+                        || t.starts_with('+')
+                        || t.starts_with('-')
+                        || t.starts_with('@')
+                        || s.starts_with('\t')
+                        || s.starts_with('\r')
+                    {
+                        format!("'{s}")
+                    } else {
+                        s.to_string()
+                    }
+                };
+                safe_rec.team_name = esc_cell(&safe_rec.team_name);
+                safe_rec.institution = esc_cell(&safe_rec.institution);
+                safe_rec.division = esc_cell(&safe_rec.division);
+                safe_rec.team_leader_name = esc_cell(&safe_rec.team_leader_name);
+                safe_rec.leader_email = esc_cell(&safe_rec.leader_email);
+                safe_rec.leader_phone = esc_cell(&safe_rec.leader_phone);
+                safe_rec.speaker_2_name = esc_cell(&safe_rec.speaker_2_name);
+                safe_rec.speaker_3_name = esc_cell(&safe_rec.speaker_3_name);
+                if let Some(ref adj) = safe_rec.adjudicator_name {
+                    safe_rec.adjudicator_name = Some(esc_cell(adj));
+                }
+                if let Some(Value::Object(ref mut map)) = safe_rec.custom_answers {
+                    for val in map.values_mut() {
+                        if let Value::String(s) = val {
+                            *s = esc_cell(s);
+                        }
+                    }
+                }
                 let payload = serde_json::json!({
                     "action": "append",
                     "secret": target.webhook_secret,
                     "sheetTabName": target.sheet_tab_name,
                     "autoCreateSummary": target.auto_create_summary,
                     "columns": target.columns,
-                    "record": rec_clone,
+                    "record": safe_rec,
                 });
                 if let Err(e) = push_to_sheets_url(&state_clone, &target.webhook_url, payload).await {
                     tracing::warn!("[GoogleSheets] Auto-append failed: {e}");

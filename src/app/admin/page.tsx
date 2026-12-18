@@ -3629,15 +3629,17 @@ export default function AdminPage() {
                   <div className="truncate text-slate-300 font-mono text-xs">
                     {viewingReg.payment_slip_url}
                   </div>
-                  <a
-                    href={viewingReg.payment_slip_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center gap-1 shrink-0 transition"
-                  >
-                    
-                    <span>Open Attachment</span>
-                  </a>
+                  {/^https?:\/\/|^\/uploads\//i.test((viewingReg.payment_slip_url || "").trim()) && (
+                    <a
+                      href={viewingReg.payment_slip_url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center gap-1 shrink-0 transition"
+                    >
+                      
+                      <span>Open Attachment</span>
+                    </a>
+                  )}
                 </div>
               </div>
             )}
