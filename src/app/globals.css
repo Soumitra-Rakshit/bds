@@ -1995,10 +1995,9 @@ html.dark .bds-dial-orb-active {
     inset 0 1.5px 2px rgba(255, 255, 255, 0.5);
 }
 
-/* Skip off-screen layout & paint until scrolled near */
+/* Keep paint uncontained so card box-shadows and 3D transforms spread freely */
 .bds-cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 600px;
+  content-visibility: visible;
 }
 
 
@@ -2055,9 +2054,9 @@ html.theme-switching .glass-surface-elevated {
 }
 
 /* Adaptive Performance & Low-End Device GPU Budget (PC, Tablet & Mobile) */
+/* Keep paint uncontained on editorial cards so drop shadows are never clipped into boxes */
 .editorial-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 240px;
+  content-visibility: visible;
 }
 html[data-perf-tier="lite"] .duds-mobile-pill-bg,
 html[data-perf-tier="lite"] .glass-tab-bar,
