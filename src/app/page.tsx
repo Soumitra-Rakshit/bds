@@ -384,7 +384,7 @@ export default function HomePage() {
       <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
         <div
-          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden z-0 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
+          className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden [contain:layout_style] z-0 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
           aria-hidden="true"
         >
           {/* 1. Seamless Full-Width Atmospheric Wash */}
@@ -564,7 +564,7 @@ export default function HomePage() {
           </div>
 
           {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
-          <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible">
+          <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
             {isDesktop && <HeroMemoriesDeck memories={heroMemories} />}
           </div>
         </div>

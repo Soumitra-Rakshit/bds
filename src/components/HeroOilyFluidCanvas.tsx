@@ -488,6 +488,7 @@ export default function HeroOilyFluidCanvas({ layer = "backdrop" }: HeroOilyFlui
         depth: false,
         stencil: false,
         powerPreference: isLite ? "default" : "high-performance",
+        failIfMajorPerformanceCaveat: true,
       };
 
       const gl2 = canvas.getContext("webgl2", ctxOpts) as WebGL2RenderingContext | null;

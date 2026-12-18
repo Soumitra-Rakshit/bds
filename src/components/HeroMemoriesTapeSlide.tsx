@@ -758,6 +758,7 @@ function HeroMemoriesTapeSlide({
         perspectiveOrigin: useDomFallback ? "50% 50%" : undefined,
       }}
       className={`relative left-1/2 -translate-x-1/2 w-screen overflow-x-clip overflow-y-visible flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${className}`}
+      role="region"
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >

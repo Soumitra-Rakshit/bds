@@ -499,11 +499,17 @@ export default function Footer() {
                   <div className="space-y-2 text-xs sm:text-sm text-[#0B2545] dark:text-white font-semibold">
                     <div className="flex items-start gap-2">
                       <Phone className="w-4 h-4 text-[#4374DA] dark:text-[#96CCDE] shrink-0 mt-0.5" />
-                      <div className="flex flex-col gap-0.5 font-sans">
-                        <a href="tel:+8801407402144" className="hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition">
+                      <div className="flex flex-col gap-1 font-sans">
+                        <a
+                          href="tel:+8801407402144"
+                          className="inline-flex items-center min-h-[28px] py-0.5 hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition"
+                        >
                           +8801407402144
                         </a>
-                        <a href="tel:+8801534685138" className="hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition">
+                        <a
+                          href="tel:+8801534685138"
+                          className="inline-flex items-center min-h-[28px] py-0.5 hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition"
+                        >
                           +8801534685138
                         </a>
                       </div>

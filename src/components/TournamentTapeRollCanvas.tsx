@@ -627,11 +627,13 @@ export default function TournamentTapeRollCanvas({
       premultipliedAlpha: true,
       antialias: true,
       powerPreference: "high-performance",
+      failIfMajorPerformanceCaveat: true,
     }) ||
       canvas.getContext("experimental-webgl", {
         alpha: true,
         premultipliedAlpha: true,
         antialias: true,
+        failIfMajorPerformanceCaveat: true,
       })) as WebGLRenderingContext | null;
 
     if (!gl) {

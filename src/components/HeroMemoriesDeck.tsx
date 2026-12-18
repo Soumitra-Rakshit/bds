@@ -336,6 +336,7 @@ function HeroMemoriesDeck({
       onWheel={onWheel}
       onKeyDown={onKeyDown}
       tabIndex={0}
+      role="region"
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories Photo Stack"
     >
