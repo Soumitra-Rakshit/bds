@@ -1,7 +1,5 @@
 "use client";
 
-import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteContent";
-
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -16,6 +14,14 @@ const HeroArchitecturalBackdrop = dynamic(() => import("@/components/HeroArchite
 const BDSPreloaderScreen = dynamic(() => import("@/components/BDSPreloaderScreen"), { ssr: false });
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), { ssr: false });
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), { ssr: false });
+
+if (typeof window !== "undefined") {
+  if (window.innerWidth < 1024) {
+    void import("@/components/HeroMemoriesTapeSlide");
+  } else {
+    void import("@/components/HeroMemoriesDeck");
+  }
+}
 
 const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), {
   ssr: false,
@@ -36,7 +42,6 @@ const TournamentCameraShowcase = dynamic(() => import("@/components/TournamentCa
 import { useCMS } from "@/context/CMSContext";
 import {
   getTournamentCategories,
-  sanitizeFeeDisplay,
   formatDateRange,
   sortTenuresDescending,
   formatTenureShort,
@@ -48,14 +53,7 @@ import BlurUpImage from "@/components/BlurUpImage";
 import {
   ArrowRight,
   Bell,
-  Users,
   Calendar,
-  MapPin,
-  ExternalLink,
-  CheckCircle,
-  Clock,
-  Tag,
-  Globe,
 } from "lucide-react";
 
 export default function HomePage() {
@@ -646,7 +644,7 @@ export default function HomePage() {
 
       {/* OFFICIAL NOTICES & CIRCULARS (Editorial-INSPIRED ARCHITECTURAL SURFACE & SMOOTH ANIMATIONS) */}
       {displayedNotices.length > 0 && (
-        <SectionSlideReveal>
+        <SectionSlideReveal className="[content-visibility:auto] [contain-intrinsic-size:auto_640px]">
           <section ref={noticesSectionRef} className="relative rounded-[32px] p-5 sm:p-8 lg:p-10 overflow-hidden border border-[#96CCDE]/50 dark:border-white/10 bg-gradient-to-br from-[#F0F6FC]/95 via-white/95 to-[#E6F0FA]/90 dark:from-[#0B162C]/95 dark:via-[#080E1E]/95 dark:to-[#0D1F3D]/90 shadow-[0_16px_45px_-12px_rgba(11,37,69,0.14)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] transition-all duration-300">
           {/* Architectural Dot-Matrix Grid Pattern (Editorial-Inspired) */}
           <div
@@ -784,7 +782,7 @@ export default function HomePage() {
       <SectionCurveyBridge title="Debate Calendar" theme="green" />
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
-      <SectionSlideReveal>
+      <SectionSlideReveal className="[content-visibility:auto] [contain-intrinsic-size:auto_640px]">
         <section ref={tournamentSectionRef} className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -853,7 +851,7 @@ export default function HomePage() {
       <SectionCurveyBridge title="About the Society" theme="blue" />
 
       {/* ABOUT THE SOCIETY: MAKING DEBATE ACCESSIBLE TO ALL */}
-      <SectionSlideReveal>
+      <SectionSlideReveal className="[content-visibility:auto] [contain-intrinsic-size:auto_640px]">
       <section ref={aboutSectionRef} id="about" className="space-y-4 sm:space-y-6 pt-1 sm:pt-2 scroll-mt-24 relative">
         {/* Meaningful Bangladeshi Topography & Jamdani Handloom Weave Backdrop */}
         <div
@@ -1005,7 +1003,7 @@ export default function HomePage() {
       <SectionCurveyBridge title="Leadership" theme="green" />
 
       {/* EXECUTIVE COMMITTEE 2026–27: REFINED MOBILE, TAB & PC EDITORIAL SHOWCASE */}
-      <SectionSlideReveal>
+      <SectionSlideReveal className="[content-visibility:auto] [contain-intrinsic-size:auto_640px]">
       <section className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">

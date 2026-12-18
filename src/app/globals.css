@@ -2,7 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted fonts: Inter + Lora normal via next/font/local; Noto Serif Bengali + Lora italic via @font-face with unicode-range. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/Inter-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  ascent-override: 89.79%;
+  descent-override: 22.36%;
+  line-gap-override: 0%;
+  size-adjust: 107.89%;
+}
+
+@font-face {
+  font-family: "Lora";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/Lora-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lora Fallback";
+  src: local("Times New Roman");
+  ascent-override: 87.53%;
+  descent-override: 23.84%;
+  line-gap-override: 0%;
+  size-adjust: 114.93%;
+}
+
+:root {
+  --font-inter: "Inter", "Inter Fallback";
+  --font-lora: "Lora", "Lora Fallback";
+}
+
+/* Self-hosted fonts: Inter + Lora normal & italic, Noto Serif Bengali, Kalpurush via @font-face. */
 @font-face {
   font-family: "Noto Serif Bengali";
   font-style: normal;
@@ -1478,7 +1517,8 @@ body:has(#bds-admin-portal-wrapper) main {
 }
 
 @media (max-width: 1023px) {
-  .animate-bds-flow-line {
+  .animate-bds-flow-line,
+  .animate-pillar-flow {
     animation: none;
   }
 }

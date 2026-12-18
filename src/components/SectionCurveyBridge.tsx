@@ -19,9 +19,11 @@ export default function SectionCurveyBridge({
   const gradId = rawId.replace(/[:]/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setIsDesktop(window.innerWidth >= 1024);
     if (
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       typeof IntersectionObserver === "undefined"
@@ -119,7 +121,7 @@ export default function SectionCurveyBridge({
             className="animate-pillar-flow transition-opacity duration-700"
           />
           {/* Traveling Luminous Tracer Bead (Left -> Center) */}
-          {revealed && (
+          {revealed && isDesktop && (
             <circle r="1.8" fill="currentColor" opacity="0.28">
               <animateMotion dur="6.5s" repeatCount="indefinite" rotate="auto">
                 <mpath href={`#pathL_${gradId}`} />
@@ -166,7 +168,7 @@ export default function SectionCurveyBridge({
             className="animate-pillar-flow transition-opacity duration-700"
           />
           {/* Traveling Luminous Tracer Bead (Center -> Right) */}
-          {revealed && (
+          {revealed && isDesktop && (
             <circle r="1.8" fill="currentColor" opacity="0.28">
               <animateMotion dur="6.5s" begin="0.4s" repeatCount="indefinite" rotate="auto">
                 <mpath href={`#pathR_${gradId}`} />

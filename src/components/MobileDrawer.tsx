@@ -15,7 +15,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
-import { announceNavigation } from "./NavigationWatchdog";
+import { announceNavigation } from "@/lib/navigation";
 
 interface MobileDrawerProps {
   isOpen: boolean;

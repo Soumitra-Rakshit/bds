@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
@@ -14,35 +13,6 @@ import {
   getSiteUrl,
   serializeJsonLd,
 } from "@/lib/seo";
-
-// Self-hosted offline-first fonts (Zero external Google Fonts requests)
-const inter = localFont({
-  src: [
-    {
-      path: "../fonts/Inter-Variable.woff2",
-      weight: "100 900",
-      style: "normal",
-    },
-  ],
-  variable: "--font-inter",
-  display: "swap",
-  preload: true,
-  adjustFontFallback: "Arial",
-});
-
-const lora = localFont({
-  src: [
-    {
-      path: "../fonts/Lora-Variable.woff2",
-      weight: "400 700",
-      style: "normal",
-    },
-  ],
-  variable: "--font-lora",
-  display: "swap",
-  preload: true,
-  adjustFontFallback: "Times New Roman",
-});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -163,7 +133,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getPublishedCmsSnapshot();
-  const { mobileImgProps, desktopImgProps, mobileSrc, desktopSrc } = getHeroLcpImageProps(
+  const { desktopImgProps, mobilePreloadHref, desktopSrc } = getHeroLcpImageProps(
     cms.heroMemories?.[0]
   );
   const cutoffDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
@@ -184,10 +154,23 @@ export default async function RootLayout({
         <link rel="ard" href="/.well-known/ard.json" />
         <link
           rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/Inter-Variable.woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/Lora-Variable.woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
           as="image"
-          href={mobileImgProps.srcSet ? undefined : mobileSrc}
-          imageSrcSet={mobileImgProps.srcSet}
-          imageSizes={mobileImgProps.srcSet ? mobileImgProps.sizes : undefined}
+          href={mobilePreloadHref}
+          crossOrigin="anonymous"
           media="(max-width: 1023px)"
           fetchPriority="high"
         />
@@ -211,7 +194,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${lora.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
+      <body className="antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]">
         <SecurityGuard />
         <CMSProvider
           initialData={{

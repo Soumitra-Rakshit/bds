@@ -7,6 +7,7 @@ const config: Config = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "!./src/app/admin/**/*.{js,ts,jsx,tsx,mdx}",
+    "!./src/components/admin/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {

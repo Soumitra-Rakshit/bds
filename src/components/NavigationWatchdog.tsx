@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import BDSPreloaderScreen from "./BDSPreloaderScreen";
+
+const BDSPreloaderScreen = dynamic(() => import("./BDSPreloaderScreen"), { ssr: false });
+export { announceNavigation } from "@/lib/navigation";
 
 /**
  * Navigation Watchdog — guarantees a user is NEVER stranded on a frozen page.
@@ -26,11 +29,6 @@ function normalize(path: string): string {
   const clean = path.split("#")[0].split("?")[0];
   if (clean.length > 1 && clean.endsWith("/")) return clean.slice(0, -1);
   return clean || "/";
-}
-
-export function announceNavigation(href: string) {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent("bds:navigate", { detail: href }));
 }
 
 export default function NavigationWatchdog() {

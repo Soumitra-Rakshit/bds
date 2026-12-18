@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { haptics } from "@/lib/haptics";
-import { announceNavigation } from "./NavigationWatchdog";
+import { announceNavigation } from "@/lib/navigation";
 import BDSBrandLogo from "./BDSBrandLogo";
 
 const NAV_ICON_MAP: Record<string, LucideIcon> = {

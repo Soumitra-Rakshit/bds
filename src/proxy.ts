@@ -354,6 +354,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|fonts/|images/|data/|favicon|apple-touch-icon\\.png|bds-logo|og-image\\.jpg|manifest\\.json|sw\\.js|icon(?:-\\d+)?\\.png).*)",
   ],
 };

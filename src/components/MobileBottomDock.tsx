@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home as LHome, CalendarDays, Bell, LayoutGrid } from "lucide-react";
 import { haptics } from "@/lib/haptics";
-import { announceNavigation } from "./NavigationWatchdog";
+import { announceNavigation } from "@/lib/navigation";
 
 interface MobileBottomDockProps {
   isDrawerOpen: boolean;

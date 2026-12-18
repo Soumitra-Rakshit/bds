@@ -51,10 +51,15 @@ export function getHeroLcpImageProps(firstMemory?: HeroMemoryItem | null) {
         sizes: "(min-width: 1280px) 420px, 390px",
       };
 
+  const mobilePreloadHref = canOptimizeWithNextImage(mobileSrc)
+    ? `/_next/image?url=${encodeURIComponent(mobileSrc)}&w=640&q=75`
+    : mobileSrc;
+
   return {
     mobileImgProps,
     desktopImgProps,
     mobileSrc,
+    mobilePreloadHref,
     desktopSrc,
     alt,
   };
