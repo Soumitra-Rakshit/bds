@@ -771,7 +771,7 @@ export default function HomePage() {
       <SectionCurveyBridge title="Debate Calendar" theme="green" />
 
       {/* UPCOMING DEBATE TOURNAMENTS: BALANCED EDITORIAL GRID */}
-      <SectionSlideReveal className="[content-visibility:auto] [contain-intrinsic-size:auto_640px]">
+      <SectionSlideReveal>
         <section ref={tournamentSectionRef} className="space-y-4 sm:space-y-5">
         <div className="border-b border-slate-200/80 dark:border-white/10 pb-3 sm:pb-4 space-y-1 sm:space-y-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
