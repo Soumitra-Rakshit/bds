@@ -245,6 +245,7 @@ export default function NoticeNotificationStack({
                   <div className={fullContent ? "relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end" : "relative z-10 shrink-0"}>
                     <Link
                       href="/notices"
+                      prefetch={false}
                       className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
                     >
                       <span>View</span>

@@ -2122,7 +2122,7 @@ html[data-tab-hidden="true"] * {
   to { stroke-dashoffset: 0; }
 }
 .animate-pillar-flow {
-  animation: bdsPillarFlow 1.8s linear infinite;
+  animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-pillar-flow { animation: none !important; }

@@ -39,7 +39,7 @@ export default function FooterArtwork() {
     } else {
       window.addEventListener("scroll", onScroll, { passive: true });
       const scheduleFallback = () => {
-        fallbackTimer = setTimeout(activate, 4500);
+        fallbackTimer = setTimeout(activate, 9000);
       };
       if (document.readyState === "complete") {
         scheduleFallback();

@@ -90,6 +90,7 @@ function HeroMemoriesDeck({
   const wheelLockRef = useRef<number>(0);
 
   const topCardRef = useRef<HTMLDivElement | null>(null);
+  const topImgRef = useRef<HTMLImageElement | null>(null);
   const nextCardRef = useRef<HTMLDivElement | null>(null);
   const grainRef = useRef<HTMLDivElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
@@ -125,16 +126,25 @@ function HeroMemoriesDeck({
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [flipState, total]);
 
-  // Preload next 2 images so flipping never flashes blank
+  // Preload next optimized stacked card only once the user starts flipping (never raw duplicate preloads on cold load)
   useEffect(() => {
-    if (typeof window === "undefined" || total === 0) return;
-    [1, 2].forEach((offset) => {
-      const next = memories[(activeIndex + offset) % total];
-      if (next?.src) {
-        const img = new window.Image();
-        img.src = next.src;
-      }
-    });
+    if (typeof window === "undefined" || total <= 4 || activeIndex === 0) return;
+    const next = memories[(activeIndex + 4) % total];
+    if (!next?.src) return;
+    const preloadSrc = canOptimizeWithNextImage(next.src)
+      ? getImageProps({
+          src: next.src,
+          alt: next.alt,
+          width: 900,
+          height: 1200,
+          quality: 75,
+          sizes: "360px",
+        }).props.src
+      : next.src;
+    if (preloadSrc) {
+      const img = new window.Image();
+      img.src = preloadSrc;
+    }
   }, [activeIndex, memories, total]);
 
   useEffect(() => {
@@ -154,10 +164,19 @@ function HeroMemoriesDeck({
   }, [total]);
 
   useEffect(() => {
+    const topImg = topImgRef.current;
+    if (topImg && topImg.complete && topImg.naturalWidth > 0) {
+      if (!topLoaded) setTopLoaded(true);
+      const activeItem = memories[activeIndex] || memories[0];
+      if (activeItem && !accents[activeItem.id]) {
+        const rgb = sampleDominantRgb(topImg, activeItem.id);
+        setAccents((prev) => (prev[activeItem.id] ? prev : { ...prev, [activeItem.id]: rgb }));
+      }
+    }
     if (topLoaded) return;
     const t = setTimeout(() => setTopLoaded(true), 500);
     return () => clearTimeout(t);
-  }, [topLoaded]);
+  }, [topLoaded, activeIndex, memories, accents]);
 
   useEffect(() => {
     return () => {
@@ -469,31 +488,38 @@ function HeroMemoriesDeck({
                 }`}
               >
                 {(isTop || topLoaded) && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    {...(canOptimizeWithNextImage(item.src)
-                      ? getImageProps({
-                          src: item.src,
-                          alt: item.alt,
-                          width: 900,
-                          height: 1200,
-                          quality: 75,
-                          sizes: isTop ? "(min-width: 1280px) 420px, 390px" : "360px",
-                        }).props
-                      : { src: item.src, alt: item.alt })}
-                    draggable={false}
-                    loading={isTop ? "eager" : "lazy"}
-                    fetchPriority={isTop ? "high" : "low"}
-                    decoding="async"
-                    onLoad={(e) => {
-                      if (isTop) setTopLoaded(true);
-                      if (!accents[item.id]) {
-                        const rgb = sampleDominantRgb(e.currentTarget, item.id);
-                        setAccents((prev) => ({ ...prev, [item.id]: rgb }));
-                      }
-                    }}
-                    className="w-full h-full object-cover select-none pointer-events-none"
-                  />
+                  <picture className="block w-full h-full">
+                    <source
+                      media="(max-width: 1023px)"
+                      srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      ref={isTop ? topImgRef : undefined}
+                      {...(canOptimizeWithNextImage(item.src)
+                        ? getImageProps({
+                            src: item.src,
+                            alt: item.alt,
+                            width: 900,
+                            height: 1200,
+                            quality: 75,
+                            sizes: isTop ? "(min-width: 1280px) 420px, 390px" : "360px",
+                          }).props
+                        : { src: item.src, alt: item.alt })}
+                      draggable={false}
+                      loading="eager"
+                      fetchPriority={isTop ? "high" : "low"}
+                      decoding="async"
+                      onLoad={(e) => {
+                        if (isTop) setTopLoaded(true);
+                        if (!accents[item.id]) {
+                          const rgb = sampleDominantRgb(e.currentTarget, item.id);
+                          setAccents((prev) => ({ ...prev, [item.id]: rgb }));
+                        }
+                      }}
+                      className="w-full h-full object-cover select-none pointer-events-none"
+                    />
+                  </picture>
                 )}
 
                 {/* Soft Inner Edge Chromatic Bleed */}

@@ -269,7 +269,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       interactEvents.forEach((ev) =>
         window.addEventListener(ev, triggerFluid, { once: true, passive: true })
       );
-      fluidTimer = setTimeout(triggerFluid, 3200);
+      fluidTimer = setTimeout(triggerFluid, 9000);
     };
 
     let scrollTriggered = false;
@@ -287,7 +287,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const scheduleSmoothScroll = () => {
       window.addEventListener("wheel", enableSmoothScroll, { once: true, passive: true });
       window.addEventListener("keydown", enableSmoothScroll, { once: true, passive: true });
-      scrollTimer = setTimeout(enableSmoothScroll, 3200);
+      scrollTimer = setTimeout(enableSmoothScroll, 9000);
     };
 
     let bgTriggered = false;
@@ -308,7 +308,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       interactEvents.forEach((ev) =>
         window.addEventListener(ev, enableBgUtils, { once: true, passive: true })
       );
-      bgTimer = setTimeout(enableBgUtils, 3200);
+      bgTimer = setTimeout(enableBgUtils, 9000);
     };
 
     const onLoad = () => {

@@ -4,6 +4,7 @@ import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
+import HeroMemoriesDeck from "@/components/HeroMemoriesDeck";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
@@ -12,15 +13,10 @@ const HeroArchitecturalBackdrop = dynamic(() => import("@/components/HeroArchite
 });
 
 const BDSPreloaderScreen = dynamic(() => import("@/components/BDSPreloaderScreen"), { ssr: false });
-const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), { ssr: false });
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), { ssr: false });
 
-if (typeof window !== "undefined") {
-  if (window.innerWidth < 1024) {
-    void import("@/components/HeroMemoriesTapeSlide");
-  } else {
-    void import("@/components/HeroMemoriesDeck");
-  }
+if (typeof window !== "undefined" && window.innerWidth < 1024) {
+  void import("@/components/HeroMemoriesTapeSlide");
 }
 
 const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), {
@@ -196,7 +192,7 @@ export default function HomePage() {
       interactEvents.forEach((ev) =>
         window.addEventListener(ev, triggerBackdrop, { once: true, passive: true })
       );
-      fallbackTimer = setTimeout(triggerBackdrop, 3200);
+      fallbackTimer = setTimeout(triggerBackdrop, 9000);
     };
     if (document.readyState === "complete") {
       scheduleBackdrop();
@@ -587,7 +583,7 @@ export default function HomePage() {
                 <HeroMemoriesTapeSlide memories={heroMemories} />
               </div>
             )}
-            {viewportReady && isDesktop && (
+            {(!viewportReady || isDesktop) && (
               <div className="hidden lg:flex w-full justify-center">
                 <HeroMemoriesDeck memories={heroMemories} />
               </div>
@@ -612,6 +608,7 @@ export default function HomePage() {
               <div className="flex items-center justify-center lg:justify-start w-full sm:w-auto">
                 <Link
                   href="/#about"
+                  prefetch={false}
                   className="w-full sm:w-auto min-h-[46px] sm:min-h-[46px] px-8 rounded-full btn-bds-shader text-sm font-bold flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all group"
                 >
                   <span>Discover the Society</span>
