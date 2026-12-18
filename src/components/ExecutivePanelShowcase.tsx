@@ -47,7 +47,8 @@ export default function ExecutivePanelShowcase({
   }
 
   const isHome = variant === "home";
-  const altText = `Bangladesh Debaters Society Executive Committee ${tenure}`;
+  const altText =
+    panel.title?.trim() || `Bangladesh Debaters Society Executive Committee ${tenure}`;
   const optimizePhoto = canOptimizeWithNextImage(photoUrl);
 
   return (

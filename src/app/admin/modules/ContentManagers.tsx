@@ -2177,6 +2177,9 @@ interface LeaderForm {
 }
 
 interface PanelEditorState {
+  panelKey: string;
+  committeeType: CommitteeType;
+  region: string;
   tenure: string;
   photoUrl: string;
   caption: string;
@@ -2234,11 +2237,69 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
 
   const defaultTenure = execTenures[0] || "2026–2027";
 
+  const panelOptions = useMemo(() => {
+    const opts: {
+      key: string;
+      committeeType: CommitteeType;
+      region: string;
+      tenure: string;
+      label: string;
+    }[] = execTenures.map((ten, idx) => ({
+      key: `exec::${normalizeTenureKey(ten)}`,
+      committeeType: "executive",
+      region: "",
+      tenure: ten,
+      label: `${ten} Executive Committee${idx === 0 ? " (Current)" : ""}`,
+    }));
+
+    const subSeen = new Set<string>();
+    cms.leadership.forEach((l) => {
+      if (!isSubExecutiveMember(l)) return;
+      const reg = getCommitteeRegion(l);
+      const ten = (l.tenure || "2026–27").trim();
+      const key = `sub::${reg.toLowerCase()}::${normalizeTenureKey(ten)}`;
+      if (!subSeen.has(key)) {
+        subSeen.add(key);
+        opts.push({
+          key,
+          committeeType: "sub-executive",
+          region: reg,
+          tenure: ten,
+          label: `${reg} (${ten}) — Sub-Executive`,
+        });
+      }
+    });
+    cms.leadershipTenurePanels.forEach((p) => {
+      if (!isSubExecutiveMember(p) || !p.region?.trim()) return;
+      const reg = p.region.trim();
+      const ten = (p.tenure || "2026–27").trim();
+      const key = `sub::${reg.toLowerCase()}::${normalizeTenureKey(ten)}`;
+      if (!subSeen.has(key)) {
+        subSeen.add(key);
+        opts.push({
+          key,
+          committeeType: "sub-executive",
+          region: reg,
+          tenure: ten,
+          label: `${reg} (${ten}) — Sub-Executive`,
+        });
+      }
+    });
+
+    return opts;
+  }, [execTenures, cms.leadership, cms.leadershipTenurePanels]);
+
   const loadPanelForm = useCallback(
-    (tenure: string): PanelEditorState => {
-      const resolved = resolveLeadershipTenurePanel(tenure, cms.leadershipTenurePanels);
+    (opt: { key: string; committeeType: CommitteeType; region: string; tenure: string }): PanelEditorState => {
+      const resolved = resolveLeadershipTenurePanel(opt.tenure, cms.leadershipTenurePanels, {
+        committeeType: opt.committeeType,
+        region: opt.region,
+      });
       return {
-        tenure,
+        panelKey: opt.key,
+        committeeType: opt.committeeType,
+        region: opt.region,
+        tenure: opt.tenure,
         photoUrl: resolved?.photoUrl || "",
         caption: resolved?.caption || "",
         description: resolved?.description || "",
@@ -2252,24 +2313,34 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const openPanelEditor = (targetTenure?: string) => {
     setErr("");
     setEditor(null);
-    const chosen =
+    const chosenTenure =
       targetTenure ||
       (selectedTenure !== "all" && selectedTenure !== "trash"
         ? selectedTenure
         : defaultTenure);
-    setPanelEditor(loadPanelForm(chosen));
+    const matchedOpt =
+      panelOptions.find((o) => normalizeTenureKey(o.tenure) === normalizeTenureKey(chosenTenure)) ||
+      panelOptions[0] || {
+        key: `exec::${normalizeTenureKey(chosenTenure)}`,
+        committeeType: "executive" as CommitteeType,
+        region: "",
+        tenure: chosenTenure,
+      };
+    setPanelEditor(loadPanelForm(matchedOpt));
   };
 
-  const switchPanelTenure = (nextTenure: string) => {
-    if (!nextTenure || nextTenure === panelEditor?.tenure) return;
+  const switchPanelOption = (nextKey: string) => {
+    if (!nextKey || nextKey === panelEditor?.panelKey) return;
+    const nextOpt = panelOptions.find((o) => o.key === nextKey);
+    if (!nextOpt) return;
     if (
       panelEditor?.dirty &&
-      !confirm("You have unsaved changes for this tenure panel. Switch anyway?")
+      !confirm("You have unsaved changes for this committee panel. Switch anyway?")
     ) {
       return;
     }
     setErr("");
-    setPanelEditor(loadPanelForm(nextTenure));
+    setPanelEditor(loadPanelForm(nextOpt));
   };
 
   const savePanel = async () => {
@@ -2279,6 +2350,8 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     try {
       cms.upsertLeadershipTenurePanel({
         tenure: panelEditor.tenure,
+        committeeType: panelEditor.committeeType,
+        region: panelEditor.region || undefined,
         photoUrl: panelEditor.photoUrl,
         caption: panelEditor.caption,
         description: panelEditor.description,
@@ -2286,10 +2359,14 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       });
       const res = await cms.flushPushNow();
       if (res.success) {
+        const savedLabel =
+          panelEditor.committeeType === "sub-executive" && panelEditor.region
+            ? `${panelEditor.region} (${panelEditor.tenure})`
+            : panelEditor.tenure;
         const savedTenure = panelEditor.tenure;
         setPanelEditor(null);
         setSelectedTenure(savedTenure);
-        notify(`Saved executive panel showcase for "${savedTenure}". Live on the site.`);
+        notify(`Saved panel showcase for "${savedLabel}". Live on the site.`);
       } else {
         setErr(res.error || "Save failed — check connection or sign in again.");
       }
@@ -2549,22 +2626,28 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
           </div>
 
           <div className="wp-editor-side">
-            <Box title="Tenure Panel" foot={panelActions}>
-              <Field label="Select Tenure Panel">
+            <Box title="Committee Panel" foot={panelActions}>
+              <Field label="Select Committee / Tenure Panel">
                 <AdminSelect
-                  ariaLabel="Select Tenure Panel"
-                  value={panelEditor.tenure}
-                  onChange={switchPanelTenure}
-                  options={allTenures.map((ten) => ({
-                    value: ten,
-                    label: `${ten}${ten === allTenures[0] ? " (Current)" : ""}`,
+                  ariaLabel="Select Committee Panel"
+                  value={panelEditor.panelKey}
+                  onChange={switchPanelOption}
+                  options={panelOptions.map((opt) => ({
+                    value: opt.key,
+                    label: opt.label,
                   }))}
                   className="w-full !rounded-xl !h-10"
                 />
               </Field>
               <span className="wp-hint">
-                Shown on the Leadership page when &ldquo;{panelEditor.tenure}&rdquo; is selected
-                {panelEditor.tenure === allTenures[0] ? " (and featured on the Home page)." : "."}
+                Shown on the Leadership page when &ldquo;
+                {panelEditor.committeeType === "sub-executive" && panelEditor.region
+                  ? `${panelEditor.region} (${panelEditor.tenure})`
+                  : panelEditor.tenure}
+                &rdquo; is selected
+                {panelEditor.committeeType === "executive" && panelEditor.tenure === execTenures[0]
+                  ? " (and featured on the Home page)."
+                  : "."}
               </span>
             </Box>
 

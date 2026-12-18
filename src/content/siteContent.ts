@@ -56,6 +56,8 @@ export function getCommitteeRegion(
 export interface LeadershipTenurePanel {
   id: string;
   tenure: string;
+  committeeType?: CommitteeType;
+  region?: string;
   title?: string;
   photoUrl?: string;
   caption?: string;
@@ -68,6 +70,7 @@ export const DEFAULT_LEADERSHIP_TENURE_PANELS: LeadershipTenurePanel[] = [
   {
     id: "2026–2027",
     tenure: "2026–2027",
+    committeeType: "executive",
     title: "2026–2027 Executive Committee",
     photoUrl: "/images/bds-executive-committee-2026-27.jpg",
     caption:
@@ -75,6 +78,19 @@ export const DEFAULT_LEADERSHIP_TENURE_PANELS: LeadershipTenurePanel[] = [
     description:
       "With that responsibility comes the **Bangladesh Debaters Society Executive Committee for 2026–27**. This team of leaders from different institutions, experiences and backgrounds start the new term with one shared vision: To elevate the bar of arguing in Bangla and English in Bangladesh.\n\nThe next few years require more than ambition. They will want honesty in leadership, fairness in competition, openness in governance and inclusivity in community.\n\nThis Executive Committee continues the work of its predecessors, and leads the Society to a bolder, stronger, and more distinguished future.",
     endingLine: "And the next chapter begins.",
+  },
+  {
+    id: "sub-executive::rangpur-regional-committee::2026–27",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    title: "Rangpur Regional Committee 2026–27",
+    photoUrl: "/images/rangpur-regional-committee-2026-27.jpg",
+    caption:
+      "“Expanding the spirit of open, inclusive parliamentary debate across the Rangpur region.”",
+    description:
+      "Introducing the **Bangladesh Debaters Society — Rangpur Regional Committee for 2026–27**. Operating as a Sub-Executive Committee of BDS, this regional panel connects debaters across schools, colleges, and universities throughout the Rangpur division.\n\nThrough structured debate development, adjudication standards, outreach partnerships, and capacity-building initiatives, the Rangpur Regional Committee carries forward our shared commitment to making debate accessible and open for all.",
+    endingLine: "Rangpur Regional Committee · 2026–27.",
   },
 ];
 
@@ -128,15 +144,27 @@ export function hasTenurePanelContent(panel?: LeadershipTenurePanel | null): boo
 
 export function resolveLeadershipTenurePanel(
   tenure: string,
-  panels: LeadershipTenurePanel[]
+  panels: LeadershipTenurePanel[],
+  options?: { committeeType?: CommitteeType; region?: string }
 ): LeadershipTenurePanel | null {
   const key = normalizeTenureKey(tenure);
   if (!key) return null;
-  const saved = panels.find((p) => normalizeTenureKey(p.tenure || "") === key);
+  const targetType: CommitteeType = options?.committeeType || "executive";
+  const targetRegion = (options?.region || "").trim().toLowerCase();
+
+  const matches = (p: LeadershipTenurePanel) => {
+    const pType = getCommitteeType(p);
+    if (pType !== targetType) return false;
+    if (normalizeTenureKey(p.tenure || "") !== key) return false;
+    if (targetType === "sub-executive") {
+      return (p.region || "").trim().toLowerCase() === targetRegion;
+    }
+    return true;
+  };
+
+  const saved = panels.find(matches);
   if (saved) return saved;
-  const fallback = DEFAULT_LEADERSHIP_TENURE_PANELS.find(
-    (p) => normalizeTenureKey(p.tenure) === key
-  );
+  const fallback = DEFAULT_LEADERSHIP_TENURE_PANELS.find(matches);
   return fallback || null;
 }
 

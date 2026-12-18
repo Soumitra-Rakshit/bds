@@ -311,6 +311,8 @@ interface CMSContextType {
   addLeadershipTenure: (tenure: string) => void;
   upsertLeadershipTenurePanel: (panel: {
     tenure: string;
+    committeeType?: "executive" | "sub-executive";
+    region?: string;
     photoUrl?: string;
     caption?: string;
     description?: string;
@@ -1721,6 +1723,8 @@ export function CMSProvider({
 
   const upsertLeadershipTenurePanel = (panel: {
     tenure: string;
+    committeeType?: "executive" | "sub-executive";
+    region?: string;
     photoUrl?: string;
     caption?: string;
     description?: string;
@@ -1728,21 +1732,40 @@ export function CMSProvider({
   }) => {
     const cleanTenure = panel.tenure.trim();
     if (!cleanTenure) return;
+    const committeeType = panel.committeeType === "sub-executive" ? "sub-executive" : "executive";
+    const cleanRegion = committeeType === "sub-executive" ? (panel.region || "").trim() : undefined;
     const key = normalizeTenureKey(cleanTenure);
+    const regionKey = (cleanRegion || "").toLowerCase();
     const prevPanels =
       (latestRef.current.leadershipTenurePanels as LeadershipTenurePanel[]) ||
       leadershipTenurePanels;
     const nextEntry: LeadershipTenurePanel = {
-      id: cleanTenure,
+      id:
+        committeeType === "sub-executive" && cleanRegion
+          ? `sub-executive::${cleanRegion.toLowerCase().replace(/\s+/g, "-")}::${cleanTenure}`
+          : cleanTenure,
       tenure: cleanTenure,
-      title: `${cleanTenure} Executive Committee`,
+      committeeType,
+      region: cleanRegion,
+      title:
+        committeeType === "sub-executive" && cleanRegion
+          ? `${cleanRegion} ${cleanTenure}`
+          : `${cleanTenure} Executive Committee`,
       photoUrl: panel.photoUrl?.trim() || "",
       caption: panel.caption?.trim() || "",
       description: panel.description?.trim() || "",
       endingLine: panel.endingLine?.trim() || "",
       updatedAt: new Date().toISOString(),
     };
-    const idx = prevPanels.findIndex((p) => normalizeTenureKey(p.tenure || "") === key);
+    const idx = prevPanels.findIndex((p) => {
+      const pType = getCommitteeType(p);
+      if (pType !== committeeType) return false;
+      if (normalizeTenureKey(p.tenure || "") !== key) return false;
+      if (committeeType === "sub-executive") {
+        return (p.region || "").trim().toLowerCase() === regionKey;
+      }
+      return true;
+    });
     const updatedPanels =
       idx >= 0
         ? prevPanels.map((p, i) => (i === idx ? nextEntry : p))
@@ -1751,7 +1774,7 @@ export function CMSProvider({
 
     const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;
     const hasTenure = prevTenures.some((t) => normalizeTenureKey(t) === key);
-    if (!hasTenure) {
+    if (committeeType === "executive" && !hasTenure) {
       const nextTenures = [cleanTenure, ...prevTenures];
       setLeadershipTenures(nextTenures);
       saveAll({ leadershipTenurePanels: updatedPanels, leadershipTenures: nextTenures });
