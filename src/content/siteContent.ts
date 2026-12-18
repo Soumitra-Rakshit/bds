@@ -97,10 +97,15 @@ export const DEFAULT_LEADERSHIP_TENURE_PANELS: LeadershipTenurePanel[] = [
 ];
 
 export function normalizeTenureKey(tenure: string): string {
-  return tenure
+  const base = tenure
     .trim()
     .replace(/\s*[-–—]+\s*/g, "–")
     .toLowerCase();
+  const shortRange = base.match(/^(\d{2})(\d{2})–(\d{2})$/);
+  if (shortRange) {
+    return `${shortRange[1]}${shortRange[2]}–${shortRange[1]}${shortRange[3]}`;
+  }
+  return base;
 }
 
 export function sortTenuresDescending(tenures: Iterable<string>): string[] {
@@ -109,7 +114,8 @@ export function sortTenuresDescending(tenures: Iterable<string>): string[] {
     const clean = (raw || "").trim();
     if (!clean) continue;
     const key = normalizeTenureKey(clean);
-    if (!byKey.has(key)) {
+    const existing = byKey.get(key);
+    if (!existing || clean.length > existing.length) {
       byKey.set(key, clean);
     }
   }

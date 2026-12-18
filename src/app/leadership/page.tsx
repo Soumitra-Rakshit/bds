@@ -46,9 +46,21 @@ export default function LeadershipPage() {
   );
 
   const execTenures = React.useMemo(() => {
+    const execMemberKeys = new Set(
+      executiveMembers.map((l) => normalizeTenureKey(l.tenure || "")).filter(Boolean)
+    );
+    const execPanelKeys = new Set(
+      leadershipTenurePanels
+        .filter((p) => !isSubExecutiveMember(p) && hasTenurePanelContent(p))
+        .map((p) => normalizeTenureKey(p.tenure || ""))
+        .filter(Boolean)
+    );
     return sortTenuresDescending([
       ...executiveMembers.map((l) => l.tenure),
-      ...leadershipTenures,
+      ...leadershipTenures.filter((t) => {
+        const k = normalizeTenureKey(t);
+        return execMemberKeys.has(k) || execPanelKeys.has(k);
+      }),
       ...leadershipTenurePanels
         .filter((p) => !isSubExecutiveMember(p))
         .map((p) => p.tenure),
