@@ -69,6 +69,7 @@ export default function ExecutivePanelShowcase({
           {isHome ? (
             <Link
               href="/leadership"
+              prefetch={false}
               className="block lg:rounded-2xl overflow-hidden border-b lg:border border-slate-200/80 dark:border-white/10 bg-slate-900 shadow-sm lg:shadow-lg group"
             >
               {optimizePhoto ? (

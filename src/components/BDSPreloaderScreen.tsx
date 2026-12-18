@@ -116,10 +116,18 @@ export default function BDSPreloaderScreen({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!visible || fading) {
+      setAllowFluidWebgl(false);
+      return;
+    }
     const isDesktop = window.innerWidth >= 1024;
     const isLite = document.documentElement.dataset.perfTier === "lite";
-    setAllowFluidWebgl(isDesktop && !isLite);
-  }, []);
+    if (!isDesktop || isLite) return;
+    const timer = setTimeout(() => {
+      setAllowFluidWebgl(true);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [visible, fading]);
 
   if (!visible) return null;
 

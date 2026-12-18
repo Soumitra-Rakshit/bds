@@ -53,16 +53,6 @@ const SCANNER_UAS = [
   "hydra",
 ];
 
-function generateNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
-  return btoa(bin);
-}
-
 function scrubAndDecorate(res: NextResponse, requestId: string, isPublic = true): NextResponse {
   res.headers.delete("x-powered-by");
   res.headers.delete("x-nextjs-matched-path");
@@ -250,7 +240,6 @@ export function proxy(request: NextRequest) {
     (Boolean(adminDomain) && hostname === adminDomain) ||
     (isDev && hasAdminHeader);
 
-  const nonce = generateNonce();
   let supabaseOrigin = "";
   try {
     if (process.env.NEXT_PUBLIC_SUPABASE_URL) {

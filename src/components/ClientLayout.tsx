@@ -236,85 +236,101 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (typeof window === "undefined" || isAdmin) return;
-    const winWithIdle = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let fluidIdle: number | null = null;
     let fluidTimer: ReturnType<typeof setTimeout> | null = null;
-    let scrollIdle: number | null = null;
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let bgTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const interactEvents: (keyof WindowEventMap)[] = [
+      "pointermove",
+      "pointerdown",
+      "wheel",
+      "scroll",
+      "keydown",
+      "touchstart",
+    ];
 
     let fluidTriggered = false;
+    const clearFluidListeners = () => {
+      interactEvents.forEach((ev) => window.removeEventListener(ev, triggerFluid));
+    };
     const triggerFluid = () => {
       if (fluidTriggered) return;
       fluidTriggered = true;
+      clearFluidListeners();
+      if (fluidTimer !== null) {
+        clearTimeout(fluidTimer);
+        fluidTimer = null;
+      }
       if (document.documentElement.dataset.perfTier === "lite") return;
       setFluidReady(true);
     };
 
     const scheduleFluid = () => {
-      if (window.innerWidth < 1024) {
-        const onInteract = () => triggerFluid();
-        window.addEventListener("touchstart", onInteract, { once: true, passive: true });
-        window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
-        window.addEventListener("scroll", onInteract, { once: true, passive: true });
-        window.addEventListener("pointermove", onInteract, { once: true, passive: true });
-        fluidTimer = setTimeout(() => {
-          window.removeEventListener("touchstart", onInteract);
-          window.removeEventListener("pointerdown", onInteract);
-          window.removeEventListener("scroll", onInteract);
-          window.removeEventListener("pointermove", onInteract);
-          triggerFluid();
-        }, 3200);
-        return;
-      }
-      if (typeof winWithIdle.requestIdleCallback === "function") {
-        fluidIdle = winWithIdle.requestIdleCallback(triggerFluid, { timeout: 1200 });
-      } else {
-        fluidTimer = setTimeout(triggerFluid, 400);
-      }
+      interactEvents.forEach((ev) =>
+        window.addEventListener(ev, triggerFluid, { once: true, passive: true })
+      );
+      fluidTimer = setTimeout(triggerFluid, 3200);
     };
 
-    if (document.readyState === "complete") {
-      scheduleFluid();
-    } else {
-      window.addEventListener("load", scheduleFluid, { once: true });
-    }
+    let scrollTriggered = false;
+    const enableSmoothScroll = () => {
+      if (scrollTriggered) return;
+      scrollTriggered = true;
+      window.removeEventListener("wheel", enableSmoothScroll);
+      window.removeEventListener("keydown", enableSmoothScroll);
+      if (scrollTimer !== null) {
+        clearTimeout(scrollTimer);
+        scrollTimer = null;
+      }
+      setSmoothScrollReady(true);
+    };
+    const scheduleSmoothScroll = () => {
+      window.addEventListener("wheel", enableSmoothScroll, { once: true, passive: true });
+      window.addEventListener("keydown", enableSmoothScroll, { once: true, passive: true });
+      scrollTimer = setTimeout(enableSmoothScroll, 3200);
+    };
 
-    const enableSmoothScroll = () => setSmoothScrollReady(true);
-    window.addEventListener("wheel", enableSmoothScroll, { once: true, passive: true });
-    if (typeof winWithIdle.requestIdleCallback === "function") {
-      scrollIdle = winWithIdle.requestIdleCallback(enableSmoothScroll, { timeout: 2000 });
-    } else {
-      scrollTimer = setTimeout(enableSmoothScroll, 1200);
-    }
-
-    let bgIdle: number | null = null;
-    let bgTimer: ReturnType<typeof setTimeout> | null = null;
-    const enableBgUtils = () => setBgUtilsReady(true);
+    let bgTriggered = false;
+    const clearBgListeners = () => {
+      interactEvents.forEach((ev) => window.removeEventListener(ev, enableBgUtils));
+    };
+    const enableBgUtils = () => {
+      if (bgTriggered) return;
+      bgTriggered = true;
+      clearBgListeners();
+      if (bgTimer !== null) {
+        clearTimeout(bgTimer);
+        bgTimer = null;
+      }
+      setBgUtilsReady(true);
+    };
     const scheduleBgUtils = () => {
-      if (typeof winWithIdle.requestIdleCallback === "function") {
-        bgIdle = winWithIdle.requestIdleCallback(enableBgUtils, { timeout: 1500 });
-      } else {
-        bgTimer = setTimeout(enableBgUtils, 600);
-      }
+      interactEvents.forEach((ev) =>
+        window.addEventListener(ev, enableBgUtils, { once: true, passive: true })
+      );
+      bgTimer = setTimeout(enableBgUtils, 3200);
     };
-    if (document.readyState === "complete") {
+
+    const onLoad = () => {
+      scheduleFluid();
+      scheduleSmoothScroll();
       scheduleBgUtils();
+    };
+
+    if (document.readyState === "complete") {
+      onLoad();
     } else {
-      window.addEventListener("load", scheduleBgUtils, { once: true });
+      window.addEventListener("load", onLoad, { once: true });
     }
 
     return () => {
-      window.removeEventListener("load", scheduleFluid);
-      window.removeEventListener("load", scheduleBgUtils);
+      window.removeEventListener("load", onLoad);
+      clearFluidListeners();
       window.removeEventListener("wheel", enableSmoothScroll);
-      if (fluidIdle !== null) winWithIdle.cancelIdleCallback?.(fluidIdle);
+      window.removeEventListener("keydown", enableSmoothScroll);
+      clearBgListeners();
       if (fluidTimer !== null) clearTimeout(fluidTimer);
-      if (scrollIdle !== null) winWithIdle.cancelIdleCallback?.(scrollIdle);
       if (scrollTimer !== null) clearTimeout(scrollTimer);
-      if (bgIdle !== null) winWithIdle.cancelIdleCallback?.(bgIdle);
       if (bgTimer !== null) clearTimeout(bgTimer);
     };
   }, [isAdmin]);

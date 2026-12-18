@@ -169,39 +169,34 @@ export default function HomePage() {
       setAboutSectionNear(true);
     }
 
-    let idleHandle: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let backdropTriggered = false;
+    const interactEvents: (keyof WindowEventMap)[] = [
+      "pointermove",
+      "pointerdown",
+      "wheel",
+      "scroll",
+      "keydown",
+      "touchstart",
+    ];
+    const clearBackdropListeners = () => {
+      interactEvents.forEach((ev) => window.removeEventListener(ev, triggerBackdrop));
+    };
     const triggerBackdrop = () => {
       if (backdropTriggered) return;
       backdropTriggered = true;
+      clearBackdropListeners();
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
       setBackdropReady(true);
     };
     const scheduleBackdrop = () => {
-      const isCompact = window.innerWidth < 1024;
-      if (isCompact) {
-        const onInteract = () => triggerBackdrop();
-        window.addEventListener("touchstart", onInteract, { once: true, passive: true });
-        window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
-        window.addEventListener("scroll", onInteract, { once: true, passive: true });
-        window.addEventListener("pointermove", onInteract, { once: true, passive: true });
-        fallbackTimer = setTimeout(() => {
-          window.removeEventListener("touchstart", onInteract);
-          window.removeEventListener("pointerdown", onInteract);
-          window.removeEventListener("scroll", onInteract);
-          window.removeEventListener("pointermove", onInteract);
-          triggerBackdrop();
-        }, 3200);
-        return;
-      }
-      const winWithIdle = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      };
-      if (typeof winWithIdle.requestIdleCallback === "function") {
-        idleHandle = winWithIdle.requestIdleCallback(triggerBackdrop, { timeout: 1200 });
-      } else {
-        fallbackTimer = setTimeout(triggerBackdrop, 400);
-      }
+      interactEvents.forEach((ev) =>
+        window.addEventListener(ev, triggerBackdrop, { once: true, passive: true })
+      );
+      fallbackTimer = setTimeout(triggerBackdrop, 3200);
     };
     if (document.readyState === "complete") {
       scheduleBackdrop();
@@ -212,10 +207,7 @@ export default function HomePage() {
     return () => {
       io?.disconnect();
       window.removeEventListener("load", scheduleBackdrop);
-      if (idleHandle !== null) {
-        const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
-        winWithIdle.cancelIdleCallback?.(idleHandle);
-      }
+      clearBackdropListeners();
       if (fallbackTimer !== null) clearTimeout(fallbackTimer);
     };
   }, []);

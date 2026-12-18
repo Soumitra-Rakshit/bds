@@ -54,6 +54,11 @@ export function getHeroLcpImageProps(firstMemory?: HeroMemoryItem | null) {
   const mobilePreloadHref = canOptimizeWithNextImage(mobileSrc)
     ? `/_next/image?url=${encodeURIComponent(mobileSrc)}&w=640&q=75`
     : mobileSrc;
+  const desktopPreloadSrcSet = canOptimizeWithNextImage(desktopSrc)
+    ? [480, 640, 768, 1024]
+        .map((w) => `/_next/image?url=${encodeURIComponent(desktopSrc)}&w=${w}&q=75 ${w}w`)
+        .join(", ")
+    : undefined;
 
   return {
     mobileImgProps,
@@ -61,6 +66,7 @@ export function getHeroLcpImageProps(firstMemory?: HeroMemoryItem | null) {
     mobileSrc,
     mobilePreloadHref,
     desktopSrc,
+    desktopPreloadSrcSet,
     alt,
   };
 }

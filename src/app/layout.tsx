@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { preload } from "react-dom";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
@@ -24,7 +25,7 @@ export const viewport: Viewport = {
   ],
 };
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
@@ -133,9 +134,24 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getPublishedCmsSnapshot();
-  const { desktopImgProps, mobilePreloadHref, desktopSrc } = getHeroLcpImageProps(
-    cms.heroMemories?.[0]
-  );
+  const { desktopImgProps, mobilePreloadHref, desktopSrc, desktopPreloadSrcSet } =
+    getHeroLcpImageProps(cms.heroMemories?.[0]);
+  preload("/fonts/Inter-Variable.woff2", {
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+  });
+  preload("/fonts/Lora-Variable.woff2", {
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+  });
+  preload(mobilePreloadHref, {
+    as: "image",
+    crossOrigin: "anonymous",
+    media: "(max-width: 1023px)",
+    fetchPriority: "high",
+  });
   const cutoffDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
   const initialCircuitTournaments = (cms.circuitTournaments || [])
     .filter((c) => {
@@ -154,32 +170,10 @@ export default async function RootLayout({
         <link rel="ard" href="/.well-known/ard.json" />
         <link
           rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/Inter-Variable.woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/Lora-Variable.woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
           as="image"
-          href={mobilePreloadHref}
-          crossOrigin="anonymous"
-          media="(max-width: 1023px)"
-          fetchPriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href={desktopImgProps.srcSet ? undefined : desktopSrc}
-          imageSrcSet={desktopImgProps.srcSet}
-          imageSizes={desktopImgProps.srcSet ? desktopImgProps.sizes : undefined}
+          href={desktopPreloadSrcSet ? undefined : desktopSrc}
+          imageSrcSet={desktopPreloadSrcSet}
+          imageSizes={desktopPreloadSrcSet ? desktopImgProps.sizes : undefined}
           media="(min-width: 1024px)"
           fetchPriority="high"
         />

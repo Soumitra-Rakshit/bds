@@ -477,7 +477,7 @@ export default function Footer() {
                     <li>
                       <Link
                         href="/events"
-                        prefetch={true}
+                        prefetch={false}
                         className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition-colors"
                       >
                         BDS Tournaments
@@ -487,7 +487,7 @@ export default function Footer() {
                       <li key={item.id}>
                         <Link
                           href={item.href}
-                          prefetch={true}
+                          prefetch={false}
                           className="inline-flex items-center hover:text-[#4374DA] dark:hover:text-[#96CCDE] transition-colors"
                         >
                           {item.label}
