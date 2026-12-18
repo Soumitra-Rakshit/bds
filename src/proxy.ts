@@ -115,26 +115,25 @@ function isPrivateEdgeIp(ip: string): boolean {
 }
 
 function extractEdgeClientIp(headers: Headers): string | null {
-  const candidates: string[] = [];
-  for (const name of [
-    "x-vercel-forwarded-for",
-    "cf-connecting-ip",
-    "true-client-ip",
-    "x-real-ip",
-    "x-forwarded-for",
-  ]) {
+  for (const [name, rightToLeft] of [
+    ["x-vercel-forwarded-for", true],
+    ["cf-connecting-ip", false],
+    ["true-client-ip", false],
+    ["x-real-ip", false],
+    ["x-forwarded-for", true],
+  ] as const) {
     const val = headers.get(name);
     if (!val) continue;
-    for (const part of val.split(",")) {
-      const ip = normalizeEdgeIp(part);
-      if (ip) candidates.push(ip);
-    }
+    const parsed = val
+      .split(",")
+      .map((part) => normalizeEdgeIp(part))
+      .filter((ip): ip is string => Boolean(ip));
+    if (parsed.length === 0) continue;
+    const ordered = rightToLeft ? [...parsed].reverse() : parsed;
+    const publicIp = ordered.find((ip) => !isPrivateEdgeIp(ip));
+    return publicIp || ordered[0];
   }
-  const publicV4 = candidates.find((ip) => ip.includes(".") && !isPrivateEdgeIp(ip));
-  if (publicV4) return publicV4;
-  const publicAny = candidates.find((ip) => !isPrivateEdgeIp(ip));
-  if (publicAny) return publicAny;
-  return candidates[0] || null;
+  return null;
 }
 
 export function proxy(request: NextRequest) {

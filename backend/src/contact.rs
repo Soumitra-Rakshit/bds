@@ -243,7 +243,7 @@ pub fn verify_silent_token(token: &str, secret: &str) -> Result<(), String> {
         .take(16)
         .collect();
 
-    if parts[3] != expected_sig {
+    if !crate::security::constant_time_eq(parts[3], &expected_sig) {
         return Err("Tampered security token signature.".to_string());
     }
 

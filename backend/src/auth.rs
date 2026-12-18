@@ -245,16 +245,37 @@ impl AuthState {
         let chairman_pass = std::env::var("BDS_CHAIRMAN_PASSWORD")
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "password123".to_string());
+            .unwrap_or_else(|| {
+                if is_production {
+                    tracing::warn!("[SECURITY] BDS_CHAIRMAN_PASSWORD not set in production; generated random initial password.");
+                    random_hex(24)
+                } else {
+                    "password123".to_string()
+                }
+            });
         let deputy_pass = std::env::var("BDS_DEPUTY_PASSWORD")
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "password123".to_string());
+            .unwrap_or_else(|| {
+                if is_production {
+                    tracing::warn!("[SECURITY] BDS_DEPUTY_PASSWORD not set in production; generated random initial password.");
+                    random_hex(24)
+                } else {
+                    "password123".to_string()
+                }
+            });
         let admin_pass = std::env::var("BDS_ADMIN_INITIAL_PASSWORD")
             .or_else(|_| std::env::var("BDS_ADMIN_PASSWORD"))
             .ok()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "admin".to_string());
+            .unwrap_or_else(|| {
+                if is_production {
+                    tracing::warn!("[SECURITY] BDS_ADMIN_INITIAL_PASSWORD not set in production; generated random initial password.");
+                    random_hex(24)
+                } else {
+                    "admin".to_string()
+                }
+            });
 
         let salt1 = generate_salt();
         let salt2 = generate_salt();

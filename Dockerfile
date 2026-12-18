@@ -17,12 +17,16 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     libssl3 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system bds \
+    && useradd --system --gid bds --home-dir /app --shell /usr/sbin/nologin bds
 
 WORKDIR /app
 COPY --from=builder /app/backend/target/release/bds-backend /app/bds-backend
-COPY data /app/data
-COPY public/uploads /app/public/uploads
+COPY --chown=bds:bds data /app/data
+COPY --chown=bds:bds public/uploads /app/public/uploads
+
+USER bds
 
 ENV NODE_ENV=production
 ENV BDS_PROJECT_ROOT=/app

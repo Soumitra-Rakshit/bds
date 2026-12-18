@@ -77,7 +77,9 @@ fn svg_event_attr_re() -> &'static Regex {
 
 fn svg_js_uri_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?is)javascript\s*:").unwrap())
+    RE.get_or_init(|| {
+        Regex::new(r"(?is)(?:javascript|vbscript|data\s*:\s*text/html)\s*:|&#(?:x0*(?:6a|4a)|0*(?:106|74));?\s*avascript\s*:|&#(?:x0*(?:76|56)|0*(?:118|86));?\s*bscript\s*:").unwrap()
+    })
 }
 
 pub fn compress_svg_lossless(svg: &str) -> String {

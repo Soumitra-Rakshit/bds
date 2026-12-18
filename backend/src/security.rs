@@ -217,16 +217,17 @@ pub fn normalize_ip_str(raw: &str) -> Option<String> {
     s.parse::<IpAddr>().ok().map(|ip| ip.to_string())
 }
 
-fn extract_best_ip_from_list(raw: &str) -> Option<String> {
-    let parsed: Vec<(String, IpAddr)> = raw
+fn extract_best_ip_from_list(raw: &str, right_to_left: bool) -> Option<String> {
+    let mut parsed: Vec<(String, IpAddr)> = raw
         .split(',')
         .filter_map(normalize_ip_str)
         .filter_map(|s| s.parse::<IpAddr>().ok().map(|ip| (s, ip)))
         .collect();
 
-    if let Some((s, _)) = parsed.iter().find(|(_, ip)| matches!(ip, IpAddr::V4(_)) && is_public_ip(*ip)) {
-        return Some(s.clone());
+    if right_to_left {
+        parsed.reverse();
     }
+
     if let Some((s, _)) = parsed.iter().find(|(_, ip)| is_public_ip(*ip)) {
         return Some(s.clone());
     }
@@ -234,16 +235,16 @@ fn extract_best_ip_from_list(raw: &str) -> Option<String> {
 }
 
 pub fn extract_client_ip_from_headers(headers: &HeaderMap) -> Option<String> {
-    for name in [
-        "x-bds-client-ip",
-        "x-vercel-forwarded-for",
-        "cf-connecting-ip",
-        "true-client-ip",
-        "x-forwarded-for",
-        "x-real-ip",
+    for (name, right_to_left) in [
+        ("x-bds-client-ip", false),
+        ("x-vercel-forwarded-for", true),
+        ("cf-connecting-ip", false),
+        ("true-client-ip", false),
+        ("x-real-ip", false),
+        ("x-forwarded-for", true),
     ] {
         if let Some(val) = headers.get(name).and_then(|v| v.to_str().ok()) {
-            if let Some(ip) = extract_best_ip_from_list(val) {
+            if let Some(ip) = extract_best_ip_from_list(val, right_to_left) {
                 return Some(ip);
             }
         }
@@ -259,18 +260,31 @@ pub fn extract_verified_client_ip(
     let peer_ip = peer.map(|s| s.ip());
     let peer_is_trusted_proxy = peer_ip.map(is_private_or_loopback_ip).unwrap_or(false);
 
-    let proxy_key_ok = match &state.security_state.internal_proxy_key {
+    let proxy_key_verified = match &state.security_state.internal_proxy_key {
         Some(expected) => headers
             .get("x-bds-internal-proxy")
             .and_then(|v| v.to_str().ok())
             .map(|provided| constant_time_eq(provided.trim(), expected))
             .unwrap_or(false),
-        None => true,
+        None => false,
     };
 
-    if peer_is_trusted_proxy && proxy_key_ok {
+    if peer_is_trusted_proxy && proxy_key_verified {
         if let Some(ip) = extract_client_ip_from_headers(headers) {
             return ip;
+        }
+    } else if peer_is_trusted_proxy {
+        for (name, right_to_left) in [
+            ("cf-connecting-ip", false),
+            ("true-client-ip", false),
+            ("x-real-ip", false),
+            ("x-forwarded-for", true),
+        ] {
+            if let Some(val) = headers.get(name).and_then(|v| v.to_str().ok()) {
+                if let Some(ip) = extract_best_ip_from_list(val, right_to_left) {
+                    return ip;
+                }
+            }
         }
     }
 
@@ -337,8 +351,16 @@ fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
     if host_lower == "bds.org.bd" || host_lower.ends_with(".bds.org.bd") {
         return parsed.scheme() == "https";
     }
-    if host_lower.ends_with(".vercel.app") && parsed.scheme() == "https" {
+    if host_lower == "bds-lime-ten.vercel.app" && parsed.scheme() == "https" {
         return true;
+    }
+    for vercel_env in ["VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"] {
+        if let Ok(vh) = std::env::var(vercel_env) {
+            let trimmed = vh.trim().trim_start_matches("https://").trim_start_matches("http://").to_lowercase();
+            if !trimmed.is_empty() && host_lower == trimmed && parsed.scheme() == "https" {
+                return true;
+            }
+        }
     }
     if let Ok(extra) = std::env::var("BDS_ALLOWED_ORIGINS") {
         for item in extra.split(',').map(str::trim).filter(|s| !s.is_empty()) {
