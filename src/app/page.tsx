@@ -10,8 +10,8 @@ import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
-import { getHeroLcpImageProps } from "@/lib/heroLcpImage";
 
+const BDSPreloaderScreen = dynamic(() => import("@/components/BDSPreloaderScreen"), { ssr: false });
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), { ssr: false });
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), { ssr: false });
 
@@ -75,13 +75,34 @@ export default function HomePage() {
   const [tournamentSectionNear, setTournamentSectionNear] = useState(false);
   const [aboutSectionNear, setAboutSectionNear] = useState(false);
   const [backdropReady, setBackdropReady] = useState(false);
-  const [sliderReady, setSliderReady] = useState(false);
-  const heroLcp = useMemo(() => getHeroLcpImageProps(heroMemories[0]), [heroMemories]);
+  const [preloaderVisible, setPreloaderVisible] = useState(true);
+  const [preloaderFading, setPreloaderFading] = useState(false);
 
   useEffect(() => {
-    const onReady = () => setSliderReady(true);
-    window.addEventListener("bds:slider-ready", onReady);
-    return () => window.removeEventListener("bds:slider-ready", onReady);
+    let active = true;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+    const fadeMs = reducedMotion ? 140 : 500;
+
+    const finishPreloader = () => {
+      if (!active) return;
+      setPreloaderFading(true);
+      fadeTimer = setTimeout(() => {
+        if (active) setPreloaderVisible(false);
+      }, fadeMs);
+    };
+
+    window.addEventListener("bds:slider-ready", finishPreloader, { once: true });
+    const safetyTimer = setTimeout(finishPreloader, 2200);
+
+    return () => {
+      active = false;
+      window.removeEventListener("bds:slider-ready", finishPreloader);
+      clearTimeout(safetyTimer);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
   }, []);
 
   const { homePanel, homeTenureShort } = useMemo(() => {
@@ -406,6 +427,11 @@ export default function HomePage() {
 
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
+      <BDSPreloaderScreen
+        visible={preloaderVisible}
+        fading={preloaderFading}
+        label="Loading Bangladesh Debaters Society..."
+      />
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
       <div aria-hidden="true" className="!mt-0 absolute inset-0 pointer-events-none">
         {backdropReady && <SutaMapBackdrop />}
@@ -562,34 +588,8 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
-          {/* Responsive Hero Media Cell: SSR <picture> LCP preview -> interactive 3D Tape (Mobile/Tab) or 3:4 Deck (Desktop) */}
+          {/* Responsive Hero Media Cell: interactive 3D Tape (Mobile/Tab) or 3:4 Deck (Desktop) */}
           <div className="order-1 lg:order-2 lg:col-span-5 hero-crest-container w-full flex flex-col items-center justify-center text-center select-none relative overflow-visible min-h-[clamp(282px,87.2vw,356px)] sm:min-h-[clamp(363px,55.5vw,439px)] lg:my-2 lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
-            {!sliderReady && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0"
-              >
-                <picture>
-                  {heroLcp.desktopImgProps.srcSet && (
-                    <source
-                      media="(min-width: 1024px)"
-                      srcSet={heroLcp.desktopImgProps.srcSet}
-                      sizes={heroLcp.desktopImgProps.sizes}
-                    />
-                  )}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    {...heroLcp.mobileImgProps}
-                    alt={heroLcp.alt}
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="sync"
-                    className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] h-[clamp(255px,77.88vw,318px)] sm:h-[clamp(326px,49.56vw,392px)] lg:w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] lg:h-auto lg:aspect-[3/4] object-contain lg:object-cover rounded-[14px] lg:rounded-[38px]"
-                  />
-                </picture>
-                <div aria-hidden="true" className="hidden lg:block lg:h-[56px] lg:shrink-0" />
-              </div>
-            )}
             {viewportReady && !isDesktop && (
               <div className="w-full lg:hidden">
                 <HeroMemoriesTapeSlide memories={heroMemories} />
