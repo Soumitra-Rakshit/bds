@@ -5,14 +5,17 @@ import { getActiveEventForm, type CircuitTournamentItem } from "@/content/siteCo
 import React, { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import HeroCartographicMap from "@/components/HeroCartographicMap";
 import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
 import HeroMemoriesDeck from "@/components/HeroMemoriesDeck";
+import HeroMemoriesTapeSlide from "@/components/HeroMemoriesTapeSlide";
 
+const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), {
+  ssr: false,
+});
 const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDeck"), {
   ssr: false,
 });
@@ -21,12 +24,6 @@ const NoticeNotificationStack = dynamic(() => import("@/components/NoticeNotific
 });
 const CorePillarsTree = dynamic(() => import("@/components/CorePillarsTree"), {
   ssr: false,
-});
-const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-[clamp(282px,87.2vw,356px)] sm:h-[clamp(363px,55.5vw,439px)]" />
-  ),
 });
 const SutaMapBackdrop = dynamic(() => import("@/components/SutaMapBackdrop"), { ssr: false });
 const BangladeshDivisionalMap = dynamic(() => import("@/components/BangladeshDivisionalMap"), { ssr: false });
@@ -399,7 +396,7 @@ export default function HomePage() {
           </div>
 
           {/* 4. Authentic Cartographic Bangladesh Map Backdrop (Optimized for Mobile, Tablet & PC with Living Animations) */}
-          <HeroCartographicMap />
+          {backdropReady && <HeroCartographicMap />}
 
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
           <HeroArchitecturalBackdrop />

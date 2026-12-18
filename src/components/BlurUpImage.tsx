@@ -18,6 +18,7 @@ interface BlurUpImageProps {
   fallbackText?: string;
   fallbackIcon?: React.ReactNode;
   priority?: boolean;
+  eager?: boolean;
   onLoad?: () => void;
 }
 
@@ -28,6 +29,7 @@ export default function BlurUpImage({
   containerClassName = "relative w-full h-full overflow-hidden bg-slate-100 dark:bg-slate-900",
   sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw",
   priority = false,
+  eager = false,
   onLoad,
 }: BlurUpImageProps) {
   const effectiveSrc = src && src.trim() !== "" ? src : DEFAULT_TOURNAMENT_COVER;
@@ -91,7 +93,7 @@ export default function BlurUpImage({
           fill
           sizes={sizes}
           quality={75}
-          loading={priority ? "eager" : "lazy"}
+          loading={priority || eager ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}
           onLoad={handleImageLoad}
@@ -107,7 +109,7 @@ export default function BlurUpImage({
           ref={imgRef}
           src={finalSrc}
           alt={alt}
-          loading={priority ? "eager" : "lazy"}
+          loading={priority || eager ? "eager" : "lazy"}
           decoding="async"
           fetchPriority={priority ? "high" : "low"}
           onLoad={handleImageLoad}

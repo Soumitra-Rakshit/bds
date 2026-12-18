@@ -672,6 +672,7 @@ export interface InitialCmsData {
   leadership?: LeadershipMember[];
   leadershipTenures?: string[];
   leadershipTenurePanels?: LeadershipTenurePanel[];
+  heroMemories?: HeroMemoryItem[];
 }
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
@@ -729,7 +730,11 @@ export function CMSProvider({
   const [resources, setResources] = useState<ResourceItem[]>(
     Array.isArray(initialData?.resources) ? initialData.resources : initialResources
   );
-  const [heroMemories, setHeroMemories] = useState<HeroMemoryItem[]>(HERO_MEMORIES);
+  const [heroMemories, setHeroMemories] = useState<HeroMemoryItem[]>(
+    Array.isArray(initialData?.heroMemories) && initialData.heroMemories.length > 0
+      ? initialData.heroMemories
+      : HERO_MEMORIES
+  );
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
@@ -1101,7 +1106,11 @@ export function CMSProvider({
       }
     };
 
-    if (isAdminRoute || !initialData) {
+    const needsFullCircuitNow =
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/tournaments") ||
+        window.location.pathname.startsWith("/events"));
+    if (isAdminRoute || !initialData || needsFullCircuitNow) {
       void syncRef.current();
     } else {
       initialSyncTimer = setTimeout(() => {

@@ -297,7 +297,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         {/* Ambient Glass Canvas Background Mesh clipped cleanly to the gliding curtain's rounded bottom corners */}
         <div
           aria-hidden="true"
-          className="absolute -top-[calc(env(safe-area-inset-top,0px)+96px)] inset-x-0 bottom-0 pointer-events-none -z-10 overflow-clip rounded-b-[inherit]"
+          className="absolute -top-[calc(env(safe-area-inset-top,0px)+96px)] inset-x-0 bottom-0 pointer-events-none -z-10 overflow-clip rounded-b-[inherit] [contain:layout_style]"
           style={{ clipPath: "inset(0px round 0px 0px var(--bds-curtain-radius, 28px) var(--bds-curtain-radius, 28px))" }}
         >
           <div className="absolute inset-0 bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300" />
@@ -310,11 +310,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
           {/* BDS Official Org Color Ambient Liquid-Glass Glows (#4374DA, #96CCDE, #293581, #D1E8E7) */}
           <div
-            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
+            className="absolute -top-[140px] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] dark:hidden"
             style={{ background: "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)" }}
           />
           <div
-            className="absolute -top-[12%] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
+            className="absolute -top-[140px] -left-[10%] w-[75vw] h-[75vw] max-w-[1050px] max-h-[1050px] hidden dark:block"
             style={{ background: "radial-gradient(circle, rgba(41,53,129,0.14) 0%, rgba(41,53,129,0.04) 45%, transparent 72%)" }}
           />
           <div

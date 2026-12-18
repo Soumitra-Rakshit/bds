@@ -860,6 +860,8 @@ function HeroMemoriesTapeSlide({
                       src={item.originalSrc || item.src}
                       alt={item.alt}
                       sizes="(max-width: 640px) 66vw, 334px"
+                      priority={slotOffset === 0}
+                      eager={Math.abs(slotOffset) <= 2}
                       fallbackText={item.title}
                       className="w-full h-full object-contain rounded-[14px] pointer-events-none select-none"
                       containerClassName="w-full h-full flex items-center justify-center"

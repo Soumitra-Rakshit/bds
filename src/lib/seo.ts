@@ -13,6 +13,7 @@ import {
   type LeadershipMember,
   type LeadershipTenurePanel,
 } from "@/content/siteContent";
+import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 
 export const VERIFIED_ORG = {
   name: "Bangladesh Debaters Society",
@@ -69,6 +70,7 @@ export interface PublishedCmsSnapshot {
   leadership: LeadershipMember[];
   leadershipTenures: string[];
   leadershipTenurePanels: LeadershipTenurePanel[];
+  heroMemories: HeroMemoryItem[];
 }
 
 export const CMS_CACHE_TAGS = [
@@ -107,6 +109,7 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     leadership: siteContent.leadership,
     leadershipTenures: defaultTenures,
     leadershipTenurePanels: DEFAULT_LEADERSHIP_TENURE_PANELS,
+    heroMemories: HERO_MEMORIES,
   };
 
   let rawData: Partial<PublishedCmsSnapshot> | null = null;
@@ -181,6 +184,10 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const leadershipTenurePanels = Array.isArray(rawData.leadershipTenurePanels)
     ? rawData.leadershipTenurePanels
     : fallback.leadershipTenurePanels;
+  const heroMemories =
+    Array.isArray(rawData.heroMemories) && rawData.heroMemories.length > 0
+      ? rawData.heroMemories
+      : fallback.heroMemories;
 
   const snapshot: PublishedCmsSnapshot = {
     brand: rawData.brand ? { ...siteContent.brand, ...rawData.brand } : siteContent.brand,
@@ -192,6 +199,7 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     leadership,
     leadershipTenures,
     leadershipTenurePanels,
+    heroMemories,
   };
   cachedSnapshot = { data: snapshot, fetchedAt: Date.now() };
   return snapshot;

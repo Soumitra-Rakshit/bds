@@ -216,21 +216,28 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getPublishedCmsSnapshot();
+  const firstDesktopHeroSrc =
+    cms.heroMemories?.[0]?.src || "/images/memories/memory-01-swadhin-bangla-champion.webp";
+  const cutoffDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const initialCircuitTournaments = (cms.circuitTournaments || [])
+    .filter((c) => {
+      const key = (c.endDate || c.startDate || "").slice(0, 10);
+      return !key || key >= cutoffDate;
+    })
+    .slice(0, 12)
+    .map((c) => ({
+      ...c,
+      description:
+        c.description && c.description.length > 240 ? c.description.slice(0, 240) : c.description,
+    }));
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link
           rel="preload"
           as="image"
-          href="/images/memories/memory-01-swadhin-bangla-champion.webp"
+          href={firstDesktopHeroSrc}
           media="(min-width: 1024px)"
-          fetchPriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/images/memories/original/memory-01-swadhin-bangla-champion.webp"
-          media="(max-width: 1023px)"
           fetchPriority="high"
         />
         <style
@@ -251,12 +258,13 @@ export default async function RootLayout({
             brand: cms.brand,
             contact: cms.contact,
             tournaments: cms.tournaments,
-            circuitTournaments: cms.circuitTournaments,
+            circuitTournaments: initialCircuitTournaments,
             notices: cms.notices,
             resources: cms.resources,
             leadership: cms.leadership,
             leadershipTenures: cms.leadershipTenures,
             leadershipTenurePanels: cms.leadershipTenurePanels,
+            heroMemories: cms.heroMemories,
           }}
         >
           <PortalProvider>

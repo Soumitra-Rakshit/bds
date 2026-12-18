@@ -463,7 +463,8 @@ function HeroMemoriesDeck({
                   src={item.src}
                   alt={item.alt}
                   draggable={false}
-                  loading={depth <= 1 ? "eager" : "lazy"}
+                  loading="eager"
+                  fetchPriority={isTop ? "high" : "low"}
                   decoding="async"
                   onLoad={(e) => {
                     if (!accents[item.id]) {
