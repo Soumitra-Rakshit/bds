@@ -1,5 +1,5 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v9";
+const STATIC_CACHE = "bds-static-v10";
 const MEDIA_CACHE = "bds-media-v2";
 const RSC_CACHE = "bds-rsc-v3";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, RSC_CACHE]);
@@ -82,6 +82,8 @@ function isImmutableBrandAsset(pathname) {
     pathname.startsWith("/data/") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/bds-logo") ||
+    pathname.startsWith("/images/bds-logo") ||
+    pathname === "/images/grain-tile.png" ||
     pathname.startsWith("/apple-touch-icon") ||
     pathname === "/icon.png"
   );

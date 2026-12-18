@@ -1037,11 +1037,13 @@ export function CMSProvider({
   useEffect(() => {
     const adminRoute = isAdminPortalContext();
     if (!adminRoute) {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) applyData(JSON.parse(stored));
-      } catch (e) {
-        console.warn("Could not load stored CMS data:", e);
+      if (!initialData) {
+        try {
+          const stored = localStorage.getItem(STORAGE_KEY);
+          if (stored) applyData(JSON.parse(stored));
+        } catch (e) {
+          console.warn("Could not load stored CMS data:", e);
+        }
       }
 
       // L2 IndexedDB fast hydration (in case localStorage was cleared or IDB holds a newer snapshot)
@@ -1075,7 +1077,7 @@ export function CMSProvider({
 
     const scheduleNextPoll = () => {
       if (disposed) return;
-      const delay = canEditRef.current || isAdminRoute ? 6000 : 30000;
+      const delay = canEditRef.current || isAdminRoute ? 6000 : 60000;
       pollTimer = setTimeout(async () => {
         if (document.visibilityState === "visible") {
           await syncRef.current();

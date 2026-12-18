@@ -121,7 +121,7 @@ async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
     const internalProxyKey = process.env.BDS_INTERNAL_PROXY_KEY?.trim();
     const res = await fetch(`${backendUrl}/api/cms`, {
       signal: controller.signal,
-      next: { revalidate: 300, tags: [...CMS_CACHE_TAGS] },
+      next: { revalidate: 3600, tags: [...CMS_CACHE_TAGS] },
       headers: internalProxyKey ? { "x-bds-internal-proxy": internalProxyKey } : undefined,
     });
     clearTimeout(timer);
