@@ -580,54 +580,43 @@ pub async fn put_cms(
             .into_response();
     }
 
-    if let Err(err) = crate::supabase_sync::sync_key_now("cms-content.json", &cms_bytes).await {
-        tracing::error!("Failed to sync CMS store to Supabase: {err}");
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({
-                "success": false,
-                "error": "Cloud database sync failed. Please retry saving."
-            })),
-        )
-            .into_response();
-    }
+    // Queue cloud sync asynchronously so admin saves/deletes return immediately after atomic local write
+    crate::supabase_sync::enqueue_sync(&state.cms_state.file_path, &cms_bytes);
 
     state.cms_state.invalidate_cache().await;
     state.resources_cache.invalidate_all();
 
     if let Some(forms_arr) = incoming_forms {
-        if let Err(err) = state
-            .cms_state
-            .write_forms_synced(TournamentFormsSnapshot {
-                version,
-                forms: forms_arr,
-            })
-            .await
-        {
-            tracing::error!("Failed to sync tournament forms to Supabase: {err}");
-            return (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(serde_json::json!({
-                    "success": false,
-                    "error": "Cloud database sync failed. Please retry saving."
-                })),
-            )
-                .into_response();
+        let forms_snap = TournamentFormsSnapshot {
+            version,
+            forms: forms_arr,
+        };
+        if let Ok(forms_bytes) = serde_json::to_vec(&forms_snap) {
+            if let Err(err) = atomic_write_json_local(&state.cms_state.forms_file_path, &forms_bytes) {
+                tracing::error!("Failed to persist tournament forms locally: {err}");
+            } else {
+                crate::supabase_sync::enqueue_sync(&state.cms_state.forms_file_path, &forms_bytes);
+                state.cms_state.invalidate_cache().await;
+            }
         }
     }
 
     if let Some((module, summary)) = diff_summary {
-        crate::audit::record_admin_action_with_snapshot(
-            &state,
-            &headers,
-            "UPDATE",
-            &module,
-            summary,
-            None,
-            Some(serde_json::Value::Object(prev_data_snapshot)),
-            field_diffs,
-        )
-        .await;
+        let audit_state = Arc::clone(&state);
+        let audit_headers = headers.clone();
+        tokio::spawn(async move {
+            crate::audit::record_admin_action_with_snapshot(
+                &audit_state,
+                &audit_headers,
+                "UPDATE",
+                &module,
+                summary,
+                None,
+                Some(serde_json::Value::Object(prev_data_snapshot)),
+                field_diffs,
+            )
+            .await;
+        });
     }
 
     let resp = Json(serde_json::json!({

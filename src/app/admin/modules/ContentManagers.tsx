@@ -1283,16 +1283,15 @@ export function EventsManager({
     if (!confirm(ask)) return;
     if (isBds) cms.deleteTournament(it.id);
     else cms.deleteCircuitTournament(it.id);
-    const res = await cms.flushPushNow();
-    if (!res.success) {
-      notify(res.error || "Save failed — check connection or sign in again.");
-      return;
-    }
     notify(
       rejecting
         ? `Submission moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`
         : `${isBds ? "Tournament" : "External tournament"} moved to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`
     );
+    const res = await cms.flushPushNow();
+    if (!res.success) {
+      notify(res.error || "Sync failed — check connection or sign in again.");
+    }
   };
 
   const duplicate = async (it: TournamentItem) => {
@@ -2550,11 +2549,10 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const remove = async (leader: LeadershipMember) => {
     if (confirm(`Move "${leader.name}" (${leader.role}) to Trash?`)) {
       cms.deleteLeadership(leader.id);
+      notify(`Moved "${leader.name}" to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
       const res = await cms.flushPushNow();
-      if (res.success) {
-        notify(`Moved "${leader.name}" to Trash. Auto-deletes after ${cms.trashRetentionDays} days.`);
-      } else {
-        notify(res.error || "Save failed — check connection or sign in again.");
+      if (!res.success) {
+        notify(res.error || "Sync failed — check connection or sign in again.");
       }
     }
   };
@@ -3138,11 +3136,10 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                 if (!confirm(`Move ${targetIds.length} selected leader profile(s) to Trash?`)) return;
                 const moved = await cms.bulkDeleteToTrash("leadership", targetIds);
                 setSelectedIds([]);
+                notify(`Moved ${moved} leader profile(s) to Trash.`);
                 const res = await cms.flushPushNow();
-                if (res.success) {
-                  notify(`Moved ${moved} leader profile(s) to Trash.`);
-                } else {
-                  notify(res.error || "Save failed — check connection or sign in again.");
+                if (!res.success) {
+                  notify(res.error || "Sync failed — check connection or sign in again.");
                 }
               }}
             />
