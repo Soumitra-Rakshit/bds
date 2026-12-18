@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { HERO_MEMORIES, type HeroMemoryItem } from "@/content/heroMemories";
 import TournamentTapeRollCanvas, { type OilyTrailNode, type TapeRollItem } from "@/components/TournamentTapeRollCanvas";
 import BlurUpImage from "@/components/BlurUpImage";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 import { haptics } from "@/lib/haptics";
 
 const useIsomorphicLayoutEffect =
@@ -106,6 +107,7 @@ function HeroMemoriesTapeSlide({
   });
   const [dimsReady, setDimsReady] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
+  const [fallbackInteracted, setFallbackInteracted] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -149,17 +151,27 @@ function HeroMemoriesTapeSlide({
 
   const handleWebglFallback = useCallback(() => {
     setUseDomFallback(true);
-    if (!introStartedRef.current) {
-      introStartedRef.current = true;
-      goalRef.current = 0;
-      velocityRef.current = -1.6;
-    }
+    introStartedRef.current = true;
+    introRollingRef.current = false;
+    offsetRef.current = 0;
+    goalRef.current = 0;
+    velocityRef.current = 0;
+    baseIdxRef.current = 0;
+    activeIndexRef.current = 0;
+    setBaseOffsetIdx(0);
+    setActiveIndex(0);
     if (typeof window !== "undefined") {
       (window as Window & { __bdsSliderReadyPath?: string }).__bdsSliderReadyPath =
         window.location.pathname.replace(/\/$/, "") || "/";
       window.dispatchEvent(new Event("bds:slider-ready"));
     }
   }, []);
+
+  useEffect(() => {
+    if (!useDomFallback || fallbackInteracted) return;
+    const t = setTimeout(() => setFallbackInteracted(true), 4000);
+    return () => clearTimeout(t);
+  }, [useDomFallback, fallbackInteracted]);
 
   const handleCanvasReady = useCallback(() => {
     if (!introStartedRef.current) {
@@ -199,9 +211,13 @@ function HeroMemoriesTapeSlide({
   // Sample dominant color for the active memory image
   useEffect(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
+    if (introRollingRef.current && activeIndex !== 0) return;
     const active = memories[activeIndex];
     if (!active || accents[active.id]) return;
-    const src = active.originalSrc || active.src;
+    const rawSrc = active.originalSrc || active.src;
+    const src = canOptimizeWithNextImage(rawSrc)
+      ? `/_next/image?url=${encodeURIComponent(rawSrc)}&w=64&q=75`
+      : rawSrc;
     const img = new window.Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
@@ -214,7 +230,14 @@ function HeroMemoriesTapeSlide({
   const applySlotTransforms = useCallback(() => {
     if (!dims.isMobileOrTablet || count === 0) return;
     const currentBase = Math.round(offsetRef.current);
-    const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
+    const slots =
+    count >= 3
+      ? useDomFallback && !fallbackInteracted
+        ? [-1, 0, 1]
+        : RELATIVE_SLOTS
+      : count === 2
+      ? [0, 1]
+      : [0];
     const cameraScale = 1 / (1 + pullRef.current * 0.9);
     const stepX = dims.cardW + (dims.vw >= 640 ? 22 : 18);
 
@@ -312,6 +335,7 @@ function HeroMemoriesTapeSlide({
   const stepBy = useCallback(
     (delta: number) => {
       if (count <= 1) return;
+      setFallbackInteracted(true);
       introRollingRef.current = false;
       if (count < 3) {
         goalRef.current = Math.max(0, Math.min(count - 1, Math.round(goalRef.current + delta)));
@@ -660,6 +684,7 @@ function HeroMemoriesTapeSlide({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     requestGyroIfNeeded();
+    setFallbackInteracted(true);
     if (e.button !== 0 || count <= 1) return;
     updateOilyFromPointer(e.clientX, e.clientY);
     introRollingRef.current = false;
@@ -722,7 +747,14 @@ function HeroMemoriesTapeSlide({
 
   if (count === 0 || !dims.isMobileOrTablet) return null;
 
-  const slots = count >= 3 ? RELATIVE_SLOTS : count === 2 ? [0, 1] : [0];
+  const slots =
+    count >= 3
+      ? useDomFallback && !fallbackInteracted
+        ? [-1, 0, 1]
+        : RELATIVE_SLOTS
+      : count === 2
+      ? [0, 1]
+      : [0];
   const activeMemory = memories[activeIndex] || memories[0];
   const [ar, ag, ab] = accents[activeMemory.id] || hashAccent(activeMemory.id);
 
@@ -859,9 +891,9 @@ function HeroMemoriesTapeSlide({
                     <BlurUpImage
                       src={item.originalSrc || item.src}
                       alt={item.alt}
-                      sizes="(max-width: 640px) 66vw, 334px"
+                      sizes="(max-width: 640px) 272px, 334px"
                       priority={slotOffset === 0}
-                      eager={Math.abs(slotOffset) <= 2}
+                      eager={fallbackInteracted && Math.abs(slotOffset) <= 2}
                       fallbackText={item.title}
                       className="w-full h-full object-contain rounded-[14px] pointer-events-none select-none"
                       containerClassName="w-full h-full flex items-center justify-center"

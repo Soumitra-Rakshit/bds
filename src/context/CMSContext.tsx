@@ -1115,7 +1115,7 @@ export function CMSProvider({
     } else {
       initialSyncTimer = setTimeout(() => {
         if (!disposed) void syncRef.current();
-      }, 5000);
+      }, 9000);
     }
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);

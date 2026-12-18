@@ -381,7 +381,16 @@ export default function ContactPage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs sm:text-sm">
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="space-y-4 text-xs sm:text-sm"
+              {...({
+                toolname: "submit_bds_inquiry",
+                tooldescription:
+                  "Submit an official inquiry, affiliation request, or message to the Bangladesh Debaters Society (BDS).",
+              } as Record<string, string>)}
+            >
               {/* Invisible Honeypot Inputs to Trap Automated Bots */}
               <div className="hidden" aria-hidden="true" style={{ display: "none" }}>
                 <input

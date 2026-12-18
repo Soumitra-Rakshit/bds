@@ -106,7 +106,7 @@ export default function MobileBottomDock({
     let targetP = smoothP;
     let footerHideP = 0;
     let footerHideTarget = 0;
-    let cachedDocHeight = document.documentElement.scrollHeight;
+    let cachedDocHeight = 0;
     let lastAtEnd = false;
 
     const applyTransform = (p: number, hideP: number) => {
@@ -156,7 +156,10 @@ export default function MobileBottomDock({
 
     const checkFooter = () => {
       footerRafId = 0;
-      const atEnd = (window.scrollY || 0) + window.innerHeight >= cachedDocHeight - 200;
+      const y = window.scrollY || 0;
+      if (y <= 40) return;
+      if (!cachedDocHeight) cachedDocHeight = document.documentElement.scrollHeight;
+      const atEnd = y + window.innerHeight >= cachedDocHeight - 200;
       if (atEnd !== lastAtEnd) {
         lastAtEnd = atEnd;
         setNearFooter(atEnd);
@@ -205,9 +208,10 @@ export default function MobileBottomDock({
 
     const ro =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            cachedDocHeight = document.documentElement.scrollHeight;
-            if (!footerRafId) {
+        ? new ResizeObserver((entries) => {
+            const h = entries[0]?.contentRect?.height;
+            if (h) cachedDocHeight = h;
+            if ((window.scrollY || 0) > 40 && !footerRafId) {
               footerRafId = window.requestAnimationFrame(checkFooter);
             }
           })
@@ -215,7 +219,9 @@ export default function MobileBottomDock({
     ro?.observe(document.documentElement);
 
     applyTransform(holdFullRef.current ? 0 : smoothP, holdFullRef.current ? 0 : footerHideP);
-    checkFooter();
+    if ((window.scrollY || 0) > 40) {
+      checkFooter();
+    }
     if (Math.abs((holdFullRef.current ? 0 : targetP) - smoothP) > 0.0008 && !rafId) {
       rafId = window.requestAnimationFrame(tick);
     }
@@ -281,60 +287,51 @@ export default function MobileBottomDock({
   }, [pendingIndex]);
 
   // Sync glider position when active index or window size changes (when not dragging)
-  useIsomorphicLayoutEffect(() => {
-    const updateGlider = () => {
-      if (isDragging || !containerRef.current) return;
-      const targetBtn = containerRef.current.querySelector(
-        `[data-dock-id="${DOCK_TABS[activeIndex].id}"]`
-      ) as HTMLElement;
-
-      if (targetBtn && targetBtn.offsetWidth > 0) {
-        const insetX = 2;
-        const rectWidth = targetBtn.offsetWidth - insetX * 2;
-        const rectLeft = targetBtn.offsetLeft + insetX;
-        setGliderStyle((prev) =>
-          prev.left === rectLeft && prev.width === rectWidth && prev.opacity === 1
-            ? prev
-            : { left: rectLeft, width: rectWidth, opacity: 1 }
-        );
-        if (!hasPositionedRef.current) {
-          hasPositionedRef.current = true;
-          requestAnimationFrame(() => setGliderReady(true));
-        }
-      } else {
-        setGliderStyle((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
+  useEffect(() => {
+    const updateGliderFromWidth = (containerWidth: number) => {
+      if (isDragging || containerWidth <= 0) return;
+      const tabWidth = containerWidth / DOCK_TABS.length;
+      const insetX = 2;
+      const rectWidth = Math.max(0, tabWidth - insetX * 2);
+      const rectLeft = activeIndex * tabWidth + insetX;
+      setGliderStyle((prev) =>
+        prev.left === rectLeft && prev.width === rectWidth && prev.opacity === 1
+          ? prev
+          : { left: rectLeft, width: rectWidth, opacity: 1 }
+      );
+      if (!hasPositionedRef.current) {
+        hasPositionedRef.current = true;
+        requestAnimationFrame(() => setGliderReady(true));
       }
     };
 
-    let cancelled = false;
-    updateGlider();
-    const rafId = requestAnimationFrame(updateGlider);
-    const safetyTimer = setTimeout(updateGlider, 180);
+    const updateGlider = () => {
+      if (isDragging || !containerRef.current) return;
+      updateGliderFromWidth(containerRef.current.clientWidth);
+    };
+
+    let rafId = requestAnimationFrame(updateGlider);
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined" && containerRef.current) {
-      ro = new ResizeObserver(updateGlider);
+      ro = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width;
+        if (w && w > 0) updateGliderFromWidth(w);
+      });
       ro.observe(containerRef.current);
-    }
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) updateGlider();
-      }).catch(() => {});
     }
     let orientTimer: ReturnType<typeof setTimeout> | null = null;
     const handleOrientation = () => {
       if (orientTimer) clearTimeout(orientTimer);
-      orientTimer = setTimeout(updateGlider, 120);
+      orientTimer = setTimeout(() => {
+        rafId = requestAnimationFrame(updateGlider);
+      }, 120);
     };
-    window.addEventListener("resize", updateGlider);
     window.addEventListener("orientationchange", handleOrientation);
 
     return () => {
-      cancelled = true;
       cancelAnimationFrame(rafId);
-      clearTimeout(safetyTimer);
       if (orientTimer) clearTimeout(orientTimer);
       ro?.disconnect();
-      window.removeEventListener("resize", updateGlider);
       window.removeEventListener("orientationchange", handleOrientation);
     };
   }, [activeIndex, isDragging]);
@@ -594,7 +591,7 @@ export default function MobileBottomDock({
               <Link
                 key={tab.id}
                 href={tab.href}
-                prefetch={true}
+                prefetch={false}
                 data-dock-id={tab.id}
                 data-haptic="light"
                 aria-label={tab.label}

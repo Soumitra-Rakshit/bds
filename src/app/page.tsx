@@ -10,8 +10,10 @@ import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
-import HeroMemoriesDeck from "@/components/HeroMemoriesDeck";
-import HeroMemoriesTapeSlide from "@/components/HeroMemoriesTapeSlide";
+import { getHeroLcpImageProps } from "@/lib/heroLcpImage";
+
+const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), { ssr: false });
+const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), { ssr: false });
 
 const HeroCartographicMap = dynamic(() => import("@/components/HeroCartographicMap"), {
   ssr: false,
@@ -73,6 +75,14 @@ export default function HomePage() {
   const [tournamentSectionNear, setTournamentSectionNear] = useState(false);
   const [aboutSectionNear, setAboutSectionNear] = useState(false);
   const [backdropReady, setBackdropReady] = useState(false);
+  const [sliderReady, setSliderReady] = useState(false);
+  const heroLcp = useMemo(() => getHeroLcpImageProps(heroMemories[0]), [heroMemories]);
+
+  useEffect(() => {
+    const onReady = () => setSliderReady(true);
+    window.addEventListener("bds:slider-ready", onReady);
+    return () => window.removeEventListener("bds:slider-ready", onReady);
+  }, []);
 
   const { homePanel, homeTenureShort } = useMemo(() => {
     const allTenures = sortTenuresDescending([
@@ -140,14 +150,36 @@ export default function HomePage() {
 
     let idleHandle: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let backdropTriggered = false;
+    const triggerBackdrop = () => {
+      if (backdropTriggered) return;
+      backdropTriggered = true;
+      setBackdropReady(true);
+    };
     const scheduleBackdrop = () => {
+      const isCompact = window.innerWidth < 1024;
+      if (isCompact) {
+        const onInteract = () => triggerBackdrop();
+        window.addEventListener("touchstart", onInteract, { once: true, passive: true });
+        window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+        window.addEventListener("scroll", onInteract, { once: true, passive: true });
+        window.addEventListener("pointermove", onInteract, { once: true, passive: true });
+        fallbackTimer = setTimeout(() => {
+          window.removeEventListener("touchstart", onInteract);
+          window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("scroll", onInteract);
+          window.removeEventListener("pointermove", onInteract);
+          triggerBackdrop();
+        }, 3200);
+        return;
+      }
       const winWithIdle = window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       };
       if (typeof winWithIdle.requestIdleCallback === "function") {
-        idleHandle = winWithIdle.requestIdleCallback(() => setBackdropReady(true), { timeout: 1200 });
+        idleHandle = winWithIdle.requestIdleCallback(triggerBackdrop, { timeout: 1200 });
       } else {
-        fallbackTimer = setTimeout(() => setBackdropReady(true), 400);
+        fallbackTimer = setTimeout(triggerBackdrop, 400);
       }
     };
     if (document.readyState === "complete") {
@@ -375,10 +407,12 @@ export default function HomePage() {
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
-      {backdropReady && <SutaMapBackdrop />}
+      <div aria-hidden="true" className="!mt-0 absolute inset-0 pointer-events-none">
+        {backdropReady && <SutaMapBackdrop />}
+      </div>
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
-      <section ref={heroSectionRef} className="relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
+      <section ref={heroSectionRef} className="!mt-0 relative isolate pt-0 sm:pt-1 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
         <div
           className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden [contain:layout_style] z-0 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
@@ -528,9 +562,44 @@ export default function HomePage() {
         </div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
-          {/* Mobile & Tablet Only: Full-Bleed 3D Curved Camera-Tape Memories Slide (Above Hero Text) */}
-          <div className="block lg:hidden order-1 w-full overflow-visible min-h-[clamp(282px,87.2vw,356px)] sm:min-h-[clamp(363px,55.5vw,439px)]">
-            {viewportReady && !isDesktop && <HeroMemoriesTapeSlide memories={heroMemories} />}
+          {/* Responsive Hero Media Cell: SSR <picture> LCP preview -> interactive 3D Tape (Mobile/Tab) or 3:4 Deck (Desktop) */}
+          <div className="order-1 lg:order-2 lg:col-span-5 hero-crest-container w-full flex flex-col items-center justify-center text-center select-none relative overflow-visible min-h-[clamp(282px,87.2vw,356px)] sm:min-h-[clamp(363px,55.5vw,439px)] lg:my-2 lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
+            {!sliderReady && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-0"
+              >
+                <picture>
+                  {heroLcp.desktopImgProps.srcSet && (
+                    <source
+                      media="(min-width: 1024px)"
+                      srcSet={heroLcp.desktopImgProps.srcSet}
+                      sizes={heroLcp.desktopImgProps.sizes}
+                    />
+                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    {...heroLcp.mobileImgProps}
+                    alt={heroLcp.alt}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="sync"
+                    className="w-[clamp(216px,66vw,272px)] sm:w-[clamp(276px,42vw,334px)] h-[clamp(255px,77.88vw,318px)] sm:h-[clamp(326px,49.56vw,392px)] lg:w-[clamp(295px,43vh,390px)] xl:w-[clamp(315px,46vh,420px)] lg:h-auto lg:aspect-[3/4] object-contain lg:object-cover rounded-[14px] lg:rounded-[38px]"
+                  />
+                </picture>
+                <div aria-hidden="true" className="hidden lg:block lg:h-[56px] lg:shrink-0" />
+              </div>
+            )}
+            {viewportReady && !isDesktop && (
+              <div className="w-full lg:hidden">
+                <HeroMemoriesTapeSlide memories={heroMemories} />
+              </div>
+            )}
+            {viewportReady && isDesktop && (
+              <div className="hidden lg:flex w-full justify-center">
+                <HeroMemoriesDeck memories={heroMemories} />
+              </div>
+            )}
           </div>
 
           {/* Left Column (Centered on Mobile & Tablet below the slide, Left-Aligned Editorial Typography on Desktop) */}
@@ -558,11 +627,6 @@ export default function HomePage() {
                 </Link>
               </div>
             </div>
-          </div>
-
-          {/* Right Column: PC-Only Swipeable 3:4 Organizational Memories Card Stack */}
-          <div className="hero-crest-container hidden lg:flex lg:order-2 lg:col-span-5 flex-col items-center justify-center text-center select-none relative lg:my-2 overflow-visible lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
-            {isDesktop && <HeroMemoriesDeck memories={heroMemories} />}
           </div>
         </div>
 

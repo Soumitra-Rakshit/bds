@@ -71,8 +71,6 @@ export default function RoutePreloader() {
         (typeof nav?.deviceMemory === "number" && nav.deviceMemory <= 1)
     );
 
-    let idleHandle: number | null = null;
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let warmed = false;
     const staggerTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -97,33 +95,21 @@ export default function RoutePreloader() {
       });
     };
 
-    const scheduleIdleWarm = () => {
-      if (warmed) return;
-      const winWithIdle = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      };
-      if (typeof winWithIdle.requestIdleCallback === "function") {
-        idleHandle = winWithIdle.requestIdleCallback(warmCoreRoutes, { timeout: 4500 });
-      } else {
-        fallbackTimer = setTimeout(warmCoreRoutes, 4500);
-      }
-    };
-
     const onFirstInteraction = () => {
       warmCoreRoutes();
+    };
+    const onScrollPastHero = () => {
+      if ((window.scrollY || 0) > 48) {
+        window.removeEventListener("scroll", onScrollPastHero);
+        warmCoreRoutes();
+      }
     };
 
     if (!isAdminHost && typeof window !== "undefined") {
       window.addEventListener("pointerdown", onFirstInteraction, { once: true, passive: true });
       window.addEventListener("keydown", onFirstInteraction, { once: true, passive: true });
-      window.addEventListener("scroll", onFirstInteraction, { once: true, passive: true });
+      window.addEventListener("scroll", onScrollPastHero, { passive: true });
       window.addEventListener("touchstart", onFirstInteraction, { once: true, passive: true });
-
-      if (document.readyState === "complete") {
-        scheduleIdleWarm();
-      } else {
-        window.addEventListener("load", scheduleIdleWarm, { once: true });
-      }
     }
 
     return () => {
@@ -131,14 +117,8 @@ export default function RoutePreloader() {
       document.removeEventListener("touchstart", handlePointerPreload);
       window.removeEventListener("pointerdown", onFirstInteraction);
       window.removeEventListener("keydown", onFirstInteraction);
-      window.removeEventListener("scroll", onFirstInteraction);
+      window.removeEventListener("scroll", onScrollPastHero);
       window.removeEventListener("touchstart", onFirstInteraction);
-      window.removeEventListener("load", scheduleIdleWarm);
-      if (idleHandle !== null) {
-        const winWithIdle = window as Window & { cancelIdleCallback?: (id: number) => void };
-        winWithIdle.cancelIdleCallback?.(idleHandle);
-      }
-      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
       staggerTimers.forEach((t) => clearTimeout(t));
     };
   }, [router]);

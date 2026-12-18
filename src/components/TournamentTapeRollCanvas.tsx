@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { canOptimizeWithNextImage } from "@/lib/imageOptimization";
 
 export interface TapeRollItem {
   id: string;
@@ -43,14 +44,18 @@ interface CachedPosterEntry {
 
 const posterCache = new Map<string, CachedPosterEntry>();
 
-function resolveSameOriginImageUrl(rawUrl?: string): string {
+function resolveSameOriginImageUrl(rawUrl?: string, targetW = 640): string {
   const url = (rawUrl || "/images/bds-default-cover.jpg").trim();
   if (!url) return "/images/bds-default-cover.jpg";
+  if (canOptimizeWithNextImage(url)) {
+    const w = targetW <= 340 ? 640 : 1024;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75`;
+  }
   if (url.startsWith("/") || url.startsWith("data:") || url.startsWith("blob:")) {
     return url;
   }
   if (url.startsWith("http://") || url.startsWith("https://")) {
-    return `/_next/image?url=${encodeURIComponent(url)}&w=1024&q=85`;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=1024&q=75`;
   }
   return url;
 }
@@ -85,8 +90,8 @@ function createPlaceholderCanvas(title: string): HTMLCanvasElement {
   return c;
 }
 
-function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPosterEntry {
-  const key = `${rawUrl || "/images/bds-default-cover.jpg"}::${title}`;
+function getOrLoadPoster(rawUrl: string | undefined, title: string, targetW = 640): CachedPosterEntry {
+  const key = `${rawUrl || "/images/bds-default-cover.jpg"}::${title}::${targetW <= 340 ? 640 : 1024}`;
   const existing = posterCache.get(key);
   if (existing) return existing;
 
@@ -99,7 +104,7 @@ function getOrLoadPoster(rawUrl: string | undefined, title: string): CachedPoste
   };
   posterCache.set(key, entry);
 
-  const resolvedUrl = resolveSameOriginImageUrl(rawUrl);
+  const resolvedUrl = resolveSameOriginImageUrl(rawUrl, targetW);
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.decoding = "async";
@@ -601,12 +606,6 @@ export default function TournamentTapeRollCanvas({
   onReadyRef.current = onReady;
 
   useEffect(() => {
-    for (const item of items.slice(0, 5)) {
-      getOrLoadPoster(item.imageUrl, item.title);
-    }
-  }, [items]);
-
-  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -648,6 +647,13 @@ export default function TournamentTapeRollCanvas({
       setWebglFailed(true);
       onFallbackNeeded?.();
       return;
+    }
+
+    const bootStartedAt = performance.now();
+    const preloadOrder = [0, 1, items.length - 1, 2, items.length - 2];
+    for (const idx of preloadOrder) {
+      const it = items[idx];
+      if (it) getOrLoadPoster(it.imageUrl, it.title, cardW);
     }
 
     const gridData = buildSubdividedGrid(24, 2);
@@ -714,8 +720,8 @@ export default function TournamentTapeRollCanvas({
     const glTexMap = new Map<string, { tex: WebGLTexture; version: number; aspect: number }>();
 
     const getCardGlTexture = (item: TapeRollItem) => {
-      const key = `${item.imageUrl || "/images/bds-default-cover.jpg"}::${item.title}`;
-      const poster = getOrLoadPoster(item.imageUrl, item.title);
+      const key = `${item.imageUrl || "/images/bds-default-cover.jpg"}::${item.title}::${cardW <= 340 ? 640 : 1024}`;
+      const poster = getOrLoadPoster(item.imageUrl, item.title, cardW);
       let gpu = glTexMap.get(key);
       if (!gpu) {
         const tex = gl.createTexture();

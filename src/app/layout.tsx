@@ -5,6 +5,7 @@ import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
 import { PortalProvider } from "@/context/PortalContext";
 import { CMSProvider } from "@/context/CMSContext";
+import { getHeroLcpImageProps } from "@/lib/heroLcpImage";
 import {
   VERIFIED_ORG,
   absoluteUrl,
@@ -32,24 +33,9 @@ const inter = localFont({
 const lora = localFont({
   src: [
     {
-      path: "../fonts/Lora-400.woff2",
-      weight: "400",
+      path: "../fonts/Lora-Variable.woff2",
+      weight: "400 700",
       style: "normal",
-    },
-    {
-      path: "../fonts/Lora-600.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Lora-700.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../fonts/Lora-400-Italic.woff2",
-      weight: "400",
-      style: "italic",
     },
   ],
   variable: "--font-lora",
@@ -70,30 +56,6 @@ const kalpurush = localFont({
   display: "swap",
   preload: false,
   adjustFontFallback: false,
-});
-
-const notoSerifBengali = localFont({
-  src: [
-    {
-      path: "../fonts/NotoSerifBengali-400.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../fonts/NotoSerifBengali-600.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../fonts/NotoSerifBengali-700.woff2",
-      weight: "700",
-      style: "normal",
-    },
-  ],
-  variable: "--font-noto-bengali",
-  display: "swap",
-  preload: false,
-  adjustFontFallback: "Times New Roman",
 });
 
 export const viewport: Viewport = {
@@ -216,8 +178,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getPublishedCmsSnapshot();
-  const firstDesktopHeroSrc =
-    cms.heroMemories?.[0]?.src || "/images/memories/memory-01-swadhin-bangla-champion.webp";
+  const { mobileImgProps, desktopImgProps, mobileSrc, desktopSrc } = getHeroLcpImageProps(
+    cms.heroMemories?.[0]
+  );
   const cutoffDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
   const initialCircuitTournaments = (cms.circuitTournaments || [])
     .filter((c) => {
@@ -233,10 +196,29 @@ export default async function RootLayout({
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <link rel="ard" href="/.well-known/ard.json" />
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/NotoSerifBengali-700.woff2"
+          crossOrigin="anonymous"
+        />
         <link
           rel="preload"
           as="image"
-          href={firstDesktopHeroSrc}
+          href={mobileImgProps.srcSet ? undefined : mobileSrc}
+          imageSrcSet={mobileImgProps.srcSet}
+          imageSizes={mobileImgProps.srcSet ? mobileImgProps.sizes : undefined}
+          media="(max-width: 1023px)"
+          fetchPriority="high"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href={desktopImgProps.srcSet ? undefined : desktopSrc}
+          imageSrcSet={desktopImgProps.srcSet}
+          imageSizes={desktopImgProps.srcSet ? desktopImgProps.sizes : undefined}
           media="(min-width: 1024px)"
           fetchPriority="high"
         />
@@ -251,7 +233,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} ${notoSerifBengali.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
+      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
         <SecurityGuard />
         <CMSProvider
           initialData={{

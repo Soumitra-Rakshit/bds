@@ -583,7 +583,16 @@ export default function PreRegisterModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs sm:text-sm">
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs sm:text-sm"
+            {...({
+              toolname: "pre_register_bds_tournament",
+              tooldescription:
+                "Pre-register a debate team or submit slot confirmation for an official Bangladesh Debaters Society (BDS) tournament.",
+            } as Record<string, string>)}
+          >
             {/* Google-Forms-Style Scrollable Card Canvas */}
             <div
               {...sheetSwipe.bindScrollArea}

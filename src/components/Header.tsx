@@ -89,8 +89,14 @@ function Header() {
             : saved === "light"
             ? false
             : window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
-        document.documentElement.classList.remove(isDarkTheme ? "light" : "dark");
-        document.documentElement.classList.add(isDarkTheme ? "dark" : "light");
+        const desired = isDarkTheme ? "dark" : "light";
+        const opposite = isDarkTheme ? "light" : "dark";
+        if (document.documentElement.classList.contains(opposite)) {
+          document.documentElement.classList.remove(opposite);
+        }
+        if (!document.documentElement.classList.contains(desired)) {
+          document.documentElement.classList.add(desired);
+        }
       } catch {}
     };
     applyResolvedTheme();
@@ -420,9 +426,13 @@ function Header() {
     };
   }, [pathname]);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      return;
+    }
     const rawTarget = isDraggingNav && previewHref ? previewHref : activeHref;
     const targetNavHref = rawTarget === "/events" ? "/tournaments" : rawTarget;
+    let rafId = 0;
     const updateGlider = () => {
       if (!desktopNavRef.current) return;
       const activeBtn = desktopNavRef.current.querySelector(
@@ -440,34 +450,34 @@ function Header() {
         setGliderStyle((prev) => ({ ...prev, opacity: 0 }));
       }
     };
+    const scheduleGlider = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        updateGlider();
+      });
+    };
 
     let cancelled = false;
-    updateGlider();
-    const rafId = requestAnimationFrame(updateGlider);
-    const timeoutId = setTimeout(updateGlider, 60);
-    const timeoutId2 = setTimeout(updateGlider, 220);
-    const timeoutId3 = setTimeout(updateGlider, 370);
+    scheduleGlider();
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined" && desktopNavRef.current) {
-      ro = new ResizeObserver(updateGlider);
+      ro = new ResizeObserver(scheduleGlider);
       ro.observe(desktopNavRef.current);
       const activeBtn = desktopNavRef.current.querySelector(`[data-nav-href="${targetNavHref}"]`) as HTMLElement | null;
       if (activeBtn) ro.observe(activeBtn);
     }
     if (typeof document !== "undefined" && document.fonts?.ready) {
       document.fonts.ready.then(() => {
-        if (!cancelled) updateGlider();
+        if (!cancelled) scheduleGlider();
       }).catch(() => {});
     }
-    window.addEventListener("resize", updateGlider);
+    window.addEventListener("resize", scheduleGlider, { passive: true });
     return () => {
       cancelled = true;
-      cancelAnimationFrame(rafId);
-      clearTimeout(timeoutId);
-      clearTimeout(timeoutId2);
-      clearTimeout(timeoutId3);
+      if (rafId) cancelAnimationFrame(rafId);
       ro?.disconnect();
-      window.removeEventListener("resize", updateGlider);
+      window.removeEventListener("resize", scheduleGlider);
     };
   }, [activeHref, isDraggingNav, previewHref, desktopNavCollapsed]);
 
@@ -653,7 +663,7 @@ function Header() {
 
           <Link
             href="/"
-            prefetch={true}
+            prefetch={false}
             className={`relative z-10 flex items-center ${
               isScrolled ? "gap-0" : "gap-2.5 lg:gap-3"
             } group shrink-0 min-w-0 transition-[gap] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]`}
@@ -741,7 +751,7 @@ function Header() {
                   <Link
                     key={item.id}
                     href={item.href}
-                    prefetch={true}
+                    prefetch={false}
                     draggable={false}
                     data-nav-href={item.href}
                     title={item.label}

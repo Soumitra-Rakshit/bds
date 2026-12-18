@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./admin-tailwind.css";
 
 export const dynamic = "force-dynamic";
 

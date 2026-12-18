@@ -128,12 +128,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       if (document.documentElement.style.backgroundColor) {
         document.documentElement.style.backgroundColor = "";
       }
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
-      const themeMeta = document.createElement("meta");
-      themeMeta.id = "bds-dynamic-theme-color";
-      themeMeta.name = "theme-color";
-      themeMeta.content = themeColor;
-      document.head.appendChild(themeMeta);
+      const existingThemeMetas = document.querySelectorAll('meta[name="theme-color"]');
+      if (existingThemeMetas.length === 1 && existingThemeMetas[0].getAttribute("content") === themeColor) {
+        return;
+      }
+      if (existingThemeMetas.length > 0) {
+        existingThemeMetas[0].setAttribute("content", themeColor);
+        for (let i = 1; i < existingThemeMetas.length; i++) {
+          existingThemeMetas[i].remove();
+        }
+      } else {
+        const themeMeta = document.createElement("meta");
+        themeMeta.id = "bds-dynamic-theme-color";
+        themeMeta.name = "theme-color";
+        themeMeta.content = themeColor;
+        document.head.appendChild(themeMeta);
+      }
     };
 
     setFavicon();
@@ -231,11 +241,34 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     let scrollIdle: number | null = null;
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
+    let fluidTriggered = false;
+    const triggerFluid = () => {
+      if (fluidTriggered) return;
+      fluidTriggered = true;
+      if (document.documentElement.dataset.perfTier === "lite") return;
+      setFluidReady(true);
+    };
+
     const scheduleFluid = () => {
+      if (window.innerWidth < 1024) {
+        const onInteract = () => triggerFluid();
+        window.addEventListener("touchstart", onInteract, { once: true, passive: true });
+        window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+        window.addEventListener("scroll", onInteract, { once: true, passive: true });
+        window.addEventListener("pointermove", onInteract, { once: true, passive: true });
+        fluidTimer = setTimeout(() => {
+          window.removeEventListener("touchstart", onInteract);
+          window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("scroll", onInteract);
+          window.removeEventListener("pointermove", onInteract);
+          triggerFluid();
+        }, 3200);
+        return;
+      }
       if (typeof winWithIdle.requestIdleCallback === "function") {
-        fluidIdle = winWithIdle.requestIdleCallback(() => setFluidReady(true), { timeout: 1200 });
+        fluidIdle = winWithIdle.requestIdleCallback(triggerFluid, { timeout: 1200 });
       } else {
-        fluidTimer = setTimeout(() => setFluidReady(true), 400);
+        fluidTimer = setTimeout(triggerFluid, 400);
       }
     };
 
@@ -278,6 +311,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <div className="relative min-h-[100svh] flex flex-col justify-between bg-[#f6fafc] dark:bg-[#080E1E] transition-colors duration-300 bds-shell-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#293581] focus:text-white focus:text-sm focus:font-bold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <RoutePreloader />
       <NavigationWatchdog />
       <CacheEngineBootstrap />
@@ -339,7 +378,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </div>
 
         <PullToRefresh>
-          <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-0 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-9 lg:pt-12"} pb-12 sm:pb-16 lg:pb-20 flex-1 w-full`}>
+          <main id="main-content" className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isHome ? "pt-0 sm:pt-3 lg:pt-6" : "pt-7 sm:pt-9 lg:pt-12"} pb-12 sm:pb-16 lg:pb-20 flex-1 w-full`}>
             <MobilePageTransition>
               {children}
             </MobilePageTransition>

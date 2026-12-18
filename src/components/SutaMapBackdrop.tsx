@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { BANGLADESH_DIVISIONS } from "@/components/BangladeshDivisionalMap";
+import { useBangladeshDivisions } from "@/lib/bangladeshDivisionsData";
 
 /**
  * Bangladesh Debaters Society (BDS)
@@ -33,6 +33,7 @@ const DIVISION_CIRCUIT_NODES = [
 ];
 
 function SutaMapBackdrop() {
+  const divisions = useBangladeshDivisions();
   const fastPath1Ref = useRef<SVGPathElement | null>(null);
   const fastPath2Ref = useRef<SVGPathElement | null>(null);
   const fastPath3Ref = useRef<SVGPathElement | null>(null);
@@ -103,7 +104,7 @@ function SutaMapBackdrop() {
           transform="translate(190, 200) scale(0.68)"
           className="text-[#293581]/[0.078] dark:text-[#96CCDE]/[0.095] transition-opacity duration-500"
         >
-          {BANGLADESH_DIVISIONS.map((div) => (
+          {divisions.map((div) => (
             <path
               key={div.id}
               d={div.d}

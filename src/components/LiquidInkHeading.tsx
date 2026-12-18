@@ -61,7 +61,7 @@ export default function LiquidInkHeading({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const el = headingRef.current;
     if (!el) return;
@@ -100,8 +100,6 @@ export default function LiquidInkHeading({
         sp.style.opacity = "1";
         sp.style.transform = "";
       }
-      // Force synchronous Blink paint-property invalidation on static viewports (scrollY = 0)
-      void el.offsetHeight;
     };
 
     const finishReveal = () => {
@@ -227,22 +225,7 @@ export default function LiquidInkHeading({
       }, Math.max(0, extraDelay));
     };
 
-    const rect = el.getBoundingClientRect();
-    const vh = window.innerHeight || 800;
-
-    if (rect.top <= vh * 0.92 && rect.bottom >= 0) {
-      // Already inside the initial viewport on mount (e.g. top h1 on sub-pages or mobile Notices) -> coalesce immediately!
-      startReveal(delayMs);
-    } else if (rect.top > vh * 0.92) {
-      // Below the fold -> arm cleanly offscreen so it reveals as the user scrolls down
-      stateRef.current = "armed";
-      setSpansHidden();
-    } else {
-      // Already scrolled past above the viewport (e.g. browser scroll restoration) -> keep crisp
-      stateRef.current = "settled";
-      setSpansSettled();
-    }
-
+    let initialized = false;
     let io: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== "undefined") {
       io = new IntersectionObserver(
@@ -250,13 +233,29 @@ export default function LiquidInkHeading({
           const entry = entries[0];
           if (!entry) return;
 
+          if (!initialized) {
+            initialized = true;
+            const vh = entry.rootBounds?.height || window.innerHeight || 800;
+            const rect = entry.boundingClientRect;
+            if (entry.isIntersecting || (rect.top <= vh * 0.92 && rect.bottom >= 0)) {
+              startReveal(delayMs);
+            } else if (rect.top > vh * 0.92) {
+              stateRef.current = "armed";
+              setSpansHidden();
+            } else {
+              stateRef.current = "settled";
+              setSpansSettled();
+            }
+            return;
+          }
+
           if (entry.isIntersecting) {
             if (stateRef.current === "armed") {
               startReveal(delayMs);
             }
           } else {
             // Re-arm quietly ONLY when the heading drops completely below the bottom of the viewport
-            const curVh = window.innerHeight || 800;
+            const curVh = entry.rootBounds?.height || window.innerHeight || 800;
             if (entry.boundingClientRect.top > curVh * 1.02 && stateRef.current === "settled") {
               stateRef.current = "armed";
               setSpansHidden();
@@ -266,6 +265,8 @@ export default function LiquidInkHeading({
         { threshold: 0.14, rootMargin: "0px 0px -8% 0px" }
       );
       io.observe(el);
+    } else {
+      startReveal(delayMs);
     }
 
     return () => {

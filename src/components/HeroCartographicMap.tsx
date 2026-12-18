@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BANGLADESH_DIVISIONS } from "@/components/BangladeshDivisionalMap";
+import { useBangladeshDivisions } from "@/lib/bangladeshDivisionsData";
 
 /**
  * Bangladesh Debaters Society (BDS)
@@ -26,6 +26,7 @@ const DIVISION_PINS = [
 ];
 
 function HeroCartographicMap() {
+  const divisions = useBangladeshDivisions();
   return (
     <>
       {/* 1. MOBILE & TABLET BACKDROP (lg:hidden) */}
@@ -42,7 +43,7 @@ function HeroCartographicMap() {
         >
           {/* Authentic 8 Divisions Map Silhouette */}
           <g>
-            {BANGLADESH_DIVISIONS.map((div) => (
+            {divisions.map((div) => (
               <path
                 key={`mob-${div.id}`}
                 d={div.d}
@@ -114,7 +115,7 @@ function HeroCartographicMap() {
 
           {/* Authentic 8 Divisions Cartographic Contours */}
           <g>
-            {BANGLADESH_DIVISIONS.map((div) => (
+            {divisions.map((div) => (
               <path
                 key={`pc-${div.id}`}
                 d={div.d}

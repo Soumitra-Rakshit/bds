@@ -303,18 +303,19 @@ export default function Footer() {
       }
     };
 
-    const measureFooter = () => {
+    const measureFooter = (observedHeight?: number) => {
       const winH = window.innerHeight;
       const eligible =
         fixedActivated ||
-        window.scrollY >= 80 ||
-        root.scrollHeight <= winH * 1.4;
+        window.scrollY >= 80;
       if (!eligible) {
         isFixedMode = false;
         return;
       }
-      const rect = footerEl.getBoundingClientRect();
-      const h = Math.round(rect.height || footerEl.offsetHeight || 0);
+      const h =
+        typeof observedHeight === "number" && observedHeight > 0
+          ? Math.round(observedHeight)
+          : Math.round(footerEl.getBoundingClientRect().height || footerEl.offsetHeight || 0);
       footerHeight = h;
       activateFixedIfEligible(h, winH);
       scheduleScrollUpdate();
@@ -322,21 +323,25 @@ export default function Footer() {
 
     let initRafId: number | null = window.requestAnimationFrame(() => {
       initRafId = null;
-      if (window.scrollY >= 80 || root.scrollHeight <= window.innerHeight * 1.4) {
+      if (window.scrollY >= 80) {
         measureFooter();
       }
     });
 
     const ro =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => measureFooter())
+        ? new ResizeObserver((entries) => {
+            const footerEntry = entries.find((e) => e.target === footerEl);
+            measureFooter(footerEntry?.contentRect?.height);
+          })
         : null;
     ro?.observe(footerEl);
     const curtainNode = document.getElementById("bds-gliding-curtain");
     if (curtainNode) ro?.observe(curtainNode);
 
+    const onResize = () => measureFooter();
     window.addEventListener("scroll", scheduleScrollUpdate, { passive: true });
-    window.addEventListener("resize", measureFooter, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
       if (initRafId !== null) window.cancelAnimationFrame(initRafId);
@@ -344,7 +349,7 @@ export default function Footer() {
       if (damperRafId !== null) window.cancelAnimationFrame(damperRafId);
       ro?.disconnect();
       window.removeEventListener("scroll", scheduleScrollUpdate);
-      window.removeEventListener("resize", measureFooter);
+      window.removeEventListener("resize", onResize);
       delete root.dataset.footerCurtain;
       root.style.removeProperty("--bds-footer-height");
     };

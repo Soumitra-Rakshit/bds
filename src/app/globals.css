@@ -2,10 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted fonts are loaded via next/font/local in src/app/layout.tsx (--font-inter, --font-lora, --font-kalpurush, --font-noto-bengali). */
+/* Self-hosted fonts: Inter + Lora normal via next/font/local; Noto Serif Bengali + Lora italic via @font-face with unicode-range. */
+@font-face {
+  font-family: "Noto Serif Bengali";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NotoSerifBengali-400.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
+}
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  font-style: normal;
+  font-weight: 500 900;
+  font-display: swap;
+  src: url("/fonts/NotoSerifBengali-700.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
+}
+
+@font-face {
+  font-family: "Lora";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Lora-400-Italic.woff2") format("woff2");
+}
 
 @layer base {
   :root {
+    --font-noto-bengali: "Noto Serif Bengali";
     color-scheme: light;
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;

@@ -1213,7 +1213,16 @@ export default function TournamentsPage() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
+              <form
+                onSubmit={handleSubmit}
+                noValidate
+                className="flex flex-col flex-1 min-h-0 overflow-hidden text-xs"
+                {...({
+                  toolname: "submit_circuit_tournament",
+                  tooldescription:
+                    "Submit an external debating tournament to the Bangladesh Debaters Society (BDS) national debate circuit directory.",
+                } as Record<string, string>)}
+              >
                 {/* Scrollable Form Body */}
                 <div className="p-5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto no-scrollbar flex-1 min-h-0">
                   {/* Validation warning banner */}
