@@ -12,6 +12,8 @@ export interface NavItem {
   badge?: string;
 }
 
+export type CommitteeType = "executive" | "sub-executive";
+
 export interface LeadershipMember {
   id: string;
   name: string;
@@ -19,8 +21,36 @@ export interface LeadershipMember {
   initials: string;
   institution: string;
   tenure: string;
+  committeeType?: CommitteeType;
+  region?: string;
   bio?: string;
   imageUrl?: string;
+}
+
+export function getCommitteeType(
+  member?: Pick<LeadershipMember, "committeeType"> | null
+): CommitteeType {
+  return member?.committeeType === "sub-executive" ? "sub-executive" : "executive";
+}
+
+export function isExecutiveMember(
+  member?: Pick<LeadershipMember, "committeeType"> | null
+): boolean {
+  return getCommitteeType(member) === "executive";
+}
+
+export function isSubExecutiveMember(
+  member?: Pick<LeadershipMember, "committeeType"> | null
+): boolean {
+  return getCommitteeType(member) === "sub-executive";
+}
+
+export function getCommitteeRegion(
+  member?: Pick<LeadershipMember, "committeeType" | "region"> | null
+): string {
+  const clean = member?.region?.trim();
+  if (clean) return clean;
+  return isSubExecutiveMember(member) ? "Regional Committee" : "Central Executive Committee";
 }
 
 export interface LeadershipTenurePanel {
@@ -1157,6 +1187,150 @@ export interface ResourceItem {
   updatedAt: string;
 }
 
+export const RANGPUR_SUB_EXECUTIVE_2026_27: LeadershipMember[] = [
+  {
+    id: "rangpur-2026-27-1-munaim-mushfirat",
+    name: "Munaim Mushfirat",
+    role: "Strategic Advisor",
+    initials: "MM",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/munaim-mushfirat.png",
+  },
+  {
+    id: "rangpur-2026-27-2-faiyaz-ahnaf",
+    name: "Faiyaz Ahnaf",
+    role: "Director, Rangpur Region",
+    initials: "FA",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/faiyaz-ahnaf.png",
+  },
+  {
+    id: "rangpur-2026-27-3-redowan-hossain-rishad",
+    name: "Redowan Hossain Rishad",
+    role: "Deputy Director",
+    initials: "RR",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/redowan-hossain-rishad.png",
+  },
+  {
+    id: "rangpur-2026-27-4-anas-mahmud",
+    name: "Anas Mahmud",
+    role: "Treasurer",
+    initials: "AM",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/anas-mahmud.png",
+  },
+  {
+    id: "rangpur-2026-27-5-pk-progga-roy",
+    name: "P. K. Progga Roy",
+    role: "Head of Debate Development",
+    initials: "PR",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/pk-progga-roy.png",
+  },
+  {
+    id: "rangpur-2026-27-6-samiul-islam",
+    name: "Samiul Islam",
+    role: "Head of Outreach & Partnership",
+    initials: "SI",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/samiul-islam.png",
+  },
+  {
+    id: "rangpur-2026-27-7-sadman-saifi",
+    name: "Sadman Saifi",
+    role: "Head of Training & Capacity Building",
+    initials: "SS",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/sadman-saifi.png",
+  },
+  {
+    id: "rangpur-2026-27-8-mahir-abrar-rahman",
+    name: "Mahir Abrar Rahman",
+    role: "Head of Media & Communications",
+    initials: "MR",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/mahir-abrar-rahman.png",
+  },
+  {
+    id: "rangpur-2026-27-9-mahfuz-ahmed",
+    name: "Mahfuz Ahmed",
+    role: "Office Secretary",
+    initials: "MA",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/mahfuz-ahmed.png",
+  },
+  {
+    id: "rangpur-2026-27-10-syeda-mahia-jannat",
+    name: "Syeda Mahia Jannat",
+    role: "Head of Adjudication & Tabulation",
+    initials: "MJ",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/syeda-mahia-jannat.png",
+  },
+  {
+    id: "rangpur-2026-27-11-faiza-afrin",
+    name: "Faiza Afrin",
+    role: "Head of Membership Affairs",
+    initials: "FA",
+    institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
+    tenure: "2026–27",
+    committeeType: "sub-executive",
+    region: "Rangpur Regional Committee",
+    imageUrl: "/uploads/faiza-afrin.png",
+  },
+];
+
+export function mergeSeededSubExecutiveMembers(
+  members: LeadershipMember[],
+  trashItems?: { entityType?: string; item?: { id?: string } }[]
+): LeadershipMember[] {
+  const hasAnySubExec = members.some(
+    (m) => m.committeeType === "sub-executive" || (m.id || "").startsWith("rangpur-2026-27-")
+  );
+  if (hasAnySubExec) return members;
+
+  const hasTrashedSeed = (trashItems || []).some(
+    (t) =>
+      t.entityType === "leadership" &&
+      typeof t.item?.id === "string" &&
+      t.item.id.startsWith("rangpur-2026-27-")
+  );
+  if (hasTrashedSeed) return members;
+
+  return [...members, ...RANGPUR_SUB_EXECUTIVE_2026_27];
+}
+
 export const siteContent = {
   // Brand & Identity
   brand: {
@@ -1333,6 +1507,7 @@ export const siteContent = {
       tenure: "2026–2027",
       bio: "Assisting in tournament logistics, documentation, and member services.",
     },
+    ...RANGPUR_SUB_EXECUTIVE_2026_27,
   ] as LeadershipMember[],
 
   // Featured BDS Tournaments

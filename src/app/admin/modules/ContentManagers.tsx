@@ -14,6 +14,11 @@ import {
   TournamentItem,
   CircuitTournamentItem,
   LeadershipMember,
+  CommitteeType,
+  getCommitteeType,
+  isExecutiveMember,
+  isSubExecutiveMember,
+  getCommitteeRegion,
   TournamentCategory,
   PreRegFormConfig,
   EventFormPhase,
@@ -2164,6 +2169,8 @@ export function EventsManager({
 interface LeaderForm {
   name: string;
   role: string;
+  committeeType: CommitteeType;
+  region: string;
   tenure: string;
   customTenure: string;
   imageUrl: string;
@@ -2181,12 +2188,14 @@ interface PanelEditorState {
 export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew?: number }) {
   const cms = useCMS();
   const [q, setQ] = useState("");
+  const [committeeFilter, setCommitteeFilter] = useState<"all" | CommitteeType>("all");
+  const [regionFilter, setRegionFilter] = useState("all");
   const [selectedTenure, setSelectedTenure] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [selectedTenure, q]);
+  }, [selectedTenure, committeeFilter, regionFilter, q]);
   const [isAddingTenure, setIsAddingTenure] = useState(false);
   const [newTenureInput, setNewTenureInput] = useState("");
   const [err, setErr] = useState("");
@@ -2194,7 +2203,16 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
   const [editor, setEditor] = useState<{ id: string | null; form: LeaderForm } | null>(null);
   const [panelEditor, setPanelEditor] = useState<PanelEditorState | null>(null);
 
-  // Compute all available tenures
+  // Compute executive tenures (for Panel Showcase & Executive tabs) and all tenures/terms
+  const execTenures = useMemo(() => {
+    const sorted = sortTenuresDescending([
+      ...cms.leadership.filter((l) => isExecutiveMember(l)).map((l) => l.tenure),
+      ...cms.leadershipTenures,
+      ...cms.leadershipTenurePanels.map((p) => p.tenure),
+    ]);
+    return sorted.length > 0 ? sorted : ["2026–2027"];
+  }, [cms.leadership, cms.leadershipTenures, cms.leadershipTenurePanels]);
+
   const allTenures = useMemo(() => {
     const sorted = sortTenuresDescending([
       ...cms.leadership.map((l) => l.tenure),
@@ -2204,7 +2222,17 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     return sorted.length > 0 ? sorted : ["2026–2027"];
   }, [cms.leadership, cms.leadershipTenures, cms.leadershipTenurePanels]);
 
-  const defaultTenure = allTenures[0] || "2026–2027";
+  const knownRegions = useMemo(() => {
+    const set = new Set<string>();
+    cms.leadership.forEach((l) => {
+      if (isSubExecutiveMember(l) && l.region?.trim()) {
+        set.add(l.region.trim());
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [cms.leadership]);
+
+  const defaultTenure = execTenures[0] || "2026–2027";
 
   const loadPanelForm = useCallback(
     (tenure: string): PanelEditorState => {
@@ -2279,18 +2307,35 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         form: {
           name: leader.name || "",
           role: leader.role || "",
+          committeeType: getCommitteeType(leader),
+          region: leader.region || "",
           tenure: leader.tenure || defaultTenure,
           customTenure: "",
           imageUrl: leader.imageUrl || "",
         },
       });
     } else {
-      const activeTenure = presetTenure || (selectedTenure !== "all" ? selectedTenure : defaultTenure);
+      const presetType: CommitteeType =
+        committeeFilter === "sub-executive" ? "sub-executive" : "executive";
+      const activeTenure =
+        presetTenure ||
+        (selectedTenure !== "all" && selectedTenure !== "trash"
+          ? selectedTenure
+          : presetType === "sub-executive"
+          ? "2026–27"
+          : defaultTenure);
       setEditor({
         id: null,
         form: {
           name: "",
           role: "",
+          committeeType: presetType,
+          region:
+            presetType === "sub-executive"
+              ? regionFilter !== "all"
+                ? regionFilter
+                : knownRegions[0] || ""
+              : "",
           tenure: activeTenure,
           customTenure: "",
           imageUrl: "",
@@ -2320,16 +2365,22 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     const s = q.trim().toLowerCase();
     const selectedKey = normalizeTenureKey(selectedTenure);
     return cms.leadership.filter((l) => {
+      const matchesType =
+        committeeFilter === "all" || getCommitteeType(l) === committeeFilter;
+      const matchesRegion =
+        regionFilter === "all" ||
+        (l.region || "").trim().toLowerCase() === regionFilter.toLowerCase();
       const matchesTenure =
         selectedTenure === "all" ||
         normalizeTenureKey(l.tenure || "") === selectedKey;
       const matchesSearch =
         !s ||
         l.name.toLowerCase().includes(s) ||
-        l.role.toLowerCase().includes(s);
-      return matchesTenure && matchesSearch;
+        l.role.toLowerCase().includes(s) ||
+        (l.region || "").toLowerCase().includes(s);
+      return matchesType && matchesRegion && matchesTenure && matchesSearch;
     });
-  }, [cms.leadership, selectedTenure, q]);
+  }, [cms.leadership, committeeFilter, regionFilter, selectedTenure, q]);
 
   const activeTenurePanel = useMemo(() => {
     if (selectedTenure === "all" || selectedTenure === "trash") return null;
@@ -2340,10 +2391,13 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     if (!editor || saving) return;
     const f = editor.form;
     if (!f.name.trim()) return setErr("Please enter the leader's full name.");
-    if (!f.role.trim()) return setErr("Please enter the executive role or designation.");
+    if (!f.role.trim()) return setErr("Please enter the role or designation.");
+    if (f.committeeType === "sub-executive" && !f.region.trim()) {
+      return setErr("Please enter the regional committee name (e.g. Rangpur Regional Committee).");
+    }
 
     const finalTenure = f.tenure === "NEW" ? f.customTenure.trim() : f.tenure.trim();
-    if (!finalTenure) return setErr("Please select or specify a tenure session.");
+    if (!finalTenure) return setErr("Please select or specify a term / tenure session.");
 
     const derivedInitials =
       f.name
@@ -2355,12 +2409,18 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         .toUpperCase()
         .slice(0, 3) || "BD";
 
+    const cleanRegion = f.committeeType === "sub-executive" ? f.region.trim() : undefined;
     const payload: Omit<LeadershipMember, "id"> = {
       name: f.name.trim(),
       role: f.role.trim(),
       initials: derivedInitials,
-      institution: "Executive Committee, Bangladesh Debaters Society",
+      institution:
+        f.committeeType === "sub-executive" && cleanRegion
+          ? `${cleanRegion}, Bangladesh Debaters Society`
+          : "Executive Committee, Bangladesh Debaters Society",
       tenure: finalTenure,
+      committeeType: f.committeeType,
+      region: cleanRegion,
       bio: undefined,
       imageUrl: f.imageUrl.trim() || undefined,
     };
@@ -2561,11 +2621,56 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
               autoFocus
             />
 
-            <Box title="Executive Portfolio & Role">
-              <Field label="Executive Role / Title">
+            <Box title="Committee Portfolio & Role">
+              <Field label="Committee Type">
+                <AdminSelect
+                  ariaLabel="Committee Type"
+                  value={f.committeeType}
+                  onChange={(v) =>
+                    set({
+                      committeeType: v as CommitteeType,
+                      region:
+                        v === "sub-executive"
+                          ? f.region || knownRegions[0] || ""
+                          : "",
+                    })
+                  }
+                  options={[
+                    { value: "executive", label: "Executive Committee" },
+                    { value: "sub-executive", label: "Sub-Executive Committee" },
+                  ]}
+                  className="w-full !rounded-xl !h-10"
+                />
+              </Field>
+
+              {f.committeeType === "sub-executive" && (
+                <Field
+                  label="Region / Committee Name"
+                  hint="e.g. Rangpur Regional Committee, Chattogram Regional Committee"
+                >
+                  <input
+                    type="text"
+                    list="bds-subexec-regions"
+                    placeholder="e.g. Rangpur Regional Committee"
+                    value={f.region}
+                    onChange={(e) => set({ region: e.target.value })}
+                  />
+                  <datalist id="bds-subexec-regions">
+                    {knownRegions.map((reg) => (
+                      <option key={reg} value={reg} />
+                    ))}
+                  </datalist>
+                </Field>
+              )}
+
+              <Field label="Role / Designation">
                 <input
                   type="text"
-                  placeholder="e.g. Deputy Chairman"
+                  placeholder={
+                    f.committeeType === "sub-executive"
+                      ? "e.g. Director, Rangpur Region"
+                      : "e.g. Deputy Chairman"
+                  }
                   value={f.role}
                   onChange={(e) => set({ role: e.target.value })}
                 />
@@ -2654,7 +2759,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
             className="wp-btn wp-btn-primary"
             onClick={() => open()}
           >
-            Add Executive Member
+            Add Committee Member
           </button>
         </div>
       </div>
@@ -2768,22 +2873,67 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
           </button>
         </div>
       )}
-      <div className="wp-toolbar">
-        <span className="wp-count">{list.length} {list.length === 1 ? "leader" : "leaders"}</span>
-        <AdminExpandableSearch
-          ariaLabel="Search leadership"
-          value={q}
-          onChange={setQ}
-          options={list.map((l) => ({
-            id: l.id,
-            title: l.name,
-            meta: `${l.role} · ${l.tenure}`,
-          }))}
-          onSelectOption={(opt) => {
-            const target = list.find((l) => l.id === opt.id);
-            if (target) open(target);
-          }}
-        />
+      <div className="wp-toolbar" style={{ flexWrap: "wrap", gap: "10px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          {(
+            [
+              { id: "all", label: `All (${cms.leadership.length})` },
+              {
+                id: "executive",
+                label: `Executive (${cms.leadership.filter((l) => isExecutiveMember(l)).length})`,
+              },
+              {
+                id: "sub-executive",
+                label: `Sub-Executive (${cms.leadership.filter((l) => isSubExecutiveMember(l)).length})`,
+              },
+            ] as const
+          ).map((tab) => {
+            const active = committeeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setCommitteeFilter(tab.id);
+                  if (tab.id === "executive") setRegionFilter("all");
+                }}
+                className={active ? "wp-btn wp-btn-primary" : "wp-btn wp-btn-ghost"}
+                style={{ minHeight: "32px", fontSize: "12px", padding: "4px 12px" }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+          {committeeFilter !== "executive" && knownRegions.length > 0 && (
+            <AdminSelect
+              ariaLabel="Filter by Region"
+              value={regionFilter}
+              onChange={setRegionFilter}
+              options={[
+                { value: "all", label: "All Regions" },
+                ...knownRegions.map((reg) => ({ value: reg, label: reg })),
+              ]}
+              className="!rounded-xl !h-8 !text-xs"
+            />
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginLeft: "auto" }}>
+          <span className="wp-count">{list.length} {list.length === 1 ? "leader" : "leaders"}</span>
+          <AdminExpandableSearch
+            ariaLabel="Search leadership"
+            value={q}
+            onChange={setQ}
+            options={list.map((l) => ({
+              id: l.id,
+              title: l.name,
+              meta: `${l.role} · ${getCommitteeRegion(l)} · ${l.tenure}`,
+            }))}
+            onSelectOption={(opt) => {
+              const target = list.find((l) => l.id === opt.id);
+              if (target) open(target);
+            }}
+          />
+        </div>
       </div>
       {(() => {
         const visibleIds = list.map((l) => l.id);
@@ -2823,8 +2973,9 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                     />
                   </th>
                   <th>Name</th>
+                  <th>Committee &amp; Region</th>
                   <th>Role / Designation</th>
-                  <th>Tenure</th>
+                  <th>Term / Tenure</th>
                 </tr>
               </thead>
               <tbody>
@@ -2893,20 +3044,34 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                         </div>
                       </div>
                     </td>
+                    <td data-label="Committee & Region">
+                      {isSubExecutiveMember(l) ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                          <span className="wp-tag" style={{ background: "rgba(67, 116, 218, 0.14)", color: "#4374DA" }}>
+                            Sub-Executive
+                          </span>
+                          <span style={{ fontSize: "11px", color: "var(--wp-muted)" }}>
+                            {getCommitteeRegion(l)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="wp-tag">Executive Committee</span>
+                      )}
+                    </td>
                     <td data-label="Role / Designation">
                       <strong style={{ color: "var(--wp-text)" }}>{l.role}</strong>
                     </td>
-                    <td data-label="Tenure">
+                    <td data-label="Term / Tenure">
                       <span className="wp-tag">{l.tenure}</span>
                     </td>
                   </tr>
                 ))}
                 {list.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="wp-empty">
-                      {q || selectedTenure !== "all"
-                        ? "No executive leaders found for this filter."
-                        : "No leadership records found. Click 'Add Executive Member' to add one."}
+                    <td colSpan={5} className="wp-empty">
+                      {q || selectedTenure !== "all" || committeeFilter !== "all" || regionFilter !== "all"
+                        ? "No committee leaders found for this filter."
+                        : "No leadership records found. Click 'Add Committee Member' to add one."}
                     </td>
                   </tr>
                 )}

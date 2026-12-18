@@ -6,6 +6,7 @@ import {
   DEFAULT_LEADERSHIP_TENURE_PANELS,
   getEventSlug,
   getTournamentCategories,
+  isExecutiveMember,
   type TournamentItem,
   type CircuitTournamentItem,
   type NoticeItem,
@@ -36,8 +37,9 @@ export function getExecutivePair(leadership: LeadershipMember[]): {
   chairman: string;
   deputyChairman: string;
 } {
-  const chair = leadership.find((m) => /^chairman$/i.test((m.role || "").trim()));
-  const deputy = leadership.find((m) => /^deputy\s+chairman$/i.test((m.role || "").trim()));
+  const execMembers = leadership.filter((m) => isExecutiveMember(m));
+  const chair = execMembers.find((m) => /^chairman$/i.test((m.role || "").trim()));
+  const deputy = execMembers.find((m) => /^deputy\s+chairman$/i.test((m.role || "").trim()));
   return {
     chairman: chair?.name?.trim() || VERIFIED_ORG.chairman,
     deputyChairman: deputy?.name?.trim() || VERIFIED_ORG.deputyChairman,

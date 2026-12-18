@@ -18,6 +18,9 @@ import {
   formatDateRange,
   normalizeTenureKey,
   sanitizeFeeDisplay,
+  getCommitteeType,
+  isExecutiveMember,
+  mergeSeededSubExecutiveMembers,
 } from "@/content/siteContent";
 import type { RegistrationRecord } from "@/lib/supabase";
 import { ResourceItem } from "@/content/siteContent";
@@ -706,8 +709,10 @@ export function CMSProvider({
   const [notices, setNotices] = useState<NoticeItem[]>(
     Array.isArray(initialData?.notices) ? initialData.notices : siteContent.notices
   );
-  const [leadership, setLeadership] = useState<LeadershipMember[]>(
-    Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership
+  const [leadership, setLeadership] = useState<LeadershipMember[]>(() =>
+    mergeSeededSubExecutiveMembers(
+      Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership
+    )
   );
   const [leadershipTenures, setLeadershipTenures] = useState<string[]>(() => {
     const set = new Set<string>();
@@ -715,7 +720,7 @@ export function CMSProvider({
       if (t && t.trim()) set.add(t.trim());
     });
     (Array.isArray(initialData?.leadership) ? initialData.leadership : siteContent.leadership).forEach((l) => {
-      if (l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
+      if (isExecutiveMember(l) && l.tenure && l.tenure.trim()) set.add(l.tenure.trim());
     });
     (initialData?.leadershipTenurePanels || []).forEach((p) => {
       if (p?.tenure && p.tenure.trim()) set.add(p.tenure.trim());
@@ -849,7 +854,10 @@ export function CMSProvider({
           setNotices(merged);
         }
       }
-      if (Array.isArray(parsed.leadership)) setLeadership(parsed.leadership);
+      if (Array.isArray(parsed.leadership)) {
+        const trashList = Array.isArray(parsed.trash) ? parsed.trash : trash;
+        setLeadership(mergeSeededSubExecutiveMembers(parsed.leadership, trashList));
+      }
       if (Array.isArray(parsed.leadershipTenures)) setLeadershipTenures(parsed.leadershipTenures);
       if (Array.isArray(parsed.leadershipTenurePanels)) {
         setLeadershipTenurePanels(parsed.leadershipTenurePanels);
@@ -1671,7 +1679,7 @@ export function CMSProvider({
     setLeadership(updated);
     const tenure = l.tenure?.trim();
     const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;
-    if (tenure && !prevTenures.includes(tenure)) {
+    if (getCommitteeType(newLeader) === "executive" && tenure && !prevTenures.includes(tenure)) {
       const nextTenures = [tenure, ...prevTenures];
       setLeadershipTenures(nextTenures);
       saveAll({ leadership: updated, leadershipTenures: nextTenures });

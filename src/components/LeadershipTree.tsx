@@ -2,13 +2,14 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LeadershipMember } from "@/content/siteContent";
+import { CommitteeType, LeadershipMember } from "@/content/siteContent";
 import { X, Building2, Calendar } from "lucide-react";
 import { haptics } from "@/lib/haptics";
 import { detectPortraitObjectPosition } from "@/lib/portraitFocus";
 
 interface LeadershipTreeProps {
   members: LeadershipMember[];
+  variant?: CommitteeType;
 }
 
 interface TierGroup {
@@ -58,10 +59,50 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function groupLeadershipTiers(members: LeadershipMember[]): TierGroup[] {
+function groupLeadershipTiers(
+  members: LeadershipMember[],
+  variant: CommitteeType = "executive"
+): TierGroup[] {
   const tier1: LeadershipMember[] = [];
   const tier2: LeadershipMember[] = [];
   const tier3: LeadershipMember[] = [];
+
+  if (variant === "sub-executive") {
+    for (const m of members) {
+      const role = (m.role || "").trim();
+      if (/^(?:strategic\s+advisor|advisor|director|deputy\s+director|treasurer)\b/i.test(role)) {
+        tier1.push(m);
+      } else if (/head|secretary|coordinator|officer/i.test(role)) {
+        tier2.push(m);
+      } else {
+        tier3.push(m);
+      }
+    }
+
+    return [
+      {
+        key: "regional-directorate",
+        label: "Regional Directorate",
+        tooltipDetail:
+          "Strategic Advisor, Regional Director, Deputy Director & Treasurer leading regional operations.",
+        members: tier1,
+      },
+      {
+        key: "department-heads",
+        label: "Department Heads & Secretariat",
+        tooltipDetail:
+          "Wing heads and secretariat officers coordinating debate development, outreach, training, media, adjudication & membership.",
+        members: tier2,
+      },
+      {
+        key: "regional-officers",
+        label: "Regional Officers",
+        tooltipDetail:
+          "Sub-executive committee officers supporting regional initiatives and tournaments.",
+        members: tier3,
+      },
+    ].filter((t) => t.members.length > 0);
+  }
 
   for (const m of members) {
     const role = (m.role || "").trim();
@@ -177,8 +218,11 @@ export function LeaderAvatar({
   );
 }
 
-export default function LeadershipTree({ members }: LeadershipTreeProps) {
-  const tiers = useMemo(() => groupLeadershipTiers(members), [members]);
+export default function LeadershipTree({
+  members,
+  variant = "executive",
+}: LeadershipTreeProps) {
+  const tiers = useMemo(() => groupLeadershipTiers(members, variant), [members, variant]);
 
   // Mobile (< sm) container
   const mobileRootRef = useRef<HTMLDivElement>(null);

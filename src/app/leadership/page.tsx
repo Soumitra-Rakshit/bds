@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Check, X, Calendar } from "lucide-react";
+import { ChevronDown, Check, X, Calendar, MapPin, Users } from "lucide-react";
 import { useCMS } from "@/context/CMSContext";
 import {
   LeadershipMember,
@@ -10,6 +10,9 @@ import {
   normalizeTenureKey,
   resolveLeadershipTenurePanel,
   hasTenurePanelContent,
+  isExecutiveMember,
+  isSubExecutiveMember,
+  getCommitteeRegion,
 } from "@/content/siteContent";
 import LeadershipTree, { LeaderAvatar } from "@/components/LeadershipTree";
 import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
@@ -20,15 +23,39 @@ import { haptics } from "@/lib/haptics";
 export default function LeadershipPage() {
   const { leadership, leadershipTenures, leadershipTenurePanels } = useCMS();
   const [viewMode, setViewMode] = useState<"tree" | "grid">("tree");
+  const [committeeSection, setCommitteeSection] = useState<"all" | "executive" | "sub-executive">("all");
+  const [selectedSubRegion, setSelectedSubRegion] = useState<string>("all");
+  const [selectedSubTerm, setSelectedSubTerm] = useState<string>("all");
   const [tenureDialogOpen, setTenureDialogOpen] = useState(false);
+
+  const executiveMembers = React.useMemo(
+    () => leadership.filter((l) => isExecutiveMember(l)),
+    [leadership]
+  );
+
+  const subExecutiveMembers = React.useMemo(
+    () => leadership.filter((l) => isSubExecutiveMember(l)),
+    [leadership]
+  );
+
+  const subRegions = React.useMemo(() => {
+    const set = new Set<string>();
+    subExecutiveMembers.forEach((m) => set.add(getCommitteeRegion(m)));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [subExecutiveMembers]);
+
+  const subTerms = React.useMemo(
+    () => sortTenuresDescending(subExecutiveMembers.map((m) => m.tenure)),
+    [subExecutiveMembers]
+  );
 
   const allTenures = React.useMemo(() => {
     return sortTenuresDescending([
-      ...leadership.map((l) => l.tenure),
+      ...executiveMembers.map((l) => l.tenure),
       ...leadershipTenures,
       ...leadershipTenurePanels.map((p) => p.tenure),
     ]);
-  }, [leadership, leadershipTenures, leadershipTenurePanels]);
+  }, [executiveMembers, leadershipTenures, leadershipTenurePanels]);
 
   const [selectedTenure, setSelectedTenure] = useState<string>(() => allTenures[0] || "all");
   const hasUserPickedTenureRef = React.useRef(false);
@@ -50,18 +77,44 @@ export default function LeadershipPage() {
 
   const activeTenureLabel =
     selectedTenure === "all"
-      ? `All Executive Records (${leadership.length})`
+      ? `All Executive Records (${executiveMembers.length})`
       : `${selectedTenure} Executive Committee`;
 
   const selectedKey = normalizeTenureKey(selectedTenure);
   const displayMembers: LeadershipMember[] =
     selectedTenure === "all"
-      ? leadership
-      : leadership.filter(
+      ? executiveMembers
+      : executiveMembers.filter(
           (l) =>
             normalizeTenureKey(l.tenure || "") === selectedKey ||
             (l.tenure || "").includes(selectedTenure)
         );
+
+  const filteredSubMembers = React.useMemo(() => {
+    const termKey = normalizeTenureKey(selectedSubTerm);
+    return subExecutiveMembers.filter((m) => {
+      const regMatch = selectedSubRegion === "all" || getCommitteeRegion(m) === selectedSubRegion;
+      const termMatch =
+        selectedSubTerm === "all" || normalizeTenureKey(m.tenure || "") === termKey;
+      return regMatch && termMatch;
+    });
+  }, [subExecutiveMembers, selectedSubRegion, selectedSubTerm]);
+
+  const groupedSubCommittees = React.useMemo(() => {
+    const map = new Map<string, { region: string; term: string; members: LeadershipMember[] }>();
+    for (const m of filteredSubMembers) {
+      const region = getCommitteeRegion(m);
+      const term = (m.tenure || "2026–27").trim();
+      const key = `${region}::${normalizeTenureKey(term)}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.members.push(m);
+      } else {
+        map.set(key, { region, term, members: [m] });
+      }
+    }
+    return Array.from(map.values());
+  }, [filteredSubMembers]);
 
   const activePanel = React.useMemo(() => {
     if (selectedTenure === "all") {
@@ -198,7 +251,7 @@ export default function LeadershipPage() {
                     }`}
                   >
                     <span className="text-xs sm:text-sm font-bold">
-                      All Executive Records ({leadership.length})
+                      All Executive Records ({executiveMembers.length})
                     </span>
                     {selectedTenure === "all" && <Check className="w-4 h-4 shrink-0" />}
                   </button>
@@ -209,6 +262,55 @@ export default function LeadershipPage() {
           )}
       </div>
 
+      {/* Committee Section Filter Bar */}
+      {subExecutiveMembers.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full glass-surface border border-slate-200/80 dark:border-white/10">
+            {(
+              [
+                { id: "all", label: "All Committees", count: leadership.length },
+                { id: "executive", label: "Executive Committee", count: executiveMembers.length },
+                {
+                  id: "sub-executive",
+                  label: "Sub-Executive Committees",
+                  count: subExecutiveMembers.length,
+                },
+              ] as const
+            ).map((tab) => {
+              const active = committeeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    haptics.selection();
+                    setCommitteeSection(tab.id);
+                  }}
+                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    active
+                      ? "bg-[#293581] text-white dark:bg-[#4374DA] shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {committeeSection !== "sub-executive" && (
+        <>
       {/* Executive Committee Showcase (Per-Tenure Dynamic Panel) + External Vertical Switcher */}
       {showShowcase && activePanel ? (
         <div className="flex items-center gap-4">
@@ -296,6 +398,187 @@ export default function LeadershipPage() {
           </div>
         )}
       </div>
+        </>
+      )}
+
+      {/* Sub-Executive Committees Section (Regional & Specialized Wings) */}
+      {committeeSection !== "executive" && subExecutiveMembers.length > 0 && (
+        <section
+          aria-labelledby="sub-executive-heading"
+          className="pt-4 sm:pt-6 border-t border-slate-200/80 dark:border-white/10 space-y-6 sm:space-y-8"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border border-[#4374DA]/20 mb-2">
+                <Users className="w-3.5 h-3.5" />
+                <span>Sub-Executive Committees</span>
+              </span>
+              <h2
+                id="sub-executive-heading"
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B2545] dark:text-white font-editorial-en"
+              >
+                Regional &amp; Sub-Executive Committees
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
+                Regional executive leadership expanding debate culture, training, and adjudication standards across Bangladesh.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {subRegions.length > 0 && (
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.selection();
+                      setSelectedSubRegion("all");
+                    }}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      selectedSubRegion === "all"
+                        ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40"
+                        : "glass-input text-[#0B2545] dark:text-slate-200 border-slate-200/80 dark:border-white/10"
+                    }`}
+                  >
+                    All Regions
+                  </button>
+                  {subRegions.map((reg) => (
+                    <button
+                      key={reg}
+                      type="button"
+                      onClick={() => {
+                        haptics.selection();
+                        setSelectedSubRegion(reg);
+                      }}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        selectedSubRegion === reg
+                          ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40"
+                          : "glass-input text-[#0B2545] dark:text-slate-200 border-slate-200/80 dark:border-white/10"
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3 opacity-80" />
+                      <span>{reg}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {subTerms.length > 1 && (
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubTerm("all")}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      selectedSubTerm === "all"
+                        ? "bg-[#293581] text-white border-[#293581]"
+                        : "glass-input text-[#0B2545] dark:text-slate-200"
+                    }`}
+                  >
+                    All Terms
+                  </button>
+                  {subTerms.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setSelectedSubTerm(term)}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                        selectedSubTerm === term
+                          ? "bg-[#293581] text-white border-[#293581]"
+                          : "glass-input text-[#0B2545] dark:text-slate-200"
+                      }`}
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {committeeSection === "sub-executive" && (
+                <SegmentedToggle
+                  ariaLabel="Sub-Executive View Mode"
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: "tree", label: "Tree" },
+                    { value: "grid", label: "Grid" },
+                  ]}
+                />
+              )}
+            </div>
+          </div>
+
+          {groupedSubCommittees.map((group) => (
+            <div key={`${group.region}-${group.term}`} className="space-y-6">
+              <div className="editorial-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#4374DA] dark:text-[#96CCDE]">
+                    Sub-Executive Committee
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-bold font-editorial-en text-[#0B2545] dark:text-white">
+                    {group.region}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <span className="px-3 py-1 rounded-full bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border border-[#4374DA]/20">
+                    Term: {group.term}
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200">
+                    {group.members.length} {group.members.length === 1 ? "Member" : "Members"}
+                  </span>
+                </div>
+              </div>
+
+              {viewMode === "tree" ? (
+                <LeadershipTree members={group.members} variant="sub-executive" />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+                  {group.members.map((member) => (
+                    <div
+                      key={member.id}
+                      className="bds-cv-auto editorial-card rounded-3xl p-5 sm:p-6 text-center flex flex-col justify-between space-y-4 text-[#0B2545] dark:text-white"
+                    >
+                      <div className="space-y-3.5">
+                        {member.imageUrl?.trim() ? (
+                          <div className="w-28 h-28 mx-auto rounded-2xl overflow-hidden border-2 border-white dark:border-white/20 shadow-md bg-slate-100 dark:bg-slate-800">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={member.imageUrl.trim()}
+                              alt={member.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover object-top"
+                            />
+                          </div>
+                        ) : (
+                          <LeaderAvatar
+                            name={member.name}
+                            initials={member.initials}
+                            className="w-20 h-20 mx-auto text-base shadow-md border-2 border-white dark:border-white/20"
+                          />
+                        )}
+
+                        <div>
+                          <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-[#4374DA]/10 text-[#293581] dark:bg-[#4374DA]/20 dark:text-[#96CCDE] border border-[#4374DA]/25 uppercase tracking-wider">
+                            {member.role}
+                          </span>
+                          <h4 className="text-base sm:text-lg font-bold mt-2 font-editorial-en text-[#0B2545] dark:text-white">
+                            {member.name}
+                          </h4>
+                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                            {getCommitteeRegion(member)}
+                          </p>
+                          <div className="text-[11px] text-[#4374DA] dark:text-[#96CCDE] font-semibold mt-1">
+                            Term: {member.tenure}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
     </div>
   );

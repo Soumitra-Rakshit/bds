@@ -42,6 +42,7 @@ import {
   formatTenureShort,
   resolveLeadershipTenurePanel,
   hasTenurePanelContent,
+  isExecutiveMember,
 } from "@/content/siteContent";
 import ExecutivePanelShowcase from "@/components/ExecutivePanelShowcase";
 import BlurUpImage from "@/components/BlurUpImage";
@@ -73,7 +74,7 @@ export default function HomePage() {
 
   const { homePanel, homeTenureShort } = useMemo(() => {
     const allTenures = sortTenuresDescending([
-      ...leadership.map((l) => l.tenure),
+      ...leadership.filter((l) => isExecutiveMember(l)).map((l) => l.tenure),
       ...leadershipTenures,
       ...leadershipTenurePanels.map((p) => p.tenure),
     ]);
