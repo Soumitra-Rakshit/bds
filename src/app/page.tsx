@@ -366,7 +366,7 @@ export default function HomePage() {
           isSlotsTba: Boolean(c.isSlotsTba),
           imageUrl: c.imageUrl || "/images/bds-default-cover.jpg",
           status: effectiveStatus,
-          description: "",
+          description: c.description || "",
           facebookEventUrl: c.facebookEventUrl,
           isFacebookUrlTba: Boolean(c.isFacebookUrlTba),
           preRegUrl: c.preRegUrl,

@@ -158,12 +158,7 @@ export default async function RootLayout({
       const key = (c.endDate || c.startDate || "").slice(0, 10);
       return !key || key >= cutoffDate;
     })
-    .slice(0, 12)
-    .map((c) => ({
-      ...c,
-      description:
-        c.description && c.description.length > 240 ? c.description.slice(0, 240) : c.description,
-    }));
+    .slice(0, 12);
   return (
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>

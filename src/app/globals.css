@@ -63,9 +63,9 @@
 @font-face {
   font-family: "Kalpurush";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/kalpurush.ttf") format("truetype");
+  src: url("/fonts/kalpurush.woff2") format("woff2"), url("/fonts/kalpurush.ttf") format("truetype");
   unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
 }
 
@@ -79,6 +79,7 @@
 
 @layer base {
   :root {
+    --font-kalpurush: "Kalpurush";
     --font-noto-bengali: "Noto Serif Bengali";
     color-scheme: light;
     --background: 210 40% 98%;
@@ -252,7 +253,7 @@ section[id] {
 }
 
 body {
-  font-family: var(--font-inter), 'Inter', var(--font-noto-bengali), 'Noto Serif Bengali', var(--font-kalpurush), 'Kalpurush', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-inter), 'Inter', var(--font-kalpurush), 'Kalpurush', 'SolaimanLipi', var(--font-noto-bengali), 'Noto Serif Bengali', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
   touch-action: pan-y;
   text-rendering: optimizeLegibility;
@@ -260,9 +261,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Ensure Bengali text always utilizes Kalpurush / Noto Serif Bengali */
+/* Ensure Bengali text always utilizes Kalpurush / SolaimanLipi / Noto Serif Bengali */
 [lang="bn"], .font-bangla {
-  font-family: var(--font-kalpurush), 'Kalpurush', var(--font-noto-bengali), 'Noto Serif Bengali', serif;
+  font-family: var(--font-kalpurush), 'Kalpurush', 'SolaimanLipi', var(--font-noto-bengali), 'Noto Serif Bengali', serif;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -1700,7 +1701,7 @@ body:has(#bds-admin-portal-wrapper) main {
   justify-content: center;
   padding: 0.35rem 0.8rem;
   border-radius: 9999px;
-  font-family: var(--font-noto-bengali), 'Noto Serif Bengali', var(--font-kalpurush), 'Kalpurush', serif;
+  font-family: var(--font-kalpurush), 'Kalpurush', 'SolaimanLipi', var(--font-noto-bengali), 'Noto Serif Bengali', serif;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.02em;
