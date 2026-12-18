@@ -76,7 +76,11 @@ export default function LeadershipPage() {
   }, [tenureDialogOpen]);
 
   const activeTenureLabel =
-    selectedTenure === "all"
+    committeeSection === "sub-executive" && selectedSubRegion !== "all"
+      ? `${selectedSubRegion}${selectedSubTerm !== "all" ? ` (${selectedSubTerm})` : ""}`
+      : committeeSection === "sub-executive"
+      ? `Sub-Executive Committees (${subExecutiveMembers.length})`
+      : selectedTenure === "all"
       ? `All Executive Records (${executiveMembers.length})`
       : `${selectedTenure} Executive Committee`;
 
@@ -206,6 +210,7 @@ export default function LeadershipPage() {
                         onClick={() => {
                           haptics.selection();
                           hasUserPickedTenureRef.current = true;
+                          setCommitteeSection("all");
                           setSelectedTenure(ten);
                           setTenureDialogOpen(false);
                         }}
@@ -241,11 +246,12 @@ export default function LeadershipPage() {
                     onClick={() => {
                       haptics.selection();
                       hasUserPickedTenureRef.current = true;
+                      setCommitteeSection("all");
                       setSelectedTenure("all");
                       setTenureDialogOpen(false);
                     }}
                     className={`w-full min-h-[46px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                      selectedTenure === "all"
+                      committeeSection !== "sub-executive" && selectedTenure === "all"
                         ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40 shadow-md"
                         : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
                     }`}
@@ -253,8 +259,51 @@ export default function LeadershipPage() {
                     <span className="text-xs sm:text-sm font-bold">
                       All Executive Records ({executiveMembers.length})
                     </span>
-                    {selectedTenure === "all" && <Check className="w-4 h-4 shrink-0" />}
+                    {committeeSection !== "sub-executive" && selectedTenure === "all" && (
+                      <Check className="w-4 h-4 shrink-0" />
+                    )}
                   </button>
+
+                  {groupedSubCommittees.length > 0 && (
+                    <div className="pt-3 mt-2 border-t border-slate-200/80 dark:border-white/10 space-y-2">
+                      <div className="px-1 text-[10px] font-bold uppercase tracking-widest text-[#4374DA] dark:text-[#96CCDE]">
+                        Sub-Executive Committees
+                      </div>
+                      {subRegions.map((reg) => {
+                        const regCount = subExecutiveMembers.filter(
+                          (m) => getCommitteeRegion(m) === reg
+                        ).length;
+                        const active =
+                          committeeSection === "sub-executive" && selectedSubRegion === reg;
+                        return (
+                          <button
+                            key={reg}
+                            type="button"
+                            onClick={() => {
+                              haptics.selection();
+                              setCommitteeSection("sub-executive");
+                              setSelectedSubRegion(reg);
+                              setSelectedSubTerm("all");
+                              setTenureDialogOpen(false);
+                            }}
+                            className={`w-full min-h-[46px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                              active
+                                ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40 shadow-md"
+                                : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MapPin className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                              <span className="text-xs sm:text-sm font-bold truncate">
+                                {reg} ({regCount})
+                              </span>
+                            </div>
+                            {active && <Check className="w-4 h-4 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>,
