@@ -54,7 +54,16 @@
 @font-face {
   font-family: "Noto Serif Bengali";
   font-style: normal;
-  font-weight: 500 900;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("/fonts/NotoSerifBengali-600.woff2") format("woff2");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
+}
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  font-style: normal;
+  font-weight: 700 900;
   font-display: swap;
   src: url("/fonts/NotoSerifBengali-700.woff2") format("woff2");
   unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
@@ -63,7 +72,7 @@
 @font-face {
   font-family: "Kalpurush";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
   src: url("/fonts/kalpurush.woff2") format("woff2"), url("/fonts/kalpurush.ttf") format("truetype");
   unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
@@ -264,6 +273,19 @@ body {
 /* Ensure Bengali text always utilizes Kalpurush / SolaimanLipi / Noto Serif Bengali */
 [lang="bn"], .font-bangla {
   font-family: var(--font-kalpurush), 'Kalpurush', 'SolaimanLipi', var(--font-noto-bengali), 'Noto Serif Bengali', serif;
+}
+
+body, .font-editorial-bn, .font-bangla, [lang="bn"] {
+  font-synthesis-weight: auto;
+}
+
+h1.font-editorial-bn.font-bold,
+h2.font-editorial-bn.font-bold,
+h3.font-editorial-bn.font-bold,
+h1.font-bangla.font-bold,
+h2.font-bangla.font-bold,
+h3.font-bangla.font-bold {
+  text-shadow: 0.35px 0 0 currentColor;
 }
 
 .no-scrollbar::-webkit-scrollbar {
