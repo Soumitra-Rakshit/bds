@@ -42,6 +42,35 @@ export default function NavigationWatchdog() {
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
   const [showStallLoader, setShowStallLoader] = useState(false);
+  const [fading, setFading] = useState(false);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissLoader = () => {
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    setShowStallLoader((prev) => {
+      if (!prev) return false;
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+      const fadeMs = reducedMotion ? 140 : 500;
+      setFading(true);
+      fadeTimerRef.current = setTimeout(() => {
+        setShowStallLoader(false);
+        setFading(false);
+        fadeTimerRef.current = null;
+      }, fadeMs);
+      return true;
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const current = normalize(pathname || "/");
@@ -53,7 +82,7 @@ export default function NavigationWatchdog() {
       clearTimeout(pending.timer);
       pendingRef.current = null;
     }
-    setShowStallLoader(false);
+    dismissLoader();
   }, [pathname]);
 
   useEffect(() => {
@@ -81,6 +110,11 @@ export default function NavigationWatchdog() {
         : LOADER_DELAY_MS;
       const loaderTimer = setTimeout(() => {
         if (pendingRef.current && committedRef.current !== target) {
+          if (fadeTimerRef.current) {
+            clearTimeout(fadeTimerRef.current);
+            fadeTimerRef.current = null;
+          }
+          setFading(false);
           setShowStallLoader(true);
         }
       }, loaderDelay);
@@ -89,7 +123,7 @@ export default function NavigationWatchdog() {
         pendingRef.current = null;
         if (!p) return;
         if (committedRef.current === p.target) {
-          setShowStallLoader(false);
+          dismissLoader();
           return;
         }
         // React never committed the new route — finish the navigation for the user.
@@ -122,7 +156,7 @@ export default function NavigationWatchdog() {
         clearTimeout(pendingRef.current.timer);
         pendingRef.current = null;
       }
-      setShowStallLoader(false);
+      dismissLoader();
     };
 
     document.addEventListener("click", onClick, true);
@@ -142,8 +176,9 @@ export default function NavigationWatchdog() {
   return (
     <BDSPreloaderScreen
       visible={showStallLoader}
-      zIndexClass="z-[9999]"
-      label="Loading page..."
+      fading={fading}
+      zIndexClass="z-[10000]"
+      label="Loading Bangladesh Debaters Society..."
     />
   );
 }

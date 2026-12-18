@@ -12,7 +12,6 @@ const HeroArchitecturalBackdrop = dynamic(() => import("@/components/HeroArchite
   ssr: false,
 });
 
-const BDSPreloaderScreen = dynamic(() => import("@/components/BDSPreloaderScreen"), { ssr: false });
 const HeroMemoriesTapeSlide = dynamic(() => import("@/components/HeroMemoriesTapeSlide"), { ssr: false });
 
 if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -71,35 +70,6 @@ export default function HomePage() {
   const [tournamentSectionNear, setTournamentSectionNear] = useState(false);
   const [aboutSectionNear, setAboutSectionNear] = useState(false);
   const [backdropReady, setBackdropReady] = useState(false);
-  const [preloaderVisible, setPreloaderVisible] = useState(true);
-  const [preloaderFading, setPreloaderFading] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
-    const fadeMs = reducedMotion ? 140 : 500;
-
-    const finishPreloader = () => {
-      if (!active) return;
-      setPreloaderFading(true);
-      fadeTimer = setTimeout(() => {
-        if (active) setPreloaderVisible(false);
-      }, fadeMs);
-    };
-
-    window.addEventListener("bds:slider-ready", finishPreloader, { once: true });
-    const safetyTimer = setTimeout(finishPreloader, 2200);
-
-    return () => {
-      active = false;
-      window.removeEventListener("bds:slider-ready", finishPreloader);
-      clearTimeout(safetyTimer);
-      if (fadeTimer) clearTimeout(fadeTimer);
-    };
-  }, []);
 
   const { homePanel, homeTenureShort } = useMemo(() => {
     const allTenures = sortTenuresDescending([
@@ -415,11 +385,6 @@ export default function HomePage() {
 
   return (
     <div className="relative isolate space-y-8 sm:space-y-12 lg:space-y-16">
-      <BDSPreloaderScreen
-        visible={preloaderVisible}
-        fading={preloaderFading}
-        label="Loading Bangladesh Debaters Society..."
-      />
       {/* Continuous National "সুতা" (Threads) & 8-Division Cartographic Map Artworks Backdrop */}
       <div aria-hidden="true" className="!mt-0 absolute inset-0 pointer-events-none">
         {backdropReady && <SutaMapBackdrop />}
