@@ -1167,7 +1167,9 @@ export function AdminSelect({
                       position: "fixed",
                       top: `${pos.top}px`,
                       left: `${pos.left}px`,
-                      width: `${pos.width}px`,
+                      minWidth: `${pos.width}px`,
+                      width: "max-content",
+                      maxWidth: "min(92vw, 420px)",
                     }
               }
               className="relative sm:fixed z-[1201] w-[calc(100vw-32px)] max-w-xs sm:max-w-none overflow-hidden rounded-2xl border border-white/80 dark:border-white/20 bg-white/65 dark:bg-slate-900/60 backdrop-blur-2xl backdrop-saturate-[220%] shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.95),inset_-1px_-1px_0_rgba(150,204,222,0.55),0_20px_50px_-12px_rgba(11,37,69,0.22)] dark:shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),inset_-1px_-1px_0_rgba(150,204,222,0.2),0_20px_50px_-12px_rgba(0,0,0,0.75)]"
@@ -1192,7 +1194,7 @@ export function AdminSelect({
                         : "text-[#0B2545]/85 dark:text-slate-100 hover:bg-white/55 dark:hover:bg-white/10 font-medium"
                     }`}
                   >
-                    <span className="truncate">{opt.label}</span>
+                    <span className="leading-snug break-words">{opt.label}</span>
                     {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#0B2545] dark:text-[#96CCDE]" />}
                   </button>
                 );

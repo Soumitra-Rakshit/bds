@@ -2181,6 +2181,7 @@ interface PanelEditorState {
   committeeType: CommitteeType;
   region: string;
   tenure: string;
+  isLatest: boolean;
   photoUrl: string;
   caption: string;
   description: string;
@@ -2300,6 +2301,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         committeeType: opt.committeeType,
         region: opt.region,
         tenure: opt.tenure,
+        isLatest: resolved?.isLatest === true,
         photoUrl: resolved?.photoUrl || "",
         caption: resolved?.caption || "",
         description: resolved?.description || "",
@@ -2331,8 +2333,6 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
 
   const switchPanelOption = (nextKey: string) => {
     if (!nextKey || nextKey === panelEditor?.panelKey) return;
-    const nextOpt = panelOptions.find((o) => o.key === nextKey);
-    if (!nextOpt) return;
     if (
       panelEditor?.dirty &&
       !confirm("You have unsaved changes for this committee panel. Switch anyway?")
@@ -2340,11 +2340,34 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
       return;
     }
     setErr("");
+    if (nextKey === "NEW") {
+      setPanelEditor({
+        panelKey: "NEW",
+        committeeType: "sub-executive",
+        region: "",
+        tenure: "2026–27",
+        isLatest: false,
+        photoUrl: "",
+        caption: "",
+        description: "",
+        endingLine: "",
+        dirty: true,
+      });
+      return;
+    }
+    const nextOpt = panelOptions.find((o) => o.key === nextKey);
+    if (!nextOpt) return;
     setPanelEditor(loadPanelForm(nextOpt));
   };
 
   const savePanel = async () => {
     if (!panelEditor || saving) return;
+    if (!panelEditor.tenure.trim()) {
+      return setErr("Please enter a term / tenure (e.g. 2026–27 or 2027–2028).");
+    }
+    if (panelEditor.committeeType === "sub-executive" && !panelEditor.region.trim()) {
+      return setErr("Please enter the region / committee name (e.g. Chattogram Regional Committee).");
+    }
     setSaving(true);
     setErr("");
     try {
@@ -2352,6 +2375,7 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         tenure: panelEditor.tenure,
         committeeType: panelEditor.committeeType,
         region: panelEditor.region || undefined,
+        isLatest: panelEditor.isLatest,
         photoUrl: panelEditor.photoUrl,
         caption: panelEditor.caption,
         description: panelEditor.description,
@@ -2632,22 +2656,101 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                   ariaLabel="Select Committee Panel"
                   value={panelEditor.panelKey}
                   onChange={switchPanelOption}
-                  options={panelOptions.map((opt) => ({
-                    value: opt.key,
-                    label: opt.label,
-                  }))}
+                  options={[
+                    ...panelOptions.map((opt) => ({
+                      value: opt.key,
+                      label: opt.label,
+                    })),
+                    { value: "NEW", label: "+ Create New Committee / Region Panel..." },
+                  ]}
                   className="w-full !rounded-xl !h-10"
                 />
               </Field>
+
+              <Field label="Committee Type">
+                <AdminSelect
+                  ariaLabel="Panel Committee Type"
+                  value={panelEditor.committeeType}
+                  onChange={(v) =>
+                    patchPanel({
+                      committeeType: v as CommitteeType,
+                      region: v === "sub-executive" ? panelEditor.region : "",
+                    })
+                  }
+                  options={[
+                    { value: "executive", label: "Executive Committee" },
+                    { value: "sub-executive", label: "Sub-Executive Committee" },
+                  ]}
+                  className="w-full !rounded-xl !h-10"
+                />
+              </Field>
+
+              {panelEditor.committeeType === "sub-executive" && (
+                <Field
+                  label="Region / Committee Name"
+                  hint="Type a new region name (e.g. Sylhet Regional Committee) or pick an existing one."
+                >
+                  <input
+                    type="text"
+                    list="bds-panel-regions"
+                    placeholder="e.g. Rangpur Regional Committee"
+                    value={panelEditor.region}
+                    onChange={(e) => patchPanel({ region: e.target.value })}
+                  />
+                  <datalist id="bds-panel-regions">
+                    {knownRegions.map((reg) => (
+                      <option key={reg} value={reg} />
+                    ))}
+                  </datalist>
+                </Field>
+              )}
+
+              {panelEditor.panelKey === "NEW" && (
+                <Field label="Term / Tenure" hint="e.g. 2026–27 or 2027–2028">
+                  <input
+                    type="text"
+                    placeholder="e.g. 2026–27"
+                    value={panelEditor.tenure}
+                    onChange={(e) => patchPanel({ tenure: e.target.value })}
+                  />
+                </Field>
+              )}
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: "10px",
+                  padding: "10px 12px",
+                  borderRadius: "12px",
+                  border: "1px solid var(--wp-line)",
+                  cursor: "pointer",
+                  fontSize: "12.5px",
+                  color: "var(--wp-text)",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  className="wpa-checkbox"
+                  style={{ marginTop: "2px" }}
+                  checked={panelEditor.isLatest}
+                  onChange={(e) => patchPanel({ isLatest: e.target.checked })}
+                />
+                <span>
+                  <strong>Mark as Latest (Featured)</strong>
+                  <span className="wp-hint" style={{ display: "block", marginTop: "2px" }}>
+                    Shows the LATEST badge on /leadership and sets this panel as the default featured committee.
+                  </span>
+                </span>
+              </label>
+
               <span className="wp-hint">
                 Shown on the Leadership page when &ldquo;
                 {panelEditor.committeeType === "sub-executive" && panelEditor.region
                   ? `${panelEditor.region} (${panelEditor.tenure})`
                   : panelEditor.tenure}
                 &rdquo; is selected
-                {panelEditor.committeeType === "executive" && panelEditor.tenure === execTenures[0]
-                  ? " (and featured on the Home page)."
-                  : "."}
+                {panelEditor.isLatest ? " (and featured on the Home page)." : "."}
               </span>
             </Box>
 

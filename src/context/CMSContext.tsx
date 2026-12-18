@@ -313,6 +313,7 @@ interface CMSContextType {
     tenure: string;
     committeeType?: "executive" | "sub-executive";
     region?: string;
+    isLatest?: boolean;
     photoUrl?: string;
     caption?: string;
     description?: string;
@@ -1725,6 +1726,7 @@ export function CMSProvider({
     tenure: string;
     committeeType?: "executive" | "sub-executive";
     region?: string;
+    isLatest?: boolean;
     photoUrl?: string;
     caption?: string;
     description?: string;
@@ -1747,6 +1749,7 @@ export function CMSProvider({
       tenure: cleanTenure,
       committeeType,
       region: cleanRegion,
+      isLatest: panel.isLatest,
       title:
         committeeType === "sub-executive" && cleanRegion
           ? `${cleanRegion} ${cleanTenure}`
@@ -1766,10 +1769,15 @@ export function CMSProvider({
       }
       return true;
     });
-    const updatedPanels =
+    let updatedPanels =
       idx >= 0
         ? prevPanels.map((p, i) => (i === idx ? nextEntry : p))
         : [nextEntry, ...prevPanels];
+    if (panel.isLatest === true) {
+      updatedPanels = updatedPanels.map((p) =>
+        p.id === nextEntry.id ? { ...p, isLatest: true } : { ...p, isLatest: false }
+      );
+    }
     setLeadershipTenurePanels(updatedPanels);
 
     const prevTenures = (latestRef.current.leadershipTenures as string[]) || leadershipTenures;

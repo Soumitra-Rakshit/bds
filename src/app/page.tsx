@@ -78,12 +78,14 @@ export default function HomePage() {
       ...leadershipTenures,
       ...leadershipTenurePanels.map((p) => p.tenure),
     ]);
-    let chosen = null;
-    for (const ten of allTenures) {
-      const candidate = resolveLeadershipTenurePanel(ten, leadershipTenurePanels);
-      if (hasTenurePanelContent(candidate)) {
-        chosen = candidate;
-        break;
+    let chosen = leadershipTenurePanels.find((p) => p.isLatest && hasTenurePanelContent(p)) || null;
+    if (!chosen) {
+      for (const ten of allTenures) {
+        const candidate = resolveLeadershipTenurePanel(ten, leadershipTenurePanels);
+        if (hasTenurePanelContent(candidate)) {
+          chosen = candidate;
+          break;
+        }
       }
     }
     if (!chosen) {

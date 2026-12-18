@@ -58,6 +58,7 @@ export interface LeadershipTenurePanel {
   tenure: string;
   committeeType?: CommitteeType;
   region?: string;
+  isLatest?: boolean;
   title?: string;
   photoUrl?: string;
   caption?: string;
@@ -71,6 +72,7 @@ export const DEFAULT_LEADERSHIP_TENURE_PANELS: LeadershipTenurePanel[] = [
     id: "2026–2027",
     tenure: "2026–2027",
     committeeType: "executive",
+    isLatest: true,
     title: "2026–2027 Executive Committee",
     photoUrl: "/images/bds-executive-committee-2026-27.jpg",
     caption:

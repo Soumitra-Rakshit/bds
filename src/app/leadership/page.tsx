@@ -27,6 +27,7 @@ interface CommitteeOption {
   tenure: string;
   region?: string;
   label: string;
+  isLatest?: boolean;
 }
 
 export default function LeadershipPage() {
@@ -55,11 +56,20 @@ export default function LeadershipPage() {
   }, [executiveMembers, leadershipTenures, leadershipTenurePanels]);
 
   const committeeOptions = React.useMemo<CommitteeOption[]>(() => {
+    const isPanelLatest = (type: CommitteeType, tenure: string, region?: string) => {
+      const p = resolveLeadershipTenurePanel(tenure, leadershipTenurePanels, {
+        committeeType: type,
+        region,
+      });
+      return p?.isLatest === true;
+    };
+
     const opts: CommitteeOption[] = execTenures.map((ten) => ({
       key: `exec::${normalizeTenureKey(ten)}`,
       type: "executive",
       tenure: ten,
       label: `${ten} Executive Committee`,
+      isLatest: isPanelLatest("executive", ten),
     }));
 
     const subSeen = new Map<string, CommitteeOption>();
@@ -74,6 +84,7 @@ export default function LeadershipPage() {
           tenure,
           region,
           label: `${region} (${tenure})`,
+          isLatest: isPanelLatest("sub-executive", tenure, region),
         });
       }
     }
@@ -89,6 +100,7 @@ export default function LeadershipPage() {
           tenure,
           region,
           label: `${region} (${tenure})`,
+          isLatest: p.isLatest === true,
         });
       }
     }
@@ -100,17 +112,24 @@ export default function LeadershipPage() {
       return a.label.localeCompare(b.label);
     });
 
-    return [...opts, ...subList];
+    const combined = [...opts, ...subList];
+    const hasExplicitLatest = combined.some((o) => o.isLatest);
+    if (!hasExplicitLatest && combined.length > 0) {
+      combined[0].isLatest = true;
+    }
+    return combined;
   }, [execTenures, subExecutiveMembers, leadershipTenurePanels]);
 
-  const [selectedOptionKey, setSelectedOptionKey] = useState<string>(
-    () => committeeOptions[0]?.key || "all"
-  );
+  const [selectedOptionKey, setSelectedOptionKey] = useState<string>(() => {
+    const latestOpt = committeeOptions.find((o) => o.isLatest);
+    return latestOpt?.key || committeeOptions[0]?.key || "all";
+  });
   const hasUserPickedRef = React.useRef(false);
 
   useEffect(() => {
     if (!hasUserPickedRef.current && committeeOptions.length > 0) {
-      setSelectedOptionKey(committeeOptions[0].key);
+      const latestOpt = committeeOptions.find((o) => o.isLatest);
+      setSelectedOptionKey(latestOpt?.key || committeeOptions[0].key);
     }
   }, [committeeOptions]);
 
@@ -224,7 +243,7 @@ export default function LeadershipPage() {
               }}
               className="fixed inset-0 z-[9998] bg-black/55 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
             >
-              <div className="glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 relative">
+              <div className="glass-surface-elevated bg-white/95 dark:bg-[#080E1E]/95 backdrop-blur-2xl w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/60 dark:border-white/15 space-y-4 relative">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en">
@@ -245,7 +264,7 @@ export default function LeadershipPage() {
                 </div>
 
                 <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-0.5">
-                  {committeeOptions.map((opt, idx) => {
+                  {committeeOptions.map((opt) => {
                     const active = selectedOptionKey === opt.key;
                     return (
                       <button
@@ -263,11 +282,11 @@ export default function LeadershipPage() {
                             : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-xs sm:text-sm font-bold truncate">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                          <span className="text-xs sm:text-sm font-bold leading-snug break-words">
                             {opt.label}
                           </span>
-                          {idx === 0 && opt.type === "executive" && (
+                          {opt.isLatest && (
                             <span
                               className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
                                 active
