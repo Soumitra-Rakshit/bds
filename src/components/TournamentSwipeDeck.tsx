@@ -315,7 +315,11 @@ export default function TournamentSwipeDeck({
     <div className="space-y-4 pt-1 pb-6">
       {/* Stacked Wallet / Tinder Deck with 3D Perspective */}
       <div
-        className="relative h-[584px] sm:h-[604px] pt-8 max-w-[368px] sm:max-w-[420px] mx-auto select-none"
+        className={`relative pt-8 max-w-[368px] sm:max-w-[420px] mx-auto select-none transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          flippedId
+            ? "h-[max(680px,min(80vh,780px))] sm:h-[max(700px,min(82vh,820px))]"
+            : "h-[584px] sm:h-[604px]"
+        }`}
         style={{ perspective: "1100px" }}
       >
         {Array.from({ length: visibleCount })
@@ -441,7 +445,11 @@ export default function TournamentSwipeDeck({
                   transformOrigin: "center top",
                   willChange: isTop && !isDragging && !exiting ? "auto" : "transform, opacity",
                 }}
-                className={`absolute inset-x-0 top-8 h-[552px] sm:h-[572px] ${
+                className={`absolute inset-x-0 top-8 transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isFlipped
+                    ? "h-[calc(max(680px,min(80vh,780px))-32px)] sm:h-[calc(max(700px,min(82vh,820px))-32px)]"
+                    : "h-[552px] sm:h-[572px]"
+                } ${
                   isTop ? "cursor-grab active:cursor-grabbing" : ""
                 } ${depth === visibleCount - 1 && tournament.id === enteringBackId ? "bds-stack-back-enter" : ""}`}
               >

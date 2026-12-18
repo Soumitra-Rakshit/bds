@@ -1253,7 +1253,9 @@ export default function TournamentCameraShowcase({
               boxShadow: `0 18px 42px -14px rgba(${ar}, ${ag}, ${ab}, 0.16), 0 10px 24px -10px rgba(11, 37, 69, 0.12)`,
               pointerEvents: isDetailFlipped ? "none" : "auto",
             }}
-            className="relative rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden transition-[border-color,box-shadow] duration-500"
+            className={`${
+              isDetailFlipped ? "absolute inset-0" : "relative"
+            } rounded-3xl p-4 sm:p-5 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden transition-[border-color,box-shadow] duration-500`}
           >
             <img
               src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
@@ -1393,7 +1395,11 @@ export default function TournamentCameraShowcase({
               boxShadow: `0 18px 42px -14px rgba(${ar}, ${ag}, ${ab}, 0.16), 0 10px 24px -10px rgba(11, 37, 69, 0.12)`,
               pointerEvents: isDetailFlipped ? "auto" : "none",
             }}
-            className="absolute inset-0 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden"
+            className={`${
+              isDetailFlipped ? "relative" : "absolute inset-0"
+            } rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3 bg-white dark:bg-[#0D162B] border border-slate-200/90 dark:border-white/15 text-[#0B2545] dark:text-white overflow-hidden transition-[min-height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isDetailFlipped ? "min-h-[340px] sm:min-h-[380px]" : ""
+            }`}
           >
             <img
               src={activeTournament.imageUrl || "/images/bds-default-cover.jpg"}
@@ -1422,7 +1428,7 @@ export default function TournamentCameraShowcase({
               key={`${activeTournament.id}-back`}
               onWheel={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
-              className="relative z-10 flex-1 min-h-0 space-y-2.5 overflow-y-auto overscroll-contain no-scrollbar pr-1 bds-detail-switch-in"
+              className="relative z-10 flex-1 min-h-0 max-h-[min(58vh,520px)] space-y-2.5 overflow-y-auto overscroll-contain no-scrollbar pr-1 bds-detail-switch-in"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#4374DA] dark:text-[#96CCDE]">
