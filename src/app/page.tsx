@@ -9,7 +9,9 @@ import HeroKineticHeadline from "@/components/HeroKineticHeadline";
 import SectionCurveyBridge from "@/components/SectionCurveyBridge";
 import SectionSlideReveal from "@/components/SectionSlideReveal";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
-import HeroArchitecturalBackdrop from "@/components/HeroArchitecturalBackdrop";
+const HeroArchitecturalBackdrop = dynamic(() => import("@/components/HeroArchitecturalBackdrop"), {
+  ssr: false,
+});
 
 const BDSPreloaderScreen = dynamic(() => import("@/components/BDSPreloaderScreen"), { ssr: false });
 const HeroMemoriesDeck = dynamic(() => import("@/components/HeroMemoriesDeck"), { ssr: false });
@@ -459,7 +461,7 @@ export default function HomePage() {
           {backdropReady && <HeroCartographicMap />}
 
           {/* 5. Subtle Vector Blueprint Shapes (Jatiya Sangsad, Shaheed Minar, Curzon Hall, Sriti Soudho & Motifs) */}
-          <HeroArchitecturalBackdrop />
+          {backdropReady && <HeroArchitecturalBackdrop />}
 
           {/* 6. Full-Width Floating, Scrolling & Vanishing Calligraphic Debate Tapestry */}
           <div className="absolute top-0 bottom-0 left-0 w-full flex flex-col justify-start gap-1.5 sm:gap-2 pt-1 pb-4 pointer-events-none select-none opacity-[0.115] dark:opacity-[0.135] font-editorial-bn font-medium text-xs sm:text-[13px] md:text-sm text-[#0B2545] dark:text-[#96CCDE] tracking-widest overflow-hidden [mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_90%_82%_at_50%_42%,black_38%,transparent_100%)]">
@@ -675,6 +677,7 @@ export default function HomePage() {
               </div>
               <Link
                 href="/notices"
+                prefetch={false}
                 aria-label="View all notices"
                 className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
               >
@@ -701,6 +704,7 @@ export default function HomePage() {
 
                     <Link
                       href="/notices"
+                      prefetch={false}
                       className="block group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition-colors"
                     >
                       <h3 className="font-bold text-lg sm:text-xl text-[#0B2545] dark:text-white font-editorial-en leading-snug">
@@ -716,6 +720,7 @@ export default function HomePage() {
                   <div className="pt-3.5 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end gap-3">
                     <Link
                       href="/notices"
+                      prefetch={false}
                       className="min-h-[38px] px-4 rounded-xl btn-bds-primary text-xs font-bold flex items-center gap-1.5 active:scale-95 transition shadow-xs whitespace-nowrap"
                     >
                       <span>Read Notice</span>
@@ -740,6 +745,7 @@ export default function HomePage() {
                   <Link
                     key={notice.id}
                     href="/notices"
+                    prefetch={false}
                     className="editorial-card rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all duration-300 hover:translate-x-1 group cursor-pointer shadow-[0_4px_16px_-2px_rgba(11,37,69,0.08)] dark:shadow-[0_6px_20px_-4px_rgba(0,0,0,0.5)]"
                   >
                     <div className="space-y-1 min-w-0 flex-1">
@@ -796,6 +802,7 @@ export default function HomePage() {
             </div>
             <Link
               href="/tournaments"
+              prefetch={false}
               aria-label="View full debate calendar"
               className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-full btn-bds-secondary text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 shadow-xs transition-all group"
             >
@@ -921,6 +928,7 @@ export default function HomePage() {
             </div>
             <Link
               href="/resources"
+              prefetch={false}
               className="hidden lg:inline-flex min-h-[40px] px-4 py-1.5 rounded-full btn-bds-secondary text-sm font-bold items-center justify-center gap-2 shrink-0 shadow-xs active:scale-95 transition-all group"
             >
               <span>Debate Resources</span>
@@ -1015,6 +1023,7 @@ export default function HomePage() {
             </div>
             <Link
               href="/leadership"
+              prefetch={false}
               className="hidden lg:inline-flex min-h-[40px] px-4 py-1.5 rounded-full btn-bds-secondary text-sm font-bold items-center justify-center gap-2 shrink-0 shadow-xs active:scale-95 transition-all group"
             >
               <span>Full Directory</span>

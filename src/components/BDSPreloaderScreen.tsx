@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import BDSLoader from "./BDSLoader";
@@ -112,6 +112,14 @@ export default function BDSPreloaderScreen({
   zIndexClass = "z-[10000]",
 }: BDSPreloaderScreenProps) {
   usePreloaderScrollLock(visible && !fading);
+  const [allowFluidWebgl, setAllowFluidWebgl] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isDesktop = window.innerWidth >= 1024;
+    const isLite = document.documentElement.dataset.perfTier === "lite";
+    setAllowFluidWebgl(isDesktop && !isLite);
+  }, []);
 
   if (!visible) return null;
 
@@ -155,7 +163,7 @@ export default function BDSPreloaderScreen({
               "radial-gradient(circle, rgba(67,116,218,0.10) 0%, rgba(67,116,218,0.03) 45%, transparent 72%)",
           }}
         />
-        <HeroOilyFluidCanvas layer="preloader" />
+        {allowFluidWebgl && <HeroOilyFluidCanvas layer="preloader" />}
         <div className="absolute inset-0 z-[3] bds-frozen-crisp-grain opacity-90" />
       </div>
       <div

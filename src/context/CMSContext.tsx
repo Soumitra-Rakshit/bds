@@ -1112,10 +1112,6 @@ export function CMSProvider({
         window.location.pathname.startsWith("/events"));
     if (isAdminRoute || !initialData || needsFullCircuitNow) {
       void syncRef.current();
-    } else {
-      initialSyncTimer = setTimeout(() => {
-        if (!disposed) void syncRef.current();
-      }, 9000);
     }
     scheduleNextPoll();
     document.addEventListener("visibilitychange", tick);

@@ -27,10 +27,10 @@ const DIVISION_PINS = [
 
 function HeroCartographicMap() {
   const divisions = useBangladeshDivisions();
+  const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
   return (
     <>
-      {/* 1. MOBILE & TABLET BACKDROP (lg:hidden) */}
-      {/* Centered gracefully behind hero copy with pure soft line art */}
+      {!isDesktop && (
       <div
         aria-hidden="true"
         className="block lg:hidden absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[320px] sm:w-[440px] md:w-[540px] h-[400px] sm:h-[520px] md:h-[640px] pointer-events-none select-none overflow-hidden opacity-[0.035] dark:opacity-[0.045] z-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)] [-webkit-mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
@@ -94,9 +94,9 @@ function HeroCartographicMap() {
           ))}
         </svg>
       </div>
+      )}
 
-      {/* 2. DESKTOP / PC HERO MAP BACKDROP (hidden lg:block) */}
-      {/* Pure aesthetic backdrop with zero distracting text clutter */}
+      {isDesktop && (
       <div
         aria-hidden="true"
         className="hidden lg:block absolute top-1/2 -translate-y-1/2 left-0 xl:left-4 w-[540px] xl:w-[640px] h-[600px] xl:h-[680px] pointer-events-none select-none overflow-hidden opacity-[0.04] dark:opacity-[0.05] transition-opacity duration-700 z-0 [mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_at_45%_50%,black_30%,transparent_80%)]"
@@ -189,6 +189,7 @@ function HeroCartographicMap() {
           ))}
         </svg>
       </div>
+      )}
     </>
   );
 }

@@ -650,11 +650,17 @@ export default function TournamentTapeRollCanvas({
     }
 
     const bootStartedAt = performance.now();
-    const preloadOrder = [0, 1, items.length - 1, 2, items.length - 2];
-    for (const idx of preloadOrder) {
-      const it = items[idx];
-      if (it) getOrLoadPoster(it.imageUrl, it.title, cardW);
+    if (items[0]) {
+      getOrLoadPoster(items[0].imageUrl, items[0].title, cardW);
     }
+    const neighborTimer = setTimeout(() => {
+      if (disposed) return;
+      const neighborOrder = [1, items.length - 1, 2, items.length - 2];
+      for (const idx of neighborOrder) {
+        const it = items[idx];
+        if (it) getOrLoadPoster(it.imageUrl, it.title, cardW);
+      }
+    }, 350);
 
     const gridData = buildSubdividedGrid(24, 2);
     const gridVertexCount = gridData.length / 2;

@@ -204,7 +204,7 @@ section[id] {
 }
 
 body {
-  font-family: var(--font-inter), 'Inter', var(--font-kalpurush), 'Kalpurush', var(--font-noto-bengali), 'Noto Serif Bengali', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-inter), 'Inter', var(--font-noto-bengali), 'Noto Serif Bengali', var(--font-kalpurush), 'Kalpurush', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
   touch-action: pan-y;
   text-rendering: optimizeLegibility;
@@ -1466,6 +1466,12 @@ body:has(#bds-admin-portal-wrapper) main {
 
 .animate-bds-flow-line {
   animation: bdsMapCurrentDrift 16s linear infinite;
+}
+
+@media (max-width: 1023px) {
+  .animate-bds-flow-line {
+    animation: none;
+  }
 }
 
 @keyframes bdsMapRadarPulse {
