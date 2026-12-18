@@ -454,7 +454,6 @@ export default function MobileBottomDock({
       haptics.medium();
       onToggleDrawer();
     } else {
-      e.preventDefault();
       if (isDrawerOpen) onCloseDrawer();
       if (index !== routeActiveIndex) {
         pendingFromPathRef.current = pathname;
@@ -462,7 +461,6 @@ export default function MobileBottomDock({
       }
       haptics.light();
       announceNavigation(tab.href);
-      router.push(tab.href);
     }
   };
 
@@ -591,7 +589,7 @@ export default function MobileBottomDock({
               <Link
                 key={tab.id}
                 href={tab.href}
-                prefetch={false}
+                prefetch={true}
                 data-dock-id={tab.id}
                 data-haptic="light"
                 aria-label={tab.label}
