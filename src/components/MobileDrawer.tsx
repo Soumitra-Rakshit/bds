@@ -432,7 +432,6 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
   const activeIndex =
     ((Math.round(-angle / STEP_DEG) % ITEM_COUNT) + ITEM_COUNT) % ITEM_COUNT;
-  const currentRouteIdx = getInitialIndexForPath(pathname);
   const radius = 166;
 
   // Lightweight 21-tick scale ring with parallax recession & progressive opacity falloff
@@ -589,7 +588,6 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
             const rad = (itemDeg * Math.PI) / 180;
             const distFromFocus = Math.abs(shortestSignedDiff(itemDeg, 180));
             const isFocused = idx === activeIndex && distFromFocus < STEP_DEG * 0.5;
-            const isCurrentRoute = idx === currentRouteIdx;
 
             // Gentle parallax radial recession + clean optical depth-of-field
             const depthT = Math.min(1, distFromFocus / 115);
@@ -653,16 +651,6 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
                       : "bg-white/85 dark:bg-slate-900/85 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15"
                   }`}
                 >
-                  {isCurrentRoute && !isReadyToOpen && (
-                    <span
-                      aria-hidden="true"
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        isFocused
-                          ? "bg-[#60A5FA] dark:bg-[#293581]"
-                          : "bg-[#4374DA] dark:bg-[#96CCDE]"
-                      }`}
-                    />
-                  )}
                   <span>{item.label}</span>
                   {isReadyToOpen && <ArrowRight className="w-3 h-3 shrink-0" />}
                 </span>
