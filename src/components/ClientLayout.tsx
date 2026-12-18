@@ -6,11 +6,11 @@ import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
-import RoutePreloader from "./RoutePreloader";
-import NavigationWatchdog from "./NavigationWatchdog";
-import CacheEngineBootstrap from "./CacheEngineBootstrap";
-import HapticsListener from "./HapticsListener";
-import FluidInputListener from "./FluidInputListener";
+const RoutePreloader = dynamic(() => import("./RoutePreloader"), { ssr: false });
+const NavigationWatchdog = dynamic(() => import("./NavigationWatchdog"), { ssr: false });
+const CacheEngineBootstrap = dynamic(() => import("./CacheEngineBootstrap"), { ssr: false });
+const HapticsListener = dynamic(() => import("./HapticsListener"), { ssr: false });
+const FluidInputListener = dynamic(() => import("./FluidInputListener"), { ssr: false });
 import ScrollHeaderBlur from "./ScrollHeaderBlur";
 import PerformanceGuard from "./PerformanceGuard";
 import MobilePageTransition from "./MobilePageTransition";
@@ -92,37 +92,40 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (typeof window === "undefined") return;
 
     const setFavicon = () => {
+      const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       const isDark =
         document.documentElement.classList.contains("dark") ||
-        (!document.documentElement.classList.contains("light") &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches);
+        (!document.documentElement.classList.contains("light") && systemDark);
 
+      const isInitialRun = lastDarkStateRef.current === null;
       if (lastDarkStateRef.current === isDark) return;
       lastDarkStateRef.current = isDark;
 
-      const lightFavicon = "/favicon-light-32x32.png";
-      const darkFavicon = "/favicon-dark-32x32.png";
-      const selectedIcon = isDark ? darkFavicon : lightFavicon;
+      if (!isInitialRun || isDark !== systemDark) {
+        const lightFavicon = "/favicon-light-32x32.png";
+        const darkFavicon = "/favicon-dark-32x32.png";
+        const selectedIcon = isDark ? darkFavicon : lightFavicon;
 
-      let link = document.getElementById("bds-dynamic-favicon") as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement("link");
-        link.id = "bds-dynamic-favicon";
-        link.rel = "icon";
-        link.type = "image/png";
-        link.sizes = "32x32";
-        document.head.appendChild(link);
-      }
-      link.href = selectedIcon;
+        let link = document.getElementById("bds-dynamic-favicon") as HTMLLinkElement | null;
+        if (!link) {
+          link = document.createElement("link");
+          link.id = "bds-dynamic-favicon";
+          link.rel = "icon";
+          link.type = "image/png";
+          link.sizes = "32x32";
+          document.head.appendChild(link);
+        }
+        link.href = selectedIcon;
 
-      let appleLink = document.getElementById("bds-dynamic-apple-icon") as HTMLLinkElement | null;
-      if (!appleLink) {
-        appleLink = document.createElement("link");
-        appleLink.id = "bds-dynamic-apple-icon";
-        appleLink.rel = "apple-touch-icon";
-        document.head.appendChild(appleLink);
+        let appleLink = document.getElementById("bds-dynamic-apple-icon") as HTMLLinkElement | null;
+        if (!appleLink) {
+          appleLink = document.createElement("link");
+          appleLink.id = "bds-dynamic-apple-icon";
+          appleLink.rel = "apple-touch-icon";
+          document.head.appendChild(appleLink);
+        }
+        appleLink.href = isDark ? "/favicon-dark.png" : "/apple-touch-icon.png";
       }
-      appleLink.href = isDark ? "/favicon-dark.png" : "/apple-touch-icon.png";
 
       const themeColor = isDark ? "#080E1E" : "#f6fafc";
       if (document.documentElement.style.backgroundColor) {
@@ -229,6 +232,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [fluidReady, setFluidReady] = useState(false);
   const [smoothScrollReady, setSmoothScrollReady] = useState(false);
+  const [bgUtilsReady, setBgUtilsReady] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || isAdmin) return;
@@ -286,13 +290,32 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       scrollTimer = setTimeout(enableSmoothScroll, 1200);
     }
 
+    let bgIdle: number | null = null;
+    let bgTimer: ReturnType<typeof setTimeout> | null = null;
+    const enableBgUtils = () => setBgUtilsReady(true);
+    const scheduleBgUtils = () => {
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        bgIdle = winWithIdle.requestIdleCallback(enableBgUtils, { timeout: 1500 });
+      } else {
+        bgTimer = setTimeout(enableBgUtils, 600);
+      }
+    };
+    if (document.readyState === "complete") {
+      scheduleBgUtils();
+    } else {
+      window.addEventListener("load", scheduleBgUtils, { once: true });
+    }
+
     return () => {
       window.removeEventListener("load", scheduleFluid);
+      window.removeEventListener("load", scheduleBgUtils);
       window.removeEventListener("wheel", enableSmoothScroll);
       if (fluidIdle !== null) winWithIdle.cancelIdleCallback?.(fluidIdle);
       if (fluidTimer !== null) clearTimeout(fluidTimer);
       if (scrollIdle !== null) winWithIdle.cancelIdleCallback?.(scrollIdle);
       if (scrollTimer !== null) clearTimeout(scrollTimer);
+      if (bgIdle !== null) winWithIdle.cancelIdleCallback?.(bgIdle);
+      if (bgTimer !== null) clearTimeout(bgTimer);
     };
   }, [isAdmin]);
 
@@ -317,11 +340,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       >
         Skip to main content
       </a>
-      <RoutePreloader />
-      <NavigationWatchdog />
-      <CacheEngineBootstrap />
-      <HapticsListener />
-      <FluidInputListener />
+      {bgUtilsReady && (
+        <>
+          <RoutePreloader />
+          <NavigationWatchdog />
+          <CacheEngineBootstrap />
+          <HapticsListener />
+          <FluidInputListener />
+        </>
+      )}
       <ScrollHeaderBlur />
       {isDesktopFinePointer && smoothScrollReady && <SmoothWheelScroll />}
       <PerformanceGuard />

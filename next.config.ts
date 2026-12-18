@@ -70,7 +70,6 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error"] } : false,
   },
   experimental: {
-    inlineCss: true,
     optimizePackageImports: ["lucide-react", "@supabase/supabase-js", "clsx", "tailwind-merge"],
     staleTimes: {
       dynamic: 600,

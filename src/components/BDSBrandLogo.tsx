@@ -60,6 +60,26 @@ export default function BDSBrandLogo({
       <span aria-hidden="true" className="bds-logo-corner-shine is-hover" />
     ) : null;
 
+  if (variant === "curved" && size <= 96) {
+    const bgClass =
+      forceTheme === "light"
+        ? "bg-[url('/images/bds-logo-curved-white-96.webp')] filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)]"
+        : forceTheme === "dark"
+        ? "bg-[url('/images/bds-logo-curved-black-96.webp')] filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+        : "bg-[url('/images/bds-logo-curved-white-96.webp')] dark:bg-[url('/images/bds-logo-curved-black-96.webp')] filter drop-shadow-[0_1px_3px_rgba(11,37,69,0.12)] dark:drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]";
+
+    return (
+      <div className={`relative shrink-0 flex items-center justify-center select-none ${hostClass} ${clipClass} ${curvedRingClass} ${className}`}>
+        <span
+          role="img"
+          aria-label="Bangladesh Debaters Society Logo"
+          className={`block w-full h-full bg-contain bg-no-repeat bg-center ${bgClass}`}
+        />
+        {shineEl}
+      </div>
+    );
+  }
+
   if (forceTheme === "light") {
     return (
       <div className={`relative shrink-0 flex items-center justify-center select-none ${hostClass} ${clipClass} ${curvedRingClass} ${className}`}>

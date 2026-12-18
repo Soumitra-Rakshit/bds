@@ -22,6 +22,15 @@
 }
 
 @font-face {
+  font-family: "Kalpurush";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/kalpurush.ttf") format("truetype");
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC;
+}
+
+@font-face {
   font-family: "Lora";
   font-style: italic;
   font-weight: 400;

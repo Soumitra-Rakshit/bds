@@ -44,20 +44,6 @@ const lora = localFont({
   adjustFontFallback: "Times New Roman",
 });
 
-const kalpurush = localFont({
-  src: [
-    {
-      path: "../fonts/kalpurush.ttf",
-      weight: "400",
-      style: "normal",
-    },
-  ],
-  variable: "--font-kalpurush",
-  display: "swap",
-  preload: false,
-  adjustFontFallback: false,
-});
-
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -111,37 +97,36 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       icon: [
         {
-          url: "/favicon-light-32x32.png?v=4",
+          url: "/favicon-light-32x32.png",
           sizes: "32x32",
           type: "image/png",
           media: "(prefers-color-scheme: light)",
         },
         {
-          url: "/favicon-light.png?v=4",
+          url: "/favicon-light.png",
           sizes: "192x192",
           type: "image/png",
           media: "(prefers-color-scheme: light)",
         },
         {
-          url: "/favicon-dark-32x32.png?v=4",
+          url: "/favicon-dark-32x32.png",
           sizes: "32x32",
           type: "image/png",
           media: "(prefers-color-scheme: dark)",
         },
         {
-          url: "/favicon-dark.png?v=4",
+          url: "/favicon-dark.png",
           sizes: "192x192",
           type: "image/png",
           media: "(prefers-color-scheme: dark)",
         },
         {
-          url: "/favicon.ico?v=4",
+          url: "/favicon.ico",
           sizes: "any",
         },
       ],
-      shortcut: "/favicon-light-32x32.png?v=4",
       apple: [
-        { url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
+        { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
       ],
     },
     openGraph: {
@@ -199,13 +184,6 @@ export default async function RootLayout({
         <link rel="ard" href="/.well-known/ard.json" />
         <link
           rel="preload"
-          as="font"
-          type="font/woff2"
-          href="/fonts/NotoSerifBengali-700.woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
           as="image"
           href={mobileImgProps.srcSet ? undefined : mobileSrc}
           imageSrcSet={mobileImgProps.srcSet}
@@ -233,7 +211,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${lora.variable} ${kalpurush.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
+      <body className={`${inter.variable} ${lora.variable} antialiased bg-[#f6fafc] dark:bg-[#080E1E] text-slate-900 dark:text-slate-100 min-h-[100svh]`}>
         <SecurityGuard />
         <CMSProvider
           initialData={{
