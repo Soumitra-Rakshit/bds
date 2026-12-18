@@ -108,6 +108,7 @@ function HeroMemoriesTapeSlide({
   const [dimsReady, setDimsReady] = useState(false);
   const [useDomFallback, setUseDomFallback] = useState(false);
   const [fallbackInteracted, setFallbackInteracted] = useState(false);
+  const [isGlowInFocus, setIsGlowInFocus] = useState(false);
   const [accents, setAccents] = useState<Record<string, [number, number, number]>>({});
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -138,6 +139,7 @@ function HeroMemoriesTapeSlide({
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIndexRef = useRef(0);
   const baseIdxRef = useRef(0);
+  const glowFocusRef = useRef(false);
   const baseGammaRef = useRef<number | null>(null);
   const baseBetaRef = useRef<number | null>(null);
   const gyroRequestedRef = useRef(false);
@@ -441,6 +443,16 @@ function HeroMemoriesTapeSlide({
         }
       }
 
+      const settledFocus =
+        !isDraggingRef.current &&
+        !isWheelingRef.current &&
+        Math.abs(velocityRef.current) < 0.16 &&
+        Math.abs(offsetRef.current - currentBase) < 0.055;
+      if (settledFocus !== glowFocusRef.current) {
+        glowFocusRef.current = settledFocus;
+        setIsGlowInFocus(settledFocus);
+      }
+
       if (useDomFallback) {
         applySlotTransforms();
       }
@@ -686,6 +698,10 @@ function HeroMemoriesTapeSlide({
     requestGyroIfNeeded();
     setFallbackInteracted(true);
     if (e.button !== 0 || count <= 1) return;
+    if (glowFocusRef.current) {
+      glowFocusRef.current = false;
+      setIsGlowInFocus(false);
+    }
     updateOilyFromPointer(e.clientX, e.clientY);
     introRollingRef.current = false;
     isDraggingRef.current = true;
@@ -757,6 +773,7 @@ function HeroMemoriesTapeSlide({
       : [0];
   const activeMemory = memories[activeIndex] || memories[0];
   const [ar, ag, ab] = accents[activeMemory.id] || hashAccent(activeMemory.id);
+  const showFocusGlow = isGlowInFocus && Boolean(accents[activeMemory.id]);
 
   return (
     <div
@@ -794,10 +811,12 @@ function HeroMemoriesTapeSlide({
       aria-roledescription="carousel"
       aria-label="BDS Organizational Memories 3D Tape Slide"
     >
-      {/* Layer 1: Tighter Photo-Tinted Ambient Halo */}
+      {/* Layer 1: Tighter Photo-Tinted Ambient Halo (appears only when settled in focus mode) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[42px] saturate-[210%] opacity-55 dark:opacity-70 transition-all duration-700 z-0"
+        className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full blur-[42px] saturate-[210%] transition-opacity ${
+          showFocusGlow ? "opacity-55 dark:opacity-70 duration-500" : "opacity-0 duration-150"
+        } z-0`}
         style={{
           width: `${Math.round(dims.cardW * 1.22)}px`,
           height: `${Math.round(dims.cardH * 1.15)}px`,
@@ -808,7 +827,9 @@ function HeroMemoriesTapeSlide({
       {/* Layer 2: Focused Corner-Hugging Glow + Colored Drop Shadow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[24px] blur-[20px] saturate-[195%] opacity-50 dark:opacity-65 transition-all duration-700 z-0"
+        className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[24px] blur-[20px] saturate-[195%] transition-opacity ${
+          showFocusGlow ? "opacity-50 dark:opacity-65 duration-500" : "opacity-0 duration-150"
+        } z-0`}
         style={{
           width: `${Math.round(dims.cardW * 1.02)}px`,
           height: `${Math.round(dims.cardH * 1.02)}px`,
