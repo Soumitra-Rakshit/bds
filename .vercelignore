@@ -4,7 +4,7 @@ deploy/
 supabase/
 scratch/
 scripts/
-data/
+/data/
 Dockerfile
 .dockerignore
 render.yaml

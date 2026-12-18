@@ -79,6 +79,7 @@ function isLocalDevHost(hostname) {
 function isImmutableBrandAsset(pathname) {
   return (
     pathname.startsWith("/fonts/") ||
+    pathname.startsWith("/data/") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/bds-logo") ||
     pathname.startsWith("/apple-touch-icon") ||
