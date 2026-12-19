@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NoticeItem } from "@/content/siteContent";
 import { haptics } from "@/lib/haptics";
-import { Calendar, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ArrowRight, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 
 interface NoticeNotificationStackProps {
   notices: NoticeItem[];
@@ -23,10 +23,12 @@ export default function NoticeNotificationStack({
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [exiting, setExiting] = useState<{ dir: -1 | 1; y: number } | null>(null);
-  const [measuredHeight, setMeasuredHeight] = useState(220);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState(196);
   const topCardRef = useRef<HTMLDivElement | null>(null);
 
   const downRef = useRef(false);
+  const didSwipeRef = useRef(false);
   const lockedRef = useRef<"x" | "y" | null>(null);
   const startRef = useRef({ x: 0, y: 0, t: 0 });
 
@@ -34,7 +36,12 @@ export default function NoticeNotificationStack({
     setActiveIndex(0);
     setDrag({ x: 0, y: 0 });
     setExiting(null);
+    setExpandedId(null);
   }, [notices.length]);
+
+  useEffect(() => {
+    setExpandedId(null);
+  }, [activeIndex]);
 
   useEffect(() => {
     if (!fullContent) return;
@@ -49,7 +56,7 @@ export default function NoticeNotificationStack({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fullContent, activeIndex, notices.length]);
+  }, [fullContent, activeIndex, notices.length, expandedId]);
 
   const total = notices.length;
   if (total === 0) return null;
@@ -78,6 +85,7 @@ export default function NoticeNotificationStack({
     if (exiting || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button, a")) return;
     downRef.current = true;
+    didSwipeRef.current = false;
     lockedRef.current = null;
     startRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
   };
@@ -90,6 +98,7 @@ export default function NoticeNotificationStack({
     if (!lockedRef.current) {
       if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 0.6) {
         lockedRef.current = "x";
+        didSwipeRef.current = true;
         setIsDragging(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -138,7 +147,11 @@ export default function NoticeNotificationStack({
     <div className="space-y-3">
       {/* iOS Lock-Screen Stacked Notifications */}
       <div
-        className={`relative select-none ${fullContent ? "" : "h-[186px] sm:h-[196px]"}`}
+        className={`relative select-none ${
+          fullContent
+            ? "transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            : "h-[186px] sm:h-[196px]"
+        }`}
         style={
           fullContent
             ? { height: `${measuredHeight + Math.max(0, visibleCount - 1) * 14 + 12}px` }
@@ -151,6 +164,8 @@ export default function NoticeNotificationStack({
             const itemIndex = (activeIndex + depth) % total;
             const notice = notices[itemIndex];
             const isTop = depth === 0;
+            const isExpanded = fullContent && isTop && expandedId === notice.id;
+            const canExpand = fullContent && isTop && Boolean(notice.summary);
 
             let transform = "";
             let opacity = 1;
@@ -179,10 +194,36 @@ export default function NoticeNotificationStack({
               transform = `translate3d(0, ${ty}px, 0) scale(${scale})`;
             }
 
+            const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+              if (!canExpand || exiting || didSwipeRef.current) {
+                didSwipeRef.current = false;
+                return;
+              }
+              if ((e.target as HTMLElement).closest("a, button")) return;
+              haptics.light();
+              setExpandedId((prev) => (prev === notice.id ? null : notice.id));
+            };
+
             return (
               <div
                 key={notice.id}
                 ref={isTop && fullContent ? topCardRef : undefined}
+                role={canExpand ? "button" : undefined}
+                tabIndex={canExpand ? 0 : undefined}
+                aria-expanded={canExpand ? isExpanded : undefined}
+                onClick={canExpand ? handleCardClick : undefined}
+                onKeyDown={
+                  canExpand
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          if ((e.target as HTMLElement).closest("a, button")) return;
+                          e.preventDefault();
+                          haptics.light();
+                          setExpandedId((prev) => (prev === notice.id ? null : notice.id));
+                        }
+                      }
+                    : undefined
+                }
                 onPointerDown={isTop ? onPointerDown : undefined}
                 onPointerMove={isTop ? onPointerMove : undefined}
                 onPointerUp={isTop ? onPointerEnd : undefined}
@@ -205,10 +246,10 @@ export default function NoticeNotificationStack({
                 }}
                 className={`absolute inset-x-0 top-0 ${
                   fullContent
-                    ? `min-h-[176px] h-auto flex-col items-stretch justify-between gap-3 ${isTop ? "" : "overflow-hidden"}`
+                    ? `min-h-[176px] h-auto flex-col items-stretch justify-between gap-3 ${isTop && isExpanded ? "" : "overflow-hidden"}`
                     : "h-[138px] sm:h-[146px] items-center justify-between gap-3 overflow-hidden"
                 } rounded-2xl p-4 sm:p-5 bg-white/95 dark:bg-[#0D162B]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/15 shadow-[0_10px_28px_-6px_rgba(11,37,69,0.14)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.65)] flex ${
-                  isTop ? "cursor-grab active:cursor-grabbing" : ""
+                  isTop ? "cursor-pointer active:cursor-grabbing" : ""
                 }`}
               >
                 {/* Gradual Swipe Grain Overlay */}
@@ -221,24 +262,35 @@ export default function NoticeNotificationStack({
                 />
 
                 <div className="relative z-10 space-y-1.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE] shrink-0" />
-                    <span>{notice.date}</span>
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE] shrink-0" />
+                      <span>{notice.date}</span>
+                    </div>
+                    {fullContent && notice.summary && (
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isExpanded ? "rotate-180 text-[#4374DA] dark:text-[#96CCDE]" : ""
+                        }`}
+                      />
+                    )}
                   </div>
                   <h3
-                    className={`font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en break-words ${
-                      fullContent ? "leading-snug" : "line-clamp-1"
+                    className={`font-bold text-sm sm:text-base text-[#0B2545] dark:text-white font-editorial-en break-words leading-snug ${
+                      isExpanded ? "" : fullContent ? "line-clamp-2" : "line-clamp-1"
                     }`}
                   >
                     {notice.title}
                   </h3>
-                  <p
-                    className={`text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words ${
-                      fullContent ? "" : "line-clamp-2"
-                    }`}
-                  >
-                    {notice.summary}
-                  </p>
+                  {notice.summary && (
+                    <p
+                      className={`text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words ${
+                        isExpanded ? "whitespace-pre-line text-slate-700 dark:text-slate-200" : "line-clamp-2"
+                      }`}
+                    >
+                      {notice.summary}
+                    </p>
+                  )}
                 </div>
 
                 {!fullContent || showViewLink ? (
