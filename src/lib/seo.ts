@@ -93,7 +93,7 @@ export function invalidatePublishedCmsSnapshotCache(): void {
   inflightSnapshot = null;
 }
 
-async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
+export async function fetchPublishedCmsSnapshotFresh(): Promise<PublishedCmsSnapshot> {
   const defaultTenures = Array.from(
     new Set(
       siteContent.leadership

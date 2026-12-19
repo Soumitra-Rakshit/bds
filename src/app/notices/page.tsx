@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
 import { searchNoticesWithAI } from "@/lib/noticeAIBrain";
+import { getNoticeAction } from "@/lib/noticeFile";
 import SegmentedToggle from "@/components/SegmentedToggle";
 import NoticeNotificationStack from "@/components/NoticeNotificationStack";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
@@ -216,14 +217,8 @@ export default function NoticesPage() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {filteredNotices.map((notice: NoticeItem) => {
-                    const isDocOrPdf = Boolean(
-                      notice.fileUrl &&
-                        (notice.fileUrl.endsWith(".pdf") ||
-                          notice.fileUrl.endsWith(".doc") ||
-                          notice.fileUrl.endsWith(".docx") ||
-                          notice.fileUrl.includes(".pdf?") ||
-                          notice.fileUrl.includes("/docs/"))
-                    );
+                    const action = getNoticeAction(notice);
+                    const isDownload = action.kind === "download";
                     const isExpanded = expandedIds.has(notice.id);
 
                     return (
@@ -278,27 +273,25 @@ export default function NoticesPage() {
                         </div>
 
                         <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end">
-                          {isDocOrPdf ? (
+                          {isDownload ? (
                             <a
-                              href={notice.fileUrl}
-                              download
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              href={action.href}
+                              download={action.downloadFilename || true}
                               onClick={(e) => e.stopPropagation()}
                               className="min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                             >
-                              <span>Download PDF</span>
+                              <span>{action.label}</span>
                               <Download className="w-3.5 h-3.5" />
                             </a>
                           ) : (
                             <a
-                              href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
-                              target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
-                              rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                              href={action.href}
+                              target={action.openInNewTab ? "_blank" : undefined}
+                              rel={action.openInNewTab ? "noopener noreferrer" : undefined}
                               onClick={(e) => e.stopPropagation()}
                               className="min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                             >
-                              <span>See the Notice</span>
+                              <span>{action.label}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                           )}
@@ -318,14 +311,8 @@ export default function NoticesPage() {
           /* High-Density Executive Ledger Rows */
           <div className="space-y-3.5">
             {filteredNotices.map((notice: NoticeItem) => {
-              const isDocOrPdf = Boolean(
-                notice.fileUrl &&
-                  (notice.fileUrl.endsWith(".pdf") ||
-                    notice.fileUrl.endsWith(".doc") ||
-                    notice.fileUrl.endsWith(".docx") ||
-                    notice.fileUrl.includes(".pdf?") ||
-                    notice.fileUrl.includes("/docs/"))
-              );
+              const action = getNoticeAction(notice);
+              const isDownload = action.kind === "download";
 
               const dateParts = (notice.date || "").split(" ");
               const day = dateParts[0] || "01";
@@ -392,27 +379,25 @@ export default function NoticesPage() {
 
                     {/* Right: Direct Action Button */}
                     <div className="shrink-0 flex items-center self-stretch md:self-center pt-3 md:pt-0 border-t md:border-t-0 border-slate-200/60 dark:border-white/10">
-                      {isDocOrPdf ? (
+                      {isDownload ? (
                         <a
-                          href={notice.fileUrl}
-                          download
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={action.href}
+                          download={action.downloadFilename || true}
                           onClick={(e) => e.stopPropagation()}
                           className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
                         >
-                          <span>Download PDF</span>
+                          <span>{action.label}</span>
                           <Download className="w-3.5 h-3.5" />
                         </a>
                       ) : (
                         <a
-                          href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
-                          target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
-                          rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                          href={action.href}
+                          target={action.openInNewTab ? "_blank" : undefined}
+                          rel={action.openInNewTab ? "noopener noreferrer" : undefined}
                           onClick={(e) => e.stopPropagation()}
                           className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
                         >
-                          <span>See the Notice</span>
+                          <span>{action.label}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       )}
@@ -445,14 +430,8 @@ export default function NoticesPage() {
           /* Multi-Column Editorial Cards Grid */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredNotices.map((notice: NoticeItem) => {
-              const isDocOrPdf = Boolean(
-                notice.fileUrl &&
-                  (notice.fileUrl.endsWith(".pdf") ||
-                    notice.fileUrl.endsWith(".doc") ||
-                    notice.fileUrl.endsWith(".docx") ||
-                    notice.fileUrl.includes(".pdf?") ||
-                    notice.fileUrl.includes("/docs/"))
-              );
+              const action = getNoticeAction(notice);
+              const isDownload = action.kind === "download";
               const isExpanded = expandedIds.has(notice.id);
 
               return (
@@ -513,27 +492,25 @@ export default function NoticesPage() {
                   </div>
 
                   <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-end">
-                    {isDocOrPdf ? (
+                    {isDownload ? (
                       <a
-                        href={notice.fileUrl}
-                        download
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={action.href}
+                        download={action.downloadFilename || true}
                         onClick={(e) => e.stopPropagation()}
                         className="min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                       >
-                        <span>Download PDF</span>
+                        <span>{action.label}</span>
                         <Download className="w-3.5 h-3.5" />
                       </a>
                     ) : (
                       <a
-                        href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
-                        target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
-                        rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                        href={action.href}
+                        target={action.openInNewTab ? "_blank" : undefined}
+                        rel={action.openInNewTab ? "noopener noreferrer" : undefined}
                         onClick={(e) => e.stopPropagation()}
                         className="min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                       >
-                        <span>See the Notice</span>
+                        <span>{action.label}</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}

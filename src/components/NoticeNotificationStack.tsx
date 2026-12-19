@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NoticeItem } from "@/content/siteContent";
 import { haptics } from "@/lib/haptics";
-import { Calendar, ArrowRight, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { getNoticeAction } from "@/lib/noticeFile";
+import { Calendar, ArrowRight, ChevronLeft, ChevronRight, ChevronDown, Download, ExternalLink } from "lucide-react";
 
 interface NoticeNotificationStackProps {
   notices: NoticeItem[];
@@ -305,17 +306,33 @@ export default function NoticeNotificationStack({
                     </Link>
                   </div>
                 ) : notice.fileUrl ? (
-                  <div className="relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end">
-                    <a
-                      href={notice.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100 active:scale-95 transition"
-                    >
-                      <span>Open Circular</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
+                  (() => {
+                    const action = getNoticeAction(notice);
+                    const isDownload = action.kind === "download";
+                    return (
+                      <div className="relative z-10 pt-2 border-t border-slate-200/60 dark:border-white/10 flex justify-end">
+                        <a
+                          href={action.href}
+                          download={isDownload ? action.downloadFilename || true : undefined}
+                          target={action.openInNewTab ? "_blank" : undefined}
+                          rel={action.openInNewTab ? "noopener noreferrer" : undefined}
+                          onClick={(e) => e.stopPropagation()}
+                          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl text-xs font-semibold active:scale-95 transition ${
+                            isDownload
+                              ? "btn-bds-primary shadow-xs"
+                              : "border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 text-slate-700 dark:text-slate-100"
+                          }`}
+                        >
+                          <span>{action.label}</span>
+                          {isDownload ? (
+                            <Download className="w-3.5 h-3.5" />
+                          ) : (
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          )}
+                        </a>
+                      </div>
+                    );
+                  })()
                 ) : null}
               </div>
             );

@@ -5,6 +5,7 @@ import { NoticeItem } from "@/content/siteContent";
 import { haptics } from "@/lib/haptics";
 import { searchNoticesWithAI } from "@/lib/noticeAIBrain";
 import { getSearchPredictions, SearchPrediction } from "@/lib/noticeSearchPredict";
+import { getNoticeAction } from "@/lib/noticeFile";
 import { Search, X, FileText, Calendar, Download, ExternalLink, CornerDownLeft } from "lucide-react";
 
 interface NoticeAISearchProps {
@@ -238,10 +239,8 @@ export default function NoticeAISearch({
                 {searchQuery.trim() ? "Circulars" : "Latest"}
               </div>
               {files.map((notice) => {
-                const isDoc = Boolean(
-                  notice.fileUrl &&
-                    (/\.(pdf|docx?)(\?|$)/i.test(notice.fileUrl) || notice.fileUrl.includes("/docs/"))
-                );
+                const action = notice.fileUrl ? getNoticeAction(notice) : null;
+                const isDoc = action?.kind === "download";
                 return (
                   <div
                     key={notice.id}
@@ -260,15 +259,15 @@ export default function NoticeAISearch({
                         {notice.date}
                       </div>
                     </div>
-                    {notice.fileUrl && (
+                    {action && (
                       <a
-                        href={notice.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={isDoc ? true : undefined}
+                        href={action.href}
+                        target={action.openInNewTab ? "_blank" : undefined}
+                        rel={action.openInNewTab ? "noopener noreferrer" : undefined}
+                        download={isDoc ? action.downloadFilename || true : undefined}
                         onClick={(e) => e.stopPropagation()}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-900/[0.05] dark:hover:bg-white/10 transition shrink-0"
-                        title={isDoc ? "Download" : "Open link"}
+                        title={isDoc ? "Download Notice" : "Open Circular"}
                       >
                         {isDoc ? <Download className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />}
                       </a>

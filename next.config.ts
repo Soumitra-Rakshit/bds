@@ -105,7 +105,7 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/api/:path((?!revalidate$).*)",
+          source: "/api/:path((?!revalidate$|notices/download$).*)",
           destination: `${RUST_BACKEND_URL}/api/:path*`,
         },
       ],
