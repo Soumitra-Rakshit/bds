@@ -237,7 +237,7 @@ fn extract_best_ip_from_list(raw: &str, right_to_left: bool) -> Option<String> {
 pub fn extract_client_ip_from_headers(headers: &HeaderMap) -> Option<String> {
     for (name, right_to_left) in [
         ("x-bds-client-ip", false),
-        ("x-vercel-forwarded-for", true),
+        ("x-vercel-forwarded-for", false),
         ("cf-connecting-ip", false),
         ("true-client-ip", false),
         ("x-real-ip", false),
@@ -275,6 +275,7 @@ pub fn extract_verified_client_ip(
         }
     } else if peer_is_trusted_proxy {
         for (name, right_to_left) in [
+            ("x-vercel-forwarded-for", false),
             ("cf-connecting-ip", false),
             ("true-client-ip", false),
             ("x-real-ip", false),
