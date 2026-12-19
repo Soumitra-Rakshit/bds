@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { NoticeItem } from "@/content/siteContent";
@@ -51,8 +51,21 @@ export default function NoticesPage() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Semantic AI Brain Search Scoring & Sorting
-  const searchResults = searchNoticesWithAI(notices, searchQuery);
+  // Always sort notices strictly newest-first by date (preserving order for equal dates)
+  const sortedNotices = useMemo(() => {
+    const parseNoticeDate = (raw?: string) => {
+      if (!raw) return 0;
+      const normalized = raw.trim().replace(/\bSept\.?\b/i, "Sep");
+      const t = Date.parse(normalized);
+      return Number.isFinite(t) ? t : 0;
+    };
+    return [...(notices || [])].sort(
+      (a, b) => parseNoticeDate(b.date) - parseNoticeDate(a.date)
+    );
+  }, [notices]);
+
+  // Semantic AI Brain Search Scoring & Sorting (preserves newest-first order on empty query & score ties)
+  const searchResults = searchNoticesWithAI(sortedNotices, searchQuery);
   const filteredNotices = searchResults.map((r) => r.notice);
 
   return (
