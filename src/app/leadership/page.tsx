@@ -155,18 +155,19 @@ export default function LeadershipPage() {
   }, [tenureDialogOpen]);
 
   const selectedOption = React.useMemo(
-    () => committeeOptions.find((o) => o.key === selectedOptionKey) || null,
+    () =>
+      committeeOptions.find((o) => o.key === selectedOptionKey) ||
+      committeeOptions.find((o) => o.isLatest) ||
+      committeeOptions[0] ||
+      null,
     [committeeOptions, selectedOptionKey]
   );
 
-  const activeTenureLabel =
-    selectedOptionKey === "all" || !selectedOption
-      ? `All Committee Records (${leadership.length})`
-      : selectedOption.label;
+  const activeTenureLabel = selectedOption ? selectedOption.label : "Select Committee";
 
   const displayMembers: LeadershipMember[] = React.useMemo(() => {
-    if (selectedOptionKey === "all" || !selectedOption) {
-      return leadership;
+    if (!selectedOption) {
+      return [];
     }
     const targetTermKey = normalizeTenureKey(selectedOption.tenure);
     if (selectedOption.type === "sub-executive") {
@@ -182,17 +183,10 @@ export default function LeadershipPage() {
         normalizeTenureKey(l.tenure || "") === targetTermKey ||
         (l.tenure || "").includes(selectedOption.tenure)
     );
-  }, [selectedOptionKey, selectedOption, leadership, executiveMembers, subExecutiveMembers]);
+  }, [selectedOption, executiveMembers, subExecutiveMembers]);
 
   const activePanel = React.useMemo(() => {
-    if (selectedOptionKey === "all" || !selectedOption) {
-      for (const opt of committeeOptions) {
-        const candidate = resolveLeadershipTenurePanel(opt.tenure, leadershipTenurePanels, {
-          committeeType: opt.type,
-          region: opt.region,
-        });
-        if (hasTenurePanelContent(candidate)) return candidate;
-      }
+    if (!selectedOption) {
       return resolveLeadershipTenurePanel(
         execTenures[0] || "2026–2027",
         leadershipTenurePanels
@@ -202,7 +196,7 @@ export default function LeadershipPage() {
       committeeType: selectedOption.type,
       region: selectedOption.region,
     });
-  }, [selectedOptionKey, selectedOption, committeeOptions, execTenures, leadershipTenurePanels]);
+  }, [selectedOption, execTenures, leadershipTenurePanels]);
 
   const showShowcase = Boolean(activePanel && hasTenurePanelContent(activePanel));
   const treeVariant: CommitteeType =
@@ -325,26 +319,6 @@ export default function LeadershipPage() {
                       </button>
                     );
                   })}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.selection();
-                      hasUserPickedRef.current = true;
-                      setSelectedOptionKey("all");
-                      setTenureDialogOpen(false);
-                    }}
-                    className={`w-full min-h-[46px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                      selectedOptionKey === "all"
-                        ? "bg-[#293581] text-white border-[#293581] dark:bg-[#4374DA] dark:border-[#96CCDE]/40 shadow-md"
-                        : "bg-slate-50/90 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-[#0B2545] dark:text-slate-100 border-slate-200/80 dark:border-white/10"
-                    }`}
-                  >
-                    <span className="text-xs sm:text-sm font-bold">
-                      All Committee Records ({leadership.length})
-                    </span>
-                    {selectedOptionKey === "all" && <Check className="w-4 h-4 shrink-0" />}
-                  </button>
                 </div>
               </div>
             </div>,
