@@ -1132,7 +1132,7 @@ pub async fn verify_login_otp(
             )
                 .into_response();
         };
-        if ch.expires_at < now || !ip_matches_trusted(&ch.ip, &ip) {
+        if ch.expires_at < now {
             return (
                 StatusCode::UNAUTHORIZED,
                 Json(serde_json::json!({ "success": false, "error": "Verification session expired. Please log in again." })),
@@ -1224,7 +1224,7 @@ pub async fn verify_login_otp(
             )
                 .into_response();
         };
-        if ch.expires_at < now || !ip_matches_trusted(&ch.ip, &ip) || ch.attempts >= RESET_MAX_ATTEMPTS {
+        if ch.expires_at < now || ch.attempts >= RESET_MAX_ATTEMPTS {
             challenges.remove(&token);
             return (
                 StatusCode::UNAUTHORIZED,

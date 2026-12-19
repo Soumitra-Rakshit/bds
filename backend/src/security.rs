@@ -260,32 +260,18 @@ pub fn extract_verified_client_ip(
     let peer_ip = peer.map(|s| s.ip());
     let peer_is_trusted_proxy = peer_ip.map(is_private_or_loopback_ip).unwrap_or(false);
 
-    let proxy_key_verified = match &state.security_state.internal_proxy_key {
+    let proxy_key_ok = match &state.security_state.internal_proxy_key {
         Some(expected) => headers
             .get("x-bds-internal-proxy")
             .and_then(|v| v.to_str().ok())
             .map(|provided| constant_time_eq(provided.trim(), expected))
             .unwrap_or(false),
-        None => false,
+        None => true,
     };
 
-    if peer_is_trusted_proxy && proxy_key_verified {
+    if peer_is_trusted_proxy && proxy_key_ok {
         if let Some(ip) = extract_client_ip_from_headers(headers) {
             return ip;
-        }
-    } else if peer_is_trusted_proxy {
-        for (name, right_to_left) in [
-            ("x-vercel-forwarded-for", false),
-            ("cf-connecting-ip", false),
-            ("true-client-ip", false),
-            ("x-real-ip", false),
-            ("x-forwarded-for", true),
-        ] {
-            if let Some(val) = headers.get(name).and_then(|v| v.to_str().ok()) {
-                if let Some(ip) = extract_best_ip_from_list(val, right_to_left) {
-                    return ip;
-                }
-            }
         }
     }
 
