@@ -1279,8 +1279,10 @@ pub async fn verify_login_otp(
         }
         let sanitized = u.to_sanitized_with_presence(true);
         let tv = u.token_version;
-        if let Err(e) = save_users_synced(&state.auth_state.users_path, &users).await {
-            tracing::warn!("[Auth] Failed to persist trusted_ips for {}: {e}", sanitized.id);
+        if let Ok(bytes) = serde_json::to_vec_pretty(&*users) {
+            if let Err(e) = crate::state::atomic_write_json(&state.auth_state.users_path, &bytes) {
+                tracing::warn!("[Auth] Failed to persist trusted_ips for {}: {e}", sanitized.id);
+            }
         }
         (sanitized, tv)
     };

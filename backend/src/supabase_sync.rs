@@ -643,12 +643,12 @@ pub async fn sync_key_now(key: &str, bytes: &[u8]) -> Result<(), String> {
         return Err("Backend is still syncing with cloud database. Please retry in a few seconds.".to_string());
     }
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
     let mut last_err = String::new();
-    for attempt in 0..3 {
+    for attempt in 0..2 {
         match upsert_key_value(&client, &cfg, key, bytes).await {
             Ok(()) => {
                 CONNECTED.store(true, Ordering::Relaxed);
@@ -657,8 +657,8 @@ pub async fn sync_key_now(key: &str, bytes: &[u8]) -> Result<(), String> {
             }
             Err(e) => {
                 last_err = e;
-                if attempt < 2 {
-                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1) as u64)).await;
+                if attempt < 1 {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
                 }
             }
         }

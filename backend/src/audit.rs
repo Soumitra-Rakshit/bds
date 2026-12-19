@@ -12,7 +12,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::auth::resolve_session_actor;
 use crate::security::{extract_client_ip_from_headers, extract_verified_client_ip};
-use crate::state::{atomic_write_json_synced, now_millis, AppState};
+use crate::state::{atomic_write_json, atomic_write_json_synced, now_millis, AppState};
 
 const MAX_AUDIT_ENTRIES: usize = 10_000;
 const AUDIT_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
@@ -120,7 +120,7 @@ impl AuditState {
             serde_json::to_vec_pretty(&*entries).ok()
         };
         if let Some(bytes) = bytes_opt {
-            if let Err(err) = atomic_write_json_synced(&self.file_path, &bytes).await {
+            if let Err(err) = atomic_write_json(&self.file_path, &bytes) {
                 tracing::error!("[Audit] Failed to persist immutable audit history: {err}");
             }
         }
