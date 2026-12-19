@@ -8,6 +8,7 @@ import { autoCropPortraitFile } from "@/lib/portraitFocus";
 import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
 import { AdminBulkBar, AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
+import AdminDatePicker from "../components/AdminDatePicker";
 import {
   NoticeItem,
   ResourceItem,
@@ -343,7 +344,11 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
               }
             >
               <Field label="Date">
-                <input type="date" value={editor.iso} onChange={(e) => setEditor({ ...editor, iso: e.target.value })} />
+                <AdminDatePicker
+                  ariaLabel="Notice date"
+                  value={editor.iso}
+                  onChange={(iso) => setEditor({ ...editor, iso })}
+                />
               </Field>
               <Field label="Category">
                 <AdminSelect
@@ -1448,8 +1453,23 @@ export function EventsManager({
 
             <Box title="Date &amp; place">
               <div className="wp-grid">
-                <Field label="Starts"><input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
-                <Field label="Ends"><input type="date" value={f.endDate} min={f.startDate} onChange={(e) => set({ endDate: e.target.value })} /></Field>
+                <Field label="Starts">
+                  <AdminDatePicker
+                    ariaLabel="Start date"
+                    value={f.startDate}
+                    onChange={(iso) => set({ startDate: iso })}
+                    clearable
+                  />
+                </Field>
+                <Field label="Ends">
+                  <AdminDatePicker
+                    ariaLabel="End date"
+                    value={f.endDate}
+                    min={f.startDate}
+                    onChange={(iso) => set({ endDate: iso })}
+                    clearable
+                  />
+                </Field>
                 <Field label="Mode">
                   <AdminSelect
                     ariaLabel="Event mode"
