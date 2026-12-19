@@ -9,6 +9,7 @@ import { useCMS } from "@/context/CMSContext";
 import { TrashSection } from "./TrashManager";
 import { AdminBulkBar, AdminExpandableSearch, AdminSelect, AdminViewsBar } from "../components/AdminPolish";
 import AdminDatePicker from "../components/AdminDatePicker";
+import AdminSortHeader, { sortItemsByState, type SortState } from "../components/AdminSortHeader";
 import {
   NoticeItem,
   ResourceItem,
@@ -258,6 +259,7 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
   const cms = useCMS();
   const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortState | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [scanState, setScanState] = useState<"idle" | "scanning" | "done" | "error">("idle");
@@ -286,8 +288,17 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return cms.notices.filter((n) => !s || n.title.toLowerCase().includes(s) || n.summary.toLowerCase().includes(s));
-  }, [cms.notices, q]);
+    const filtered = cms.notices.filter((n) => !s || n.title.toLowerCase().includes(s) || n.summary.toLowerCase().includes(s));
+    return sortItemsByState(filtered, sort, {
+      title: (n) => n.title || "",
+      category: (n) => n.category || "General",
+      date: (n) => {
+        const t = Date.parse(n.date || "");
+        return Number.isFinite(t) ? t : 0;
+      },
+      file: (n) => (n.fileUrl ? 1 : 0),
+    });
+  }, [cms.notices, q, sort]);
 
   const save = async () => {
     if (!editor) return;
@@ -498,7 +509,10 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                       onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
                     />
                   </th>
-                  <th>Title</th><th>Category</th><th>Date</th><th>File</th>
+                  <AdminSortHeader label="Title" sortKey="title" sort={sort} onChange={setSort} />
+                  <AdminSortHeader label="Category" sortKey="category" sort={sort} onChange={setSort} />
+                  <AdminSortHeader label="Date" sortKey="date" sort={sort} onChange={setSort} isDate />
+                  <AdminSortHeader label="File" sortKey="file" sort={sort} onChange={setSort} />
                 </tr>
               </thead>
               <tbody>
@@ -573,6 +587,7 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   const [view, setView] = useState<"all" | "trash">("all");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
+  const [sort, setSort] = useState<SortState | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [scanState, setScanState] = useState<"idle" | "scanning" | "done" | "error">("idle");
@@ -597,10 +612,19 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
   const cats = useMemo(() => Array.from(new Set([...RESOURCE_CATEGORIES, ...cms.resources.map((r) => r.category)])), [cms.resources]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return cms.resources.filter(
+    const filtered = cms.resources.filter(
       (r) => (cat === "all" || r.category === cat) && (!s || r.title.toLowerCase().includes(s) || r.description.toLowerCase().includes(s))
     );
-  }, [cms.resources, q, cat]);
+    return sortItemsByState(filtered, sort, {
+      title: (r) => r.title || "",
+      category: (r) => r.category || "",
+      format: (r) => r.format || "",
+      updated: (r) => {
+        const t = Date.parse(r.updatedAt || "");
+        return Number.isFinite(t) ? t : 0;
+      },
+    });
+  }, [cms.resources, q, cat, sort]);
 
   const save = async () => {
     if (!editor) return;
@@ -823,7 +847,10 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
                       onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
                     />
                   </th>
-                  <th>Title</th><th>Category</th><th>Format</th><th>Updated</th>
+                  <AdminSortHeader label="Title" sortKey="title" sort={sort} onChange={setSort} />
+                  <AdminSortHeader label="Category" sortKey="category" sort={sort} onChange={setSort} />
+                  <AdminSortHeader label="Format" sortKey="format" sort={sort} onChange={setSort} />
+                  <AdminSortHeader label="Updated" sortKey="updated" sort={sort} onChange={setSort} isDate />
                 </tr>
               </thead>
               <tbody>
@@ -1106,6 +1133,7 @@ export function EventsManager({
 
   const [view, setView] = useState("all");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortState | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [editor, setEditor] = useState<{ id: string | null; form: EventForm } | null>(null);
@@ -1251,16 +1279,25 @@ export function EventsManager({
         { id: "trash", label: "Trash", count: trashCount },
       ];
 
-  const list = items.filter((i) => {
-    const s = q.trim().toLowerCase();
-    const inView =
-      view === "all"
-        ? true
-        : view === "published"
-        ? i.status !== "Pending Review"
-        : i.status === view;
-    return inView && (!s || i.title.toLowerCase().includes(s) || (i.organizer || "").toLowerCase().includes(s) || (i.city || "").toLowerCase().includes(s));
-  });
+  const list = sortItemsByState(
+    items.filter((i) => {
+      const s = q.trim().toLowerCase();
+      const inView =
+        view === "all"
+          ? true
+          : view === "published"
+          ? i.status !== "Pending Review"
+          : i.status === view;
+      return inView && (!s || i.title.toLowerCase().includes(s) || (i.organizer || "").toLowerCase().includes(s) || (i.city || "").toLowerCase().includes(s));
+    }),
+    sort,
+    {
+      title: (i) => i.title || "",
+      col2: (i) => (isBds ? (Date.parse(i.startDate || i.dates || "") || 0) : (i.organizer || "")),
+      col3: (i) => (isBds ? (i.city || i.venue || "") : (Date.parse(i.startDate || i.dates || "") || 0)),
+      col4: (i) => i.status || "",
+    }
+  );
 
   const validate = (f: EventForm): string => {
     if (!f.title.trim()) return "Add a title.";
@@ -1952,10 +1989,10 @@ export function EventsManager({
                 onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
               />
             </th>
-            <th>Title</th>
-            <th>{isBds ? "Dates" : "Organizer"}</th>
-            <th>{isBds ? "Place" : "Dates · place"}</th>
-            <th>{isBds ? "Registration" : "Status & Actions"}</th>
+            <AdminSortHeader label="Title" sortKey="title" sort={sort} onChange={setSort} />
+            <AdminSortHeader label={isBds ? "Dates" : "Organizer"} sortKey="col2" sort={sort} onChange={setSort} isDate={isBds} />
+            <AdminSortHeader label={isBds ? "Place" : "Dates · place"} sortKey="col3" sort={sort} onChange={setSort} isDate={!isBds} />
+            <AdminSortHeader label={isBds ? "Registration" : "Status & Actions"} sortKey="col4" sort={sort} onChange={setSort} />
           </tr>
         </thead>
         <tbody>
@@ -2501,10 +2538,11 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
     }
   };
 
+  const [leaderSort, setLeaderSort] = useState<SortState | null>(null);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     const selectedKey = normalizeTenureKey(selectedTenure);
-    return cms.leadership.filter((l) => {
+    const filtered = cms.leadership.filter((l) => {
       const matchesType =
         committeeFilter === "all" || getCommitteeType(l) === committeeFilter;
       const matchesRegion =
@@ -2520,7 +2558,13 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
         (l.region || "").toLowerCase().includes(s);
       return matchesType && matchesRegion && matchesTenure && matchesSearch;
     });
-  }, [cms.leadership, committeeFilter, regionFilter, selectedTenure, q]);
+    return sortItemsByState(filtered, leaderSort, {
+      name: (l) => l.name || "",
+      committee: (l) => `${getCommitteeType(l)} ${getCommitteeRegion(l)}`,
+      role: (l) => l.role || "",
+      tenure: (l) => l.tenure || "",
+    });
+  }, [cms.leadership, committeeFilter, regionFilter, selectedTenure, q, leaderSort]);
 
   const activeTenurePanel = useMemo(() => {
     if (selectedTenure === "all" || selectedTenure === "trash") return null;
@@ -3195,10 +3239,10 @@ export function LeadershipManager({ notify, autoNew }: { notify: Notify; autoNew
                       onChange={() => setSelectedIds(allSelected ? [] : visibleIds)}
                     />
                   </th>
-                  <th>Name</th>
-                  <th>Committee &amp; Region</th>
-                  <th>Role / Designation</th>
-                  <th>Term / Tenure</th>
+                  <AdminSortHeader label="Name" sortKey="name" sort={leaderSort} onChange={setLeaderSort} />
+                  <AdminSortHeader label="Committee & Region" sortKey="committee" sort={leaderSort} onChange={setLeaderSort} />
+                  <AdminSortHeader label="Role / Designation" sortKey="role" sort={leaderSort} onChange={setLeaderSort} />
+                  <AdminSortHeader label="Term / Tenure" sortKey="tenure" sort={leaderSort} onChange={setLeaderSort} />
                 </tr>
               </thead>
               <tbody>
