@@ -650,15 +650,24 @@ async fn analyze_pdf_with_gemini(
     http_client: &reqwest::Client,
     bytes: &[u8],
 ) -> Option<(String, String)> {
-    let api_key = std::env::var("GEMINI_API_KEY").ok()?.trim().to_string();
-    if api_key.is_empty() || bytes.len() > 6 * 1024 * 1024 {
+    let api_key = match std::env::var("GEMINI_API_KEY") {
+        Ok(k) => k.trim().to_string(),
+        Err(_) => {
+            tracing::warn!("[PDF-AI] GEMINI_API_KEY is not set; skipping Gemini PDF analysis.");
+            return None;
+        }
+    };
+    if api_key.is_empty() {
+        tracing::warn!("[PDF-AI] GEMINI_API_KEY is empty; skipping Gemini PDF analysis.");
+        return None;
+    }
+    if bytes.len() > 12 * 1024 * 1024 {
+        tracing::warn!("[PDF-AI] PDF exceeds 12MB ({} bytes); skipping Gemini PDF analysis.", bytes.len());
         return None;
     }
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let b64 = STANDARD.encode(bytes);
-    let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-    );
+    let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
     let body = serde_json::json!({
         "contents": [{
             "parts": [
@@ -668,16 +677,53 @@ async fn analyze_pdf_with_gemini(
         }],
         "generationConfig": { "responseMimeType": "application/json", "temperature": 0.2 }
     });
-    let resp = http_client
+    let resp = match http_client
         .post(url)
+        .header("x-goog-api-key", &api_key)
         .json(&body)
-        .timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(25))
         .send()
         .await
-        .ok()?;
-    let json: Value = resp.json().await.ok()?;
-    let text = json["candidates"][0]["content"]["parts"][0]["text"].as_str()?;
-    let parsed: Value = serde_json::from_str(text).ok()?;
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!("[PDF-AI] Gemini request failed: {e}");
+            return None;
+        }
+    };
+    let status = resp.status();
+    if !status.is_success() {
+        let err_body = resp.text().await.unwrap_or_default();
+        let preview: String = err_body.chars().take(300).collect();
+        tracing::warn!("[PDF-AI] Gemini returned HTTP {status}: {preview}");
+        return None;
+    }
+    let json: Value = match resp.json().await {
+        Ok(j) => j,
+        Err(e) => {
+            tracing::warn!("[PDF-AI] Failed to parse Gemini HTTP response as JSON: {e}");
+            return None;
+        }
+    };
+    let parts = json["candidates"][0]["content"]["parts"].as_array()?;
+    let raw_text = parts
+        .iter()
+        .filter(|p| p.get("thought").and_then(|v| v.as_bool()) != Some(true))
+        .find_map(|p| p.get("text").and_then(|v| v.as_str()))
+        .or_else(|| parts.iter().rev().find_map(|p| p.get("text").and_then(|v| v.as_str())))?;
+    let trimmed = raw_text
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+    let parsed: Value = match serde_json::from_str(trimmed) {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::warn!("[PDF-AI] Gemini output was not valid JSON ({e}): {}", trimmed.chars().take(200).collect::<String>());
+            return None;
+        }
+    };
     let title = parsed["title"].as_str()?.trim().to_string();
     let desc = parsed["description"].as_str().unwrap_or("").trim().to_string();
     if title.is_empty() {
@@ -747,18 +793,21 @@ async fn analyze_pdf_bytes(
         styled_clean.iter().map(|(l, _)| l.clone()).collect()
     };
 
-    if lines.is_empty() {
+    let extracted_chars: usize = lines.iter().map(|l| l.len()).sum();
+    if lines.is_empty() || extracted_chars < 40 {
         if let Some(res) = analyze_pdf_with_gemini(http_client, bytes).await {
             return res;
         }
-        return (
-            if !info_title.is_empty() {
-                generate_compact_heading(&info_title, 68)
-            } else {
-                String::new()
-            },
-            summarize_text(&info_subject, 260),
-        );
+        if lines.is_empty() {
+            return (
+                if !info_title.is_empty() {
+                    generate_compact_heading(&info_title, 68)
+                } else {
+                    String::new()
+                },
+                summarize_text(&info_subject, 260),
+            );
+        }
     }
 
     // 1. Check for explicit labeled heading inside the PDF body

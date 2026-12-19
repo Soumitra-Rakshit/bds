@@ -396,6 +396,16 @@ export function NoticesManager({ notify, autoNew }: { notify: Notify; autoNew?: 
                   Reading document…
                 </div>
               )}
+              {f.fileUrl && scanState === "error" && (
+                <div className="mt-2 text-[11px] text-amber-400" role="status">
+                  Could not auto-read this PDF. Please enter title and summary manually.
+                </div>
+              )}
+              {f.fileUrl && scanState === "done" && !f.title.trim() && !f.summary.trim() && (
+                <div className="mt-2 text-[11px] text-amber-400" role="status">
+                  No readable text detected in this PDF. Please enter title and summary manually.
+                </div>
+              )}
             </Box>
           </div>
         </div>
@@ -671,6 +681,16 @@ export function ResourcesManager({ notify, autoNew }: { notify: Notify; autoNew?
               {f.fileUrl && scanState === "scanning" && (
                 <div className="mt-2 text-[11px] text-[var(--wp-muted)]" role="status">
                   Reading document…
+                </div>
+              )}
+              {f.fileUrl && scanState === "error" && (
+                <div className="mt-2 text-[11px] text-amber-400" role="status">
+                  Could not auto-read this PDF. Please enter title and description manually.
+                </div>
+              )}
+              {f.fileUrl && scanState === "done" && !f.title.trim() && !f.description.trim() && (
+                <div className="mt-2 text-[11px] text-amber-400" role="status">
+                  No readable text detected in this PDF. Please enter title and description manually.
                 </div>
               )}
             </Box>
