@@ -266,8 +266,8 @@ function HeroMemoriesTapeSlide({
       const x = rel * stepX * cameraScale;
       const z = 36 - Math.pow(absRel, 1.2) * 105 - pullRef.current * 140;
       const centerTiltWeight = Math.max(0, 1 - absRel * 1.4);
-      const tiltY = orbitXRef.current * 9 * centerTiltWeight;
-      const tiltX = orbitYRef.current * -6.5 * centerTiltWeight;
+      const tiltY = orbitXRef.current * 5 * centerTiltWeight;
+      const tiltX = orbitYRef.current * -3.5 * centerTiltWeight;
       const rotY = Math.max(-54, Math.min(54, -rel * 30)) + tiltY;
       const blurPx = Math.min(
         8.5,
@@ -545,8 +545,8 @@ function HeroMemoriesTapeSlide({
       if (baseBetaRef.current === null) baseBetaRef.current = e.beta;
       const deltaGamma = e.gamma - baseGammaRef.current;
       const deltaBeta = e.beta - baseBetaRef.current;
-      targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 14));
-      targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 14));
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, deltaGamma / 35));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, deltaBeta / 35));
     };
     gyroHandlerRef.current = onOrientation;
 
@@ -556,8 +556,8 @@ function HeroMemoriesTapeSlide({
       if (!acc || acc.x === null || acc.y === null) return;
       if (baseAx === null) baseAx = acc.x;
       if (baseAy === null) baseAy = acc.y;
-      targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 2.8));
-      targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 2.8));
+      targetOrbitXRef.current = Math.max(-1, Math.min(1, (acc.x - baseAx) / 6.0));
+      targetOrbitYRef.current = Math.max(-1, Math.min(1, (acc.y - baseAy) / 6.0));
     };
 
     const doe = window.DeviceOrientationEvent as unknown as {

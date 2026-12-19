@@ -196,7 +196,7 @@ void main() {
   float rz = vy * sp + rz1 * cp;
 
   // Subtle coupled corner-to-corner roll when tilting diagonally
-  float roll = yaw * pitch * 1.15;
+  float roll = yaw * pitch * 0.25;
   float cr = cos(roll);
   float sr = sin(roll);
   float fx = rx * cr - ry * sr;
@@ -837,8 +837,8 @@ export default function TournamentTapeRollCanvas({
         const drumRadius = Math.max(sW * 0.54, cW * 1.65);
         const pullZ = pull * camDist * 0.34;
         const squeeze = Math.min(0.055, Math.abs(vel) * 0.016);
-        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.52 : 0.095);
-        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.44 : -0.06);
+        const yaw = orbitXRef.current * (sideCurveMode === "shrink" ? 0.11 : 0.095);
+        const pitch = orbitYRef.current * (sideCurveMode === "shrink" ? -0.08 : -0.06);
         const tiltMag = Math.min(1, Math.hypot(orbitXRef.current, orbitYRef.current));
 
         // PASS 1: Render flat center hero + curved cylindrical flanking strip into transparent FBO
