@@ -2113,20 +2113,42 @@ export function CMSProvider({
     cooldownSeconds?: number;
     message?: string;
   }> => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20_000);
+    const attemptLogin = async (attempt: number): Promise<Response> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20_000);
+      try {
+        const res = await secureFetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            identifier,
+            password: passwordAttempt,
+            rememberMe: Boolean(rememberMe),
+          }),
+        });
+        if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+          await new Promise((r) => setTimeout(r, 2000));
+          return attemptLogin(1);
+        }
+        return res;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
     try {
-      const res = await secureFetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          identifier,
-          password: passwordAttempt,
-          rememberMe: Boolean(rememberMe),
-        }),
-      });
-      const data = await res.json();
+      const res = await attemptLogin(0);
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== "object") {
+        return {
+          success: false,
+          error:
+            res.status >= 500
+              ? "Server is temporarily restarting or waking up. Please wait a few seconds and try again."
+              : "Unexpected response from authentication server. Please try again.",
+        };
+      }
       if (res.ok && data.requiresOtp && data.challengeToken) {
         return {
           success: false,
@@ -2185,8 +2207,6 @@ export function CMSProvider({
           ? "Login request timed out. The server may be waking up — please try again."
           : "Authentication server unavailable.",
       };
-    } finally {
-      clearTimeout(timer);
     }
   };
 
