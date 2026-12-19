@@ -846,16 +846,7 @@ export function CMSProvider({
         );
       }
       if (Array.isArray(parsed.notices)) {
-        if (authoritative || parsed.notices.length >= 5) {
-          setNotices(parsed.notices);
-        } else {
-          const existingIds = new Set(parsed.notices.map((n: NoticeItem) => n.id));
-          const merged = [
-            ...parsed.notices,
-            ...siteContent.notices.filter((n) => !existingIds.has(n.id)),
-          ];
-          setNotices(merged);
-        }
+        setNotices(parsed.notices);
       }
       if (Array.isArray(parsed.leadership)) {
         const trashList = Array.isArray(parsed.trash) ? parsed.trash : trash;
