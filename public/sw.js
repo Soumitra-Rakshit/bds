@@ -1,8 +1,7 @@
 // Bangladesh Debaters Society (BDS) — Layer 3 Service Worker Cache
-const STATIC_CACHE = "bds-static-v10";
+const STATIC_CACHE = "bds-static-v11";
 const MEDIA_CACHE = "bds-media-v2";
-const RSC_CACHE = "bds-rsc-v3";
-const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE, RSC_CACHE]);
+const ACTIVE_CACHES = new Set([STATIC_CACHE, MEDIA_CACHE]);
 
 async function trimCache(cacheName, maxEntries) {
   try {
@@ -45,7 +44,16 @@ self.addEventListener("message", (event) => {
   if (!data || typeof data !== "object") return;
 
   if (data.type === "INVALIDATE_CMS") {
-    event.waitUntil(caches.delete(RSC_CACHE).catch(() => {}));
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys.filter((k) => k.startsWith("bds-rsc-")).map((k) => caches.delete(k))
+          )
+        )
+        .catch(() => {})
+    );
     return;
   } else if (data.type === "SKIP_WAITING") {
     self.skipWaiting();
@@ -110,7 +118,6 @@ async function staleWhileRevalidate(request, cacheName, event) {
       if (response && response.ok && response.type === "basic") {
         cache.put(request, response.clone()).catch(() => {});
         if (cacheName === MEDIA_CACHE) trimCache(MEDIA_CACHE, 140);
-        if (cacheName === RSC_CACHE) trimCache(RSC_CACHE, 40);
       }
       return response;
     })
@@ -201,9 +208,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache Next.js App Router RSC payloads for instant repeat visits (never full-document navigations)
-  if (!isLocalDevHost(hostname) && request.mode !== "navigate" && request.headers.get("RSC") === "1") {
-    event.respondWith(staleWhileRevalidate(request, RSC_CACHE, event));
+  // Never cache Next.js App Router RSC payloads in the Service Worker:
+  // stale cross-deploy RSC payloads contain old chunk hashes and stall client-side
+  // route transitions (address bar updates while the old page stays on screen).
+  // Next.js's in-memory Router Cache handles build-scoped RSC caching safely.
+  if (request.headers.get("RSC") === "1") {
     return;
   }
 });
