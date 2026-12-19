@@ -300,16 +300,6 @@ export function proxy(request: NextRequest) {
     if (process.env.VERCEL_ENV === "preview") {
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
-    if (!isDev) {
-      res.headers.set(
-        "Cache-Control",
-        "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
-      );
-      res.headers.set(
-        "Vary",
-        "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Accept-Encoding"
-      );
-    }
     return applyDevCacheBust(request, scrubAndDecorate(res, requestId), isDev);
   }
 

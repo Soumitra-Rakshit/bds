@@ -7,8 +7,8 @@ import Header from "./Header";
 import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
 const RoutePreloader = dynamic(() => import("./RoutePreloader"), { ssr: false });
-const NavigationWatchdog = dynamic(() => import("./NavigationWatchdog"), { ssr: false });
-const CacheEngineBootstrap = dynamic(() => import("./CacheEngineBootstrap"), { ssr: false });
+import NavigationWatchdog from "./NavigationWatchdog";
+import CacheEngineBootstrap from "./CacheEngineBootstrap";
 const HapticsListener = dynamic(() => import("./HapticsListener"), { ssr: false });
 const FluidInputListener = dynamic(() => import("./FluidInputListener"), { ssr: false });
 import ScrollHeaderBlur from "./ScrollHeaderBlur";
@@ -307,7 +307,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       interactEvents.forEach((ev) =>
         window.addEventListener(ev, enableBgUtils, { once: true, passive: true })
       );
-      bgTimer = setTimeout(enableBgUtils, 9000);
+      bgTimer = setTimeout(enableBgUtils, 2500);
     };
 
     const onLoad = () => {
@@ -355,11 +355,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       >
         Skip to main content
       </a>
+      <NavigationWatchdog />
+      <CacheEngineBootstrap />
       {bgUtilsReady && (
         <>
           <RoutePreloader />
-          <NavigationWatchdog />
-          <CacheEngineBootstrap />
           <HapticsListener />
           <FluidInputListener />
         </>

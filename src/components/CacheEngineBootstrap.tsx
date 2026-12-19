@@ -41,17 +41,15 @@ export default function CacheEngineBootstrap() {
     const registerSw = () => {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
         .catch(() => {
           // Fail silently in restricted/sandboxed contexts
         });
     };
 
-    if (document.readyState === "complete") {
-      registerSw();
-    } else {
-      window.addEventListener("load", registerSw, { once: true });
-      return () => window.removeEventListener("load", registerSw);
-    }
+    registerSw();
   }, []);
 
   return null;

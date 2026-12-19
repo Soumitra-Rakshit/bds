@@ -21,9 +21,9 @@ export { announceNavigation } from "@/lib/navigation";
  * we perform a clean hard navigation to the target URL (same result as the manual
  * refresh the user had to do, but automatic).
  */
-const LOADER_DELAY_MS = 1400;
-const VISITED_LOADER_DELAY_MS = 2200;
-const GRACE_MS = 4500;
+const LOADER_DELAY_MS = 900;
+const VISITED_LOADER_DELAY_MS = 1400;
+const GRACE_MS = 2500;
 
 function normalize(path: string): string {
   const clean = path.split("#")[0].split("?")[0];
@@ -38,6 +38,7 @@ export default function NavigationWatchdog() {
   const pendingRef = useRef<{
     target: string;
     href: string;
+    startedAt: number;
     loaderTimer: ReturnType<typeof setTimeout>;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
@@ -100,11 +101,23 @@ export default function NavigationWatchdog() {
       if (target === committedRef.current) return;
       if (target.startsWith("/api") || target.startsWith("/admin")) return;
 
+      if (pendingRef.current && pendingRef.current.target === target) {
+        const existing = pendingRef.current;
+        if (Date.now() - existing.startedAt >= 600) {
+          clearTimeout(existing.loaderTimer);
+          clearTimeout(existing.timer);
+          pendingRef.current = null;
+          window.location.assign(existing.href);
+        }
+        return;
+      }
+
       if (pendingRef.current) {
         clearTimeout(pendingRef.current.loaderTimer);
         clearTimeout(pendingRef.current.timer);
       }
       const href = url.pathname + url.search + url.hash;
+      const startedAt = Date.now();
       const loaderDelay = visitedRoutesRef.current.has(target)
         ? VISITED_LOADER_DELAY_MS
         : LOADER_DELAY_MS;
@@ -129,7 +142,7 @@ export default function NavigationWatchdog() {
         // React never committed the new route — finish the navigation for the user.
         window.location.assign(p.href);
       }, GRACE_MS);
-      pendingRef.current = { target, href, loaderTimer, timer };
+      pendingRef.current = { target, href, startedAt, loaderTimer, timer };
     };
 
     const onClick = (e: MouseEvent) => {

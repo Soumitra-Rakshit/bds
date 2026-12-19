@@ -282,7 +282,7 @@ export default function MobileBottomDock({
     const t = setTimeout(() => {
       pendingFromPathRef.current = null;
       setPendingIndex(null);
-    }, 9000);
+    }, 3500);
     return () => clearTimeout(t);
   }, [pendingIndex]);
 
@@ -344,7 +344,12 @@ export default function MobileBottomDock({
     const rect = containerRef.current.getBoundingClientRect();
     const tabWidth = rect.width / DOCK_TABS.length;
     const touchedTabIdx = Math.floor((e.clientX - rect.left) / tabWidth);
-    canDragRef.current = touchedTabIdx === activeIndex;
+    if (touchedTabIdx !== activeIndex) {
+      canDragRef.current = false;
+      isPointerDownRef.current = false;
+      return;
+    }
+    canDragRef.current = true;
 
     isPointerDownRef.current = true;
     pointerStartX.current = e.clientX;
@@ -417,10 +422,9 @@ export default function MobileBottomDock({
     const targetTab = DOCK_TABS[finalIndex];
     const didDrag = hasDragged.current;
 
-    setIsDragging(false);
-    setDragTranslateX(null);
-
     if (didDrag) {
+      setIsDragging(false);
+      setDragTranslateX(null);
       suppressClickRef.current = true;
       setTimeout(() => {
         suppressClickRef.current = false;
