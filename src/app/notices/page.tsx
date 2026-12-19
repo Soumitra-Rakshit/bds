@@ -13,6 +13,7 @@ const NoticeAISearch = dynamic(() => import("@/components/NoticeAISearch"), { ss
 import {
   FileText,
   Calendar,
+  ChevronDown,
   Download,
   ExternalLink,
   LayoutList,
@@ -30,6 +31,16 @@ export default function NoticesPage() {
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [mobileViewMode, setMobileViewMode] = useState<"deck" | "grid">("deck");
   const [isDesktop, setIsDesktop] = useState<boolean>(true);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  const toggleNotice = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -200,16 +211,38 @@ export default function NoticesPage() {
                           notice.fileUrl.includes(".pdf?") ||
                           notice.fileUrl.includes("/docs/"))
                     );
+                    const isExpanded = expandedIds.has(notice.id);
 
                     return (
                       <div
                         key={notice.id}
-                        className="editorial-card rounded-3xl p-5 flex flex-col justify-between space-y-4 transition group"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => notice.summary && toggleNotice(notice.id)}
+                        onKeyDown={(e) => {
+                          if ((e.key === "Enter" || e.key === " ") && notice.summary) {
+                            e.preventDefault();
+                            toggleNotice(notice.id);
+                          }
+                        }}
+                        className={`editorial-card rounded-3xl p-5 flex flex-col justify-between space-y-4 transition-all duration-300 group ${
+                          notice.summary ? "cursor-pointer" : ""
+                        }`}
                       >
                         <div className="space-y-3">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                            <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
-                            <span>{notice.date}</span>
+                          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
+                              <span>{notice.date}</span>
+                            </div>
+                            {notice.summary && (
+                              <ChevronDown
+                                className={`w-4 h-4 text-slate-400 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                  isExpanded ? "rotate-180 text-[#4374DA] dark:text-[#96CCDE]" : ""
+                                }`}
+                              />
+                            )}
                           </div>
 
                           <h2 className="text-base font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition">
@@ -217,9 +250,17 @@ export default function NoticesPage() {
                           </h2>
 
                           {notice.summary && (
-                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
-                              {notice.summary}
-                            </p>
+                            <div className="grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                              {!isExpanded ? (
+                                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                                  {notice.summary}
+                                </p>
+                              ) : (
+                                <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                                  {notice.summary}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -230,6 +271,7 @@ export default function NoticesPage() {
                               download
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
                               className="min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                             >
                               <span>Download PDF</span>
@@ -240,6 +282,7 @@ export default function NoticesPage() {
                               href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
                               target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
                               rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                              onClick={(e) => e.stopPropagation()}
                               className="min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                             >
                               <span>See the Notice</span>
@@ -275,69 +318,112 @@ export default function NoticesPage() {
               const day = dateParts[0] || "01";
               const month = (dateParts[1] || "OCT").toUpperCase();
               const year = dateParts[2] || "2026";
+              const isExpanded = expandedIds.has(notice.id);
 
               return (
                 <div
                   key={notice.id}
-                  className="editorial-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition group"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => notice.summary && toggleNotice(notice.id)}
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && notice.summary) {
+                      e.preventDefault();
+                      toggleNotice(notice.id);
+                    }
+                  }}
+                  className={`editorial-card rounded-2xl p-4 sm:p-5 transition-all duration-300 group ${
+                    notice.summary ? "cursor-pointer" : ""
+                  }`}
                 >
-                  {/* Left: Date Tile + Title & Summary */}
-                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
-                    {/* Dual-Tier Calendar Date Box (Properly boxed, non-clipping) */}
-                    <div className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-2xl bg-white dark:bg-[#0E1A34] border border-slate-200/90 dark:border-white/15 overflow-hidden flex flex-col items-center shrink-0 shadow-xs group-hover:border-[#4374DA]/50 transition select-none">
-                      <div className="w-full bg-[#4374DA] text-white text-[10px] font-black uppercase tracking-wider py-0.5 text-center leading-none">
-                        {month}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    {/* Left: Date Tile + Title & Summary Preview */}
+                    <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                      {/* Dual-Tier Calendar Date Box (Properly boxed, non-clipping) */}
+                      <div className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-2xl bg-white dark:bg-[#0E1A34] border border-slate-200/90 dark:border-white/15 overflow-hidden flex flex-col items-center shrink-0 shadow-xs group-hover:border-[#4374DA]/50 transition select-none">
+                        <div className="w-full bg-[#4374DA] text-white text-[10px] font-black uppercase tracking-wider py-0.5 text-center leading-none">
+                          {month}
+                        </div>
+                        <div className="w-full flex-1 flex items-center justify-center font-black text-lg text-[#0B2545] dark:text-white leading-none tracking-tight">
+                          {day}
+                        </div>
                       </div>
-                      <div className="w-full flex-1 flex items-center justify-center font-black text-lg text-[#0B2545] dark:text-white leading-none tracking-tight">
-                        {day}
+
+                      {/* Metadata, Title & Preview */}
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            {notice.date || year}
+                          </span>
+                          {notice.summary && (
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                isExpanded ? "rotate-180 text-[#4374DA] dark:text-[#96CCDE]" : ""
+                              }`}
+                            />
+                          )}
+                        </div>
+
+                        <h2 className="text-sm sm:text-base font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition">
+                          {notice.title}
+                        </h2>
+
+                        {notice.summary && !isExpanded && (
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-1">
+                            {notice.summary}
+                          </p>
+                        )}
                       </div>
                     </div>
 
-                    {/* Metadata, Title & Summary */}
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          {notice.date || year}
-                        </span>
-                      </div>
-
-                      <h2 className="text-sm sm:text-base font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition">
-                        {notice.title}
-                      </h2>
-
-                      {notice.summary && (
-                        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-1">
-                          {notice.summary}
-                        </p>
+                    {/* Right: Direct Action Button */}
+                    <div className="shrink-0 flex items-center self-stretch md:self-center pt-3 md:pt-0 border-t md:border-t-0 border-slate-200/60 dark:border-white/10">
+                      {isDocOrPdf ? (
+                        <a
+                          href={notice.fileUrl}
+                          download
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
+                        >
+                          <span>Download PDF</span>
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <a
+                          href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
+                          target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
+                          rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
+                        >
+                          <span>See the Notice</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                       )}
                     </div>
                   </div>
 
-                  {/* Right: Direct Action Button */}
-                  <div className="shrink-0 flex items-center self-stretch md:self-center pt-3 md:pt-0 border-t md:border-t-0 border-slate-200/60 dark:border-white/10">
-                    {isDocOrPdf ? (
-                      <a
-                        href={notice.fileUrl}
-                        download
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
-                      >
-                        <span>Download PDF</span>
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <a
-                        href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
-                        target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
-                        rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
-                        className="w-full md:w-auto min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs sm:text-[13px] flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition whitespace-nowrap"
-                      >
-                        <span>See the Notice</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
+                  {/* Smoothly Animated Expanded Full Summary */}
+                  {notice.summary && (
+                    <div
+                      className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        isExpanded
+                          ? "grid-rows-[1fr] opacity-100 mt-4"
+                          : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="pt-3.5 border-t border-slate-200/70 dark:border-white/10 pl-0 sm:pl-[72px]">
+                          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                            {notice.summary}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -354,26 +440,62 @@ export default function NoticesPage() {
                     notice.fileUrl.includes(".pdf?") ||
                     notice.fileUrl.includes("/docs/"))
               );
+              const isExpanded = expandedIds.has(notice.id);
 
               return (
                 <div
                   key={notice.id}
-                  className="editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition group"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => notice.summary && toggleNotice(notice.id)}
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && notice.summary) {
+                      e.preventDefault();
+                      toggleNotice(notice.id);
+                    }
+                  }}
+                  className={`editorial-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-all duration-300 group ${
+                    notice.summary ? "cursor-pointer" : ""
+                  }`}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
-                      <span>{notice.date}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-3.5 h-3.5 text-[#4374DA] dark:text-[#96CCDE]" />
+                        <span>{notice.date}</span>
+                      </div>
+                      {notice.summary && (
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-400 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isExpanded ? "rotate-180 text-[#4374DA] dark:text-[#96CCDE]" : ""
+                          }`}
+                        />
+                      )}
                     </div>
 
                     <h2 className="text-base sm:text-lg font-bold text-[#0B2545] dark:text-white font-editorial-en tracking-tight leading-snug group-hover:text-[#4374DA] dark:group-hover:text-[#96CCDE] transition">
                       {notice.title}
                     </h2>
 
-                    {notice.summary && (
+                    {notice.summary && !isExpanded && (
                       <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
                         {notice.summary}
                       </p>
+                    )}
+
+                    {notice.summary && (
+                      <div
+                        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                        }`}
+                      >
+                        <div className="overflow-hidden">
+                          <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                            {notice.summary}
+                          </p>
+                        </div>
+                      </div>
                     )}
                   </div>
 
@@ -384,6 +506,7 @@ export default function NoticesPage() {
                         download
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="min-h-[40px] px-4 rounded-xl btn-bds-primary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                       >
                         <span>Download PDF</span>
@@ -394,6 +517,7 @@ export default function NoticesPage() {
                         href={notice.fileUrl || "https://facebook.com/BangladeshDebatersSociety"}
                         target={notice.fileUrl?.startsWith("http") ? "_blank" : undefined}
                         rel={notice.fileUrl?.startsWith("http") ? "noopener noreferrer" : undefined}
+                        onClick={(e) => e.stopPropagation()}
                         className="min-h-[40px] px-4 rounded-xl btn-bds-secondary font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition"
                       >
                         <span>See the Notice</span>
