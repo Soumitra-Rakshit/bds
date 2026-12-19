@@ -165,7 +165,7 @@ export default function HomePage() {
       interactEvents.forEach((ev) =>
         window.addEventListener(ev, triggerBackdrop, { once: true, passive: true })
       );
-      fallbackTimer = setTimeout(triggerBackdrop, 9000);
+      fallbackTimer = setTimeout(triggerBackdrop, 1200);
     };
     if (document.readyState === "complete") {
       scheduleBackdrop();
