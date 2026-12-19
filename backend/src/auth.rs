@@ -843,8 +843,14 @@ pub async fn login(
 
     let authenticated_user = match matched_user {
         Some(matched) => {
-            let computed =
-                hash_password(&clean_pass, &matched.salt, &state.auth_state.auth_pepper);
+            let pw_clone = clean_pass.clone();
+            let salt_clone = matched.salt.clone();
+            let pepper_clone = state.auth_state.auth_pepper.clone();
+            let computed = tokio::task::spawn_blocking(move || {
+                hash_password(&pw_clone, &salt_clone, &pepper_clone)
+            })
+            .await
+            .unwrap_or_default();
             if constant_time_eq(&computed, &matched.password_hash) {
                 Some(matched)
             } else {
@@ -853,11 +859,12 @@ pub async fn login(
         }
         None => {
             // Constant-time dummy work to prevent username enumeration via timing
-            let _ = hash_password(
-                &clean_pass,
-                "0123456789abcdef0123456789abcdef",
-                &state.auth_state.auth_pepper,
-            );
+            let pw_clone = clean_pass.clone();
+            let pepper_clone = state.auth_state.auth_pepper.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                hash_password(&pw_clone, "0123456789abcdef0123456789abcdef", &pepper_clone)
+            })
+            .await;
             None
         }
     };

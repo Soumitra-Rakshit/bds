@@ -370,12 +370,13 @@ async fn send_via_smtp(
         .map_err(|_| "Failed to build verification email.".to_string())?;
 
     let creds = Credentials::new(user, pass);
+    let smtp_timeout = std::time::Duration::from_secs(10);
     let mailer = if secure {
         AsyncSmtpTransport::<Tokio1Executor>::relay(&host)
-            .map(|b| b.port(port).credentials(creds).build())
+            .map(|b| b.port(port).timeout(Some(smtp_timeout)).credentials(creds).build())
     } else {
         AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&host)
-            .map(|b| b.port(port).credentials(creds).build())
+            .map(|b| b.port(port).timeout(Some(smtp_timeout)).credentials(creds).build())
     }
     .map_err(|e| {
         tracing::warn!("SMTP transport error: {e}");

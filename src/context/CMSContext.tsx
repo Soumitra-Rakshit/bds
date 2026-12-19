@@ -2113,10 +2113,13 @@ export function CMSProvider({
     cooldownSeconds?: number;
     message?: string;
   }> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20_000);
     try {
       const res = await secureFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           identifier,
           password: passwordAttempt,
@@ -2174,8 +2177,16 @@ export function CMSProvider({
         details: data.error || "Authentication failure.",
       });
       return { success: false, error: data.error, isLocked: data.isLocked };
-    } catch {
-      return { success: false, error: "Authentication server unavailable." };
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === "AbortError";
+      return {
+        success: false,
+        error: isTimeout
+          ? "Login request timed out. The server may be waking up — please try again."
+          : "Authentication server unavailable.",
+      };
+    } finally {
+      clearTimeout(timer);
     }
   };
 
