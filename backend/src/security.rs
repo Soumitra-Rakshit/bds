@@ -338,7 +338,15 @@ pub fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
     if host_lower == "bds.org.bd" || host_lower.ends_with(".bds.org.bd") {
         return parsed.scheme() == "https";
     }
-    if host_lower == "bds-lime-ten.vercel.app" && parsed.scheme() == "https" {
+    if parsed.scheme() == "https"
+        && (host_lower == "bds-lime-ten.vercel.app"
+            || host_lower.ends_with(".bds-lime-ten.vercel.app")
+            || (host_lower.ends_with(".vercel.app")
+                && (host_lower.starts_with("bds-")
+                    || host_lower.starts_with("desk-")
+                    || host_lower.starts_with("admin-")
+                    || host_lower.starts_with("executive-"))))
+    {
         return true;
     }
     for vercel_env in ["VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"] {
@@ -383,12 +391,43 @@ pub fn verify_csrf_request(headers: &HeaderMap, state: &AppState) -> bool {
         }
     }
 
+    let is_same_forwarded_host = |candidate: &str| -> bool {
+        let Ok(parsed) = url::Url::parse(candidate) else {
+            return false;
+        };
+        if state.security_state.is_production && parsed.scheme() != "https" {
+            return false;
+        }
+        let Some(cand_host) = parsed.host_str().map(|h| h.to_lowercase()) else {
+            return false;
+        };
+        let sfs_same = headers
+            .get("sec-fetch-site")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.eq_ignore_ascii_case("same-origin"))
+            .unwrap_or(false);
+        if !sfs_same {
+            return false;
+        }
+        headers
+            .get("x-forwarded-host")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|raw| raw.split(',').next())
+            .map(|h| h.trim().split(':').next().unwrap_or("").to_lowercase())
+            .map(|fh| !fh.is_empty() && fh == cand_host)
+            .unwrap_or(false)
+    };
+
     if let Some(origin) = headers.get(ORIGIN).and_then(|v| v.to_str().ok()) {
-        if !is_allowed_origin(origin, state.security_state.is_production) {
+        if !is_allowed_origin(origin, state.security_state.is_production)
+            && !is_same_forwarded_host(origin)
+        {
             return false;
         }
     } else if let Some(referer) = headers.get(REFERER).and_then(|v| v.to_str().ok()) {
-        if !is_allowed_origin(referer, state.security_state.is_production) {
+        if !is_allowed_origin(referer, state.security_state.is_production)
+            && !is_same_forwarded_host(referer)
+        {
             return false;
         }
     }
