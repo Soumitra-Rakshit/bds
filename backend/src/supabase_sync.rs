@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde::Deserialize;
@@ -418,14 +418,44 @@ async fn seed_missing_remote_keys(
     }
 }
 
-async fn upsert_key_value(
+struct UpsertError {
+    message: String,
+    retryable: bool,
+}
+
+struct PendingEntry {
+    bytes: Vec<u8>,
+    attempts: u32,
+    next_retry_at: Instant,
+}
+
+fn is_retryable_status(status: u16) -> bool {
+    status == 408 || status == 429 || status >= 500
+}
+
+fn retry_backoff_delay(attempt: u32) -> Duration {
+    match attempt {
+        0 => Duration::from_secs(10),
+        1 => Duration::from_secs(30),
+        2 => Duration::from_secs(120),
+        3 => Duration::from_secs(300),
+        4 => Duration::from_secs(900),
+        _ => Duration::from_secs(1800),
+    }
+}
+
+const MAX_SYNC_RETRIES: u32 = 6;
+
+async fn upsert_key_value_detailed(
     client: &reqwest::Client,
     cfg: &SupabaseConfig,
     key: &str,
     bytes: &[u8],
-) -> Result<(), String> {
-    let value: Value =
-        serde_json::from_slice(bytes).map_err(|e| format!("Invalid JSON for {key}: {e}"))?;
+) -> Result<(), UpsertError> {
+    let value: Value = serde_json::from_slice(bytes).map_err(|e| UpsertError {
+        message: format!("Invalid JSON for {key}: {e}"),
+        retryable: false,
+    })?;
     let endpoint = format!("{}/rest/v1/bds_backend_store?on_conflict=key", cfg.url);
     let payload = json!({
         "key": key,
@@ -433,35 +463,41 @@ async fn upsert_key_value(
         "updated_at": Utc::now().to_rfc3339(),
     });
 
-    for attempt in 0..2 {
-        let res = apply_auth(client.post(&endpoint), cfg)
-            .header("Prefer", "resolution=merge-duplicates,return=minimal")
-            .json(&payload)
-            .send()
-            .await;
+    let res = apply_auth(client.post(&endpoint), cfg)
+        .header("Prefer", "resolution=merge-duplicates,return=minimal")
+        .json(&payload)
+        .send()
+        .await;
 
-        match res {
-            Ok(r) if r.status().is_success() => {
-                CONNECTED.store(true, Ordering::Relaxed);
-                return Ok(());
-            }
-            Ok(r) => {
-                let status = r.status().as_u16();
-                let body = r.text().await.unwrap_or_default();
-                if attempt == 1 {
-                    return Err(format!("Supabase upsert {key} failed ({status}): {body}"));
-                }
-            }
-            Err(e) => {
-                if attempt == 1 {
-                    return Err(format!("Supabase upsert {key} network error: {e}"));
-                }
-            }
+    match res {
+        Ok(r) if r.status().is_success() => {
+            CONNECTED.store(true, Ordering::Relaxed);
+            Ok(())
         }
-        tokio::time::sleep(Duration::from_millis(250)).await;
+        Ok(r) => {
+            let status = r.status().as_u16();
+            let body = r.text().await.unwrap_or_default();
+            Err(UpsertError {
+                message: format!("Supabase upsert {key} failed ({status}): {body}"),
+                retryable: is_retryable_status(status),
+            })
+        }
+        Err(e) => Err(UpsertError {
+            message: format!("Supabase upsert {key} network error: {e}"),
+            retryable: true,
+        }),
     }
+}
 
-    Err("Supabase upsert failed".to_string())
+async fn upsert_key_value(
+    client: &reqwest::Client,
+    cfg: &SupabaseConfig,
+    key: &str,
+    bytes: &[u8],
+) -> Result<(), String> {
+    upsert_key_value_detailed(client, cfg, key, bytes)
+        .await
+        .map_err(|e| e.message)
 }
 
 async fn ensure_storage_bucket(client: &reqwest::Client, cfg: &SupabaseConfig) {
@@ -492,20 +528,62 @@ async fn ensure_storage_bucket(client: &reqwest::Client, cfg: &SupabaseConfig) {
 async fn flush_pending_map(
     client: &reqwest::Client,
     cfg: &SupabaseConfig,
-    pending: &mut HashMap<String, Vec<u8>>,
+    pending: &mut HashMap<String, PendingEntry>,
+    force: bool,
 ) {
     if !HYDRATED_OK.load(Ordering::Relaxed) || pending.is_empty() {
         return;
     }
-    let items: Vec<(String, Vec<u8>)> = pending.drain().collect();
-    for (k, b) in items {
-        if let Err(e) = upsert_key_value(client, cfg, &k, &b).await {
-            tracing::warn!("[Supabase] {e}");
-            set_sync_error(Some(e)).await;
-            // Re-insert only if a newer write for `k` didn't arrive while we were awaiting
-            pending.entry(k).or_insert(b);
-        } else {
-            set_sync_error(None).await;
+    let now = Instant::now();
+    let due_keys: Vec<String> = pending
+        .iter()
+        .filter(|(_, entry)| force || entry.next_retry_at <= now)
+        .map(|(k, _)| k.clone())
+        .collect();
+    if due_keys.is_empty() {
+        return;
+    }
+
+    for k in due_keys {
+        let Some(entry) = pending.remove(&k) else {
+            continue;
+        };
+        match upsert_key_value_detailed(client, cfg, &k, &entry.bytes).await {
+            Ok(()) => {
+                set_sync_error(None).await;
+            }
+            Err(e) => {
+                if !e.retryable {
+                    tracing::error!(
+                        "[Supabase] Dropping non-retryable sync for {k}: {}",
+                        e.message
+                    );
+                    set_sync_error(Some(e.message)).await;
+                    continue;
+                }
+                let next_attempt = entry.attempts.saturating_add(1);
+                if next_attempt >= MAX_SYNC_RETRIES {
+                    tracing::error!(
+                        "[Supabase] Giving up on {k} after {next_attempt} attempts to prevent bandwidth storm: {}",
+                        e.message
+                    );
+                    set_sync_error(Some(e.message)).await;
+                    continue;
+                }
+                let delay = retry_backoff_delay(entry.attempts);
+                tracing::warn!(
+                    "[Supabase] {} (retry {next_attempt}/{MAX_SYNC_RETRIES} in {}s)",
+                    e.message,
+                    delay.as_secs()
+                );
+                set_sync_error(Some(e.message)).await;
+                // Re-insert only if a newer write for `k` didn't arrive while we were awaiting
+                pending.entry(k).or_insert(PendingEntry {
+                    bytes: entry.bytes,
+                    attempts: next_attempt,
+                    next_retry_at: Instant::now() + delay,
+                });
+            }
         }
     }
 }
@@ -590,8 +668,8 @@ pub async fn init_and_hydrate(data_dir: &Path) {
     let _ = SYNC_TX.set(tx);
 
     tokio::spawn(async move {
-        let mut pending: HashMap<String, Vec<u8>> = HashMap::new();
-        let mut retry_tick = tokio::time::interval(Duration::from_secs(5));
+        let mut pending: HashMap<String, PendingEntry> = HashMap::new();
+        let mut retry_tick = tokio::time::interval(Duration::from_secs(15));
         retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
         loop {
@@ -602,29 +680,43 @@ pub async fn init_and_hydrate(data_dir: &Path) {
                     };
                     match cmd {
                         SyncCmd::Upsert { key, bytes } => {
-                            pending.insert(key, bytes);
+                            pending.insert(
+                                key,
+                                PendingEntry {
+                                    bytes,
+                                    attempts: 0,
+                                    next_retry_at: Instant::now(),
+                                },
+                            );
                             while let Ok(next_cmd) = rx.try_recv() {
                                 match next_cmd {
                                     SyncCmd::Upsert { key: k, bytes: b } => {
-                                        pending.insert(k, b);
+                                        pending.insert(
+                                            k,
+                                            PendingEntry {
+                                                bytes: b,
+                                                attempts: 0,
+                                                next_retry_at: Instant::now(),
+                                            },
+                                        );
                                     }
                                     SyncCmd::Flush(ack) => {
-                                        flush_pending_map(&client, &cfg, &mut pending).await;
+                                        flush_pending_map(&client, &cfg, &mut pending, true).await;
                                         let _ = ack.send(());
                                     }
                                 }
                             }
-                            flush_pending_map(&client, &cfg, &mut pending).await;
+                            flush_pending_map(&client, &cfg, &mut pending, false).await;
                         }
                         SyncCmd::Flush(ack) => {
-                            flush_pending_map(&client, &cfg, &mut pending).await;
+                            flush_pending_map(&client, &cfg, &mut pending, true).await;
                             let _ = ack.send(());
                         }
                     }
                 }
                 _ = retry_tick.tick() => {
                     if !pending.is_empty() && HYDRATED_OK.load(Ordering::Relaxed) {
-                        flush_pending_map(&client, &cfg, &mut pending).await;
+                        flush_pending_map(&client, &cfg, &mut pending, false).await;
                     }
                 }
             }
