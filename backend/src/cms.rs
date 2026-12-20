@@ -349,9 +349,9 @@ pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
             }
             h.insert(
                 CACHE_CONTROL,
-                HeaderValue::from_static("private, max-age=15, stale-while-revalidate=60"),
+                HeaderValue::from_static("public, max-age=60, s-maxage=300, stale-while-revalidate=600"),
             );
-            h.insert(VARY, HeaderValue::from_static("Cookie, Accept-Encoding"));
+            h.insert(VARY, HeaderValue::from_static("Accept-Encoding"));
             h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
             return resp;
         }
@@ -363,9 +363,9 @@ pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
         }
         h.insert(
             CACHE_CONTROL,
-            HeaderValue::from_static("private, max-age=15, stale-while-revalidate=60"),
+            HeaderValue::from_static("public, max-age=60, s-maxage=300, stale-while-revalidate=600"),
         );
-        h.insert(VARY, HeaderValue::from_static("Cookie, Accept-Encoding"));
+        h.insert(VARY, HeaderValue::from_static("Accept-Encoding"));
         h.insert("x-bds-cache", HeaderValue::from_static(cache_status));
         return resp;
     }

@@ -941,8 +941,8 @@ export function CMSProvider({
           reqHeaders["If-None-Match"] = lastEtagRef.current;
         }
         const res = await fetch(url, {
-          credentials: "same-origin",
-          cache: "no-store",
+          credentials: adminCtx ? "same-origin" : "omit",
+          cache: adminCtx ? "no-store" : "default",
           headers: reqHeaders,
           signal: controller.signal,
         }).finally(() => clearTimeout(timeoutId));
