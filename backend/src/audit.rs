@@ -14,8 +14,25 @@ use crate::auth::resolve_session_actor;
 use crate::security::{extract_client_ip_from_headers, extract_verified_client_ip};
 use crate::state::{atomic_write_json, atomic_write_json_synced, now_millis, AppState};
 
-const MAX_AUDIT_ENTRIES: usize = 10_000;
+const MAX_AUDIT_ENTRIES: usize = 2_000;
+const MAX_REVERT_SNAPSHOTS: usize = 5;
 const AUDIT_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+
+/// Retain full CMS revert snapshots only on the newest `MAX_REVERT_SNAPSHOTS`
+/// entries so `audit_history.json` never balloons into tens of megabytes and
+/// triggers Supabase statement timeouts (`57014`) or egress spikes.
+fn prune_old_snapshots(entries: &mut [AuditEntry]) {
+    let mut kept = 0usize;
+    for entry in entries.iter_mut() {
+        if entry.revert_snapshot.is_some() {
+            if entry.reverted || kept >= MAX_REVERT_SNAPSHOTS {
+                entry.revert_snapshot = None;
+            } else {
+                kept += 1;
+            }
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +79,7 @@ impl AuditState {
     pub fn new(data_dir: &Path) -> Self {
         let file_path = data_dir.join("audit_history.json");
         let cutoff = now_millis() - AUDIT_RETENTION_MS;
-        let loaded: Vec<AuditEntry> = if file_path.exists() {
+        let mut loaded: Vec<AuditEntry> = if file_path.exists() {
             std::fs::read_to_string(&file_path)
                 .ok()
                 .and_then(|raw| serde_json::from_str::<Vec<AuditEntry>>(&raw).ok())
@@ -73,6 +90,11 @@ impl AuditState {
         } else {
             Vec::new()
         };
+        loaded.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        if loaded.len() > MAX_AUDIT_ENTRIES {
+            loaded.truncate(MAX_AUDIT_ENTRIES);
+        }
+        prune_old_snapshots(&mut loaded);
 
         Self {
             entries: RwLock::new(loaded),
@@ -104,6 +126,7 @@ impl AuditState {
         if merged.len() > MAX_AUDIT_ENTRIES {
             merged.truncate(MAX_AUDIT_ENTRIES);
         }
+        prune_old_snapshots(&mut merged);
         *entries = merged;
     }
 
@@ -117,7 +140,8 @@ impl AuditState {
             if entries.len() > MAX_AUDIT_ENTRIES {
                 entries.truncate(MAX_AUDIT_ENTRIES);
             }
-            serde_json::to_vec_pretty(&*entries).ok()
+            prune_old_snapshots(&mut entries);
+            serde_json::to_vec(&*entries).ok()
         };
         if let Some(bytes) = bytes_opt {
             if let Err(err) = atomic_write_json(&self.file_path, &bytes) {
@@ -146,8 +170,10 @@ impl AuditState {
         }
         let snap = entries[pos].revert_snapshot.clone()?;
         entries[pos].reverted = true;
+        entries[pos].revert_snapshot = None;
         let entry_clone = entries[pos].clone();
-        if let Ok(bytes) = serde_json::to_vec_pretty(&*entries) {
+        prune_old_snapshots(&mut entries);
+        if let Ok(bytes) = serde_json::to_vec(&*entries) {
             let _ = atomic_write_json_synced(&self.file_path, &bytes).await;
         }
         Some((entry_clone, snap))
