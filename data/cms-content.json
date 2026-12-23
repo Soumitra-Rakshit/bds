@@ -1,5 +1,5 @@
 {
-  "version": 1798057851486,
+  "version": 1798058040235,
   "data": {
     "brand": {
       "crestMotto": "জ্ঞানই আলো • যুক্তিই শক্তি",
@@ -5107,6 +5107,64 @@
         "isPreRegTba": true,
         "imageUrl": "/images/bds-default-cover.jpg",
         "description": "12th UIUDC National Debate Championship 2026 hosted by UIU Debate Club - UIUDC (3–5 December 2026). Imported from Bangla Bitorko Debate Calendar comments.",
+        "status": "Verified"
+      },
+      {
+        "categories": [
+          "Open"
+        ],
+        "category": "Open",
+        "city": "Dhaka",
+        "dates": "24–26 Oct 2025",
+        "description": "“𝗪𝗼𝗺𝗲𝗻 𝗮𝗿𝗲 𝗻𝗼𝘁 𝗿𝗮𝘁𝗶𝗼𝗻𝗮𝗹 𝗲𝗻𝗼𝘂𝗴𝗵 𝘁𝗼 𝗯𝗲 𝗮 𝗽𝗮𝗿𝘁 𝗼𝗳 𝗰𝗼𝗻𝘁𝗿𝗶𝗯𝘂𝘁𝗶𝗻𝗴 𝗶𝗻 𝗮 𝗹𝗼𝗴𝗶𝗰𝗮𝗹 𝗳𝗶𝗲𝗹𝗱 𝗹𝗶𝗸𝗲 𝗱𝗲𝗯𝗮𝘁𝗲” - a familiar stereotype in the patriarchal society. So, we’re here to debunk this myth and prove that women are equally productive, thoughtful, and insightful as men.\n\nWith our country having an almost 50:50 ratio of male and female population, we believe this equality should be reflected across all sectors. To promote gender equality, the IER Debating Club successfully hosted four seasons of the National British Parliamentary Debate Tournament, called \"50-50,\" over the last four years. This year, we’re going to make it more explicit and eventful. With the theme of \"Pacing Towards Equality,\" IERDC invites you to the Open British Parliamentary Debate Tournament named, 50-50: Season 5.0!\n\nFrom the adjudication panel to debate teams, tab team, equity team, and motion committee, each component of this tournament will feature an equal number of male and female participants. Here we celebrate equality in each and every sphere of debate.\n\nDebaters, want to try this head-to-head battle of logic? Here are the rules:\n\n𝗧𝗼𝘂𝗿𝗻𝗮𝗺𝗲𝗻𝘁 𝗗𝗲𝘁𝗮𝗶𝗹𝘀\n𝗙𝗼𝗿𝗺𝗮𝘁: British Parliamentary (Bangla)\n𝗧𝗲𝗮𝗺 𝗖𝗮𝗽: 16\n𝗧𝗲𝗮𝗺 𝗖𝗼𝗺𝗽𝗼𝘀𝗶𝘁𝗶𝗼𝗻: Each team must include an equal number of male and female debaters.\n\nTeams must register with the same members listed during pre-registration. Any request for changes or updates to team composition will result in the cancellation of your slot, and a team from the waiting list will be invited to participate instead.\n\nPlease note that any team found to have altered their team name or members on the event day will be disqualified, and a swing team will replace them\n\n𝗥𝗼𝘂𝗻𝗱𝘀: 3 preliminary rounds, Pre-Final Break\n𝗖𝗮𝘁𝗲𝗴𝗼𝗿𝘆: Open (Institutional teams will be prioritized)\n𝗥𝗲𝗴𝗶𝘀𝘁𝗿𝗮𝘁𝗶𝗼𝗻 𝗙𝗲𝗲: 1020\n𝗕𝗸𝗮𝘀𝗵 𝗡𝘂𝗺𝗯𝗲𝗿: 01886748568\n𝐑𝐞𝐠𝐢𝐬𝐭𝐫𝐚𝐭𝐢𝐨𝐧 𝐋𝐢𝐧𝐤: https://forms.gle/VgpA4ouAcSJwYaAJ9\n\n\nIERDC reserves the right to make final decisions regarding this event.\n\n𝗣𝗿𝗲-𝗥𝗲𝗴𝗶𝘀𝘁𝗿𝗮𝘁𝗶𝗼𝗻 𝗗𝗲𝗮𝗱𝗹𝗶𝗻𝗲: 17th October, 2025\n\n𝗙𝗼𝗿 𝗮𝗻𝘆 𝗾𝘂𝗲𝗿𝗶𝗲𝘀:\nMd. Rakib Mia \nPresident, IER Debating Club\n01845263228\n\nMd. Saidur Rahman\nGeneral Secretary, IER Debating Club\n01631076583\n\nRegister quickly and experience the most enchanting debate tournament!",
+        "endDate": "2025-10-26",
+        "facebookEventUrl": "https://www.facebook.com/events/797810186340215/",
+        "format": "BP",
+        "id": "fb-event-797810186340215",
+        "imageUrl": "/uploads/fb-covers/fb-797810186340215.jpeg",
+        "isFacebookUrlTba": false,
+        "isFeeTba": true,
+        "isLocationTba": true,
+        "isPreRegTba": false,
+        "isSlotsTba": true,
+        "locationType": "Offline",
+        "organizer": "IER Debating Club - IERDC",
+        "preRegUrl": "https://forms.gle/VgpA4ouAcSJwYaAJ9",
+        "startDate": "2025-10-24",
+        "status": "Verified",
+        "teamFee": "TBA",
+        "title": "50-50: Season 5.0",
+        "totalSlots": "TBA",
+        "venue": "TBA",
+        "venueMapUrl": ""
+      },
+      {
+        "id": "circuit-cal-iubat-bdf-open-2025",
+        "title": "IUBAT-BDF Open 2025",
+        "organizer": "BDF & DFI",
+        "locationType": "Offline",
+        "city": "Dhaka",
+        "venue": "IUBAT",
+        "venueMapUrl": "",
+        "isLocationTba": false,
+        "category": "Open",
+        "categories": [
+          "Open"
+        ],
+        "format": "AP",
+        "startDate": "2025-12-26",
+        "endDate": "2025-12-27",
+        "dates": "26–27 Dec 2025",
+        "teamFee": "TBA",
+        "isFeeTba": true,
+        "totalSlots": "TBA",
+        "isSlotsTba": true,
+        "facebookEventUrl": "",
+        "isFacebookUrlTba": true,
+        "preRegUrl": "",
+        "isPreRegTba": true,
+        "imageUrl": "/images/bds-default-cover.jpg",
+        "description": "IUBAT-BDF Open 2025 organized by BDF & DFI (26–27 December 2025). Format: Bangla AP. Imported from Bangla Bitorko Debate Calendar 2025.",
         "status": "Verified"
       }
     ],
