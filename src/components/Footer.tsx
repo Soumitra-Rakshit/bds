@@ -539,7 +539,7 @@ export default function Footer() {
               ref={copyrightRef}
               className="mt-6 pt-3.5 border-t lg:border-t-0 border-[#0B2545]/12 dark:border-white/15 flex items-center justify-between text-xs sm:text-[13px] text-[#0B2545] dark:text-white font-semibold will-change-transform"
             >
-              <div>© 2026 Bangladesh Debaters Society. All rights reserved.</div>
+              <div suppressHydrationWarning>© {new Date().getFullYear()} Bangladesh Debaters Society. All rights reserved.</div>
             </div>
           </div>
         </div>

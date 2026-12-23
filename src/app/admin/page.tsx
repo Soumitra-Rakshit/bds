@@ -654,13 +654,13 @@ export default function AdminPage() {
     name: "",
     username: "",
     email: "",
-    role: "Tournament Director",
+    role: "Admin",
     designation: "Executive Officer",
     status: "Active",
     lastLogin: "Never",
     avatarUrl: "",
     password: "",
-    permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
+    permissions: DEFAULT_ROLE_PERMISSIONS["Admin"],
   });
 
   // Form Field Customizer Modal State

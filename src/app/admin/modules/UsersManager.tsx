@@ -91,12 +91,12 @@ export function UsersManager({ notify }: { notify: Notify }) {
         name: "",
         username: "",
         email: "",
-        role: "Tournament Director",
+        role: "Admin",
         designation: "",
         status: "Active",
         avatarUrl: "",
         password: "",
-        permissions: DEFAULT_ROLE_PERMISSIONS["Tournament Director"],
+        permissions: DEFAULT_ROLE_PERMISSIONS["Admin"],
       });
     }
   };
@@ -334,8 +334,8 @@ export function UsersManager({ notify }: { notify: Notify }) {
           </div>
         </div>
 
-        <div className="wp-edit">
-          <div className="wp-edit-main">
+        <div className="wp-editor">
+          <div className="wp-editor-main">
             {/* ACCOUNT */}
             <section className="wp-box">
               <h2 className="wp-box-head">Account</h2>
@@ -386,7 +386,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
                     type="text"
                     value={editor.designation}
                     onChange={(e) => setEditor({ ...editor, designation: e.target.value })}
-                    placeholder="e.g. Tournament Director"
+                    placeholder="e.g. Executive Officer"
                   />
                 </label>
               </div>
@@ -457,7 +457,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
                       onClick={() =>
                         setEditor({
                           ...editor,
-                          permissions: DEFAULT_ROLE_PERMISSIONS[editor.role],
+                          permissions: DEFAULT_ROLE_PERMISSIONS[editor.role] || ["dashboard"],
                         })
                       }
                     >
@@ -519,7 +519,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
             </section>
           </div>
 
-          <div className="wp-edit-side">
+          <div className="wp-editor-side">
             {/* ROLE & STATUS */}
             <section className="wp-box">
               <h2 className="wp-box-head">Role &amp; Status</h2>
@@ -539,9 +539,8 @@ export function UsersManager({ notify }: { notify: Notify }) {
                     }}
                     options={[
                       { value: "Super Admin", label: "Super Admin" },
-                      { value: "Tournament Director", label: "Tournament Director" },
-                      { value: "Notices Editor", label: "Notices Editor" },
-                      { value: "Adjudication Core", label: "Adjudication Core" },
+                      { value: "Admin", label: "Admin" },
+                      { value: "Temporary Role", label: "Temporary Role" },
                     ]}
                     className="w-full"
                   />
@@ -848,9 +847,8 @@ export function UsersManager({ notify }: { notify: Notify }) {
                   options={[
                     { value: "all", label: "All Roles" },
                     ...(view === "all" ? [{ value: "Super Admin", label: "Super Admin" }] : []),
-                    { value: "Tournament Director", label: "Tournament Director" },
-                    { value: "Notices Editor", label: "Notices Editor" },
-                    { value: "Adjudication Core", label: "Adjudication Core" },
+                    { value: "Admin", label: "Admin" },
+                    { value: "Temporary Role", label: "Temporary Role" },
                   ]}
                 />
               )}

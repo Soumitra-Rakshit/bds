@@ -66,7 +66,7 @@ export interface SiteSocials {
   linkedin: string;
 }
 
-export type AdminRole = "Super Admin" | "Tournament Director" | "Notices Editor" | "Adjudication Core";
+export type AdminRole = "Super Admin" | "Admin" | "Temporary Role";
 
 export type CMSModulePermission =
   | "dashboard"
@@ -97,26 +97,19 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, CMSModulePermission[]> 
     "settings",
     "users",
   ],
-  "Tournament Director": [
-    "dashboard",
-    "tournaments",
-    "circuit",
-    "registrations",
-    "forms",
-    "inquiries",
-  ],
-  "Notices Editor": [
+  "Admin": [
     "dashboard",
     "notices",
+    "tournaments",
+    "registrations",
+    "forms",
+    "circuit",
+    "leadership",
     "resources",
     "inquiries",
   ],
-  "Adjudication Core": [
+  "Temporary Role": [
     "dashboard",
-    "tournaments",
-    "circuit",
-    "resources",
-    "inquiries",
   ],
 };
 
@@ -489,7 +482,7 @@ const initialUsers: AdminUser[] = [
     name: "Executive Administrator",
     username: "admin",
     email: "admin@bds.org.bd",
-    role: "Tournament Director",
+    role: "Admin",
     designation: "Executive Operations Director",
     status: "Active",
     lastLogin: "Yesterday, 06:40 PM",
