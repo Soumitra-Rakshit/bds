@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { siteContent } from "@/content/siteContent";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
+import LiquidSelect from "@/components/LiquidSelect";
 import { haptics } from "@/lib/haptics";
 import {
   Phone,
@@ -239,7 +240,7 @@ export default function ContactPage() {
                     </div>
                     <a
                       href="tel:01407402144"
-                      className="font-mono text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                      className="font-sans tabular-nums text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                     >
                       <span>01407402144</span>
                     </a>
@@ -257,7 +258,7 @@ export default function ContactPage() {
                     </div>
                     <a
                       href="tel:01534685138"
-                      className="font-mono text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                      className="font-sans tabular-nums text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
                     >
                       <span>01534685138</span>
                     </a>
@@ -277,7 +278,7 @@ export default function ContactPage() {
                 </strong>
                 <a
                   href="mailto:bddebaterssociety@gmail.com"
-                  className="font-mono text-xs sm:text-sm font-bold text-cyan-700 dark:text-cyan-400 hover:underline break-all block"
+                  className="font-sans text-xs sm:text-sm font-bold text-cyan-700 dark:text-cyan-400 hover:underline break-all block"
                 >
                   bddebaterssociety@gmail.com
                 </a>
@@ -463,10 +464,8 @@ export default function ContactPage() {
                         : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80"
                   } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20`}
                   />
-                  {fieldErrors.email ? (
+                  {fieldErrors.email && (
                     <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.email}</p>
-                  ) : (
-                    <p className="text-xs text-slate-500 mt-1">If provided, must be a valid non-disposable email.</p>
                   )}
                 </div>
 
@@ -475,17 +474,14 @@ export default function ContactPage() {
                     Phone Number <span className="text-slate-400 font-normal text-xs">(Optional)</span>
                   </label>
                   <div className="flex gap-1.5">
-                    <select
+                    <LiquidSelect
+                      ariaLabel="Country code"
                       value={formData.countryCode}
-                      onChange={(e) => setFormData({ ...formData, countryCode: e.target.value })}
-                      className="min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-400/20 shrink-0 cursor-pointer"
-                    >
-                      {COUNTRY_CODES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFormData({ ...formData, countryCode: val })}
+                      options={COUNTRY_CODES.map((c) => ({ value: c.code, label: c.label }))}
+                      className="shrink-0 px-3 text-xs sm:text-sm font-medium tabular-nums"
+                      menuMinWidth={160}
+                    />
                     <input
                       type="tel"
                       value={formData.phone}
@@ -498,13 +494,11 @@ export default function ContactPage() {
                         fieldErrors.phone
                           ? "border-rose-500 ring-1 ring-rose-500 bg-rose-50/30"
                           : "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80"
-                      } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20 font-mono`}
+                      } text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20 font-sans tabular-nums`}
                     />
                   </div>
-                  {fieldErrors.phone ? (
+                  {fieldErrors.phone && (
                     <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">{fieldErrors.phone}</p>
-                  ) : (
-                    <p className="text-xs text-slate-500 mt-1">Include country code if outside Bangladesh.</p>
                   )}
                 </div>
               </div>
@@ -514,20 +508,16 @@ export default function ContactPage() {
                 <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-300">
                   Inquiry Type <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <LiquidSelect
+                  ariaLabel="Inquiry type"
                   value={formData.inquiryType}
-                  onChange={(e) => {
-                    setFormData({ ...formData, inquiryType: e.target.value });
+                  onChange={(val) => {
+                    setFormData({ ...formData, inquiryType: val });
                     if (fieldErrors.inquiryType) setFieldErrors({ ...fieldErrors, inquiryType: undefined });
                   }}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B2545]/20 dark:focus:ring-amber-400/20 font-medium cursor-pointer"
-                >
-                  {INQUIRY_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
+                  options={INQUIRY_TYPES.map((type) => ({ value: type, label: type }))}
+                  className="w-full px-3.5 text-xs sm:text-sm font-medium"
+                />
               </div>
 
               {/* 5. Specify Your Query (Conditional: only when 'Other / Custom Query' is selected) */}
