@@ -38,14 +38,22 @@ export default function TurnstileWidget({
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
-  const [isVerified, setIsVerified] = useState(false);
+  const onVerifyRef = useRef(onVerify);
+  const onExpireRef = useRef(onExpire);
+  const isVerifiedRef = useRef(false);
+  const fallbackTriggeredRef = useRef(false);
   const [fallbackActive, setFallbackActive] = useState(false);
+
+  onVerifyRef.current = onVerify;
+  onExpireRef.current = onExpire;
 
   // Cloudflare official test sitekey (Always passes) or production sitekey from env
   const siteKey =
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
 
   const triggerSilentFallback = useCallback(async () => {
+    if (fallbackTriggeredRef.current || isVerifiedRef.current) return;
+    fallbackTriggeredRef.current = true;
     setFallbackActive(true);
     try {
       const res = await fetch("/api/contact", { cache: "no-store" });
@@ -55,13 +63,13 @@ export default function TurnstileWidget({
           data.powChallenge,
           typeof data.powDifficulty === "number" ? data.powDifficulty : 16
         );
-        setIsVerified(true);
-        onVerify(`pow:${data.powChallenge}:${solution}`);
+        isVerifiedRef.current = true;
+        onVerifyRef.current(`pow:${data.powChallenge}:${solution}`);
       }
     } catch {
       // Fail closed: do not issue an offline bypass token
     }
-  }, [onVerify]);
+  }, []);
 
   const initWidget = useCallback(() => {
     if (
@@ -76,12 +84,12 @@ export default function TurnstileWidget({
           theme: "auto",
           size: "normal",
           callback: (token: string) => {
-            setIsVerified(true);
-            onVerify(token);
+            isVerifiedRef.current = true;
+            onVerifyRef.current(token);
           },
           "expired-callback": () => {
-            setIsVerified(false);
-            if (onExpire) onExpire();
+            isVerifiedRef.current = false;
+            onExpireRef.current?.();
           },
           "error-callback": () => {
             triggerSilentFallback();
@@ -92,21 +100,38 @@ export default function TurnstileWidget({
         triggerSilentFallback();
       }
     }
-  }, [siteKey, onVerify, onExpire, triggerSilentFallback]);
+  }, [siteKey, triggerSilentFallback]);
 
   useEffect(() => {
+    fallbackTriggeredRef.current = false;
+    isVerifiedRef.current = false;
+
     if (typeof window !== "undefined" && window.turnstile) {
       initWidget();
     }
 
-    // Safety timeout: if Turnstile is blocked or fails to initialize in 3 seconds, gracefully activate silent  protection
+    const pollTimer = setInterval(() => {
+      if (widgetIdRef.current) {
+        clearInterval(pollTimer);
+        return;
+      }
+      if (typeof window !== "undefined" && window.turnstile) {
+        initWidget();
+        if (widgetIdRef.current) {
+          clearInterval(pollTimer);
+        }
+      }
+    }, 250);
+
+    // Safety timeout: if Turnstile is blocked or fails to initialize in 6 seconds, gracefully activate silent protection
     const fallbackTimer = setTimeout(() => {
-      if (!widgetIdRef.current && !isVerified) {
+      if (!widgetIdRef.current && !isVerifiedRef.current) {
         triggerSilentFallback();
       }
-    }, 3000);
+    }, 6000);
 
     return () => {
+      clearInterval(pollTimer);
       clearTimeout(fallbackTimer);
       if (widgetIdRef.current && typeof window !== "undefined" && window.turnstile) {
         try {
@@ -117,7 +142,7 @@ export default function TurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [initWidget, isVerified, triggerSilentFallback]);
+  }, [initWidget, triggerSilentFallback]);
 
   return (
     <div className={`space-y-2 ${className}`}>
