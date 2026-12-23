@@ -1290,7 +1290,7 @@ export default function TournamentCameraShowcase({
             <div className="relative z-10 space-y-3">
               <div className="flex items-start justify-between gap-4">
               <div key={activeTournament.id} className="space-y-1 min-w-0 bds-detail-switch-in">
-                <h2 className="text-xl sm:text-2xl font-bold font-editorial-en text-[#0B2545] dark:text-white leading-snug line-clamp-2 min-h-[2.75em]">
+                <h2 className="text-xl sm:text-2xl font-bold font-editorial-en text-[#0B2545] dark:text-white leading-snug line-clamp-2">
                   {activeTournament.title}
                 </h2>
                 <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
