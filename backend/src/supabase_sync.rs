@@ -111,6 +111,70 @@ pub fn merge_audit_json_values(remote_val: &Value, local_val: &Value) -> (Value,
     (Value::Array(merged), added_from_local)
 }
 
+pub fn merge_newer_local_circuit_tournaments(
+    remote_val: &Value,
+    local_val: &Value,
+) -> (Value, bool) {
+    let remote_ver = remote_val
+        .get("version")
+        .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+        .unwrap_or(0);
+    let local_ver = local_val
+        .get("version")
+        .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+        .unwrap_or(0);
+    if local_ver <= remote_ver {
+        return (remote_val.clone(), false);
+    }
+
+    let Some(local_arr) = local_val
+        .get("data")
+        .and_then(|d| d.get("circuitTournaments"))
+        .and_then(|a| a.as_array())
+    else {
+        return (remote_val.clone(), false);
+    };
+
+    let remote_arr = remote_val
+        .get("data")
+        .and_then(|d| d.get("circuitTournaments"))
+        .and_then(|a| a.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let existing_ids: HashSet<String> = remote_arr
+        .iter()
+        .filter_map(|item| item.get("id").and_then(|v| v.as_str()))
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect();
+
+    let mut to_prepend: Vec<Value> = Vec::new();
+    let mut seen_new: HashSet<String> = HashSet::new();
+    for item in local_arr {
+        if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+            if !id.is_empty() && !existing_ids.contains(id) && seen_new.insert(id.to_string()) {
+                to_prepend.push(item.clone());
+            }
+        }
+    }
+
+    if to_prepend.is_empty() {
+        return (remote_val.clone(), false);
+    }
+
+    let mut merged = remote_val.clone();
+    if let Some(obj) = merged.as_object_mut() {
+        let data_val = obj.entry("data").or_insert_with(|| json!({}));
+        if let Some(data_obj) = data_val.as_object_mut() {
+            to_prepend.extend(remote_arr);
+            data_obj.insert("circuitTournaments".to_string(), Value::Array(to_prepend));
+        }
+        obj.insert("version".to_string(), json!(local_ver.max(remote_ver + 1)));
+    }
+    (merged, true)
+}
+
 pub async fn sync_server_secrets_if_needed(data_dir: &Path) {
     if !is_hydrated() {
         return;
@@ -350,6 +414,32 @@ async fn hydrate_once(
                     }
                     if added_from_local {
                         let _ = upsert_key_value(client, cfg, "audit_history.json", &bytes).await;
+                    }
+                }
+            } else if fetched.key == "cms-content.json" && is_prod && target.exists() {
+                let local_val = std::fs::read_to_string(&target)
+                    .ok()
+                    .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                    .unwrap_or_else(|| json!({}));
+                let (merged_val, added_from_local) =
+                    merge_newer_local_circuit_tournaments(&fetched.value, &local_val);
+                if should_write_hydrated_file(&fetched.key, &target, &merged_val, is_prod) {
+                    if let Ok(bytes) = serde_json::to_vec_pretty(&merged_val) {
+                        if let Err(e) = crate::state::atomic_write_json_local(&target, &bytes) {
+                            tracing::warn!("[Supabase] Failed to hydrate {}: {e}", fetched.key);
+                        } else {
+                            hydrated += 1;
+                        }
+                        if added_from_local {
+                            match upsert_key_value(client, cfg, "cms-content.json", &bytes).await {
+                                Ok(()) => tracing::info!(
+                                    "[Supabase] Merged newer local circuitTournaments into cloud store."
+                                ),
+                                Err(e) => tracing::warn!(
+                                    "[Supabase] Failed to upsert merged cms-content.json: {e}"
+                                ),
+                            }
+                        }
                     }
                 }
             } else if should_write_hydrated_file(&fetched.key, &target, &fetched.value, is_prod) {
