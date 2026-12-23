@@ -655,7 +655,7 @@ export default function TournamentTapeRollCanvas({
     }
     const neighborTimer = setTimeout(() => {
       if (disposed) return;
-      const neighborOrder = [1, items.length - 1, 2, items.length - 2];
+      const neighborOrder = [1, 2, 3, 4];
       for (const idx of neighborOrder) {
         const it = items[idx];
         if (it) getOrLoadPoster(it.imageUrl, it.title, cardW);
@@ -887,7 +887,7 @@ export default function TournamentTapeRollCanvas({
           const slotIdx = count >= 3 ? baseIdx + sOff : sOff;
           const itemIdx =
             count >= 3
-              ? ((slotIdx % count) + count) % count
+              ? Math.abs(slotIdx) % count
               : Math.max(0, Math.min(count - 1, slotIdx));
           const item = curItems[itemIdx];
           if (!item) continue;

@@ -353,15 +353,33 @@ export default function TournamentsPage() {
       return true;
     });
 
+    const parseIsoKey = (val?: string) => {
+      const m = (val || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : "";
+    };
+
     filtered.sort((a, b) => {
-      const aKey = (timelineFilter === "upcoming" ? (a.startDate || getTournamentEndDateKey(a)) : (getTournamentEndDateKey(a) || a.startDate)) || "";
-      const bKey = (timelineFilter === "upcoming" ? (b.startDate || getTournamentEndDateKey(b)) : (getTournamentEndDateKey(b) || b.startDate)) || "";
-      if (!aKey && !bKey) return 0;
+      const aStart = parseIsoKey(a.startDate) || getTournamentEndDateKey(a);
+      const bStart = parseIsoKey(b.startDate) || getTournamentEndDateKey(b);
+      const aEnd = getTournamentEndDateKey(a) || aStart;
+      const bEnd = getTournamentEndDateKey(b) || bStart;
+      const aKey = timelineFilter === "upcoming" ? aStart : aEnd;
+      const bKey = timelineFilter === "upcoming" ? bStart : bEnd;
+      if (!aKey && !bKey) return (a.title || "").localeCompare(b.title || "");
       if (!aKey) return 1;
       if (!bKey) return -1;
-      return timelineFilter === "upcoming"
+      const primaryCmp = timelineFilter === "upcoming"
         ? aKey.localeCompare(bKey)
         : bKey.localeCompare(aKey);
+      if (primaryCmp !== 0) return primaryCmp;
+      const aTie = timelineFilter === "upcoming" ? aEnd : aStart;
+      const bTie = timelineFilter === "upcoming" ? bEnd : bStart;
+      if (aTie !== bTie) {
+        return timelineFilter === "upcoming"
+          ? aTie.localeCompare(bTie)
+          : bTie.localeCompare(aTie);
+      }
+      return (a.title || "").localeCompare(b.title || "");
     });
 
     return filtered;

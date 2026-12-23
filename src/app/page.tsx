@@ -362,14 +362,19 @@ export default function HomePage() {
     list.sort((a, b) => {
       const aKey = parseIso(a.startDate) || getEndDateKey(a);
       const bKey = parseIso(b.startDate) || getEndDateKey(b);
-      if (!aKey && !bKey) return 0;
+      if (!aKey && !bKey) return (a.title || "").localeCompare(b.title || "");
       if (!aKey) return 1;
       if (!bKey) return -1;
-      return aKey.localeCompare(bKey);
+      const startCmp = aKey.localeCompare(bKey);
+      if (startCmp !== 0) return startCmp;
+      const aEnd = getEndDateKey(a);
+      const bEnd = getEndDateKey(b);
+      if (aEnd !== bEnd) return aEnd.localeCompare(bEnd);
+      return (a.title || "").localeCompare(b.title || "");
     });
 
     return {
-      upcomingList: list.slice(0, 5),
+      upcomingList: list,
       totalUpcomingCount: list.length,
     };
   }, [tournaments, circuitTournaments, todayStr]);

@@ -576,7 +576,7 @@ export default function TournamentCameraShowcase({
 
       const wrappedActive =
         count >= 3
-          ? ((currentBase % count) + count) % count
+          ? Math.abs(currentBase) % count
           : Math.max(0, Math.min(count - 1, currentBase));
 
       if (wrappedActive !== activeIndexRef.current) {
@@ -1150,7 +1150,7 @@ export default function TournamentCameraShowcase({
               const slotIdx = count >= 3 ? baseOffsetIdx + slotOffset : slotOffset;
               const itemIdx =
                 count >= 3
-                  ? ((slotIdx % count) + count) % count
+                  ? Math.abs(slotIdx) % count
                   : Math.max(0, Math.min(count - 1, slotIdx));
               const item = tournaments[itemIdx];
               if (!item) return null;
