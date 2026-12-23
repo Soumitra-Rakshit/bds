@@ -31,11 +31,12 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const canonicalUrl = absoluteUrl("/");
+  const ogImageUrl = absoluteUrl("/og-image.jpg?v=2");
   const cms = await getPublishedCmsSnapshot();
   const sloganBn = cms.brand?.sloganBn || VERIFIED_ORG.sloganBn;
   const titleDefault = `${VERIFIED_ORG.name} | ${sloganBn}`;
   const description =
-    "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources. Debate Open For All.";
+    "Promoting a structured, inclusive, and sustainable debating culture across schools, colleges, and universities nationwide.";
 
   return {
     metadataBase: new URL(siteUrl),
@@ -111,7 +112,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       images: [
         {
-          url: "/og-image.jpg",
+          url: ogImageUrl,
           width: 1200,
           height: 630,
           type: "image/jpeg",
@@ -122,9 +123,8 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
       title: titleDefault,
-      description:
-        "Official digital platform of the Bangladesh Debaters Society (BDS) — tournaments, national circuit calendar, official notices, and debate resources.",
-      images: ["/og-image.jpg"],
+      description,
+      images: [ogImageUrl],
     },
   };
 }

@@ -271,7 +271,7 @@ export function buildPageMetadata(opts: {
       type: "website",
       images: [
         {
-          url: "/og-image.jpg",
+          url: absoluteUrl("/og-image.jpg?v=2"),
           width: 1200,
           height: 630,
           type: "image/jpeg",
@@ -283,7 +283,7 @@ export function buildPageMetadata(opts: {
       card: "summary_large_image",
       title: fullTitle,
       description: opts.description,
-      images: ["/og-image.jpg"],
+      images: [absoluteUrl("/og-image.jpg?v=2")],
     },
   };
 }
