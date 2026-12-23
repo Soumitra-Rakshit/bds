@@ -8,7 +8,7 @@ import Footer from "./Footer";
 import MobileBottomDock from "./MobileBottomDock";
 const RoutePreloader = dynamic(() => import("./RoutePreloader"), { ssr: false });
 import NavigationWatchdog from "./NavigationWatchdog";
-import CacheEngineBootstrap from "./CacheEngineBootstrap";
+const CacheEngineBootstrap = dynamic(() => import("./CacheEngineBootstrap"), { ssr: false });
 const HapticsListener = dynamic(() => import("./HapticsListener"), { ssr: false });
 const FluidInputListener = dynamic(() => import("./FluidInputListener"), { ssr: false });
 import ScrollHeaderBlur from "./ScrollHeaderBlur";

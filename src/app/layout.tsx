@@ -135,7 +135,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getPublishedCmsSnapshot();
-  const { desktopImgProps, mobilePreloadHref, desktopSrc, desktopPreloadSrcSet } =
+  const { desktopImgProps, mobileImgProps, mobileSrc, desktopSrc, desktopPreloadSrcSet } =
     getHeroLcpImageProps(cms.heroMemories?.[0]);
   preload("/fonts/Inter-Variable.woff2", {
     as: "font",
@@ -146,12 +146,6 @@ export default async function RootLayout({
     as: "font",
     type: "font/woff2",
     crossOrigin: "anonymous",
-  });
-  preload(mobilePreloadHref, {
-    as: "image",
-    crossOrigin: "anonymous",
-    media: "(max-width: 1023px)",
-    fetchPriority: "high",
   });
   const cutoffDate = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
   const initialCircuitTournaments = (cms.circuitTournaments || [])
@@ -164,6 +158,15 @@ export default async function RootLayout({
     <html lang="en" className="bg-[#f6fafc] dark:bg-[#080E1E]" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link rel="ard" href="/.well-known/ard.json" />
+        <link
+          rel="preload"
+          as="image"
+          href={mobileImgProps.srcSet ? undefined : mobileSrc}
+          imageSrcSet={mobileImgProps.srcSet}
+          imageSizes={mobileImgProps.srcSet ? mobileImgProps.sizes : undefined}
+          media="(max-width: 1023px)"
+          fetchPriority="high"
+        />
         <link
           rel="preload"
           as="image"

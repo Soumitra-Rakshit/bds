@@ -55,31 +55,55 @@ export default function SecurityGuard() {
       // Cross-origin frame access blocked by same-origin policy
     }
 
-    document.querySelectorAll("a[href], form[action]").forEach(scrubElement);
+    let observer: MutationObserver | null = null;
+    let idleId: number | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
 
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        if (m.type === "attributes" && m.target instanceof Element) {
-          scrubElement(m.target);
-        } else {
-          m.addedNodes.forEach((node) => {
-            if (node instanceof Element) {
-              scrubElement(node);
-            }
-          });
+    const startGuard = () => {
+      if (cancelled) return;
+      document.querySelectorAll("a[href], form[action]").forEach(scrubElement);
+
+      observer = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === "attributes" && m.target instanceof Element) {
+            scrubElement(m.target);
+          } else {
+            m.addedNodes.forEach((node) => {
+              if (node instanceof Element) {
+                scrubElement(node);
+              }
+            });
+          }
         }
-      }
-    });
+      });
 
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["href", "action"],
-    });
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["href", "action"],
+      });
+    };
+
+    const ric = (window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+    }).requestIdleCallback;
+    if (typeof ric === "function") {
+      idleId = ric(startGuard, { timeout: 1500 });
+    } else {
+      timeoutId = setTimeout(startGuard, 1500);
+    }
 
     return () => {
-      observer.disconnect();
+      cancelled = true;
+      if (idleId !== null) {
+        const cic = (window as Window & { cancelIdleCallback?: (id: number) => void })
+          .cancelIdleCallback;
+        if (typeof cic === "function") cic(idleId);
+      }
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (observer) observer.disconnect();
     };
   }, []);
 

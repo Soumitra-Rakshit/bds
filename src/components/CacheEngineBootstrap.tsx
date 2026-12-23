@@ -49,7 +49,43 @@ export default function CacheEngineBootstrap() {
         });
     };
 
-    registerSw();
+    let idleId: number | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleIdle = () => {
+      if (cancelled) return;
+      const ric = (window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      }).requestIdleCallback;
+      if (typeof ric === "function") {
+        idleId = ric(() => {
+          if (!cancelled) registerSw();
+        }, { timeout: 2500 });
+      } else {
+        timeoutId = setTimeout(() => {
+          if (!cancelled) registerSw();
+        }, 2500);
+      }
+    };
+
+    const onLoad = () => scheduleIdle();
+    if (document.readyState === "complete") {
+      scheduleIdle();
+    } else {
+      window.addEventListener("load", onLoad, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", onLoad);
+      if (idleId !== null) {
+        const cic = (window as Window & { cancelIdleCallback?: (id: number) => void })
+          .cancelIdleCallback;
+        if (typeof cic === "function") cic(idleId);
+      }
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    };
   }, []);
 
   return null;
