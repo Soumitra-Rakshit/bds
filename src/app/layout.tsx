@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 import ClientLayout from "@/components/ClientLayout";
 import SecurityGuard from "@/components/SecurityGuard";
 import { PortalProvider } from "@/context/PortalContext";
@@ -209,6 +210,7 @@ export default async function RootLayout({
             __html: serializeJsonLd(buildOrganizationJsonLd(cms)),
           }}
         />
+        <Analytics />
       </body>
     </html>
   );
