@@ -237,9 +237,9 @@ fn extract_best_ip_from_list(raw: &str, right_to_left: bool) -> Option<String> {
 pub fn extract_client_ip_from_headers(headers: &HeaderMap) -> Option<String> {
     for (name, right_to_left) in [
         ("x-bds-client-ip", false),
-        ("x-vercel-forwarded-for", false),
         ("cf-connecting-ip", false),
         ("true-client-ip", false),
+        ("x-vercel-forwarded-for", false),
         ("x-real-ip", false),
         ("x-forwarded-for", true),
     ] {
