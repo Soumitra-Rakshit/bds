@@ -919,6 +919,16 @@ pub async fn fetch_fb_event_internal(state: &AppState, raw_url: &str) -> Result<
     Ok(data)
 }
 
+pub async fn get_cached_fb_event(state: &AppState, raw_url: &str) -> Option<FbPreviewData> {
+    let (_parsed_url, cache_key) = validate_fb_event_url(raw_url).ok()?;
+    state
+        .fb_preview_state
+        .cache
+        .get(&cache_key)
+        .await
+        .map(|entry| entry.data)
+}
+
 pub fn fb_http_client(state: &AppState) -> &reqwest::Client {
     &state.fb_preview_state.client
 }

@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio::sync::{Mutex, RwLock};
 
-use crate::auth::is_admin_request_async;
 use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt, verify_csrf_request};
 use crate::state::{atomic_write_json, atomic_write_json_local, now_millis, AppState};
 
@@ -337,7 +336,7 @@ fn with_no_store(mut resp: Response) -> Response {
 }
 
 pub async fn get_cms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
-    let can_edit = is_admin_request_async(&headers, &state).await;
+    let can_edit = crate::auth::is_admin_request_async(&headers, &state).await;
     if !can_edit {
         let (payload, hit) = state.cms_state.get_public_payload().await;
         let cache_status = if hit { "HIT" } else { "MISS" };
@@ -410,16 +409,10 @@ pub async fn put_cms(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({
-                "success": false,
-                "error": "Session expired. Please log in again."
-            })),
-        )
-            .into_response();
-    }
+    let actor = match crate::auth::require_authenticated_user(&headers, &state).await {
+        Ok(u) => u,
+        Err(resp) => return resp,
+    };
 
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -477,6 +470,39 @@ pub async fn put_cms(
     for &key in PUBLIC_KEYS {
         if let Some(val) = incoming.get(key) {
             if !val.is_null() {
+                let prev_val = prev_data_snapshot.get(key);
+                let is_changed = match prev_val {
+                    Some(pv) => pv != val,
+                    None => true,
+                };
+                if is_changed {
+                    let allowed_perms: &[&str] = match key {
+                        "brand" => &["brand"],
+                        "contact" | "socials" => &["settings"],
+                        "tournaments" => &["tournaments"],
+                        "circuitTournaments" => &["circuit"],
+                        "notices" => &["notices"],
+                        "leadership" | "leadershipTenures" | "leadershipTenurePanels" => {
+                            &["leadership"]
+                        }
+                        "resources" => &["resources"],
+                        "heroMemories" => &["brand", "settings", "dashboard"],
+                        "formFields" | "tournamentForms" => &["forms", "tournaments"],
+                        _ => &[],
+                    };
+                    if !allowed_perms.is_empty()
+                        && !crate::auth::user_has_any_permission(&actor, allowed_perms)
+                    {
+                        return (
+                            StatusCode::FORBIDDEN,
+                            Json(serde_json::json!({
+                                "success": false,
+                                "error": format!("Access denied: missing permission to modify '{key}'.")
+                            })),
+                        )
+                            .into_response();
+                    }
+                }
                 if key == "circuitTournaments" {
                     if let Some(arr) = val.as_array() {
                         let (deduped, _) =
@@ -1212,15 +1238,28 @@ pub async fn submit_cms(
 
     let mut verification_reason = "Verified against official Facebook event and published live.";
 
-    if autofill_verified {
-        if let Some(obj) = item.as_object_mut() {
-            obj.insert("status".to_string(), Value::String("Verified".to_string()));
-            obj.insert("autoVerified".to_string(), Value::Bool(true));
-            obj.insert("verifiedAt".to_string(), serde_json::json!(now));
-        }
+    let fb_data = if autofill_verified {
         verification_reason = "Verified via Facebook Event Auto-Fill and published live.";
+        match crate::fb_preview::get_cached_fb_event(&state, &fb_url).await {
+            Some(cached) => cached,
+            None => match crate::fb_preview::fetch_fb_event_internal(&state, &fb_url).await {
+                Ok(d) => d,
+                Err(err) => {
+                    return (
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        Json(serde_json::json!({
+                            "success": false,
+                            "autoPublished": false,
+                            "denied": true,
+                            "error": format!("Submission denied: could not fetch Facebook event ({err}).")
+                        })),
+                    )
+                        .into_response();
+                }
+            },
+        }
     } else {
-        let fb_data = match crate::fb_preview::fetch_fb_event_internal(&state, &fb_url).await {
+        match crate::fb_preview::fetch_fb_event_internal(&state, &fb_url).await {
             Ok(d) => d,
             Err(err) => {
                 return (
@@ -1234,35 +1273,35 @@ pub async fn submit_cms(
                 )
                     .into_response();
             }
-        };
-
-        if let Err(reason) = verify_submission_against_fb(&item, &fb_data) {
-            return (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                Json(serde_json::json!({
-                    "success": false,
-                    "autoPublished": false,
-                    "denied": true,
-                    "error": format!("Submission denied: {reason}")
-                })),
-            )
-                .into_response();
         }
+    };
 
-        if let Some(obj) = item.as_object_mut() {
-            let cur_img = obj
-                .get("imageUrl")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            if (cur_img.is_empty() || cur_img == "/images/bds-default-cover.jpg")
-                && !fb_data.image_url.is_empty()
-            {
-                obj.insert("imageUrl".to_string(), Value::String(fb_data.image_url));
-            }
-            obj.insert("status".to_string(), Value::String("Verified".to_string()));
-            obj.insert("autoVerified".to_string(), Value::Bool(true));
-            obj.insert("verifiedAt".to_string(), serde_json::json!(now));
+    if let Err(reason) = verify_submission_against_fb(&item, &fb_data) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({
+                "success": false,
+                "autoPublished": false,
+                "denied": true,
+                "error": format!("Submission denied: {reason}")
+            })),
+        )
+            .into_response();
+    }
+
+    if let Some(obj) = item.as_object_mut() {
+        let cur_img = obj
+            .get("imageUrl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if (cur_img.is_empty() || cur_img == "/images/bds-default-cover.jpg")
+            && !fb_data.image_url.is_empty()
+        {
+            obj.insert("imageUrl".to_string(), Value::String(fb_data.image_url));
         }
+        obj.insert("status".to_string(), Value::String("Verified".to_string()));
+        obj.insert("autoVerified".to_string(), Value::Bool(true));
+        obj.insert("verifiedAt".to_string(), serde_json::json!(now));
     }
 
     let _guard = state.cms_state.write_lock.lock().await;

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 use url::Url;
 
-use crate::auth::is_admin_request_async;
+use crate::auth::require_admin_permission;
 use crate::security::verify_csrf_request;
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
@@ -159,12 +159,8 @@ pub async fn get_agents_config(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "settings").await {
+        return resp;
     }
 
     let cfg = state.agents_state.get().await;
@@ -183,12 +179,8 @@ pub async fn put_agents_config(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "settings").await {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (

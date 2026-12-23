@@ -652,30 +652,116 @@ fn is_ip_trusted_for_user(user: &ServerAdminUser, headers: &HeaderMap) -> bool {
     ip_matches_trusted_list(&user.trusted_ips, &ip)
 }
 
-pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bool {
+const DEFAULT_ADMIN_PERMISSIONS: &[&str] = &[
+    "dashboard",
+    "notices",
+    "tournaments",
+    "registrations",
+    "forms",
+    "circuit",
+    "leadership",
+    "resources",
+    "inquiries",
+];
+
+fn verify_ua_binding(payload: &SessionPayload, headers: &HeaderMap, session_secret: &str) -> bool {
+    if payload.ua_hash.is_empty() {
+        return true;
+    }
+    let expected = hash_binding(extract_ua(headers), session_secret);
+    constant_time_eq(&payload.ua_hash, &expected)
+}
+
+pub fn user_has_any_permission(user: &SanitizedUser, required_perms: &[&str]) -> bool {
+    if user.role == "Super Admin" {
+        return true;
+    }
+    if let Some(perms) = &user.permissions {
+        return required_perms
+            .iter()
+            .any(|req| perms.iter().any(|p| p == req));
+    }
+    if user.role == "Admin" {
+        return required_perms
+            .iter()
+            .any(|req| DEFAULT_ADMIN_PERMISSIONS.contains(req));
+    }
+    false
+}
+
+pub async fn require_authenticated_user(
+    headers: &HeaderMap,
+    state: &AppState,
+) -> Result<SanitizedUser, Response> {
+    let unauthorized = || {
+        (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
+        )
+            .into_response()
+    };
+
     let Some(token) = extract_session_cookie_value(headers, state.auth_state.cookie_secure) else {
-        return false;
+        return Err(unauthorized());
     };
     let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) else {
-        return false;
+        return Err(unauthorized());
     };
+    if !verify_ua_binding(&payload, headers, &state.auth_state.session_secret) {
+        return Err(unauthorized());
+    }
     {
         let revoked = state.auth_state.revoked_jtis.read().await;
         if revoked.contains_key(&payload.jti) {
-            return false;
+            return Err(unauthorized());
         }
     }
     let users = state.auth_state.users.read().await;
     let Some(user) = users.iter().find(|u| u.id == payload.user_id) else {
-        return false;
+        return Err(unauthorized());
     };
     if user.status.eq_ignore_ascii_case("inactive") || user.status.eq_ignore_ascii_case("suspended") {
-        return false;
+        return Err(unauthorized());
     }
     if payload.token_version != user.token_version {
-        return false;
+        return Err(unauthorized());
     }
-    is_ip_trusted_for_user(user, headers)
+    if !is_ip_trusted_for_user(user, headers) {
+        return Err(unauthorized());
+    }
+    Ok(user.to_sanitized())
+}
+
+pub async fn require_admin_permission(
+    headers: &HeaderMap,
+    state: &AppState,
+    required_perm: &str,
+) -> Result<SanitizedUser, Response> {
+    require_any_admin_permission(headers, state, &[required_perm]).await
+}
+
+pub async fn require_any_admin_permission(
+    headers: &HeaderMap,
+    state: &AppState,
+    required_perms: &[&str],
+) -> Result<SanitizedUser, Response> {
+    let user = require_authenticated_user(headers, state).await?;
+    if user_has_any_permission(&user, required_perms) {
+        Ok(user)
+    } else {
+        Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "success": false,
+                "error": "Access denied: insufficient permissions."
+            })),
+        )
+            .into_response())
+    }
+}
+
+pub async fn is_admin_request_async(headers: &HeaderMap, state: &AppState) -> bool {
+    require_authenticated_user(headers, state).await.is_ok()
 }
 
 impl AuthState {
@@ -709,6 +795,9 @@ pub async fn resolve_session_actor(
 ) -> Option<(String, String, String, String)> {
     let token = extract_session_cookie_value(headers, state.auth_state.cookie_secure)?;
     let payload = verify_session_token(&token, &state.auth_state.session_secret)?;
+    if !verify_ua_binding(&payload, headers, &state.auth_state.session_secret) {
+        return None;
+    }
     {
         let revoked = state.auth_state.revoked_jtis.read().await;
         if revoked.contains_key(&payload.jti) {
@@ -1258,6 +1347,13 @@ pub async fn verify_login_otp(
             )
                 .into_response();
         }
+        if ch.ip != ip {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({ "success": false, "error": "Verification session IP mismatch. Please log in again." })),
+            )
+                .into_response();
+        }
         if !constant_time_eq(&provided_hash, &ch.code_hash) {
             ch.attempts += 1;
             if ch.attempts >= RESET_MAX_ATTEMPTS {
@@ -1343,6 +1439,13 @@ pub async fn verify_login_otp(
 }
 
 pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    if !crate::security::verify_csrf_request(&headers, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": "Invalid security token." })),
+        )
+            .into_response();
+    }
     let actor = resolve_session_actor(&headers, &state).await;
     if let Some(token) = extract_session_cookie_value(&headers, state.auth_state.cookie_secure) {
         if let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) {
@@ -1357,6 +1460,18 @@ pub async fn logout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R
 
     if let Some((uid, uname, uemail, urole)) = actor {
         state.auth_state.clear_presence(&uid).await;
+        let snapshot = {
+            let mut users = state.auth_state.users.write().await;
+            if let Some(u) = users.iter_mut().find(|u| u.id == uid) {
+                u.token_version = u.token_version.saturating_add(1);
+                Some(users.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(snap) = snapshot {
+            let _ = save_users_synced(&state.auth_state.users_path, &snap).await;
+        }
         crate::audit::record_system_action(
             &state,
             None,
@@ -1396,6 +1511,9 @@ pub async fn session_status(
     let Some(payload) = verify_session_token(&token, &state.auth_state.session_secret) else {
         return Json(serde_json::json!({ "authenticated": false })).into_response();
     };
+    if !verify_ua_binding(&payload, &headers, &state.auth_state.session_secret) {
+        return Json(serde_json::json!({ "authenticated": false })).into_response();
+    }
     {
         let revoked = state.auth_state.revoked_jtis.read().await;
         if revoked.contains_key(&payload.jti) {
@@ -1910,6 +2028,7 @@ pub async fn put_auth_profile(
 
     let mut updated_user: Option<SanitizedUser> = None;
     let mut rotated_version: Option<u64> = None;
+    let mut actor_is_super = false;
     let sanitized_list: Vec<SanitizedUser>;
     let snapshot = {
         let mut users = state.auth_state.users.write().await;
@@ -1925,6 +2044,7 @@ pub async fn put_auth_profile(
         }
 
         if let Some(user) = users.iter_mut().find(|u| u.id == uid) {
+            actor_is_super = user.role == "Super Admin";
             let prev_version = user.token_version;
             if let Some(name) = req.name.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
                 user.name = name.to_string();
@@ -1966,7 +2086,11 @@ pub async fn put_auth_profile(
             }
             updated_user = Some(user.to_sanitized());
         }
-        sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
+        sanitized_list = if actor_is_super {
+            users.iter().map(|u| u.to_sanitized()).collect()
+        } else {
+            updated_user.clone().into_iter().collect()
+        };
         users.clone()
     };
     if let Err(e) = save_users_synced(&state.auth_state.users_path, &snapshot).await {

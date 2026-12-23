@@ -1,11 +1,10 @@
 {
-  "fbCalendarSyncEnabled": true,
-  "fbCalendarPostUrl": "https://www.facebook.com/share/p/192DGXpdVi/",
-  "fbCalendarSyncIntervalHours": 48,
-  "fbCalendarDedupOnStartup": true,
-  "fbPreviewEnabled": true,
   "aiSubmissionVerifierEnabled": true,
   "autoTrashPurgerEnabled": true,
-  "trafficTelemetryEnabled": true,
-  "updatedAt": 1797066323240
+  "fbCalendarDedupOnStartup": true,
+  "fbCalendarPostUrl": "https://www.facebook.com/share/p/192DGXpdVi/",
+  "fbCalendarSyncEnabled": true,
+  "fbCalendarSyncIntervalHours": 48,
+  "fbPreviewEnabled": true,
+  "updatedAt": 1797198803056
 }

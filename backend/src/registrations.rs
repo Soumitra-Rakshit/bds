@@ -16,7 +16,7 @@ use serde_json::Value;
 use tokio::sync::RwLock;
 use url::Url;
 
-use crate::auth::is_admin_request_async;
+use crate::auth::{require_admin_permission, require_any_admin_permission};
 use crate::security::{extract_verified_client_ip, is_dev_localhost_exempt, verify_csrf_request};
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
@@ -445,12 +445,8 @@ pub async fn get_registrations(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "registrations").await {
+        return resp;
     }
 
     let records = state.registrations_state.records.read().await.clone();
@@ -736,7 +732,7 @@ pub async fn post_registration(
         }
     }
 
-    if record.id.trim().is_empty() {
+    {
         let mut rng = rand::thread_rng();
         let suffix: u32 = rng.gen_range(1000..9999);
         record.id = format!("reg-{now}-{suffix}");
@@ -746,12 +742,8 @@ pub async fn post_registration(
         let suffix: u32 = rng.gen_range(1000..9999);
         record.reference_code = format!("BDS-INV26-{suffix}");
     }
-    if record.created_at.trim().is_empty() {
-        record.created_at = chrono::Utc::now().to_rfc3339();
-    }
-    if record.status.trim().is_empty() {
-        record.status = default_status();
-    }
+    record.created_at = chrono::Utc::now().to_rfc3339();
+    record.status = default_status();
 
     {
         let mut records = state.registrations_state.records.write().await;
@@ -871,12 +863,8 @@ pub async fn patch_registration(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "registrations").await {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -952,6 +940,17 @@ pub async fn patch_registration(
         )
             .into_response();
     };
+
+    if !matches!(
+        req_status.as_str(),
+        "Pending Verification" | "Confirmed" | "Waitlisted" | "Rejected"
+    ) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "success": false, "error": "Invalid registration status." })),
+        )
+            .into_response();
+    }
 
     let updated = {
         let mut records = state.registrations_state.records.write().await;
@@ -1046,12 +1045,8 @@ pub async fn delete_registration(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "registrations").await {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -1103,12 +1098,11 @@ pub async fn get_sheets_config(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["registrations", "forms", "settings"])
+            .await
+    {
+        return resp;
     }
 
     let cfg = state.registrations_state.sheets_config.read().await.clone();
@@ -1140,12 +1134,11 @@ pub async fn put_sheets_config(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["registrations", "forms", "settings"])
+            .await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -1337,12 +1330,11 @@ pub async fn test_sheets_connection(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["registrations", "forms", "settings"])
+            .await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -1450,12 +1442,11 @@ pub async fn auto_create_form_sheet(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["registrations", "forms", "settings"])
+            .await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -1552,12 +1543,11 @@ pub async fn sync_all_to_sheets(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["registrations", "forms", "settings"])
+            .await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (

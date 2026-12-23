@@ -50,7 +50,7 @@ async function isAuthorizedRequest(request: NextRequest): Promise<boolean> {
   if (internalKey) {
     headers["x-bds-internal-proxy"] = internalKey;
   }
-  for (const h of ["x-bds-client-ip", "x-forwarded-for", "x-real-ip"]) {
+  for (const h of ["x-bds-client-ip", "x-forwarded-for", "x-real-ip", "user-agent"]) {
     const val = request.headers.get(h);
     if (val) {
       headers[h] = val;

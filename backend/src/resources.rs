@@ -18,7 +18,7 @@ pub struct CachedResourcesPayload {
     pub body: Bytes,
 }
 
-use crate::auth::is_admin_request_async;
+use crate::auth::{require_admin_permission, require_any_admin_permission};
 use crate::security::verify_csrf_request;
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
 
@@ -240,15 +240,8 @@ pub async fn create_resource(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({
-                "success": false,
-                "error": "Unauthorized."
-            })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "resources").await {
+        return resp;
     }
 
     if !verify_csrf_request(&headers, &state) {
@@ -458,7 +451,7 @@ fn summarize_text(text: &str, max_chars: usize) -> String {
     format!("{}…", slice.trim())
 }
 
-fn is_blocked_ssrf_host(host: &str) -> bool {
+pub(crate) fn is_blocked_ssrf_host(host: &str) -> bool {
     let low = host.trim().to_lowercase();
     if low == "localhost" || low.ends_with(".local") || low.ends_with(".internal") {
         return true;
@@ -930,12 +923,10 @@ pub async fn extract_document_metadata(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["resources", "notices"]).await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -987,9 +978,23 @@ pub async fn extract_document_metadata(
                 .into_response();
         }
         let target_path = state.uploads_dir.join(rel);
-        match tokio::fs::read(&target_path).await {
-            Ok(b) => bytes = b,
-            Err(_) => {
+        let canonical_base = std::fs::canonicalize(&state.uploads_dir);
+        let canonical_target = std::fs::canonicalize(&target_path);
+        match (canonical_base, canonical_target) {
+            (Ok(base), Ok(target)) if target.starts_with(&base) => match tokio::fs::read(&target).await {
+                Ok(b) => bytes = b,
+                Err(_) => {
+                    return Json(serde_json::json!({
+                        "success": true,
+                        "title": humanize_filename(&fallback_name),
+                        "description": "",
+                        "format": if fallback_name.to_lowercase().ends_with(".pdf") { "PDF" } else if fallback_name.to_lowercase().ends_with(".doc") || fallback_name.to_lowercase().ends_with(".docx") { "DOCX" } else { "Link" },
+                        "source": "filename",
+                    }))
+                    .into_response();
+                }
+            },
+            (Ok(_), Err(_)) => {
                 return Json(serde_json::json!({
                     "success": true,
                     "title": humanize_filename(&fallback_name),
@@ -998,6 +1003,13 @@ pub async fn extract_document_metadata(
                     "source": "filename",
                 }))
                 .into_response();
+            }
+            _ => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "success": false, "error": "Invalid upload path." })),
+                )
+                    .into_response();
             }
         }
     } else if file_url.starts_with("http://") || file_url.starts_with("https://") {
@@ -1008,17 +1020,43 @@ pub async fn extract_document_metadata(
             )
                 .into_response();
         };
-        if parsed.host_str().map(is_blocked_ssrf_host).unwrap_or(true) {
+        let Some(host) = parsed.host_str() else {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "URL host is not allowed." })),
+            )
+                .into_response();
+        };
+        if is_blocked_ssrf_host(host) {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({ "success": false, "error": "URL host is not allowed." })),
             )
                 .into_response();
         }
-        match state
-            .http_client
-            .get(parsed)
+        if crate::fb_preview::verify_public_host(host).await.is_err() {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "success": false, "error": "URL resolves to a disallowed host." })),
+            )
+                .into_response();
+        }
+        let no_redirect_client = match reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(12))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+        {
+            Ok(c) => c,
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "success": false, "error": "Failed to initialize document fetcher." })),
+                )
+                    .into_response();
+            }
+        };
+        match no_redirect_client
+            .get(parsed)
             .send()
             .await
         {

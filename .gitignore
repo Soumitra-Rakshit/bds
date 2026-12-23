@@ -43,3 +43,9 @@ next-env.d.ts
 # runtime isolated form builder store
 /data/tournament-forms.json
 /data/server-secrets.json
+/data/auth-users.json
+/data/google-oauth.json
+/data/google-sheets-config.json
+/data/registrations.json
+/data/inquiries.json
+/data/audit_history.json

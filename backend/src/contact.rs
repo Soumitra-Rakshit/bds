@@ -22,7 +22,7 @@ use serde_json::Value;
 use sha2::Sha256;
 use tokio::sync::{Mutex, RwLock};
 
-use crate::auth::is_admin_request_async;
+use crate::auth::require_admin_permission;
 use crate::security::{
     extract_verified_client_ip, is_dev_localhost_exempt, issue_pow_challenge,
     verify_csrf_request, verify_pow_solution,
@@ -374,10 +374,19 @@ pub(crate) async fn verify_turnstile(
         .await;
     }
 
-    let secret_key = std::env::var("TURNSTILE_SECRET_KEY")
+    let secret_key = match std::env::var("TURNSTILE_SECRET_KEY")
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "1x0000000000000000000000000000000AA".to_string());
+    {
+        Some(k) => k,
+        None if !state.security_state.is_production => {
+            "1x0000000000000000000000000000000AA".to_string()
+        }
+        None => {
+            tracing::warn!("[Security] TURNSTILE_SECRET_KEY is not configured in production.");
+            return Err("Security verification is unavailable. Please try again later.".to_string());
+        }
+    };
     let has_real_turnstile = secret_key != "1x0000000000000000000000000000000AA";
 
     let mut form = HashMap::new();
@@ -455,12 +464,8 @@ pub async fn get_contact(
         query.admin.as_deref() == Some("true") || query.action.as_deref() == Some("list");
 
     if is_admin {
-        if !is_admin_request_async(&headers, &state).await {
-            return (
-                StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-            )
-                .into_response();
+        if let Err(resp) = require_admin_permission(&headers, &state, "inquiries").await {
+            return resp;
         }
         let _guard = state.contact_state.file_lock.lock().await;
         let inquiries = state.contact_state.read_inquiries_sync();
@@ -493,12 +498,8 @@ pub async fn patch_contact(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "inquiries").await {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -675,12 +676,8 @@ pub async fn delete_contact(
     Query(query): Query<ContactQuery>,
     body: Bytes,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) = require_admin_permission(&headers, &state, "inquiries").await {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (

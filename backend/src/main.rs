@@ -993,4 +993,63 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
+
+    #[test]
+    fn test_sheet_formula_sanitization() {
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("=SUM(A1:A2)"), "'=SUM(A1:A2)");
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0");
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("  @IMPORTXML(\"x\")"), "'  @IMPORTXML(\"x\")");
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("-1+1"), "'-1+1");
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("\t=1"), "'\t=1");
+        assert_eq!(crate::google_oauth::sanitize_sheet_cell("Dhaka University"), "Dhaka University");
+    }
+
+    #[test]
+    fn test_rbac_permission_enforcement() {
+        let super_admin = SanitizedUser {
+            id: "u1".to_string(),
+            name: "SA".to_string(),
+            username: "sa".to_string(),
+            email: "sa@bds.org.bd".to_string(),
+            role: "Super Admin".to_string(),
+            designation: "".to_string(),
+            status: "Active".to_string(),
+            avatar_url: "".to_string(),
+            last_login: "".to_string(),
+            created_at: "".to_string(),
+            is_online: true,
+            permissions: Some(vec![]),
+        };
+        assert!(crate::auth::user_has_any_permission(&super_admin, &["settings"]));
+
+        let limited_editor = SanitizedUser {
+            role: "Temporary Role".to_string(),
+            permissions: Some(vec!["notices".to_string()]),
+            ..super_admin.clone()
+        };
+        assert!(crate::auth::user_has_any_permission(&limited_editor, &["notices"]));
+        assert!(crate::auth::user_has_any_permission(&limited_editor, &["resources", "notices"]));
+        assert!(!crate::auth::user_has_any_permission(&limited_editor, &["registrations"]));
+        assert!(!crate::auth::user_has_any_permission(&limited_editor, &["settings"]));
+
+        let default_admin = SanitizedUser {
+            role: "Admin".to_string(),
+            permissions: None,
+            ..super_admin
+        };
+        assert!(crate::auth::user_has_any_permission(&default_admin, &["registrations"]));
+        assert!(!crate::auth::user_has_any_permission(&default_admin, &["settings"]));
+    }
+
+    #[test]
+    fn test_ssrf_host_blocking() {
+        assert!(crate::resources::is_blocked_ssrf_host("localhost"));
+        assert!(crate::resources::is_blocked_ssrf_host("127.0.0.1"));
+        assert!(crate::resources::is_blocked_ssrf_host("169.254.169.254"));
+        assert!(crate::resources::is_blocked_ssrf_host("10.0.0.5"));
+        assert!(crate::resources::is_blocked_ssrf_host("192.168.1.1"));
+        assert!(crate::resources::is_blocked_ssrf_host("::1"));
+        assert!(!crate::resources::is_blocked_ssrf_host("example.com"));
+        assert!(!crate::resources::is_blocked_ssrf_host("bddebaterssociety.org"));
+    }
 }

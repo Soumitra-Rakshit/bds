@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::RwLock;
 
-use crate::auth::is_admin_request_async;
+use crate::auth::require_any_admin_permission;
 use crate::registrations::{FormSheetColumn, RegistrationRecord};
 use crate::security::verify_csrf_request;
 use crate::state::{atomic_write_json_synced, now_millis, AppState};
@@ -243,12 +243,10 @@ pub async fn get_google_auth_status(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["settings", "registrations"]).await
+    {
+        return resp;
     }
 
     let guard = state.google_oauth_state.tokens.read().await;
@@ -270,7 +268,10 @@ pub async fn start_google_oauth(
     headers: HeaderMap,
 ) -> Response {
     let return_origin = resolve_public_origin(&headers, state.security_state.is_production);
-    if !is_admin_request_async(&headers, &state).await {
+    if require_any_admin_permission(&headers, &state, &["settings", "registrations"])
+        .await
+        .is_err()
+    {
         return Redirect::temporary(&format!("{return_origin}/admin?tab=agents&google=unauthorized"))
             .into_response();
     }
@@ -465,12 +466,10 @@ pub async fn disconnect_google_oauth(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["settings", "registrations"]).await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -555,18 +554,34 @@ fn resolve_field_value(rec: &RegistrationRecord, key: &str) -> String {
     }
 }
 
+pub fn sanitize_sheet_cell(s: &str) -> String {
+    let t = s.trim_start();
+    if t.starts_with('=')
+        || t.starts_with('+')
+        || t.starts_with('-')
+        || t.starts_with('@')
+        || s.starts_with('\t')
+        || s.starts_with('\r')
+    {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    }
+}
+
 pub fn record_to_sheet_row(rec: &RegistrationRecord, columns: &[FormSheetColumn]) -> Vec<String> {
     let mut row = Vec::with_capacity(columns.len() + 3);
-    row.push(rec.created_at.clone());
-    row.push(rec.reference_code.clone());
+    row.push(sanitize_sheet_cell(&rec.created_at));
+    row.push(sanitize_sheet_cell(&rec.reference_code));
     for col in columns {
-        row.push(resolve_field_value(rec, &col.key));
+        row.push(sanitize_sheet_cell(&resolve_field_value(rec, &col.key)));
     }
-    row.push(if rec.status.trim().is_empty() {
-        "Pending Verification".to_string()
+    let status = if rec.status.trim().is_empty() {
+        "Pending Verification"
     } else {
-        rec.status.clone()
-    });
+        rec.status.as_str()
+    };
+    row.push(sanitize_sheet_cell(status));
     row
 }
 
@@ -903,7 +918,7 @@ pub async fn append_record_via_api(
     let escaped_tab = tab_name.trim().replace('\'', "''");
     let range = format!("'{escaped_tab}'!A1");
     let url = format!(
-        "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
         spreadsheet_id.trim(),
         encode_range_segment(&range)
     );
@@ -1056,7 +1071,7 @@ pub async fn sync_all_records_via_api(
 
     let append_range = format!("'{escaped_tab}'!A1");
     let append_url = format!(
-        "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
         spreadsheet_id.trim(),
         encode_range_segment(&append_range)
     );

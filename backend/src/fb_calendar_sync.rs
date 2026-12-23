@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio::sync::RwLock;
 
-use crate::auth::is_admin_request_async;
+use crate::auth::require_any_admin_permission;
 use crate::cms::CmsSnapshot;
 use crate::fb_preview::{fb_http_client, fetch_fb_event_internal, verify_public_host};
 use crate::security::verify_csrf_request;
@@ -710,12 +710,10 @@ pub async fn get_calendar_sync_status(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["circuit", "settings"]).await
+    {
+        return resp;
     }
 
     let st = state.fb_calendar_sync.status.read().await.clone();
@@ -730,12 +728,10 @@ pub async fn trigger_calendar_sync(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["circuit", "settings"]).await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (
@@ -761,12 +757,10 @@ pub async fn deduplicate_handler(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_admin_request_async(&headers, &state).await {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({ "success": false, "error": "Unauthorized." })),
-        )
-            .into_response();
+    if let Err(resp) =
+        require_any_admin_permission(&headers, &state, &["circuit", "settings"]).await
+    {
+        return resp;
     }
     if !verify_csrf_request(&headers, &state) {
         return (

@@ -6,3 +6,11 @@ backend/target
 .env.local
 scratch
 docs
+data/auth-users.json
+data/google-oauth.json
+data/google-sheets-config.json
+data/registrations.json
+data/inquiries.json
+data/audit_history.json
+data/server-secrets.json
+data/tournament-forms.json
