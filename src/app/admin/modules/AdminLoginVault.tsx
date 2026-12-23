@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import BDSBrandLogo from "@/components/BDSBrandLogo";
+import TurnstileWidget from "@/components/TurnstileWidget";
 
 export type AuthView = "login" | "lost_password" | "verify_otp" | "reset_password" | "verify_login_otp";
 
@@ -60,6 +61,9 @@ export interface AdminLoginVaultProps {
   onVerifyLoginOtp: (code: string) => void;
   onResendLoginOtp: () => void;
   onCompletePasswordReset: (e: React.FormEvent) => void;
+  turnstileResetKey?: number;
+  onTurnstileVerify?: (token: string) => void;
+  onTurnstileExpire?: () => void;
 }
 
 type CharacterMood = "idle" | "typing" | "shy" | "peeking" | "worried" | "celebrating";
@@ -105,6 +109,9 @@ export function AdminLoginVault({
   onVerifyLoginOtp,
   onResendLoginOtp,
   onCompletePasswordReset,
+  turnstileResetKey,
+  onTurnstileVerify,
+  onTurnstileExpire,
 }: AdminLoginVaultProps) {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [focusedField, setFocusedField] = useState<"none" | "identifier" | "password">("none");
@@ -944,6 +951,14 @@ export function AdminLoginVault({
                   >
                     Forgot password?
                   </button>
+                </div>
+
+                <div className="pt-0.5">
+                  <TurnstileWidget
+                    key={turnstileResetKey ?? 0}
+                    onVerify={(token) => onTurnstileVerify?.(token)}
+                    onExpire={() => onTurnstileExpire?.()}
+                  />
                 </div>
 
                 <button

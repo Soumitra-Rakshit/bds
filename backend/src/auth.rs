@@ -764,6 +764,8 @@ struct LoginRequest {
     password: Option<String>,
     #[serde(default, alias = "rememberMe")]
     remember_me: bool,
+    #[serde(default, alias = "turnstileToken")]
+    turnstile_token: Option<String>,
 }
 
 pub async fn login(
@@ -819,6 +821,26 @@ pub async fn login(
             })),
         )
             .into_response();
+    }
+
+    // Enforce Cloudflare Turnstile on production admin login when real secret is configured
+    let has_real_turnstile = std::env::var("TURNSTILE_SECRET_KEY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .is_some_and(|s| !s.is_empty() && s != "1x0000000000000000000000000000000AA");
+    if state.security_state.is_production && has_real_turnstile {
+        if let Err(err) =
+            crate::contact::verify_turnstile(&state, req.turnstile_token.as_deref(), &ip).await
+        {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": err,
+                })),
+            )
+                .into_response();
+        }
     }
 
     if !is_dev_localhost_exempt(&ip, &state) {

@@ -352,7 +352,12 @@ interface CMSContextType {
   securityLogs: SecurityLogItem[];
   addSecurityLog: (log: Omit<SecurityLogItem, "id" | "timestamp">) => void;
   clearSecurityLogs: () => void;
-  verifyLogin: (identifier: string, passwordAttempt: string, rememberMe?: boolean) => Promise<{
+  verifyLogin: (
+    identifier: string,
+    passwordAttempt: string,
+    rememberMe?: boolean,
+    turnstileToken?: string
+  ) => Promise<{
     success: boolean;
     user?: AdminUser;
     error?: string;
@@ -2091,7 +2096,8 @@ export function CMSProvider({
   const verifyLogin = async (
     identifier: string,
     passwordAttempt: string,
-    rememberMe?: boolean
+    rememberMe?: boolean,
+    turnstileToken?: string
   ): Promise<{
     success: boolean;
     user?: AdminUser;
@@ -2116,6 +2122,7 @@ export function CMSProvider({
             identifier,
             password: passwordAttempt,
             rememberMe: Boolean(rememberMe),
+            turnstileToken: turnstileToken || undefined,
           }),
         });
         if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {

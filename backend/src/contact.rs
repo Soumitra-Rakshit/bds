@@ -344,7 +344,7 @@ async fn check_contact_rate_limit(
     }
 }
 
-async fn verify_turnstile(
+pub(crate) async fn verify_turnstile(
     state: &AppState,
     token: Option<&str>,
     remote_ip: &str,

@@ -168,6 +168,8 @@ export default function AdminPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authShakeCount, setAuthShakeCount] = useState(0);
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   // Security & IP Lockout State
   const CLIENT_IP = "192.168.1.104";
@@ -942,10 +944,21 @@ export default function AdminPage() {
       return;
     }
 
+    if (Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) && !turnstileToken) {
+      setAuthError("Please wait for the security verification check to complete.");
+      setAuthShakeCount((c) => c + 1);
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const result = await cms.verifyLogin(usernameOrEmail, loginPassword, rememberMe);
+      const result = await cms.verifyLogin(
+        usernameOrEmail,
+        loginPassword,
+        rememberMe,
+        turnstileToken
+      );
 
       if (result.requiresOtp && result.challengeToken) {
         setLoginChallengeToken(result.challengeToken);
@@ -979,10 +992,14 @@ export default function AdminPage() {
           setIpLockoutUntil(lockUntil);
           localStorage.setItem("bds_cms_ip_lockout_until", lockUntil.toString());
         }
+        setTurnstileToken("");
+        setTurnstileResetKey((k) => k + 1);
         setAuthError(result.error || "Invalid username, email, or password.");
         setAuthShakeCount((c) => c + 1);
       }
     } catch {
+      setTurnstileToken("");
+      setTurnstileResetKey((k) => k + 1);
       setAuthError("Authentication service connection failed. Please try again.");
       setAuthShakeCount((c) => c + 1);
     } finally {
@@ -1912,6 +1929,12 @@ export default function AdminPage() {
         onVerifyLoginOtp={handleVerifyLoginOtp}
         onResendLoginOtp={handleResendLoginOtp}
         onCompletePasswordReset={handleCompletePasswordReset}
+        turnstileResetKey={turnstileResetKey}
+        onTurnstileVerify={(token) => {
+          setTurnstileToken(token);
+          if (authError) setAuthError("");
+        }}
+        onTurnstileExpire={() => setTurnstileToken("")}
       />
     );
   }
