@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckSquare, Eye, EyeOff, Loader2, Pencil, Plus, Shield, ShieldAlert, Trash2, UserCheck, UserCog, UserX, Users } from "lucide-react";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 import {
@@ -47,6 +47,11 @@ function formatShortAccess(u: AdminUser): { primary: string; secondary?: string 
 
 export function UsersManager({ notify }: { notify: Notify }) {
   const cms = useCMS();
+
+  useEffect(() => {
+    void cms.syncAuthUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [view, setView] = useState<UserView>("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -182,12 +187,12 @@ export function UsersManager({ notify }: { notify: Notify }) {
       notify("Name and email are required.");
       return;
     }
-    if (!editor.id && editor.password.trim().length < 6) {
-      notify("Password must be at least 6 characters.");
+    if (!editor.id && editor.password.trim().length < 8) {
+      notify("Password must be at least 8 characters.");
       return;
     }
-    if (editor.id && editor.password.trim() && editor.password.trim().length < 6) {
-      notify("New password must be at least 6 characters.");
+    if (editor.id && editor.password.trim() && editor.password.trim().length < 8) {
+      notify("New password must be at least 8 characters.");
       return;
     }
 
@@ -406,7 +411,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
                       required={!editor.id}
                       value={editor.password}
                       onChange={(e) => setEditor({ ...editor, password: e.target.value })}
-                      placeholder={editor.id ? "Leave blank to keep current" : "Minimum 6 characters"}
+                      placeholder={editor.id ? "Leave blank to keep current" : "Minimum 8 characters"}
                       className="pr-10 font-mono"
                     />
                     <button

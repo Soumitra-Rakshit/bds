@@ -124,8 +124,8 @@ export const HERO_MEMORIES: HeroMemoryItem[] = [
     id: "rc-munim-mushfirat",
     src: "/images/memories/memory-16-rc-munim-mushfirat.webp",
     originalSrc: "/images/memories/original/memory-16-rc-munim-mushfirat.webp",
-    alt: "Rangpur Regional Committee 2026-27 Strategic Advisor — Munim Mushfirat",
+    alt: "Rangpur Regional Committee 2026-27 Strategic Advisor — Munim Musfirat",
     title: "Rangpur Regional Committee 2026–27",
-    subtitle: "Munim Mushfirat • Strategic Advisor",
+    subtitle: "Munim Musfirat • Strategic Advisor",
   },
 ];

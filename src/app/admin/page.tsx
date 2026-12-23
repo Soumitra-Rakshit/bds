@@ -830,6 +830,7 @@ export default function AdminPage() {
             }
             setIsAuthenticated(true);
             cms.syncNow();
+            void cms.syncAuthUsers();
           } else if (j && !j.authenticated) {
             localStorage.removeItem("bds_cms_authenticated");
             localStorage.removeItem("bds_cms_remember_until");

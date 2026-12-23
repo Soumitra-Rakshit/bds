@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, State};
-use axum::http::header::{COOKIE, RETRY_AFTER, SET_COOKIE, USER_AGENT};
+use axum::http::header::{CACHE_CONTROL, COOKIE, PRAGMA, RETRY_AFTER, SET_COOKIE, USER_AGENT, VARY};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -1438,13 +1438,14 @@ pub async fn session_status(
     drop(users);
     state.auth_state.touch_presence(&user_id).await;
 
-    Json(serde_json::json!({
+    let resp = Json(serde_json::json!({
         "authenticated": true,
         "rememberMe": payload.remember_me,
         "expiresAt": payload.exp,
         "user": user_json,
     }))
-    .into_response()
+    .into_response();
+    with_private_no_store(resp)
 }
 
 #[derive(Deserialize)]
@@ -1806,6 +1807,18 @@ pub async fn reset_password(
     .into_response()
 }
 
+fn with_private_no_store(mut resp: Response) -> Response {
+    resp.headers_mut().insert(
+        CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store, no-cache, must-revalidate, max-age=0"),
+    );
+    resp.headers_mut()
+        .insert(PRAGMA, HeaderValue::from_static("no-cache"));
+    resp.headers_mut()
+        .insert(VARY, HeaderValue::from_static("Cookie"));
+    resp
+}
+
 pub async fn get_auth_users(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -1831,12 +1844,13 @@ pub async fn get_auth_users(
         .find(|u| u.id == uid)
         .map(|u| u.to_sanitized_with_presence(online_ids.contains(&u.id)));
 
-    Json(serde_json::json!({
+    let resp = Json(serde_json::json!({
         "success": true,
         "users": sanitized,
         "currentUser": current_user,
     }))
-    .into_response()
+    .into_response();
+    with_private_no_store(resp)
 }
 
 #[derive(Deserialize)]
@@ -2117,7 +2131,7 @@ pub async fn post_auth_users(
         username: username.clone(),
         email: email.clone(),
         recovery_email: email.clone(),
-        role: req.role.unwrap_or_else(|| "Tournament Director".to_string()),
+        role: req.role.unwrap_or_else(|| "Admin".to_string()),
         designation: req.designation.unwrap_or_else(|| "Executive Officer".to_string()),
         status: req.status.unwrap_or_else(|| "Active".to_string()),
         avatar_url: req.avatar_url.unwrap_or_default(),
@@ -2239,6 +2253,7 @@ pub async fn put_auth_users(
     }
 
     let mut updated_user: Option<SanitizedUser> = None;
+    let mut rotated_version: Option<u64> = None;
     let sanitized_list: Vec<SanitizedUser>;
     let snapshot = {
         let mut users = state.auth_state.users.write().await;
@@ -2254,6 +2269,7 @@ pub async fn put_auth_users(
         }
 
         if let Some(user) = users.iter_mut().find(|u| u.id == target_id) {
+            let prev_version = user.token_version;
             if let Some(name) = req.name.as_ref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
                 user.name = name.to_string();
             }
@@ -2299,6 +2315,9 @@ pub async fn put_auth_users(
                 user.password_hash = new_hash;
                 user.token_version = user.token_version.saturating_add(1);
             }
+            if target_id == actor_id && user.token_version != prev_version {
+                rotated_version = Some(user.token_version);
+            }
             updated_user = Some(user.to_sanitized());
         }
         sanitized_list = users.iter().map(|u| u.to_sanitized()).collect();
@@ -2333,12 +2352,50 @@ pub async fn put_auth_users(
     )
     .await;
 
-    Json(serde_json::json!({
+    let mut resp = Json(serde_json::json!({
         "success": true,
         "user": user,
         "users": sanitized_list,
     }))
-    .into_response()
+    .into_response();
+
+    if let Some(new_version) = rotated_version {
+        let remember_me = extract_session_cookie_value(&headers, state.auth_state.cookie_secure)
+            .and_then(|tok| verify_session_token(&tok, &state.auth_state.session_secret))
+            .map(|p| p.remember_me)
+            .unwrap_or(false);
+        let ttl_ms = if remember_me {
+            REMEMBER_ME_TTL_MS
+        } else {
+            SESSION_TTL_MS
+        };
+        let ttl_secs = if remember_me {
+            REMEMBER_ME_TTL_SECS
+        } else {
+            SESSION_TTL_SECS
+        };
+        let ip = resolve_request_ip_from_headers(&headers).unwrap_or_default();
+        let ua = extract_ua(&headers);
+        let fresh_tok = create_session_token_with_version(
+            &user,
+            &state.auth_state.session_secret,
+            &ip,
+            ua,
+            ttl_ms,
+            remember_me,
+            new_version,
+        );
+        let cookie_val = build_session_cookie_header(
+            &fresh_tok,
+            ttl_secs,
+            state.auth_state.cookie_secure,
+        );
+        if let Ok(hv) = HeaderValue::from_str(&cookie_val) {
+            resp.headers_mut().append(SET_COOKIE, hv);
+        }
+    }
+
+    with_private_no_store(resp)
 }
 
 pub async fn delete_auth_users(

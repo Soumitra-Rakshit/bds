@@ -1226,7 +1226,7 @@ export interface ResourceItem {
 export const RANGPUR_SUB_EXECUTIVE_2026_27: LeadershipMember[] = [
   {
     id: "rangpur-2026-27-1-munaim-mushfirat",
-    name: "Munaim Mushfirat",
+    name: "Munim Musfirat",
     role: "Strategic Advisor",
     initials: "MM",
     institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
@@ -1292,7 +1292,7 @@ export const RANGPUR_SUB_EXECUTIVE_2026_27: LeadershipMember[] = [
   },
   {
     id: "rangpur-2026-27-7-sadman-saifi",
-    name: "Sadman Saifi",
+    name: "Sadman Saife",
     role: "Head of Training & Capacity Building",
     initials: "SS",
     institution: "Rangpur Regional Committee, Bangladesh Debaters Society",
@@ -1351,10 +1351,21 @@ export function mergeSeededSubExecutiveMembers(
   members: LeadershipMember[],
   trashItems?: { entityType?: string; item?: { id?: string } }[]
 ): LeadershipMember[] {
+  const normalizeNames = (list: LeadershipMember[]) =>
+    list.map((m) => {
+      if (m.id === "rangpur-2026-27-1-munaim-mushfirat" && m.name === "Munaim Mushfirat") {
+        return { ...m, name: "Munim Musfirat" };
+      }
+      if (m.id === "rangpur-2026-27-7-sadman-saifi" && m.name === "Sadman Saifi") {
+        return { ...m, name: "Sadman Saife" };
+      }
+      return m;
+    });
+
   const hasAnySubExec = members.some(
     (m) => m.committeeType === "sub-executive" || (m.id || "").startsWith("rangpur-2026-27-")
   );
-  if (hasAnySubExec) return members;
+  if (hasAnySubExec) return normalizeNames(members);
 
   const hasTrashedSeed = (trashItems || []).some(
     (t) =>
@@ -1362,9 +1373,9 @@ export function mergeSeededSubExecutiveMembers(
       typeof t.item?.id === "string" &&
       t.item.id.startsWith("rangpur-2026-27-")
   );
-  if (hasTrashedSeed) return members;
+  if (hasTrashedSeed) return normalizeNames(members);
 
-  return [...members, ...RANGPUR_SUB_EXECUTIVE_2026_27];
+  return normalizeNames([...members, ...RANGPUR_SUB_EXECUTIVE_2026_27]);
 }
 
 export const siteContent = {

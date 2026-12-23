@@ -336,6 +336,7 @@ interface CMSContextType {
   deleteInquiry: (id: string) => Promise<void>;
 
   // Users & Access Control
+  syncAuthUsers: () => Promise<void>;
   addUser: (u: Omit<AdminUser, "id" | "createdAt">) => Promise<{ success: boolean; error?: string }>;
   updateUser: (id: string, u: Partial<AdminUser>) => Promise<{ success: boolean; error?: string }>;
   deleteUser: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -855,7 +856,17 @@ export function CMSProvider({
         setLeadershipTenurePanels(parsed.leadershipTenurePanels);
       }
       if (Array.isArray(parsed.heroMemories) && parsed.heroMemories.length > 0) {
-        setHeroMemories(parsed.heroMemories);
+        setHeroMemories(
+          parsed.heroMemories.map((m: HeroMemoryItem) =>
+            m.id === "rc-munim-mushfirat"
+              ? {
+                  ...m,
+                  alt: (m.alt || "").replace(/Munim Mushfirat/g, "Munim Musfirat"),
+                  subtitle: (m.subtitle || "").replace(/Munim Mushfirat/g, "Munim Musfirat"),
+                }
+              : m
+          )
+        );
       }
       if (Array.isArray(parsed.resources)) {
         setResources(
@@ -865,8 +876,6 @@ export function CMSProvider({
           }))
         );
       }
-      if (Array.isArray(parsed.users)) setUsers(parsed.users);
-      if (parsed.currentUser && typeof parsed.currentUser === "object") setCurrentUser(parsed.currentUser);
       if (Array.isArray(parsed.formFields)) setFormFields(parsed.formFields);
       if (Array.isArray(parsed.tournamentForms)) setTournamentForms(parsed.tournamentForms);
       if (Array.isArray(parsed.securityLogs)) setSecurityLogs(parsed.securityLogs);
@@ -1016,9 +1025,7 @@ export function CMSProvider({
           // First run against an empty server store: publish what this browser already has
           saveAll({});
         }
-        if (isAdminPortalContext()) {
-          void syncAuthUsers();
-        }
+        void syncAuthUsers();
         if (
           (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) &&
           !hasPendingTimerRef.current &&
@@ -1928,9 +1935,13 @@ export function CMSProvider({
   // Users & Access Control (persisted on Rust backend via /api/auth/users & /api/auth/profile)
   const syncAuthUsers = async () => {
     try {
-      const res = await fetch("/api/auth/users", {
+      const res = await fetch(`/api/auth/users?_t=${Date.now()}`, {
         credentials: "same-origin",
         cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -1993,20 +2004,23 @@ export function CMSProvider({
           setUsers(data.users);
           latestRef.current.users = data.users;
         }
+        if (data.user && (data.user.id === latestRef.current.currentUser?.id || id === latestRef.current.currentUser?.id)) {
+          setCurrentUser(data.user);
+          latestRef.current.currentUser = data.user;
+        }
         return { success: true };
       }
+      void syncAuthUsers();
       return { success: false, error: data?.error || "Failed to update user on server." };
     } catch {
+      void syncAuthUsers();
       return { success: false, error: "Could not reach server." };
     }
   };
 
   const deleteUser = async (id: string): Promise<{ success: boolean; error?: string }> => {
-    setUsers((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) moveToTrash("user", target);
-      return prev.filter((item) => item.id !== id);
-    });
+    const currentList = (latestRef.current.users as AdminUser[]) || users;
+    const target = currentList.find((item) => item.id === id);
     try {
       const r = await secureFetch("/api/auth/users", {
         method: "DELETE",
@@ -2018,7 +2032,14 @@ export function CMSProvider({
         if (Array.isArray(data.users)) {
           setUsers(data.users);
           latestRef.current.users = data.users;
+        } else {
+          setUsers((prev) => {
+            const next = prev.filter((item) => item.id !== id);
+            latestRef.current.users = next;
+            return next;
+          });
         }
+        if (target) moveToTrash("user", target);
         return { success: true };
       }
       return { success: false, error: data?.error || "Failed to delete user on server." };
@@ -2162,13 +2183,13 @@ export function CMSProvider({
           ...(storedMatch?.avatarUrl ? { avatarUrl: storedMatch.avatarUrl } : {}),
         };
         setCurrentUser(hydratedUser);
-        saveAll({ currentUser: hydratedUser });
+        latestRef.current.currentUser = hydratedUser;
         void (async () => {
           try {
             if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
               await executePush(false);
             }
-            await syncRef.current();
+            await Promise.all([syncRef.current(), syncAuthUsers()]);
           } catch {
             // Background sync errors are already handled by CMSContext
           }
@@ -2223,13 +2244,13 @@ export function CMSProvider({
           ...(storedMatch?.avatarUrl ? { avatarUrl: storedMatch.avatarUrl } : {}),
         };
         setCurrentUser(hydratedUser);
-        saveAll({ currentUser: hydratedUser });
+        latestRef.current.currentUser = hydratedUser;
         void (async () => {
           try {
             if (dirtyKeysRef.current.size > 0 || dirtyTrashRef.current) {
               await executePush(false);
             }
-            await syncRef.current();
+            await Promise.all([syncRef.current(), syncAuthUsers()]);
           } catch {
             // Background sync errors are already handled by CMSContext
           }
@@ -2671,6 +2692,47 @@ export function CMSProvider({
         );
         break;
       }
+      case "user": {
+        const selfId = latestRef.current.currentUser?.id;
+        const current = (latestRef.current.users as AdminUser[]) || users;
+        const targets = current.filter((u) => idSet.has(u.id) && u.id !== selfId);
+        const deletedTargets: AdminUser[] = [];
+        let latestServerUsers: AdminUser[] | null = null;
+        for (const t of targets) {
+          try {
+            const r = await secureFetch("/api/auth/users", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: t.id }),
+            });
+            const data = await r.json().catch(() => null);
+            if (r.ok && data?.success) {
+              deletedTargets.push(t);
+              if (Array.isArray(data.users)) {
+                latestServerUsers = data.users;
+              }
+            }
+          } catch {
+            // skip failed delete
+          }
+        }
+        removedCount = deletedTargets.length;
+        if (deletedTargets.length > 0) {
+          const deletedIds = new Set(deletedTargets.map((t) => t.id));
+          const updatedUsers =
+            latestServerUsers ?? current.filter((u) => !deletedIds.has(u.id));
+          setUsers(updatedUsers);
+          latestRef.current.users = updatedUsers;
+          newEntries = makeEntries(deletedTargets);
+          const nextTrash = [
+            ...newEntries,
+            ...((latestRef.current.trash as TrashEntry[]) || trash),
+          ];
+          setTrash(nextTrash);
+          saveAll({ trash: nextTrash });
+        }
+        break;
+      }
       default:
         break;
     }
@@ -2951,6 +3013,7 @@ export function CMSProvider({
     updateInquiryStatus,
     deleteInquiry,
 
+    syncAuthUsers,
     addUser,
     updateUser,
     deleteUser,
