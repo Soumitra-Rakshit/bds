@@ -871,7 +871,7 @@ export function AdminLoginVault({
                       setUsernameOrEmail(e.target.value);
                       if (authError) setAuthError("");
                     }}
-                    placeholder="name@bds.org.bd"
+                    placeholder="name@bddebaterssociety.org"
                     className="w-full h-11 sm:h-12 px-3.5 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                   />
                 </div>
@@ -1000,7 +1000,7 @@ export function AdminLoginVault({
                       setResetIdentifier(e.target.value);
                       if (authError) setAuthError("");
                     }}
-                    placeholder="name@bds.org.bd"
+                    placeholder="name@bddebaterssociety.org"
                     className="w-full h-12 px-3.5 rounded-xl bg-white dark:bg-[#0F0F12] border border-slate-300 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#2563EB]/20 outline-none text-[16px] sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                   />
                 </div>

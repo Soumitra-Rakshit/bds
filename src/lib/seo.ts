@@ -28,7 +28,7 @@ export const VERIFIED_ORG = {
 } as const;
 
 export function getSiteUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "https://bds.org.bd").trim();
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "https://bddebaterssociety.org").trim();
   const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   return withProto.replace(/\/+$/, "");
 }

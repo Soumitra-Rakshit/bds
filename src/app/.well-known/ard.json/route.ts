@@ -17,11 +17,11 @@ function resolveOrigin(req: NextRequest): string {
 
 export async function GET(req: NextRequest) {
   const origin = resolveOrigin(req).replace(/\/$/, "");
-  let publisherHost = "bds.org.bd";
+  let publisherHost = "bddebaterssociety.org";
   try {
     publisherHost = new URL(origin).hostname.toLowerCase();
   } catch {
-    publisherHost = "bds.org.bd";
+    publisherHost = "bddebaterssociety.org";
   }
 
   const manifest = {

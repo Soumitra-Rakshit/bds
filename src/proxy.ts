@@ -324,7 +324,7 @@ export function proxy(request: NextRequest) {
 
   const publicDomain =
     process.env.NEXT_PUBLIC_SITE_URL ||
-    (isDev ? `http://localhost:${url.port || 3000}` : "https://bds.org.bd");
+    (isDev ? `http://localhost:${url.port || 3000}` : "https://bddebaterssociety.org");
 
   const publicUrl = new URL(pathname, publicDomain);
   return scrubAndDecorate(NextResponse.redirect(publicUrl), requestId);

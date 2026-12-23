@@ -214,7 +214,7 @@ fn resolve_public_origin(headers: &HeaderMap, is_production: bool) -> String {
         }
     }
     if is_production {
-        "https://bds.org.bd".to_string()
+        "https://bddebaterssociety.org".to_string()
     } else {
         "http://localhost:3000".to_string()
     }

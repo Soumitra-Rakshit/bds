@@ -221,9 +221,13 @@ pub fn find_user_index(users: &[ServerAdminUser], clean_id: &str) -> Option<usiz
         u.username.to_lowercase() == clean_id
             || u.email.to_lowercase() == clean_id
             || u.recovery_email.to_lowercase() == clean_id
-            || (clean_id == "chairman@bds.org.bd" && u.id == "usr-1")
-            || (clean_id == "deputy@bds.org.bd" && u.id == "usr-2")
-            || ((clean_id == "admin@bds.org.bd" || clean_id == "bddebaterssociety@gmail.com")
+            || ((clean_id == "chairman@bds.org.bd" || clean_id == "chairman@bddebaterssociety.org")
+                && u.id == "usr-1")
+            || ((clean_id == "deputy@bds.org.bd" || clean_id == "deputy@bddebaterssociety.org")
+                && u.id == "usr-2")
+            || ((clean_id == "admin@bds.org.bd"
+                || clean_id == "admin@bddebaterssociety.org"
+                || clean_id == "bddebaterssociety@gmail.com")
                 && (u.id == "usr-3" || u.username == "admin"))
     })
 }

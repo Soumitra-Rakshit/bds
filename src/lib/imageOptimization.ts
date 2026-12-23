@@ -12,6 +12,8 @@ function isAllowedRemoteHostname(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return (
     host === "lh3.googleusercontent.com" ||
+    host === "bddebaterssociety.org" ||
+    host.endsWith(".bddebaterssociety.org") ||
     host === "bds.org.bd" ||
     host.endsWith(".bds.org.bd") ||
     host.endsWith(".supabase.co") ||

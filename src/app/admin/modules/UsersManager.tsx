@@ -375,7 +375,7 @@ export function UsersManager({ notify }: { notify: Notify }) {
                       required
                       value={editor.email}
                       onChange={(e) => setEditor({ ...editor, email: e.target.value })}
-                      placeholder="user@bds.org.bd"
+                      placeholder="user@bddebaterssociety.org"
                     />
                   </label>
                 </div>

@@ -97,6 +97,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.fbsbx.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "**.onrender.com" },
+      { protocol: "https", hostname: "bddebaterssociety.org" },
+      { protocol: "https", hostname: "**.bddebaterssociety.org" },
       { protocol: "https", hostname: "bds.org.bd" },
       { protocol: "https", hostname: "**.bds.org.bd" },
     ],

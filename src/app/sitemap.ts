@@ -88,6 +88,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.6,
     },
+    {
+      url: absoluteUrl("/privacy"),
+      lastModified: now,
+      changeFrequency: "yearly",
+      priority: 0.4,
+    },
+    {
+      url: absoluteUrl("/terms"),
+      lastModified: now,
+      changeFrequency: "yearly",
+      priority: 0.4,
+    },
     ...cms.tournaments.map((t) => ({
       url: absoluteUrl(`/events/${getEventSlug(t)}`),
       lastModified: latestDateFrom([t.startDate, t.endDate], now),

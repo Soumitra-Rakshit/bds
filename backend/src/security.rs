@@ -335,7 +335,11 @@ pub fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
         return false;
     };
     let host_lower = host.to_lowercase();
-    if host_lower == "bds.org.bd" || host_lower.ends_with(".bds.org.bd") {
+    if host_lower == "bddebaterssociety.org"
+        || host_lower.ends_with(".bddebaterssociety.org")
+        || host_lower == "bds.org.bd"
+        || host_lower.ends_with(".bds.org.bd")
+    {
         return parsed.scheme() == "https";
     }
     if parsed.scheme() == "https"
@@ -693,6 +697,10 @@ pub async fn security_middleware(
 
 pub fn build_cors_layer(is_production: bool) -> CorsLayer {
     let mut allowed: Vec<HeaderValue> = vec![
+        HeaderValue::from_static("https://bddebaterssociety.org"),
+        HeaderValue::from_static("https://www.bddebaterssociety.org"),
+        HeaderValue::from_static("https://desk.bddebaterssociety.org"),
+        HeaderValue::from_static("https://admin.bddebaterssociety.org"),
         HeaderValue::from_static("https://bds.org.bd"),
         HeaderValue::from_static("https://www.bds.org.bd"),
         HeaderValue::from_static("https://desk.bds.org.bd"),
