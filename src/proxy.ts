@@ -116,9 +116,9 @@ function isPrivateEdgeIp(ip: string): boolean {
 
 function extractEdgeClientIp(headers: Headers): string | null {
   for (const [name, rightToLeft] of [
-    ["x-vercel-forwarded-for", true],
     ["cf-connecting-ip", false],
     ["true-client-ip", false],
+    ["x-vercel-forwarded-for", true],
     ["x-real-ip", false],
     ["x-forwarded-for", true],
   ] as const) {
