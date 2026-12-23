@@ -800,8 +800,8 @@ function HeroMemoriesTapeSlide({
       }}
       style={{
         height: `${dims.stageH}px`,
-        marginTop: `${-Math.round((dims.stageH - dims.cardH) * 0.44)}px`,
-        marginBottom: `${-Math.round((dims.stageH - dims.cardH) * 0.30)}px`,
+        marginTop: `${-Math.round((dims.stageH - dims.cardH) * 0.48)}px`,
+        marginBottom: `${-Math.round((dims.stageH - dims.cardH) * 0.38)}px`,
         touchAction: "pan-y",
         perspective: useDomFallback ? "780px" : undefined,
         perspectiveOrigin: useDomFallback ? "50% 50%" : undefined,

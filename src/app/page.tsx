@@ -399,7 +399,7 @@ export default function HomePage() {
       </div>
 
       {/* HERO SECTION: 100% SEAMLESS FULL-VIEWPORT MERGED BANGLADESHI MAP, REGIONAL DIVISIONS & DEBATE CANVAS */}
-      <section ref={heroSectionRef} className="!mt-0 relative isolate pt-12 sm:pt-14 lg:pt-12 pb-4 sm:pb-6 lg:pb-8 group/hero">
+      <section ref={heroSectionRef} className="!mt-0 relative isolate pt-7 sm:pt-9 lg:pt-12 pb-4 sm:pb-6 lg:pb-8 group/hero">
         {/* Full-Viewport 100vw Edge-to-Edge Architectural Atmosphere (Clean, Meaningful, Zero Clutter) */}
         <div
           className="absolute -top-32 -bottom-16 left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen pointer-events-none overflow-hidden [contain:layout_style] z-0 [mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_80%,transparent_100%)]"
@@ -548,9 +548,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-10 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 lg:gap-10 items-center">
           {/* Responsive Hero Media Cell: interactive 3D Tape (Mobile/Tab) or 3:4 Deck (Desktop) */}
-          <div className="order-1 lg:order-2 lg:col-span-5 hero-crest-container w-full flex flex-col items-center justify-center text-center select-none relative overflow-visible min-h-[clamp(282px,87.2vw,356px)] sm:min-h-[clamp(363px,55.5vw,439px)] lg:my-2 lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
+          <div className="order-1 lg:order-2 lg:col-span-5 hero-crest-container w-full flex flex-col items-center justify-center text-center select-none relative overflow-visible min-h-[clamp(264px,82vw,336px)] sm:min-h-[clamp(340px,52vw,412px)] lg:my-2 lg:min-h-[clamp(449px,calc(57.33vh+56px),576px)] xl:min-h-[clamp(476px,calc(61.33vh+56px),616px)]">
             {viewportReady && !isDesktop && (
               <div className="w-full lg:hidden">
                 <HeroMemoriesTapeSlide memories={heroMemories} />
