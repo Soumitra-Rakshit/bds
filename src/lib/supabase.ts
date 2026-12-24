@@ -1,28 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
 import { siteContent } from "@/content/siteContent";
 import { secureFetch } from "@/lib/securityClient";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
-
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  supabaseUrl.startsWith("http") &&
-  !supabaseUrl.includes("your-project.supabase.co") &&
-  !supabaseAnonKey.endsWith("...")
-);
-
 /**
- * Public client for client-side queries and guest registration submissions.
- * Guarded by Supabase Row Level Security (RLS).
+ * Direct client-side Supabase access is disabled; all live data flows through
+ * the server-side Rust backend guarded by session auth, CSRF, and RLS.
  */
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
+export const isSupabaseConfigured = false;
 
 export interface RegistrationRecord {
   id?: string;
@@ -68,29 +51,7 @@ export async function submitRegistration(data: Omit<RegistrationRecord, "id" | "
     if (err instanceof Error && err.message && !err.message.toLowerCase().includes("fetch")) {
       throw err;
     }
-    // Fallback to Supabase / local buffer if Rust backend is unreachable
-  }
-
-  if (supabase) {
-    try {
-      const { error } = await supabase.from("pre_registrations").insert({
-        reference_code: data.reference_code,
-        team_name: data.team_name,
-        institution: data.institution,
-        division: data.division,
-        team_leader_name: data.team_leader_name,
-        leader_email: data.leader_email,
-        leader_phone: data.leader_phone,
-        speaker_2_name: data.speaker_2_name,
-        speaker_3_name: data.speaker_3_name,
-        adjudicator_name: data.adjudicator_name || null,
-        status: data.status,
-      });
-      if (error) throw error;
-      return { success: true, refCode: data.reference_code };
-    } catch (err) {
-      console.warn("Database sync notice: maintaining local transaction buffer:", err);
-    }
+    // Fallback to local buffer if Rust backend is unreachable
   }
 
   // Local fallback
@@ -123,20 +84,6 @@ export async function getRegistrations(): Promise<RegistrationRecord[]> {
     }
   } catch {
     // Fallback below
-  }
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("pre_registrations")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (!error && data && data.length > 0) {
-        return data as RegistrationRecord[];
-      }
-    } catch (err) {
-      console.warn("Failed to fetch from Supabase, falling back:", err);
-    }
   }
 
   // Local fallback with verified seed delegations
@@ -215,18 +162,6 @@ export async function updateRegistrationStatus(id: string, status: RegistrationR
     // Fallback below
   }
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("pre_registrations")
-        .update({ status })
-        .eq("id", id);
-      if (!error) return true;
-    } catch {
-      // fallback
-    }
-  }
-
   if (typeof window !== "undefined") {
     try {
       const existing: RegistrationRecord[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_REG_KEY) || "[]");
@@ -241,18 +176,5 @@ export async function updateRegistrationStatus(id: string, status: RegistrationR
 }
 
 export async function getResourcesFromDb() {
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("resources")
-        .select("*")
-        .order("created_at", { ascending: true });
-      if (!error && data && data.length > 0) {
-        return data;
-      }
-    } catch (err) {
-      console.warn("Notice: Resources fetched from synchronized local store:", err);
-    }
-  }
   return siteContent.resources || [];
 }

@@ -426,8 +426,8 @@ interface CMSContextType {
 const STORAGE_KEY = "bds_cms_master_data_v5";
 
 export const initialIntegrations: CloudIntegrations = {
-  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://bds-pg-cluster.supabase.co",
-  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bds-anon-public-key",
+  supabaseUrl: "",
+  supabaseAnonKey: "",
   supabaseServiceRoleKey: "",
 
   cloudflareZoneId: "cf-zone-bds-org-bd",

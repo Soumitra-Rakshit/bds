@@ -239,15 +239,6 @@ export function proxy(request: NextRequest) {
     (Boolean(adminDomain) && hostname === adminDomain) ||
     (isDev && hasAdminHeader);
 
-  let supabaseOrigin = "";
-  try {
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
-    }
-  } catch {
-    supabaseOrigin = "";
-  }
-
   const cspHeader = [
     "default-src 'self'",
     isDev
@@ -256,7 +247,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' https://challenges.cloudflare.com${supabaseOrigin ? ` ${supabaseOrigin}` : ""}${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://challenges.cloudflare.com${isDev ? " ws: wss:" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
