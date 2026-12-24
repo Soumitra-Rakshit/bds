@@ -183,7 +183,7 @@ export default async function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");document.documentElement.style.colorScheme=isDark?"dark":"light";}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("bds-theme");var isDark=t==="dark"?true:t==="light"?false:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.remove(isDark?"light":"dark");document.documentElement.classList.add(isDark?"dark":"light");document.documentElement.style.colorScheme=isDark?"dark":"light";var ua=navigator.userAgent||"";if(/Android/i.test(ua)&&/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\\/|Twitter|LinkedInApp/i.test(ua)){document.documentElement.classList.add("bds-inapp-android");}}catch(e){}})();`,
           }}
         />
       </head>

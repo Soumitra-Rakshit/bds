@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bds-safe-top: env(safe-area-inset-top, 0px);
+}
+
+html.bds-inapp-android {
+  --bds-safe-top: 0px;
+}
+
 @font-face {
   font-family: "Inter";
   font-style: normal;
