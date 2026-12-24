@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/seo";
 
-const DISALLOWED_PATHS = ["/admin", "/api/", "/form/"];
+const DISALLOWED_PATHS = ["/api/", "/form/"];
 
 export const dynamic = "force-dynamic";
 
