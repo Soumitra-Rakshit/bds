@@ -56,6 +56,22 @@ const securityHeaders = [
 
 const RUST_BACKEND_URL = process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080";
 
+const renderRemotePattern = (() => {
+  try {
+    const parsed = new URL(RUST_BACKEND_URL);
+    if (parsed.protocol === "https:" && parsed.hostname) {
+      return {
+        protocol: "https" as const,
+        hostname: parsed.hostname,
+        pathname: "/uploads/**",
+      };
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+})();
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.0.170", "192.168.*", "localhost", "127.0.0.1"],
   generateBuildId: async () => process.env.BUILD_ID || crypto.randomBytes(8).toString("hex"),
@@ -93,11 +109,15 @@ const nextConfig: NextConfig = {
     deviceSizes: [360, 414, 480, 640, 768, 1024, 1280, 1536],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
-      { protocol: "https", hostname: "**.supabase.co" },
+      {
+        protocol: "https",
+        hostname: "pkokdiecogabnrwjhjgk.supabase.co",
+        pathname: "/storage/v1/object/public/bds-uploads/**",
+      },
       { protocol: "https", hostname: "**.fbcdn.net" },
       { protocol: "https", hostname: "**.fbsbx.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
-      { protocol: "https", hostname: "**.onrender.com" },
+      ...(renderRemotePattern ? [renderRemotePattern] : []),
       { protocol: "https", hostname: "bddebaterssociety.org" },
       { protocol: "https", hostname: "**.bddebaterssociety.org" },
       { protocol: "https", hostname: "bds.org.bd" },

@@ -47,9 +47,11 @@ export default function TurnstileWidget({
   onVerifyRef.current = onVerify;
   onExpireRef.current = onExpire;
 
-  // Cloudflare official test sitekey (Always passes) or production sitekey from env
+  // Use Cloudflare test sitekey only outside production; in production, fall back to server-verified PoW if unset
+  const envSiteKey = (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "").trim();
   const siteKey =
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
+    envSiteKey ||
+    (process.env.NODE_ENV !== "production" ? "1x00000000000000000000AA" : "");
 
   const triggerSilentFallback = useCallback(async () => {
     if (fallbackTriggeredRef.current || isVerifiedRef.current) return;
@@ -72,6 +74,7 @@ export default function TurnstileWidget({
   }, []);
 
   const initWidget = useCallback(() => {
+    if (!siteKey) return;
     if (
       typeof window !== "undefined" &&
       window.turnstile &&
@@ -105,6 +108,11 @@ export default function TurnstileWidget({
   useEffect(() => {
     fallbackTriggeredRef.current = false;
     isVerifiedRef.current = false;
+
+    if (!siteKey) {
+      void triggerSilentFallback();
+      return;
+    }
 
     if (typeof window !== "undefined" && window.turnstile) {
       initWidget();
@@ -142,16 +150,18 @@ export default function TurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [initWidget, triggerSilentFallback]);
+  }, [initWidget, siteKey, triggerSilentFallback]);
 
   return (
     <div className={`space-y-2 ${className}`}>
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onLoad={initWidget}
-        onError={triggerSilentFallback}
-      />
+      {siteKey && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onLoad={initWidget}
+          onError={triggerSilentFallback}
+        />
+      )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Cloudflare Turnstile Live Widget Container */}

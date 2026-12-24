@@ -158,14 +158,24 @@ export function proxy(request: NextRequest) {
     return redirectTo404(request, requestId);
   }
 
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete("x-bds-internal-proxy");
+  sanitizedHeaders.delete("x-bds-is-admin-host");
+  sanitizedHeaders.delete("x-bds-public-origin");
+
+  const isApiOrNonPublic =
+    pathLower === "/api" ||
+    pathLower.startsWith("/api/") ||
+    NON_PUBLIC_PREFIXES.some((prefix) => pathLower === prefix || pathLower.startsWith(`${prefix}/`));
+
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/fonts") ||
     pathname.startsWith("/uploads") ||
     pathname === "/favicon.ico" ||
-    pathname.includes(".")
+    (!isApiOrNonPublic && pathname.includes("."))
   ) {
-    return scrubAndDecorate(NextResponse.next(), requestId);
+    return scrubAndDecorate(NextResponse.next({ request: { headers: sanitizedHeaders } }), requestId);
   }
 
   if (pathname.startsWith("/api")) {

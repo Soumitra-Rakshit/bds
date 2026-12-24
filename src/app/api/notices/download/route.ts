@@ -11,17 +11,28 @@ import {
 export const dynamic = "force-dynamic";
 
 const ALLOWED_EXTERNAL_HOST_SUFFIXES = [
-  ".supabase.co",
   ".bddebaterssociety.org",
   ".bds.org.bd",
 ];
 
 const ALLOWED_EXTERNAL_EXACT_HOSTS = new Set([
+  "pkokdiecogabnrwjhjgk.supabase.co",
   "bddebaterssociety.org",
   "bds.org.bd",
   "drive.google.com",
   "docs.google.com",
 ]);
+
+if (process.env.SUPABASE_URL) {
+  try {
+    const parsedSupabase = new URL(process.env.SUPABASE_URL);
+    if (parsedSupabase.protocol === "https:" && parsedSupabase.hostname) {
+      ALLOWED_EXTERNAL_EXACT_HOSTS.add(parsedSupabase.hostname.toLowerCase());
+    }
+  } catch {
+    // ignore invalid SUPABASE_URL
+  }
+}
 
 function isPrivateOrBlockedHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
