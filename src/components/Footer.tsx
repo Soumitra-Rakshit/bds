@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCMS } from "@/context/CMSContext";
 import { siteContent } from "@/content/siteContent";
+import { safeHref } from "@/lib/securityClient";
 import { Phone, Mail, ArrowUp } from "lucide-react";
 import BDSBrandLogo from "./BDSBrandLogo";
 import FooterArtwork from "./FooterArtwork";
@@ -420,7 +421,7 @@ export default function Footer() {
                 {/* Social Links */}
                 <div className="flex items-center gap-2.5 pt-0.5">
                   <a
-                    href={socials.facebook}
+                    href={safeHref(socials.facebook)}
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Facebook Page"
@@ -433,7 +434,7 @@ export default function Footer() {
                   </a>
 
                   <a
-                    href={socials.instagram || "https://www.instagram.com/BangladeshDebatersSociety"}
+                    href={safeHref(socials.instagram || "https://www.instagram.com/BangladeshDebatersSociety")}
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Official Instagram"

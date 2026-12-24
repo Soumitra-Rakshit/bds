@@ -16,6 +16,7 @@ const TournamentSwipeDeck = dynamic(() => import("@/components/TournamentSwipeDe
   ssr: false,
 });
 import { haptics } from "@/lib/haptics";
+import { safeHref } from "@/lib/securityClient";
 import { useCMS } from "@/context/CMSContext";
 import {
   Calendar,
@@ -821,7 +822,7 @@ export default function TournamentCameraShowcase({
           tournament.preRegUrl.trim() !== "" &&
           tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
             <a
-              href={tournament.preRegUrl}
+              href={safeHref(tournament.preRegUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto sm:flex-1 sm:min-w-[140px] min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
@@ -847,7 +848,7 @@ export default function TournamentCameraShowcase({
 
         {isCircuitPreReg && (
           <a
-            href={tournament.preRegUrl}
+            href={safeHref(tournament.preRegUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl btn-bds-primary font-bold text-xs sm:text-[13px] leading-tight flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition shadow-xs"
@@ -859,7 +860,7 @@ export default function TournamentCameraShowcase({
 
         {hasEventUrl ? (
           <a
-            href={tournament.facebookEventUrl}
+            href={safeHref(tournament.facebookEventUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className={`min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-[13px] leading-tight font-bold flex items-center justify-center text-center gap-1.5 sm:whitespace-nowrap active:scale-[0.98] transition ${

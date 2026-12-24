@@ -15,6 +15,7 @@ import {
 import BlurUpImage from "@/components/BlurUpImage";
 import EventPhotoLightbox from "@/components/EventPhotoLightbox";
 import { haptics } from "@/lib/haptics";
+import { safeHref } from "@/lib/securityClient";
 import { useCMS } from "@/context/CMSContext";
 import {
   Calendar,
@@ -667,7 +668,7 @@ export default function TournamentSwipeDeck({
                     tournament.preRegUrl.trim() !== "" &&
                     tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
                       <a
-                        href={tournament.preRegUrl}
+                        href={safeHref(tournament.preRegUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
@@ -693,7 +694,7 @@ export default function TournamentSwipeDeck({
                   )}
                   {isCircuitPreReg && (
                     <a
-                      href={tournament.preRegUrl}
+                      href={safeHref(tournament.preRegUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
@@ -707,7 +708,7 @@ export default function TournamentSwipeDeck({
                   tournament.facebookEventUrl.trim() !== "" &&
                   tournament.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
                     <a
-                      href={tournament.facebookEventUrl}
+                      href={safeHref(tournament.facebookEventUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs leading-tight font-bold flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition ${
@@ -818,7 +819,7 @@ export default function TournamentSwipeDeck({
                         tournament.preRegUrl.trim() !== "" &&
                         tournament.preRegUrl.trim().toUpperCase() !== "TBA" ? (
                           <a
-                            href={tournament.preRegUrl}
+                            href={safeHref(tournament.preRegUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="w-full h-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl btn-bds-primary font-bold text-[11px] sm:text-xs leading-tight flex items-center justify-center text-center gap-1.5 active:scale-[0.98] transition"
@@ -844,7 +845,7 @@ export default function TournamentSwipeDeck({
                       )}
                       {isCircuitPreReg && (
                         <a
-                          href={tournament.preRegUrl}
+                          href={safeHref(tournament.preRegUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`Pre-register for ${tournament.title}`}
@@ -859,7 +860,7 @@ export default function TournamentSwipeDeck({
                       tournament.facebookEventUrl.trim() !== "" &&
                       tournament.facebookEventUrl.trim().toUpperCase() !== "TBA" ? (
                         <a
-                          href={tournament.facebookEventUrl}
+                          href={safeHref(tournament.facebookEventUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`See ${tournament.title} event on Facebook`}

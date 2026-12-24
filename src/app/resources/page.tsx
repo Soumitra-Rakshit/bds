@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useCMS } from "@/context/CMSContext";
 import { searchResourcesWithAI } from "@/lib/resourcesAIBrain";
+import { safeHref } from "@/lib/securityClient";
 import LiquidInkHeading from "@/components/LiquidInkHeading";
 
 const ResourceAISearch = dynamic(() => import("@/components/ResourceAISearch"), { ssr: false });
@@ -219,7 +220,7 @@ export default function ResourcesPage() {
 
                   {isExternalLink ? (
                     <a
-                      href={res.fileUrl}
+                      href={safeHref(res.fileUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl btn-bds-secondary text-xs sm:text-[13px] font-bold transition shadow-xs shrink-0"
@@ -229,7 +230,7 @@ export default function ResourcesPage() {
                     </a>
                   ) : (
                     <a
-                      href={res.fileUrl}
+                      href={safeHref(res.fileUrl)}
                       download={res.fileName || true}
                       target="_blank"
                       rel="noopener noreferrer"

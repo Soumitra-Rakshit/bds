@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ResourceItem } from "@/content/siteContent";
 import { haptics } from "@/lib/haptics";
+import { safeHref } from "@/lib/securityClient";
 import { searchResourcesWithAI } from "@/lib/resourcesAIBrain";
 import { getResourceSearchPredictions } from "@/lib/resourceSearchPredict";
 import type { SearchPrediction } from "@/lib/noticeSearchPredict";
@@ -270,7 +271,7 @@ export default function ResourceAISearch({
                     </div>
                     {resource.fileUrl && (
                       <a
-                        href={resource.fileUrl}
+                        href={safeHref(resource.fileUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         download={isExternalLink ? undefined : (resource.fileName || true)}

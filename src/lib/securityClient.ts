@@ -101,3 +101,29 @@ export async function solveProofOfWork(
     await new Promise((r) => setTimeout(r, 0));
   }
 }
+
+export function safeHref(raw?: string | null, fallback = "#"): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return fallback;
+  if (
+    (trimmed.startsWith("/") && !trimmed.startsWith("//")) ||
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("?")
+  ) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === "https:" ||
+      parsed.protocol === "http:" ||
+      parsed.protocol === "mailto:" ||
+      parsed.protocol === "tel:"
+    ) {
+      return trimmed;
+    }
+  } catch {
+    // fall through to fallback
+  }
+  return fallback;
+}
