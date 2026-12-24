@@ -165,6 +165,7 @@ pub struct ContactState {
     file_lock: Mutex<()>,
     ip_store: RwLock<HashMap<String, IpRecord>>,
     anti_spam_secret: String,
+    used_silent_nonces: RwLock<HashMap<String, i64>>,
 }
 
 impl ContactState {
@@ -182,6 +183,7 @@ impl ContactState {
             file_lock: Mutex::new(()),
             ip_store: RwLock::new(HashMap::new()),
             anti_spam_secret,
+            used_silent_nonces: RwLock::new(HashMap::new()),
         }
     }
 
@@ -263,6 +265,38 @@ pub fn verify_silent_token(token: &str, secret: &str) -> Result<(), String> {
         );
     }
 
+    Ok(())
+}
+
+async fn verify_silent_token_once(
+    token: &str,
+    secret: &str,
+    used_nonces: &RwLock<HashMap<String, i64>>,
+) -> Result<(), String> {
+    verify_silent_token(token, secret)?;
+
+    let decoded = BASE64
+        .decode(token.as_bytes())
+        .map_err(|_| "Invalid security verification signature.".to_string())?;
+    let raw = String::from_utf8(decoded)
+        .map_err(|_| "Invalid security verification signature.".to_string())?;
+    let parts: Vec<&str> = raw.split(':').collect();
+    let ts = parts[1]
+        .parse::<i64>()
+        .map_err(|_| "Invalid security verification signature.".to_string())?;
+    let nonce = parts[2];
+
+    let now = now_millis();
+    let mut nonces = used_nonces.write().await;
+    if nonces.len() > 10_000 {
+        nonces.retain(|_, exp| *exp > now);
+    }
+    if nonces.contains_key(nonce) {
+        return Err(
+            "Security verification token already used. Please refresh and try again.".to_string(),
+        );
+    }
+    nonces.insert(nonce.to_string(), ts + 30 * 60 * 1000);
     Ok(())
 }
 
@@ -348,6 +382,7 @@ pub(crate) async fn verify_turnstile(
     state: &AppState,
     token: Option<&str>,
     remote_ip: &str,
+    allow_silent: bool,
 ) -> Result<(), String> {
     let Some(tok) = token.filter(|t| !t.is_empty()) else {
         return Err("Security check required. Please verify that you are human.".to_string());
@@ -356,7 +391,15 @@ pub(crate) async fn verify_turnstile(
     if let Ok(decoded) = BASE64.decode(tok.as_bytes()) {
         if let Ok(s) = std::str::from_utf8(&decoded) {
             if s.starts_with("bds_silent:") {
-                return verify_silent_token(tok, &state.contact_state.anti_spam_secret);
+                if !allow_silent {
+                    return Err("Interactive security verification required.".to_string());
+                }
+                return verify_silent_token_once(
+                    tok,
+                    &state.contact_state.anti_spam_secret,
+                    &state.contact_state.used_silent_nonces,
+                )
+                .await;
             }
         }
     }
@@ -787,12 +830,12 @@ pub async fn post_contact(
 
     let req: ContactSubmitRequest = match serde_json::from_slice(&body) {
         Ok(r) => r,
-        Err(e) => {
+        Err(_) => {
             return (
-                StatusCode::INTERNAL_SERVER_ERROR,
+                StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
                     "success": false,
-                    "error": e.to_string(),
+                    "error": "Invalid inquiry payload.",
                 })),
             )
                 .into_response();
@@ -819,7 +862,7 @@ pub async fn post_contact(
 
     // 2. Turnstile / Silent verification
     if let Err(err) =
-        verify_turnstile(&state, req.turnstile_token.as_deref(), &client_ip).await
+        verify_turnstile(&state, req.turnstile_token.as_deref(), &client_ip, true).await
     {
         return (
             StatusCode::BAD_REQUEST,

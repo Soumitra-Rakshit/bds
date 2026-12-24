@@ -162,6 +162,7 @@ export function proxy(request: NextRequest) {
   sanitizedHeaders.delete("x-bds-internal-proxy");
   sanitizedHeaders.delete("x-bds-is-admin-host");
   sanitizedHeaders.delete("x-bds-public-origin");
+  sanitizedHeaders.delete("x-bds-client-ip");
 
   const isApiOrNonPublic =
     pathLower === "/api" ||
@@ -213,6 +214,7 @@ export function proxy(request: NextRequest) {
     reqHeaders.delete("x-bds-internal-proxy");
     reqHeaders.delete("x-bds-is-admin-host");
     reqHeaders.delete("x-bds-public-origin");
+    reqHeaders.delete("x-bds-client-ip");
     const internalKey = process.env.BDS_INTERNAL_PROXY_KEY;
     if (internalKey) {
       reqHeaders.set("x-bds-internal-proxy", internalKey);

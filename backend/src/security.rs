@@ -344,12 +344,7 @@ pub fn is_allowed_origin(origin_or_referer: &str, is_production: bool) -> bool {
     }
     if parsed.scheme() == "https"
         && (host_lower == "bds-lime-ten.vercel.app"
-            || host_lower.ends_with(".bds-lime-ten.vercel.app")
-            || (host_lower.ends_with(".vercel.app")
-                && (host_lower.starts_with("bds-")
-                    || host_lower.starts_with("desk-")
-                    || host_lower.starts_with("admin-")
-                    || host_lower.starts_with("executive-"))))
+            || host_lower.ends_with(".bds-lime-ten.vercel.app"))
     {
         return true;
     }
@@ -432,6 +427,15 @@ pub fn verify_csrf_request(headers: &HeaderMap, state: &AppState) -> bool {
         if !is_allowed_origin(referer, state.security_state.is_production)
             && !is_same_forwarded_host(referer)
         {
+            return false;
+        }
+    } else if state.security_state.is_production {
+        let sfs_same = headers
+            .get("sec-fetch-site")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.eq_ignore_ascii_case("same-origin"))
+            .unwrap_or(false);
+        if !sfs_same {
             return false;
         }
     }

@@ -732,6 +732,23 @@ pub async fn post_registration(
         }
     }
 
+    fn truncate_chars(s: &str, max: usize) -> String {
+        s.trim().chars().take(max).collect()
+    }
+
+    record.team_name = truncate_chars(&record.team_name, 160);
+    record.institution = truncate_chars(&record.institution, 160);
+    record.team_leader_name = truncate_chars(&record.team_leader_name, 160);
+    record.speaker_2_name = truncate_chars(&record.speaker_2_name, 160);
+    record.speaker_3_name = truncate_chars(&record.speaker_3_name, 160);
+    record.leader_email = truncate_chars(&record.leader_email, 160);
+    record.leader_phone = truncate_chars(&record.leader_phone, 40);
+    record.division = truncate_chars(&record.division, 60);
+    record.reference_code = truncate_chars(&record.reference_code, 64);
+    record.tournament_title = record.tournament_title.as_deref().map(|s| truncate_chars(s, 160));
+    record.form_title = record.form_title.as_deref().map(|s| truncate_chars(s, 160));
+    record.adjudicator_name = record.adjudicator_name.as_deref().map(|s| truncate_chars(s, 160));
+
     {
         let mut rng = rand::thread_rng();
         let suffix: u32 = rng.gen_range(1000..9999);
@@ -747,10 +764,17 @@ pub async fn post_registration(
 
     {
         let mut records = state.registrations_state.records.write().await;
-        records.insert(0, record.clone());
-        if records.len() > MAX_RECORDS {
-            records.truncate(MAX_RECORDS);
+        if records.len() >= MAX_RECORDS {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "Registration capacity reached. Please contact the organizers."
+                })),
+            )
+                .into_response();
         }
+        records.insert(0, record.clone());
         if let Err(err) = state.registrations_state.persist_records(&records).await {
             tracing::error!("[Registrations] Failed to persist: {err}");
             return (

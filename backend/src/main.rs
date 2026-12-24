@@ -15,10 +15,9 @@ mod state;
 mod supabase_sync;
 
 use std::net::SocketAddr;
-use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::sync::Arc;
 
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use tower_http::compression::CompressionLayer;
@@ -28,36 +27,8 @@ use tracing_subscriber::EnvFilter;
 
 use crate::state::AppState;
 
-static START_TIME: OnceLock<Instant> = OnceLock::new();
-
-async fn health(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
-    let uptime_secs = START_TIME.get().map(|t| t.elapsed().as_secs()).unwrap_or(0);
-    let persistence = if supabase_sync::is_connected() {
-        "supabase"
-    } else if supabase_sync::is_configured() {
-        "supabase-pending"
-    } else {
-        "local-ephemeral"
-    };
-    let snap = state.cms_state.read_store().await;
-    let forms_count = snap
-        .data
-        .as_ref()
-        .and_then(|d| d.get("tournamentForms"))
-        .and_then(|v| v.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    Json(serde_json::json!({
-        "status": "ok",
-        "service": "bds-backend",
-        "uptime_secs": uptime_secs,
-        "persistence": persistence,
-        "hydrated": supabase_sync::is_hydrated(),
-        "sync_healthy": !supabase_sync::has_sync_error(),
-        "cms_version": snap.version,
-        "forms_count": forms_count,
-        "mail_provider": mailer::active_provider_name().unwrap_or("none"),
-    }))
+async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "status": "ok" }))
 }
 
 async fn shutdown_signal() {
@@ -86,7 +57,6 @@ async fn shutdown_signal() {
 
 #[tokio::main]
 async fn main() {
-    let _ = START_TIME.set(Instant::now());
     std::panic::set_hook(Box::new(|info| {
         eprintln!("[FATAL PANIC] BDS Backend panic: {info}");
         tracing::error!("[FATAL PANIC] BDS Backend panic: {info}");

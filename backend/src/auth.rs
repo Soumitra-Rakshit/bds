@@ -919,7 +919,7 @@ pub async fn login(
         .is_some_and(|s| !s.is_empty() && s != "1x0000000000000000000000000000000AA");
     if state.security_state.is_production && has_real_turnstile {
         if let Err(err) =
-            crate::contact::verify_turnstile(&state, req.turnstile_token.as_deref(), &ip).await
+            crate::contact::verify_turnstile(&state, req.turnstile_token.as_deref(), &ip, false).await
         {
             return (
                 StatusCode::BAD_REQUEST,
