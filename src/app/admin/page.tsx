@@ -172,7 +172,7 @@ export default function AdminPage() {
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   // Security & IP Lockout State
-  const CLIENT_IP = "192.168.1.104";
+  const CLIENT_IP = "client-session";
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [ipLockoutUntil, setIpLockoutUntil] = useState<number | null>(null);
   const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
