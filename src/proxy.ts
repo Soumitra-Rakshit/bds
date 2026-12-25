@@ -173,6 +173,7 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/fonts") ||
     pathname.startsWith("/uploads") ||
+    pathname.startsWith("/media/") ||
     pathname === "/favicon.ico" ||
     (!isApiOrNonPublic && pathname.includes("."))
   ) {

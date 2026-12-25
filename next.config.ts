@@ -56,6 +56,19 @@ const securityHeaders = [
 
 const RUST_BACKEND_URL = process.env.RUST_BACKEND_URL || "http://127.0.0.1:8080";
 
+const SUPABASE_STORAGE_ORIGIN = (() => {
+  try {
+    const raw = process.env.SUPABASE_URL?.trim();
+    if (raw) {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:") return parsed.origin;
+    }
+  } catch {
+    // fall through
+  }
+  return "https://pkokdiecogabnrwjhjgk.supabase.co";
+})();
+
 const renderRemotePattern = (() => {
   try {
     const parsed = new URL(RUST_BACKEND_URL);
@@ -127,6 +140,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        {
+          source: "/media/:path*",
+          destination: `${SUPABASE_STORAGE_ORIGIN}/storage/v1/object/public/bds-uploads/:path*`,
+        },
         {
           source: "/api/:path((?!revalidate$|notices/download$).*)",
           destination: `${RUST_BACKEND_URL}/api/:path*`,
@@ -213,6 +230,14 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/uploads/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, stale-while-revalidate=86400" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Content-Security-Policy", value: "default-src 'none'; sandbox" },
+        ],
+      },
+      {
+        source: "/media/:path*",
         headers: [
           { key: "Cache-Control", value: "public, max-age=31536000, stale-while-revalidate=86400" },
           { key: "X-Content-Type-Options", value: "nosniff" },

@@ -911,10 +911,7 @@ pub async fn upload_asset_to_storage(
 
         match res {
             Ok(r) if r.status().is_success() => {
-                return Ok(format!(
-                    "{}/storage/v1/object/public/{}/{}",
-                    cfg.url, STORAGE_BUCKET, object_path
-                ));
+                return Ok(format!("/media/{object_path}"));
             }
             Ok(r) => {
                 let status = r.status().as_u16();

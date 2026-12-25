@@ -85,7 +85,7 @@ export function isSupabaseStorageUrl(fileUrl?: string): boolean {
 export function isLocalServerFile(fileUrl?: string): boolean {
   if (!fileUrl) return false;
   const trimmed = fileUrl.trim();
-  return trimmed.startsWith("/docs/") || trimmed.startsWith("/uploads/");
+  return trimmed.startsWith("/docs/") || trimmed.startsWith("/uploads/") || trimmed.startsWith("/media/");
 }
 
 /**

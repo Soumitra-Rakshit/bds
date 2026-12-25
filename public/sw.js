@@ -197,6 +197,7 @@ self.addEventListener("fetch", (event) => {
   if (
     pathname.startsWith("/images/") ||
     pathname.startsWith("/uploads/") ||
+    pathname.startsWith("/media/") ||
     pathname.startsWith("/_next/image")
   ) {
     event.respondWith(staleWhileRevalidate(request, MEDIA_CACHE, event));

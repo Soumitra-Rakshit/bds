@@ -278,7 +278,16 @@ impl CmsState {
             "trash": serde_json::Value::Array(Vec::new()),
             "trashRetentionDays": 30,
         });
-        let body = Bytes::from(serde_json::to_vec(&json_val).unwrap_or_else(|_| b"{}".to_vec()));
+        let raw_json = serde_json::to_string(&json_val).unwrap_or_else(|_| "{}".to_string());
+        static SUPABASE_MEDIA_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let re = SUPABASE_MEDIA_RE.get_or_init(|| {
+            regex::Regex::new(
+                r"(?i)https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/bds-uploads/",
+            )
+            .expect("valid supabase media regex")
+        });
+        let rewritten = re.replace_all(&raw_json, "/media/").into_owned();
+        let body = Bytes::from(rewritten.into_bytes());
         let payload = CachedPublicCmsPayload {
             version: snap.version,
             etag: format!("W/\"cms-v{}\"", snap.version),

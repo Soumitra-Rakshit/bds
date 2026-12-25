@@ -46,13 +46,34 @@ export function getExecutivePair(leadership: LeadershipMember[]): {
   };
 }
 
+const SUPABASE_PUBLIC_UPLOAD_URL_RE =
+  /https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/bds-uploads\//gi;
+
+function rewritePublicMediaUrls(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.replace(SUPABASE_PUBLIC_UPLOAD_URL_RE, "/media/");
+  }
+  if (Array.isArray(value)) {
+    return value.map(rewritePublicMediaUrls);
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = rewritePublicMediaUrls(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 function unwrapCmsEnvelope(raw: unknown): Partial<PublishedCmsSnapshot> | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
-  if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) {
-    return obj.data as Partial<PublishedCmsSnapshot>;
-  }
-  return obj as Partial<PublishedCmsSnapshot>;
+  const inner =
+    obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)
+      ? obj.data
+      : obj;
+  return rewritePublicMediaUrls(inner) as Partial<PublishedCmsSnapshot>;
 }
 
 export function absoluteUrl(routePath: string): string {
